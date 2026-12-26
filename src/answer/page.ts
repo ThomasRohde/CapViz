@@ -17,7 +17,7 @@ import { filterOf, find } from './filter.js'
 import { headlines } from './headline.js'
 import { pageStyle } from './page-style.js'
 import type { PageData, PageProof, PageSlide } from './reader.js'
-import { details, holdsOf, share, usedBy } from './share.js'
+import { details, holdsOf, latest, share, usedBy } from './share.js'
 import type { Holds, Used } from './share.js'
 import type { DeckSlide, Headline, Look, Proof, SavedDeck } from './types.js'
 
@@ -158,9 +158,12 @@ export function compose(
   const fileOf = (part?: string) => {
     const model = share(given, used, part)
     const { focus: open, root } = given.options
-    const options: AtlasOptions = part
-      ? { focus: part, root: true }
-      : { ...(root && { root }), ...(open && { focus: open }) }
+    // The columns with dates are perhaps not in the file, and the same programmes must have ended in it.
+    const now = model.asOf === undefined ? (given.options.now ?? latest(given.full)) : undefined
+    const options: AtlasOptions = {
+      ...(part ? { focus: part, root: true } : { ...(root && { root }), ...(open && { focus: open }) }),
+      ...(now && { now }),
+    }
     const atlas = createAtlas(model, options)
     const sight = (s: Shot, i: number) => {
       const { support, values, atlas: seen } = first[i]

@@ -299,15 +299,19 @@ function names<T extends { id: string; label: string }>(
   )
 }
 
-/** An age counts from the latest date of the model. The column with this date is perhaps not in the file. */
-function today(atlas: Atlas, used: Used): string | undefined {
-  const dates = [...atlas.measures.values()].filter((m) => m.type === 'date')
-  if (used.dated || !dates.some((m) => used.measures.has(m.id))) return undefined
-  const all = dates.flatMap((m) =>
-    atlas.nodes.map((n) => n.data[m.id]).filter((v): v is string => typeof v === 'string'),
-  )
-  return all.reduce((a, b) => (toMonths(b) > toMonths(a) ? b : a))
+/** The latest date in the columns of a model without its own date. An age counts from it, and a programme has ended or not. */
+export function latest(atlas: Atlas): string | undefined {
+  const all = [...atlas.measures.values()]
+    .filter((m) => m.type === 'date')
+    .flatMap((m) => atlas.nodes.map((n) => n.data[m.id]).filter((v): v is string => typeof v === 'string'))
+  return all.length ? all.reduce((a, b) => (toMonths(b) > toMonths(a) ? b : a)) : undefined
 }
+
+/** The date for a file with an age. The column with this date is perhaps not in the file. */
+const today = (atlas: Atlas, used: Used) =>
+  used.dated || ![...used.measures].some((id) => atlas.measures.get(id)?.type === 'date')
+    ? undefined
+    : latest(atlas)
 
 const itemWords = { dates: ['start', 'end'], layers: ['layer'], states: ['state'], moods: ['mood'] }
 /** `Yearly spend` in a sentence is `yearly spend`, and `FTE` stays. */
