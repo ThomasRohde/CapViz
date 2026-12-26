@@ -1,4 +1,5 @@
 import type { Atlas } from '../model/atlas.js'
+import { allOf, sentence } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import type { Box } from '../scene/geometry.js'
 import { g, h, path, rect } from '../scene/node.js'
@@ -323,15 +324,21 @@ export const deep = defineView({
     const levels = atlas.levels.length
     const { size } = c.places
     c.description =
-      'All ' + count(levels, 'level') + ' in nested boxes. ' + count(atlas.total, 'capability') + '.'
+      (levels > 1 ? sentence(allOf(levels, 'level', 'levels')) + ' in nested' : 'Nested') +
+      ' boxes. ' +
+      count(atlas.total, 'capability') +
+      '.'
     c.find(
       (atlas.options.focus ? atlas.name : 'The model') +
         ' has ' +
         count(atlas.total, 'capability') +
-        ' on ' +
-        count(levels, 'level') +
-        '. You see ' +
-        (size < atlas.total ? decimal(size) + ' of them now. Zoom in for more.' : 'all of them.'),
+        (levels > 1 ? ' on ' + count(levels, 'level') : '') +
+        '.' +
+        (size < atlas.total
+          ? ' You see ' + decimal(size) + ' of them now. Zoom in for more.'
+          : atlas.total > 1
+            ? ' You see ' + (atlas.total === 2 ? 'both' : 'all') + ' of them.'
+            : ''),
     )
     const most = Math.max(...atlas.domains.map((d) => atlas.size(d)))
     const large = atlas.domains.filter((d) => atlas.size(d) === most)

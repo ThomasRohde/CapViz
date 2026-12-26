@@ -1,4 +1,4 @@
-import { levelEnd, shownCount } from '../model/count.js'
+import { allOf, levelEnd, shownCount } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
@@ -560,7 +560,7 @@ function findings(
       ': ' +
       cost.text(first.total) +
       ', ' +
-      share(first.total) +
+      (slips.length === 1 && !loose.lines.length ? 'all' : share(first.total)) +
       ' of the ' +
       what +
       '.',
@@ -588,9 +588,8 @@ function findings(
       list(top.map((l) => l.short)) +
         (top.length === 1 ? ' is' : ' are') +
         ' on ' +
-        (often === slips.length ? 'all ' : '') +
-        often +
-        ' receipts. ' +
+        (often === slips.length ? allOf(often, 'receipt', 'receipts') : often + ' receipts') +
+        '. ' +
         (some
           ? 'Each receipt pays for the part that it uses.'
           : 'Each receipt pays 1/' + often + ' of the cost.'),

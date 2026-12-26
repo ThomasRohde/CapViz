@@ -1,4 +1,4 @@
-import { levelEnd, shownCount } from '../model/count.js'
+import { allOf, eachOf, levelEnd, shownCount } from '../model/count.js'
 import { rect } from '../scene/node.js'
 import type { Item, Node } from '../model/types.js'
 import { At, insideOf } from './inside.js'
@@ -265,10 +265,7 @@ export const periodic = defineView({
           count(item.nodes.length, 'element') +
           levelEnd(c.atlas) +
           '. ' +
-          (shared.length === item.nodes.length ? 'All' : shared.length || 'None') +
-          ' of them ' +
-          (shared.length === 1 ? 'is' : 'are') +
-          ' also in others.',
+          alsoIn(shared.length, item.nodes.length),
         item.nodes,
       )
       const most = uses.filter((u) => u.n === uses[0].n && u.n > 1)
@@ -277,9 +274,9 @@ export const periodic = defineView({
           'Most shared: ' +
             list(most.map((u) => u.l.short)) +
             ', in ' +
-            uses[0].n +
-            ' of ' +
-            items.length +
+            (uses[0].n < items.length
+              ? uses[0].n + ' of ' + items.length
+              : allOf(items.length, '', '').trim()) +
             '.',
           most.map((u) => u.l),
         )
@@ -292,13 +289,23 @@ export const periodic = defineView({
         )
     } else c.find('The table has ' + shownCount(c.atlas) + ' in ' + count(groups.length, 'column') + '.')
     c.description =
-      'A table with one element for each of ' +
-      shownCount(c.atlas) +
+      'A table with one element for ' +
+      eachOf(shownCount(c.atlas)) +
       ', in ' +
       count(groups.length, 'column') +
       '.'
   },
 })
+
+/** How many elements of an item are in other items too: "Both of them are also in others." */
+const alsoIn = (shared: number, all: number) =>
+  all === 1
+    ? shared
+      ? 'It is also in others.'
+      : 'It is in no other one.'
+    : !shared
+      ? (all === 2 ? 'Neither' : 'None') + ' of them is in others.'
+      : `${shared < all ? shared : all === 2 ? 'Both' : 'All'} of them ${shared === 1 ? 'is' : 'are'} also in others.`
 
 /** Two products can use the same element here, and different parts of it. */
 function tellInside(c: Context, item: Item) {

@@ -1,4 +1,4 @@
-import { groupCount, groupWords, levelName } from '../model/count.js'
+import { allOf, groupCount, groupWords, levelName } from '../model/count.js'
 import { supportOf } from '../model/support.js'
 import type { Item, Node } from '../model/types.js'
 import { g, n, path, rect } from '../scene/node.js'
@@ -450,9 +450,9 @@ export const bedrock = defineView({
         'The widest layer is ' +
           wide.it.name +
           ', under ' +
-          wide.on.length +
-          ' of ' +
-          count(columns.length, ...words) +
+          (wide.on.length === columns.length
+            ? allOf(columns.length, ...words)
+            : wide.on.length + ' of ' + count(columns.length, ...words)) +
           '.',
         wide.on.map(standsFor),
       )

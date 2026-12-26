@@ -1,6 +1,6 @@
 import { basename } from 'node:path'
 import { overview } from '../capviz.js'
-import { insideText, isDeep, levelName, modelCount, shareOf, shownCount } from '../model/count.js'
+import { insideText, isDeep, levelName, modelCount, sentence, shareOf, shownCount } from '../model/count.js'
 import type { Atlas, CapabilityNode, Measure } from '../capviz.js'
 import type { Input } from './args.js'
 import { capability, columnsOf, measureOf, nearest, open, setOf } from './files.js'
@@ -660,7 +660,7 @@ export async function query(input: Input): Promise<Result> {
   })
   return {
     text: [
-      shareOf(atlas, found.length) +
+      sentence(shareOf(atlas, found.length)) +
         levelOption(atlas) +
         (by ? `, in ${many(rows.length, 'group')}` : '') +
         '.',

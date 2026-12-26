@@ -1,4 +1,4 @@
-import { groupCount, groupShare, groupWords, levelEnd } from '../model/count.js'
+import { eachOf, groupCount, groupShare, groupWords, levelEnd } from '../model/count.js'
 import { circle, line, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { mean } from '../scene/geometry.js'
@@ -226,8 +226,8 @@ export const spread = defineView({
     c.description =
       'A dot plot of ' +
       lower(m.label) +
-      '. One row for each of ' +
-      groupCount(c.atlas) +
+      '. One row for ' +
+      eachOf(groupCount(c.atlas)) +
       ', and one dot for each capability' +
       levelEnd(c.atlas) +
       '.'

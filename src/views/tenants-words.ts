@@ -54,6 +54,7 @@ function sayOf(c: Context, homes: Homes): Say {
 /** Some of all, with the correct verb: "3 of the 90 capabilities have", "Each of the 90 capabilities has". */
 function some(n: number, total: number, words: (n: number) => string) {
   if (total === 1) return 'The only ' + words(1).replace(/^1 /, '') + ' has'
+  if (total === 2 && n === 2) return 'Both ' + words(2).replace(/^2 /, '') + ' have'
   if (n === total) return 'Each of the ' + words(total) + ' has'
   return (n === 1 ? 'One' : n) + ' of the ' + words(total) + (n === 1 ? ' has' : ' have')
 }
@@ -156,9 +157,13 @@ function largest(say: Say): Sentence | undefined {
   return [
     list(tops.map((t) => t.name)) +
       (tops.length > 1
-        ? ' support the most capabilities: ' + (all ? 'all ' + most : most + ' each') + '.'
+        ? ' support the most capabilities: ' +
+          (all ? (most === 2 ? 'both' : 'all ' + most) : most + ' each') +
+          '.'
         : all
-          ? ' supports each of the ' + say.houses(most) + '.'
+          ? ' supports ' +
+            (most === 2 ? 'both ' + say.houses(2).replace(/^2 /, '') : 'each of the ' + say.houses(most)) +
+            '.'
           : ' supports ' + most + ' of the ' + say.houses(houses.length) + ', more than any other system.'),
     houses.filter((h) => h.flats.some((f) => f.tenants.some((t) => tops.includes(t)))).map((h) => h.node),
   ]

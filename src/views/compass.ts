@@ -355,14 +355,14 @@ export const compass = defineView({
     c.find(
       me.name +
         ' needs ' +
-        count(west.length, 'capability') +
+        (west.length ? count(west.length, 'capability') : 'no capability') +
         level +
         '. ' +
-        count(east.length, 'capability') +
+        (east.length ? count(east.length, 'capability') : 'No capability') +
         level +
-        (east.length === 1 ? ' needs it.' : ' need it.') +
+        (east.length < 2 ? ' needs it.' : ' need it.') +
         (away && !isOut(me)
-          ? ` ${away === east.length ? 'All' : away} of them ${away === 1 ? 'is' : 'are'} outside ${c.atlas.name}.`
+          ? ` ${east.length === 1 ? 'That one' : (away < east.length ? away : away === 2 ? 'Both' : 'All') + ' of them'} ${away === 1 ? 'is' : 'are'} outside ${c.atlas.name}.`
           : ''),
       [me, ...west.map((l) => l.from), ...east.map((l) => l.to)],
     )

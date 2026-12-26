@@ -820,10 +820,10 @@ function tell(
         ? 'It is ready.'
         : 'It is not ready.'
       : top.length === all
-        ? 'All are ready.'
+        ? (all === 2 ? 'Both' : 'All') + ' are ready.'
         : top.length
           ? top.length + ' of them ' + (top.length === 1 ? 'is' : 'are') + ' ready.'
-          : 'None of them is ready.'
+          : (all === 2 ? 'Neither' : 'None') + ' of them is ready.'
   c.find(
     'AI can do ' + share100(work, high) + ' or more of the work in ' + shareOf(c.atlas, all) + '. ' + state,
     [...top, ...wait],

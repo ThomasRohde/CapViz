@@ -1,5 +1,6 @@
 import { Atlas } from '../model/atlas.js'
 import { bandOf, gradesOf, readBands } from '../model/bands.js'
+import { sentence } from '../model/count.js'
 import { ModelError } from '../model/types.js'
 import type { Band, BandsInput, ItemSet, Item, Link, Measure, MeasureType, Node } from '../model/types.js'
 import { carry, contrast, legible, mix, ramp, readable } from '../scene/color.js'
@@ -664,7 +665,12 @@ export class Context extends Data {
   find(text: string, nodes: readonly Node[] = []) {
     // A group that the atlas made itself stands for the capability above it.
     const ids = nodes.map((x) => (x.implicit && !this.atlas.find(x.id) ? (x.parent?.id ?? x.id) : x.id))
-    this.findings.push({ text, nodes: [...new Set(ids)] })
+    // The words for a share can come first: "both capabilities have an owner".
+    const said = text.replace(
+      /(^|\. )(both|all|the only) /g,
+      (_, before, first) => before + sentence(first) + ' ',
+    )
+    this.findings.push({ text: said, nodes: [...new Set(ids)] })
   }
   /** Say how many links of an opened part the picture does not show, because they leave the part. */
   findCrossing() {

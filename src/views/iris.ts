@@ -1,4 +1,4 @@
-import { levelEnd } from '../model/count.js'
+import { levelEnd, shareOf } from '../model/count.js'
 import { circle, line, path } from '../scene/node.js'
 import { polar, ring } from '../scene/geometry.js'
 import { At, insideOf, namesOf } from './inside.js'
@@ -220,17 +220,18 @@ export const iris = defineView({
       c.find(
         `The mean ${lower(now.label)} is ${text(meanNow)}, and the mean target is ${text(meanGoal)}. The difference is ${text(Math.abs(+text(meanGoal) - +text(meanNow)))}.`,
       )
-    if (hot.size) c.find('Close these gaps first: ' + list([...hot].map((l) => l.short)) + '.', [...hot])
+    if (hot.size)
+      c.find(
+        `Close ${hot.size === 1 ? 'this gap' : 'these gaps'} first: ${list([...hot].map((l) => l.short))}.`,
+        [...hot],
+      )
     const single = largestInside(c)
     if (single) c.find(single.text, single.nodes)
     const done = gaps.filter((q) => q.gap <= 0)
     if (done.length)
       c.find(
-        done.length +
-          ' of ' +
-          n +
-          ' capabilities ' +
-          (done.length === 1 ? 'is' : 'are') +
+        shareOf(c.atlas, done.length, gaps.length) +
+          (done.length === 1 ? ' is' : ' are') +
           ' at the target now.' +
           (single ? ' ' + single.done : ''),
         done.map((q) => q.l),

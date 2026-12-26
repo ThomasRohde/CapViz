@@ -1,4 +1,4 @@
-import { groupCount, lowestIn } from '../model/count.js'
+import { eachOf, groupCount, lowestIn } from '../model/count.js'
 import { circle, g, n, path } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { blob, clamp, draw, random, range, shared, sum } from '../scene/geometry.js'
@@ -350,8 +350,8 @@ export const mobile = defineView({
       )
     if (!c.findings.length) c.find('The money agrees with the strategy in each ' + c.top + '.')
     c.description =
-      'A hanging mobile with a shape for each of ' +
-      groupCount(c.atlas) +
+      'A hanging mobile with a shape for ' +
+      eachOf(groupCount(c.atlas)) +
       '. A beam turns where ' +
       lower(size.label) +
       ' and ' +

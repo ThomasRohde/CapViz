@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { createAtlas, draw, fromTable, overview, parseTable, toSvg } from '../dist/capviz.js'
+import { allOf, eachOf, groupShare, shareOf } from '../dist/model/count.js'
 import { supportOf } from '../dist/model/support.js'
 
 const read = (name) =>
@@ -209,4 +210,217 @@ test('a pale colour on white and a dark colour on a dark ground have an edge', (
   // A colour of the theme needs no edge, so a model without own colours has the same picture as before.
   const plain = toSvg(draw(createAtlas(read('retail-bank')), 'iris', size))
   assert.doesNotMatch(plain, /<path[^>]* fill="#D99A00"[^>]* stroke=/)
+})
+
+// Words
+
+/** A model with the given number of capabilities in each domain. 0 is a domain that is a capability itself. */
+function tiny(shape) {
+  let k = 0
+  const ids = []
+  const facts = (id) => {
+    const i = k++
+    ids.push(id)
+    return {
+      id,
+      name: ['Alpha', 'Bravo', 'Charlie', 'Delta'][i],
+      maturity: [2, 3, 2, 4][i],
+      target: [4, 4, 3, 5][i],
+      importance: [5, 4, 3, 5][i],
+      cost: [10, 20, 5, 8][i],
+      automation: [70, 80, 20, 65][i],
+    }
+  }
+  const roots = shape.map((n, d) =>
+    n
+      ? {
+          id: 'd' + d,
+          name: 'Domain ' + (d + 1),
+          children: Array.from({ length: n }, () => facts('c' + k)),
+        }
+      : facts('d' + d),
+  )
+  const some = (...i) => [...new Set(i.map((x) => ids[x % ids.length]))]
+  const links = [
+    [0, 1],
+    [1, 2],
+    [0, 2],
+    [2, 3],
+  ]
+  return createAtlas({
+    name: 'Tiny',
+    asOf: '2026-12',
+    roots,
+    links: links
+      .filter((l) => l.every((i) => ids[i]))
+      .map(([from, to]) => ({ from: ids[from], to: ids[to] })),
+    sets: {
+      units: {
+        role: 'units',
+        items: [
+          { id: 'u1', name: 'North', capabilities: some(0, 1) },
+          { id: 'u2', name: 'South', capabilities: some(0, 1, 2) },
+          { id: 'u3', name: 'West', capabilities: some(0, 1, 3) },
+        ],
+      },
+      systems: {
+        role: 'systems',
+        items: [
+          { id: 's1', name: 'Core', layer: 'Apps', state: 'retire', capabilities: some(0, 1) },
+          { id: 's2', name: 'Web', layer: 'Apps', state: 'ok', capabilities: some(0, 2) },
+          { id: 's3', name: 'Cloud', layer: 'Base', state: 'old', capabilities: some(0, 1, 2, 3) },
+        ],
+      },
+      products: {
+        role: 'products',
+        items: [
+          { id: 'p1', name: 'Loan', capabilities: some(0, 1) },
+          { id: 'p2', name: 'Card', capabilities: some(0, 2) },
+        ],
+      },
+      goals: { role: 'goals', items: [{ id: 'g1', name: 'Grow', capabilities: some(0, 1) }] },
+    },
+  })
+}
+
+test('the shared words for one, two and many', () => {
+  assert.deepEqual(
+    [1, 2, 3, 1200].map((n) => allOf(n, 'capability', 'capabilities')),
+    ['the only capability', 'both capabilities', 'all 3 capabilities', 'all 1,200 capabilities'],
+  )
+  assert.equal(eachOf('1 domain'), '1 domain')
+  assert.equal(eachOf('12 domains'), 'each of 12 domains')
+  const [one, two, three] = [tiny([1]), tiny([2]), tiny([1, 2])]
+  assert.equal(shareOf(one, 1), 'the only capability')
+  assert.equal(shareOf(one, 0), '0 of 1 capability')
+  assert.equal(shareOf(two, 2), 'both capabilities')
+  assert.equal(shareOf(two, 1), '1 of 2 capabilities')
+  assert.equal(shareOf(three, 3), 'all 3 capabilities')
+  assert.equal(shareOf(three, 2, 2), 'both capabilities with a value')
+  assert.equal(shareOf(three, 1, 2), '1 of the 2 capabilities with a value')
+  assert.equal(shareOf(three.with({ level: 1 }), 2), 'both capabilities at level 1')
+  assert.equal(groupShare(three, 2), 'both domains')
+  assert.equal(groupShare(three, 1), '1 of 2 domains')
+  assert.equal(groupShare(tiny([1, 1, 1]), 3), 'all 3 domains')
+})
+
+const ours =
+  'bedrock,chains,circuit,compass,deep,division,iris,jigsaw,map,mobile,periodic,pinball,receipt,score,spectrum,spread,stadium,tenants,territory'.split(
+    ',',
+  )
+
+test('the sentences are correct for a model with one, two or three domains and capabilities', () => {
+  const wrong =
+    /\b(?:all|none of the|each of the) [12]\b|\b(\d+) of (?:the )?\1\b|\bfor each of 1\b|\b[Aa]ll of them is\b|\b1 (?:capabilities|domains|parts|levels|links)\b|\b1 of them are\b|at most 100%|100% of the total/i
+  const drawn = new Set()
+  for (const shape of [[1], [2], [3], [1, 1], [1, 2], [1, 1, 1], [2, 1, 1], [0], [0, 0], [0, 0, 0]]) {
+    const atlas = tiny(shape)
+    const parts = [atlas]
+    if (shape.length > 1 && shape[0]) parts.push(atlas.with({ level: 1 }), atlas.with({ focus: 'd1' }))
+    for (const part of parts)
+      for (const { view, ready } of overview(part)) {
+        if (!ready || !ours.includes(view)) continue
+        const scene = draw(part, view, size)
+        drawn.add(view)
+        for (const text of [scene.description, ...scene.findings.map((f) => f.text)]) {
+          assert.doesNotMatch(text, wrong, `${view}, domains with ${shape} capabilities`)
+          assert.match(text, /^[^a-z]/, view)
+        }
+      }
+  }
+  // Pinball and Score need measures that these models do not have.
+  for (const view of ours.filter((v) => !['pinball', 'score'].includes(v))) assert.ok(drawn.has(view), view)
+})
+
+test('the sentences for two say "both" and "neither"', () => {
+  const two = tiny([2])
+  assert.match(says(two, 'circuit'), /60% or more of the work in both capabilities\. 1 of them is ready/)
+  assert.match(says(two, 'bedrock'), /under both parts/)
+  assert.match(says(two, 'jigsaw'), /Nothing is missing\. Both capabilities have all \d kinds of facts/)
+  assert.match(says(two, 'spectrum'), /have the same lines/)
+  assert.doesNotMatch(says(two, 'spectrum'), /most different/)
+  assert.match(says(tiny([1, 2]), 'receipt'), /Alpha is on both receipts/)
+  assert.match(
+    says(tiny([1, 2]).with({ focus: 'd1' }), 'tenants'),
+    /Cloud supports both capabilities at level 2/,
+  )
+  const one = tiny([1])
+  assert.match(says(one, 'circuit'), /in the only capability\. It is not ready/)
+  assert.match(says(one, 'territory'), /^Alpha has all of the land\.$/)
+  assert.match(says(two, 'compass'), /^Alpha needs no capability\. 1 capability needs it\./)
+  assert.match(says(one, 'iris'), /Close this gap first: Alpha\./)
+  const part = tiny([1, 2]).with({ focus: 'd1' })
+  assert.match(says(part, 'stadium'), /Neither capability has an importance of 4 or more/)
+  assert.match(says(part, 'deep'), /has 2 capabilities\. You see both of them\./)
+})
+
+test('a jigsaw with a hole does not say "none of the 1"', () => {
+  const [a, b] = [
+    { id: 'a', name: 'Alpha', maturity: 2 },
+    { id: 'b', name: 'Bravo', cost: 3 },
+  ]
+  const text = (roots, more) =>
+    says(
+      createAtlas({
+        roots,
+        measures: { cost: { aggregate: 'sum' }, maturity: { role: 'maturity' } },
+        ...more,
+      }),
+      'jigsaw',
+    )
+  assert.match(
+    text([a, b]),
+    /^The model knows 50% of its facts, but neither capability has both kinds of facts\./,
+  )
+  assert.match(
+    text([{ ...a, cost: 1 }, b]),
+    /^The model knows 75% of its facts, but only 1 of 2 capabilities has both kinds of facts\./,
+  )
+  assert.match(
+    text([
+      { ...a, cost: 1 },
+      { ...b, maturity: 4 },
+    ]),
+    /^Both capabilities have both kinds of facts that the model uses\./,
+  )
+  // The part with one capability has a hole, because the rest of the model has costs.
+  const roots = [
+    { id: 'x', name: 'North', children: [a] },
+    { id: 'y', name: 'South', children: [{ ...b, maturity: 4 }] },
+  ]
+  const north = createAtlas({ roots, measures: { cost: { aggregate: 'sum' } } }).with({ focus: 'x' })
+  assert.match(says(north, 'jigsaw'), /^This part knows 50% of its facts\. Alpha has no cost\. /)
+})
+
+test('a strip is the most different only when no strip is equal to it', () => {
+  const same = says(tiny([2]), 'spectrum')
+  assert.match(same, /North, South and West have the same lines/)
+  assert.doesNotMatch(same, /different/)
+  const strips = (lines) =>
+    createAtlas({
+      roots: ['Alpha', 'Bravo', 'Charlie', 'Delta'].map((name) => ({ id: name, name })),
+      sets: {
+        units: {
+          role: 'units',
+          items: lines.map((capabilities, i) => ({ id: 'u' + i, name: 'Unit ' + (i + 1), capabilities })),
+        },
+      },
+    })
+  const [a, b, c, d] = ['Alpha', 'Bravo', 'Charlie', 'Delta']
+  assert.match(
+    says(
+      strips([
+        [a, b],
+        [a, b, d],
+        [a, c],
+      ]),
+      'spectrum',
+    ),
+    /Unit 3 is the most different\. It shares at most 33% with another strip\./,
+  )
+  // Two strips that are equally different are both in the sentence.
+  assert.match(
+    says(strips([[a, b], [a, b], [c], [d]]), 'spectrum'),
+    /Unit 3 and Unit 4 are the most different\. Each of them has no capability in common with another strip\./,
+  )
 })

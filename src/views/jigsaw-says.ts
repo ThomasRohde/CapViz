@@ -1,4 +1,5 @@
 import type { Node } from '../model/types.js'
+import { allOf, sentence } from '../model/count.js'
 import { mean } from '../scene/geometry.js'
 import { allLowest, article, canBeRight, complete, isWhole, missing, percent } from './jigsaw-facts.js'
 import type { Fact, Kinds } from './jigsaw-facts.js'
@@ -40,13 +41,15 @@ function empty(c: Context, fact: Fact): Node[] {
 }
 
 /** The kind with the most holes. A few capabilities have their names in the sentence. */
-const hole = (fact: Fact, lost: readonly Node[]) =>
-  (lost.length > 3
-    ? 'The largest hole: ' + decimal(lost.length) + ' have no ' + fact.noun
-    : (lost.length === 1 ? 'This one has no ' : 'These have no ') +
-      fact.noun +
-      ': ' +
-      list(lost.map((l) => l.name))) +
+const hole = (fact: Fact, lost: readonly Node[], total: number) =>
+  (total === 1
+    ? lost[0].name + ' has no ' + fact.noun
+    : lost.length > 3
+      ? 'The largest hole: ' + decimal(lost.length) + ' have no ' + fact.noun
+      : (lost.length === 1 ? 'This one has no ' : 'These have no ') +
+        fact.noun +
+        ': ' +
+        list(lost.map((l) => l.name))) +
   '.' +
   (canBeRight(fact)
     ? lost.length > 3
@@ -262,8 +265,8 @@ function sentences(c: Context, { facts, bare, texts, absent }: Kinds, chosen: Fa
   if (!wanting.length) {
     c.find(
       (absent.length && !chosen ? '' : 'Nothing is missing. ') +
-        (total === 1
-          ? 'The only capability has '
+        (total < 3
+          ? sentence(allOf(total, 'capability', 'capabilities')) + where + ' ' + have(total) + ' '
           : 'Each of the ' + capabilities(total) + where + ' has ') +
         (only ? article(only.noun) : every) +
         (absent.length && !chosen ? ' that the model uses.' : '.'),
@@ -292,7 +295,9 @@ function sentences(c: Context, { facts, bare, texts, absent }: Kinds, chosen: Fa
             (canBeRight(only) ? ' For some of them, that can be right.' : '')
         : (total === 1
             ? 'The only capability has no '
-            : 'None of the ' + capabilities(total) + where + ' has ') +
+            : (total === 2 ? 'Neither capability' : 'None of the ' + capabilities(total)) +
+              where +
+              ' has ') +
             (total === 1 ? only.noun : article(only.noun)) +
             '.',
       shown(c, wanting),
@@ -310,18 +315,26 @@ function sentences(c: Context, { facts, bare, texts, absent }: Kinds, chosen: Fa
     part +
       ' knows ' +
       percent(parts) +
-      ' of its facts, ' +
-      (good.size
-        ? (good.size < total * 0.75 ? 'but only ' : 'and ') + decimal(good.size) + ' of '
-        : 'but none of the ') +
-      capabilities(total) +
-      where +
-      ' ' +
-      have(good.size || 1) +
-      ' ' +
-      every +
+      ' of its facts' +
+      // One capability is not complete, because its facts have a hole.
+      (total === 1
+        ? ''
+        : ', ' +
+          (good.size
+            ? (good.size < total * 0.75 ? 'but only ' : 'and ') +
+              decimal(good.size) +
+              ' of ' +
+              capabilities(total)
+            : total === 2
+              ? 'but neither capability'
+              : 'but none of the ' + capabilities(total)) +
+          where +
+          ' ' +
+          have(good.size || 1) +
+          ' ' +
+          every) +
       '. ' +
-      hole(facts[worst], missing(c, facts[worst])),
+      hole(facts[worst], missing(c, facts[worst]), total),
     shown(c, wanting),
   )
   kinds(c, absent)
