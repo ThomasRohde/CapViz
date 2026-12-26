@@ -1225,11 +1225,18 @@ body.away {
   .rail-list .locked {
     display: none;
   }
+  /* The name of the model and its main button on one line, and the tools below them. Nothing is outside the screen. */
   .bar {
-    overflow-x: auto;
-    height: 54px;
-    padding: 0 12px;
-    scrollbar-width: none;
+    flex-wrap: wrap;
+    gap: 2px 4px;
+    padding: 8px 12px;
+  }
+  .bar .model {
+    flex: 1 1 calc(100% - 140px);
+    justify-content: flex-start;
+  }
+  .bar button {
+    height: 40px;
   }
   .grow {
     display: none;
