@@ -1,8 +1,9 @@
 import { Atlas } from '../model/atlas.js'
 import { bandOf, gradesOf, readBands } from '../model/bands.js'
+import { sentence } from '../model/count.js'
 import { ModelError } from '../model/types.js'
 import type { Band, BandsInput, ItemSet, Item, Link, Measure, MeasureType, Node } from '../model/types.js'
-import { carry, legible, mix, ramp, readable } from '../scene/color.js'
+import { carry, contrast, legible, mix, ramp, readable } from '../scene/color.js'
 import { g } from '../scene/node.js'
 import type { Attrs, Child, Mark } from '../scene/node.js'
 import type { Box } from '../scene/geometry.js'
@@ -548,11 +549,14 @@ export class Context extends Data {
     }
   }
 
-  /** The colour of a domain: its own, or the next one of the theme. */
+  /** The colour of a domain: its own, which never changes, or the next one of the theme. It fills a shape. */
   color(node: Node) {
-    const own = node.domain.color
-    // A very pale colour on white, or a very dark one on a dark ground, becomes strong enough to see.
-    return own ? legible(own, this.ground, this.ink, 1.5) : pick(this.theme.domains, node.tone, this.ink)
+    return node.domain.color ?? pick(this.theme.domains, node.tone, this.ink)
+  }
+  /** The bar with the name of a domain. A colour of the theme becomes deeper there, and an own colour does not. */
+  bar(node: Node) {
+    const hue = this.color(node)
+    return node.domain.color ? hue : this.plate(this.shade(hue, this.theme.dark ? 0 : 0.25))
   }
   member(item: Item) {
     return item.color ?? pick(this.theme.members, item.index, this.ink)
@@ -572,13 +576,30 @@ export class Context extends Data {
   private get dark() {
     return this.theme.dark ? '#0C1C24' : '#102B35'
   }
+  /** True for a colour that the model gives to a domain. It stays as it is, so the text on it must fit. */
+  given(color: string): boolean {
+    const { full } = this.atlas
+    return full
+      .memo('given colours', () => new Set(full.domains.map((d) => d.color)))
+      .has(color.toUpperCase())
+  }
+  /** An own colour of a domain for a thin line or a very small mark: strong enough to see on the ground. */
+  thin(color: string, ground = this.ground) {
+    return this.given(color) ? legible(color, ground, this.on(ground), 3) : color
+  }
+  /** The outline of a shape with an own colour that is close to the ground. Other shapes need none. */
+  rim(color: string, ground = this.ground) {
+    return this.given(color) && contrast(color, ground) < 2 ? this.thin(color, ground) : undefined
+  }
   /** The text colour for a ground. */
   on(ground: string) {
-    return readable(ground, this.dark)
+    const ink = readable(ground, this.dark)
+    // Between two tones, only black is dark enough.
+    return this.given(ground) && contrast(ground, ink) < 4.5 ? '#000000' : ink
   }
   /** A colour that carries text: a little paler or deeper when no text is easy to read on it. */
   plate(color: string) {
-    return carry(color, this.dark)
+    return this.given(color) ? color : carry(color, this.dark)
   }
   scale(part: number | undefined) {
     return part === undefined ? this.empty : this.plate(ramp(this.theme.scale, part))
@@ -644,7 +665,12 @@ export class Context extends Data {
   find(text: string, nodes: readonly Node[] = []) {
     // A group that the atlas made itself stands for the capability above it.
     const ids = nodes.map((x) => (x.implicit && !this.atlas.find(x.id) ? (x.parent?.id ?? x.id) : x.id))
-    this.findings.push({ text, nodes: [...new Set(ids)] })
+    // The words for a share can come first: "both capabilities have an owner".
+    const said = text.replace(
+      /(^|\. )(both|all|the only) /g,
+      (_, before, first) => before + sentence(first) + ' ',
+    )
+    this.findings.push({ text: said, nodes: [...new Set(ids)] })
   }
   /** Say how many links of an opened part the picture does not show, because they leave the part. */
   findCrossing() {

@@ -126,6 +126,7 @@ function scores(c: Context, b: Box, title: number, all: readonly Run[], now: Run
         const mark = rect(x, y + pitch * 0.62, Math.max(1.2, w - 2.2), bar, {
           rx: Math.min(2, bar / 3),
           fill: v.team.color,
+          stroke: c.rim(v.team.color, night),
           'fill-opacity': on ? 1 : 0.8,
         })
         x += w
@@ -185,9 +186,9 @@ function pairList(c: Context, b: Box, title: number, { ties, about }: Between) {
       const first = c.text.cut(p.a.name, size, room, 500)
       const x = b.x + b.width * 0.47
       return [
-        circle(b.x + 15, y, size * 0.36, { fill: p.a.color }),
+        circle(b.x + 15, y, size * 0.36, { fill: p.a.color, stroke: c.rim(p.a.color) }),
         c.label(b.x + 26, y + size * 0.34, first, size),
-        circle(x + 5, y, size * 0.36, { fill: p.b.color }),
+        circle(x + 5, y, size * 0.36, { fill: p.b.color, stroke: c.rim(p.b.color) }),
         c.label(x + 16, y + size * 0.34, c.text.cut(p.b.name, size, b.x + b.width - 40 - x - 16), size),
         c.label(b.x + b.width - 10, y + size * 0.37, String(p.times), size * 1.1, {
           'text-anchor': 'end',
@@ -300,7 +301,10 @@ export const pinball = defineView({
     const { teams, runs: all } = runs(
       c,
       byUnit,
-      (d) => (c.theme.dark ? c.color(d) : mix(c.color(d), '#FFFFFF', 0.2)),
+      (d) => {
+        const hue = c.color(d)
+        return c.theme.dark || c.given(hue) ? hue : mix(hue, '#FFFFFF', 0.2)
+      },
       (i) => mix(c.member(i), '#FFFFFF', c.theme.dark ? 0 : 0.2),
     )
     const run = all.find((r) => r.item.id === c.param('journey')) ?? all[0]

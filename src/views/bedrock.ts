@@ -1,4 +1,4 @@
-import { groupCount, groupWords, levelName } from '../model/count.js'
+import { allOf, groupCount, groupWords, levelName } from '../model/count.js'
 import { supportOf } from '../model/support.js'
 import type { Item, Node } from '../model/types.js'
 import { g, n, path, rect } from '../scene/node.js'
@@ -233,7 +233,7 @@ export const bedrock = defineView({
     c.add(
       columns.map((col, i) => {
         const hue = c.color(col)
-        const fill = night ? c.tint(hue, 0.15) : c.shade(hue, 0.25)
+        const fill = c.given(hue) ? hue : night ? c.tint(hue, 0.15) : c.shade(hue, 0.25)
         const y = wave(0, X(i) + w / 2) - house
         const size = Math.min(15, w * 0.34)
         const flat = w > 88
@@ -261,7 +261,7 @@ export const bedrock = defineView({
               'V' +
               n(y + house + 4) +
               'Z',
-            { fill, 'data-mark': 1 },
+            { fill, stroke: c.rim(fill), 'data-mark': 1 },
           ),
           flat
             ? c.lines(X(i) + 10, y + 10 + name.size, name.lines, name.size, name.leading, {
@@ -450,9 +450,9 @@ export const bedrock = defineView({
         'The widest layer is ' +
           wide.it.name +
           ', under ' +
-          wide.on.length +
-          ' of ' +
-          count(columns.length, ...words) +
+          (wide.on.length === columns.length
+            ? allOf(columns.length, ...words)
+            : wide.on.length + ' of ' + count(columns.length, ...words)) +
           '.',
         wide.on.map(standsFor),
       )

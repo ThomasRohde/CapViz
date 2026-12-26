@@ -25,7 +25,8 @@ const warm = '#FFF6DF'
 
 /** The colour of a domain as light: stronger than on paper. */
 export const glow = (c: Context, node: Node, more = 0) => {
-  const hue = c.theme.dark ? c.color(node) : mix(c.color(node), '#FFFFFF', 0.22)
+  const own = c.color(node)
+  const hue = c.theme.dark || c.given(own) ? own : mix(own, '#FFFFFF', 0.22)
   return mix(hue, '#FFFFFF', more)
 }
 

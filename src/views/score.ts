@@ -278,9 +278,9 @@ export const score = defineView({
         'The hardest moment is ' +
           (at ? '"' + at.name + '"' : unit + ' ' + Math.round(top.a + 1)) +
           '. ' +
-          top.domains.size +
-          ' of ' +
-          c.atlas.domains.length +
+          (top.domains.size === c.atlas.domains.length
+            ? 'All ' + top.domains.size
+            : top.domains.size + ' of ' + c.atlas.domains.length) +
           ' ' +
           c.top +
           's must play together.',

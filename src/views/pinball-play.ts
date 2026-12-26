@@ -362,7 +362,7 @@ function capOf(p: Play, b: Bumper) {
   const { c, f, small } = p
   const { k } = f
   const { x, y, r, team } = b
-  const bright = mix(team.color, '#FFFFFF', 0.12)
+  const bright = c.given(team.color) ? team.color : mix(team.color, '#FFFFFF', 0.12)
   const largest = clamp(r * 0.32, 10, 26)
   const space = { width: r * 1.45, height: r * 1.3, max: largest, weight: 700 }
   // Two lines look better than three, also when they are a little smaller.
@@ -383,7 +383,7 @@ function capOf(p: Play, b: Bumper) {
       team,
       around(x, y, r),
       circle(x, y, r, { fill: deep }),
-      circle(x, y, r - 1.5 * k, { fill: bright }),
+      circle(x, y, r - 1.5 * k, { fill: bright, stroke: c.rim(bright, deep) }),
       circle(x, y, r * 0.86, { fill: mix(bright, deep, 0.22) }),
       circle(x, y, r * 0.8, { fill: bright, 'data-mark': 1 }),
       path('M' + shine[0] + 'A' + n(round) + ' ' + n(round) + ' 0 0 1 ' + shine[1], {

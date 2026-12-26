@@ -1,4 +1,4 @@
-import { levelEnd, shownCount } from '../model/count.js'
+import { allOf, eachOf, levelEnd, shownCount } from '../model/count.js'
 import { rect } from '../scene/node.js'
 import type { Item, Node } from '../model/types.js'
 import { At, insideOf } from './inside.js'
@@ -175,7 +175,9 @@ export const periodic = defineView({
             const fill = !item
               ? c.tint(hue, 0.86)
               : on
-                ? c.shade(hue, c.theme.dark ? 0 : 0.42)
+                ? c.given(hue)
+                  ? hue
+                  : c.shade(hue, c.theme.dark ? 0 : 0.42)
                 : c.tint(hue, 0.88)
             const ink = c.on(fill)
             const nameSize = Math.min(15, high * 0.2, high > cell ? cell * 0.2 : 15)
@@ -193,8 +195,9 @@ export const periodic = defineView({
                 { opacity: item && !on ? 0.82 : null },
                 rect(gx + 1, cy + 1, cell - 3, high - 3, {
                   fill,
-                  stroke: hue,
-                  'stroke-width': 1.2,
+                  // An own colour does not get deeper in the chosen cells, so these have a strong line.
+                  stroke: item && on && c.given(hue) ? c.ink : c.thin(hue),
+                  'stroke-width': item && on && c.given(hue) ? 2.6 : 1.2,
                   rx: 1.5,
                 }),
                 c.label(gx + 6, cy + big * 1.02 + 2, sym.get(l.id)!, big, {
@@ -262,10 +265,7 @@ export const periodic = defineView({
           count(item.nodes.length, 'element') +
           levelEnd(c.atlas) +
           '. ' +
-          (shared.length === item.nodes.length ? 'All' : shared.length || 'None') +
-          ' of them ' +
-          (shared.length === 1 ? 'is' : 'are') +
-          ' also in others.',
+          alsoIn(shared.length, item.nodes.length),
         item.nodes,
       )
       const most = uses.filter((u) => u.n === uses[0].n && u.n > 1)
@@ -274,9 +274,9 @@ export const periodic = defineView({
           'Most shared: ' +
             list(most.map((u) => u.l.short)) +
             ', in ' +
-            uses[0].n +
-            ' of ' +
-            items.length +
+            (uses[0].n < items.length
+              ? uses[0].n + ' of ' + items.length
+              : allOf(items.length, '', '').trim()) +
             '.',
           most.map((u) => u.l),
         )
@@ -289,13 +289,23 @@ export const periodic = defineView({
         )
     } else c.find('The table has ' + shownCount(c.atlas) + ' in ' + count(groups.length, 'column') + '.')
     c.description =
-      'A table with one element for each of ' +
-      shownCount(c.atlas) +
+      'A table with one element for ' +
+      eachOf(shownCount(c.atlas)) +
       ', in ' +
       count(groups.length, 'column') +
       '.'
   },
 })
+
+/** How many elements of an item are in other items too: "Both of them are also in others." */
+const alsoIn = (shared: number, all: number) =>
+  all === 1
+    ? shared
+      ? 'It is also in others.'
+      : 'It is in no other one.'
+    : !shared
+      ? (all === 2 ? 'Neither' : 'None') + ' of them is in others.'
+      : `${shared < all ? shared : all === 2 ? 'Both' : 'All'} of them ${shared === 1 ? 'is' : 'are'} also in others.`
 
 /** Two products can use the same element here, and different parts of it. */
 function tellInside(c: Context, item: Item) {

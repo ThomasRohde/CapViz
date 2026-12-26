@@ -1,4 +1,4 @@
-import { levelEnd } from '../model/count.js'
+import { levelEnd, shareOf } from '../model/count.js'
 import { circle, line, path } from '../scene/node.js'
 import { polar, ring } from '../scene/geometry.js'
 import { At, insideOf, namesOf } from './inside.js'
@@ -105,7 +105,12 @@ export const iris = defineView({
         const [bx, by] = polar(cx, cy, (inner + R) / 2, m)
         const parts = []
         if (v !== undefined)
-          parts.push(path(ring(cx, cy, inner, Math.max(inner + 1, at(v)), a0, a1), { fill: hue }))
+          parts.push(
+            path(ring(cx, cy, inner, Math.max(inner + 1, at(v)), a0, a1), {
+              fill: hue,
+              stroke: c.rim(hue),
+            }),
+          )
         else parts.push(path(ring(cx, cy, inner, R, a0, a1), { fill: c.empty }))
         if (v !== undefined && t !== undefined && t > v)
           parts.push(path(ring(cx, cy, at(v) + 1.5, at(t), a0, a1), { fill: c.tint(hue, 0.68) }))
@@ -146,7 +151,7 @@ export const iris = defineView({
           d,
           { x: mx - 20, y: my - 20, width: 40, height: 40 },
           { 'data-group': 1 },
-          path(ring(cx, cy, R + 3, R + 8, start, a), { fill: hue }),
+          path(ring(cx, cy, R + 3, R + 8, start, a), { fill: hue, stroke: c.rim(hue) }),
         ),
       )
       if (!named && !tight) {
@@ -215,17 +220,18 @@ export const iris = defineView({
       c.find(
         `The mean ${lower(now.label)} is ${text(meanNow)}, and the mean target is ${text(meanGoal)}. The difference is ${text(Math.abs(+text(meanGoal) - +text(meanNow)))}.`,
       )
-    if (hot.size) c.find('Close these gaps first: ' + list([...hot].map((l) => l.short)) + '.', [...hot])
+    if (hot.size)
+      c.find(
+        `Close ${hot.size === 1 ? 'this gap' : 'these gaps'} first: ${list([...hot].map((l) => l.short))}.`,
+        [...hot],
+      )
     const single = largestInside(c)
     if (single) c.find(single.text, single.nodes)
     const done = gaps.filter((q) => q.gap <= 0)
     if (done.length)
       c.find(
-        done.length +
-          ' of ' +
-          n +
-          ' capabilities ' +
-          (done.length === 1 ? 'is' : 'are') +
+        shareOf(c.atlas, done.length, gaps.length) +
+          (done.length === 1 ? ' is' : ' are') +
           ' at the target now.' +
           (single ? ' ' + single.done : ''),
         done.map((q) => q.l),

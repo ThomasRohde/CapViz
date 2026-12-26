@@ -1,5 +1,5 @@
 import type { Atlas } from '../model/atlas.js'
-import { supportOf } from '../model/support.js'
+import { mustGo, supportOf } from '../model/support.js'
 import type { Item, ItemSet, Node } from '../model/types.js'
 
 /** One system as a tenant. It has a floor in each house where it does work. */
@@ -141,7 +141,7 @@ export function homesOf(atlas: Atlas, set: ItemSet): Homes {
         {
           item,
           name: item.name,
-          leaves: supportOf(atlas, set, item) === 2,
+          leaves: mustGo(atlas, set, item),
           homes: item.nodes.length,
           platform: false,
           listed: false,

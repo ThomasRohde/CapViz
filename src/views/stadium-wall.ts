@@ -54,7 +54,7 @@ export function signs(c: Context, plan: Arena, blocks: readonly Crowd[], look: L
       { 'data-group': 1 },
       path(trace(oval.points(edge, start + plan.aisle / 2, start + band - plan.aisle / 2), false), {
         fill: 'none',
-        stroke: c.color(domain),
+        stroke: c.thin(c.color(domain)),
         'stroke-width': ring * 0.16,
       }),
       // A few letters of a name say nothing.

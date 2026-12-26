@@ -1,4 +1,4 @@
-import { levelEnd, levelName, levelsOf, shownCount } from '../model/count.js'
+import { allOf, levelEnd, levelName, levelsOf, shareOf, shownCount } from '../model/count.js'
 import type { Item, ItemSet, Node } from '../model/types.js'
 import { g, n, path, rect } from '../scene/node.js'
 import type { Child, Mark } from '../scene/node.js'
@@ -356,6 +356,7 @@ function strips(
         mid = u + p.pitch / 2
       const mine = both(l)
       const hue = glow(c, l)
+      const thread = c.thin(hue)
       const lines: Mark[] = []
       order.forEach((i, k) => {
         if (!has[i].has(l)) return
@@ -363,18 +364,18 @@ function strips(
         const on = strong && k + 1 < order.length && near(k + 1)
         lines.push(
           block(p.box(mid - soft / 2, V(k) + 1, soft, tallRow - 2), {
-            fill: hue,
+            fill: thread,
             'fill-opacity': strong ? 0.5 : 0.26,
           }),
           block(p.box(mid - wide / 2, V(k) + 1, wide, tallRow - 2), {
-            fill: strong ? glow(c, l, 0.72) : hue,
+            fill: strong ? glow(c, l, 0.72) : thread,
           }),
         )
         // A line goes on to the next strip when both have it.
         if (k + 1 < order.length && has[order[k + 1]].has(l))
           lines.push(
             block(p.box(mid - wide / 2, V(k) + tallRow - 1, wide, p.gap + 2), {
-              fill: on ? glow(c, l, 0.72) : hue,
+              fill: on ? glow(c, l, 0.72) : thread,
               'fill-opacity': on ? 1 : 0.4,
             }),
           )
@@ -752,34 +753,34 @@ function findings(
   // Two items that meet in one box of the picture can do different work inside it.
   const own = top.share > 0 ? pairOf(c, set.id) : undefined
   if (top.share > 0 && !own)
-    c.find('Below this level, no two of the ' + strips + ' have a capability in common.')
+    c.find(
+      `Below this level, ${all.length === 2 ? names + ' have no' : 'no two of the ' + strips + ' have a'} capability in common.`,
+    )
   else if (own?.level)
     c.find(
       'A' +
         own.level.slice(1) +
         ', ' +
         own.names +
-        ' share ' +
-        percent(own.share) +
-        ': ' +
-        own.both.length +
-        ' of ' +
-        own.all +
-        '.',
+        (own.share > 0.9999
+          ? ' have the same ' + count(own.all, 'capability') + '.'
+          : ' share ' + percent(own.share) + ': ' + own.both.length + ' of ' + own.all + '.'),
       holders(c, own),
     )
   const equal = all.filter((_, i) => best[i] > 0.9999)
   if (equal.length > top.items.length)
-    c.find(equal.length + ' of the ' + strips + ' have the same lines as another strip.')
+    c.find(
+      (equal.length === all.length ? 'Each strip has' : equal.length + ' of the ' + strips + ' have') +
+        ' the same lines as another strip.',
+    )
   const uses = c.atlas.leaves.map((l) => ({ l, n: counts.get(l) ?? 0 }))
   const most = Math.max(...uses.map((u) => u.n))
   const common = uses.filter((u) => u.n === most).map((u) => u.l)
   const none = uses.filter((u) => !u.n).map((u) => u.l)
   if (none.length)
     c.find(
-      (none.length === 1
-        ? none[0].short + ' is'
-        : none.length + ' of ' + uses.length + ' capabilities are') + ' in no strip.',
+      (none.length === 1 ? none[0].short + ' is' : shareOf(c.atlas, none.length) + ' are') +
+        ' in no strip.',
       none,
     )
   else if (most > 1 && common.length <= uses.length / 3)
@@ -793,21 +794,23 @@ function findings(
           common[1].short +
           ', are') +
         ' in ' +
-        most +
-        ' of the ' +
-        strips +
-        '. That is the most.',
+        (most === all.length
+          ? allOf(most, 'strip', 'strips') + '.'
+          : most + ' of the ' + strips + '. That is the most.'),
       common,
     )
-  if (all.length > 2 && top.share > 0 && c.findings.length < 4) {
-    const alone = best.indexOf(Math.min(...best))
-    const item = all[alone]
+  // Two strips can be equally different from all others. With more of them, or when all are the same, none stands out.
+  const least = Math.min(...best)
+  const alone = all.filter((_, i) => best[i] < least + 1e-9)
+  if (all.length > 2 && top.share > 0 && least < 0.9999 && alone.length < 3 && c.findings.length < 4) {
+    const one = alone.length === 1
     c.find(
-      item.name +
-        (best[alone] > 0
-          ? ' is the most different. It shares at most ' + percent(best[alone]) + ' with another strip.'
-          : ' is the most different. It has no capability in common with another strip.'),
-      item.nodes,
+      list(alone.map((i) => i.name)) +
+        (one ? ' is the most different. It ' : ' are the most different. Each of them ') +
+        (least > 0
+          ? 'shares at most ' + percent(least) + ' with another strip.'
+          : 'has no capability in common with another strip.'),
+      [...new Set(alone.flatMap((i) => i.nodes))],
     )
   }
 }

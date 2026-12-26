@@ -1,3 +1,4 @@
+import { allOf, sentence } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { mean } from '../scene/geometry.js'
 import { lower } from './parts.js'
@@ -69,12 +70,13 @@ function nothing(c: Context, q: Queue) {
 function many(c: Context, q: Queue, bad: readonly Seat[]) {
   const all = q.seats.length
   const total = count(all, 'capability') + levelOf(c)
+  const none = (n: number, words: string) =>
+    n === 2 ? 'Neither ' + words.replace(/^2 capabilities/, 'capability') : 'None of the ' + words
   if (!bad.length) {
-    if (q.known.length > 1 && q.known.length === all) c.find('None of the ' + total + ' ' + q.one + '.')
+    if (q.known.length > 1 && q.known.length === all) c.find(none(all, total) + ' ' + q.one + '.')
     else if (q.known.length > 1)
       c.find(
-        'None of the ' +
-          count(q.known.length, 'capability') +
+        none(q.known.length, count(q.known.length, 'capability')) +
           ' with a known ' +
           q.noun +
           ' ' +
@@ -84,8 +86,11 @@ function many(c: Context, q: Queue, bad: readonly Seat[]) {
     return
   }
   if (all === 1) return c.find(bad[0].node.short + ' ' + q.one + '.', nodes(bad))
-  const part = bad.length === all ? 'All ' : decimal(bad.length) + ' of '
-  c.find(part + total + ' ' + (bad.length === 1 ? q.one : q.many) + '.' + whereOf(c, bad), nodes(bad))
+  const part =
+    bad.length < all
+      ? decimal(bad.length) + (levelOf(c) ? ' of the ' : ' of ') + total
+      : sentence(allOf(all, 'capability', 'capabilities')) + levelOf(c)
+  c.find(part + ' ' + (bad.length === 1 ? q.one : q.many) + '.' + whereOf(c, bad), nodes(bad))
 }
 
 /** The one or two domains with the most of them. Domains with the same number have no order, so they get no name. */
@@ -93,7 +98,7 @@ function whereOf(c: Context, bad: readonly Seat[]) {
   if (bad.length === 1) return ' It is ' + bad[0].node.short + '.'
   const [a, b, next] = shares(c, bad)
   if (!a || c.atlas.domains.length === 1) return ''
-  if (!b) return ' All of them are in ' + a.domain.short + '.'
+  if (!b) return (bad.length === 2 ? ' Both' : ' All') + ' of them are in ' + a.domain.short + '.'
   const [x, y, z] = [a.own.length, b.own.length, next?.own.length ?? 0]
   if (x === y) return ''
   const start = ' ' + decimal(x) + ' of them ' + verb(x, 'is', 'are') + ' in ' + a.domain.short
