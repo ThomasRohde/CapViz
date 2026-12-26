@@ -1,3 +1,4 @@
+import { momentOf } from './moments.js'
 import { colorOf } from './bands.js'
 import { guessRole, setRoles } from './roles.js'
 import { ModelError } from './types.js'
@@ -303,12 +304,27 @@ const middle =
   /^(sub|business|capability|under)?(group|subdomain|subarea|subfunction|domain|domæne|område|gruppe)(name|navn)?$/
 const itself =
   /^(business|core|forretnings?|geschäfts)?(capability|capabilities|kapabilitet|kapabiliteter|kapacitet|fähigkeit|förmåga|kompetence)(name|navn)?$/
-const below = /^(sub|under)(capability|kapabilitet|fähigkeit)(name|navn)?$/
+const below =
+  /^(?:sub|under|deel|sous|teil)+(?:business|forretnings)?(?:capabilit(?:y|ies)|kapabilitet|fähigkeit|förmåga|evne|capaciteit|capacité|capacidad)(?:name|navn)?$/
+/** The same words in Swedish, Norwegian, Dutch, French and Spanish, from the top level down. */
+const abroad: readonly RegExp[] = [
+  /^(?:huvud|hoved|hoofd|affärs|verksamhets)?(?:domän|domene|domein|domaine|dominio|område|gebied|área|kategori|categorie|catégorie|categoría)$/,
+  /^(?:grupp|groep|groupe|grupo|under(?:område|domene|domän)|del(?:område|domän)|subdomein|deelgebied|deeldomein|sousdomaine|subdominio|subárea)$/,
+  /^(?:affärs|verksamhets|bedrijfs|virksomhets|forretnings)?(?:förmåga|förmågor|kapabilitet|kapabiliteter|evne|evner|capaciteit|capaciteiten|bekwaamheid|vermogen|capability)$|^capacités?(?:métier)?$|^capacidad(?:es)?(?:denegocio)?$/,
+]
 /** How deep a column stands in the tree, by its name. 0 is a column with something else. */
 function rank(column: string): number {
   const p = plain(column)
   if (['name', 'navn'].includes(p)) return 5
-  return below.test(p) ? 4 : itself.test(p) ? 3 : above.test(p) ? 1 : middle.test(p) ? 2 : 0
+  return below.test(p)
+    ? 4
+    : itself.test(p)
+      ? 3
+      : above.test(p)
+        ? 1
+        : middle.test(p)
+          ? 2
+          : abroad.findIndex((words) => words.test(p)) + 1
 }
 /** The number in a name such as `L2`, `Level 2 capability` or `Capability (L2)`. */
 function numbered(column: string): number {
@@ -324,13 +340,39 @@ function numbered(column: string): number {
 }
 export const prose =
   /^(short|shortname|description|beskrivelse|beschreibung|definition|comments?|notes?|remarks?|title)$/
+/** Words for a role that the list of roles does not have, also in the languages near this one. */
+const roleWords: readonly [RegExp, string][] = [
+  [/bedeutung|relevanz|kritikalit|betydning|væsentlighed|strategic value|business impact/i, 'importance'],
+  [
+    /^(?:viktighet|betydelse|prioriter?ing|belang|prioriteit|importance|importancia|prioridad|priorité)$/i,
+    'importance',
+  ],
+  [/risiko|^risico$|^risque$|^riesgo$/i, 'risk'],
+  [/mitarbeiter|ansatte|^vzä$|^(?:anställda|årsverk|medewerkers|effectifs?|empleados)$/i, 'people'],
+  [/^(?:mål|doel|streef|objectif|objetivo)[\s-]?(?:mognad|modenhet|volwassenheid|niveau|nivå)$/i, 'target'],
+  [/mognad|modenhet|volwassenheid|^maturité(?!\p{L})|^madurez\b/iu, 'maturity'],
+  [/^(?:års|drifts?)?kostnad(?:er)?\b|^coûts?(?![\p{L}])|^costos?\b|^costes?\b/iu, 'cost'],
+]
+/** The role that the name of a column tells. */
+export const roleWord = (c: string): string | undefined =>
+  guessRole(c, undefined) ?? roleWords.find(([words]) => words.test(c))?.[1]
+
+export const ident =
+  /(^|[^\p{L}])(cent(?:re|er)|kostenstelle|omkostningssted|account|konto|phone|telefon|zip|postcode|post code|code|nummer|nr|no|id)\.?$/iu
+export const comment =
+  /(comments?|remarks?|notes?|kommentar(?:er|e)?|bemærkning(?:er)?|bemerkung(?:en)?|notiz(?:en)?|rationale|reason|explanation|evidence|begrundelse|begründung|url|link|e-?mail|source|kilde|quelle)$/i
+/** Words for one person in the name of a column, also when a role stands before it: `Risk owner`. */
+export const personal =
+  /(^|[\s_-])(owners?|leads?|managers?|responsible|sponsors?|stewards?|contacts?|heads?|smes?|ejere?|leder|ansvarlige?|verantwortlicher?|leiter|eigentümer|inhaber|accountable|ansvarige?|ägare|eiere?|eigenaar|eigenaren|verantwoordelijken?|responsables?|propriétaires?|propietarios?|dueños?)$|^owned by$/i
+/** True for a column that no level can be: a value, a person, a code or a comment. */
+const notLevel = (c: string) => other(c) || personal.test(c) || ident.test(c) || comment.test(c)
 /** A column that holds something about a capability, and not a name in the tree. */
 const other = (c: string) => {
   const p = plain(c)
   return (
     [...idNames, ...parentNames, ...outlineNames, ...pathNames, ...needs].includes(p) ||
     prose.test(p) ||
-    !!guessRole(c, undefined) ||
+    !!roleWord(c) ||
     !!setRole(c)
   )
 }
@@ -346,7 +388,7 @@ export function columnKind(
   if (parentNames.includes(n)) return 'parent'
   if (needs.includes(n)) return 'needs'
   if (setNames.includes(n)) return 'set'
-  if (guessRole(name, undefined)) return 'measure'
+  if (roleWord(name)) return 'measure'
   return setRole(name) ? 'set' : undefined
 }
 
@@ -371,10 +413,85 @@ function pathsOf(rows: readonly Row[], levels: readonly string[]): (string[] | u
     return last.filter(Boolean)
   })
 }
+/** The number of capabilities that some columns give. */
+export function sizeOf(rows: readonly Row[], levels: readonly string[]): number {
+  const all = new Set<string>()
+  for (const path of pathsOf(rows, levels))
+    path?.forEach((_, i) => all.add(path.slice(0, i + 1).join('\n')))
+  return all.size
+}
 /** The number of rows that have the same names as another row. */
 const repeats = (rows: readonly Row[], levels: readonly string[]) => {
   const paths = pathsOf(rows, levels).filter((p) => p !== undefined)
   return paths.length - new Set(paths.map((p) => p.join('\n'))).size
+}
+
+/** A number with a unit, such as `€ 0.28m`. */
+const sum = /^\D{0,2}\d[\d.,\s]*\p{L}{0,4}\.?$/u
+/** True for a text that can be the name of a capability. A number, a date and a sentence are not. */
+const canName = (text: string) =>
+  /\p{L}/u.test(text) && text.length <= 80 && !sum.test(text) && !momentOf(text)
+/** True for a column with names. It can have some empty cells, or be empty in most rows. */
+const hasNames = (rows: readonly Row[], c: string) => {
+  const cells = rows.flatMap((r) => (r[c] === undefined ? [] : [String(r[c])]))
+  return cells.length > 0 && cells.filter(canName).length >= cells.length * 0.9
+}
+
+export const mayBeLevel = (rows: readonly Row[], c: string) => !notLevel(c) && hasNames(rows, c)
+
+/**
+ * How well a column fits below the levels. `sure` is for names that each stand in one place. With `maybe`, the same
+ * words come back in different places, as persons do, so a person must tell what they are.
+ */
+export function fitBelow(
+  rows: readonly Row[],
+  levels: readonly string[],
+  c: string,
+): 'sure' | 'maybe' | undefined {
+  if (!levels.length || !hasNames(rows, c)) return undefined
+  const count = new Map<string, number>()
+  const found: { path: string; name: string; alone: boolean }[] = []
+  let last: string[] = []
+  let inside = 0
+  for (const r of rows) {
+    const cells = levels.map((l) => (r[l] === undefined ? '' : String(r[l])))
+    const name = r[c] === undefined ? '' : String(r[c])
+    const first = cells.findIndex(Boolean)
+    if (first < 0 && !name) continue
+    if (first < 0) cells.splice(0, cells.length, ...last)
+    else {
+      for (let i = 0; i < first; i++) cells[i] = last[i] ?? ''
+      last = [...cells]
+    }
+    const path = cells.join('\n')
+    count.set(path, (count.get(path) ?? 0) + 1)
+    if (!name) continue
+    found.push({ path, name, alone: first < 0 })
+    if (cells.at(-1)) inside++
+  }
+  // Without this column, its rows have the same names as other rows, or no name.
+  const lower = found.filter((f) => f.alone || count.get(f.path)! > 1).length
+  if (inside < found.length * 0.9 || lower < found.length * 0.5) return undefined
+  const names = new Set(found.map((f) => f.name)).size
+  return new Set(found.map((f) => f.path + '\n' + f.name)).size <= names * 1.5 ? 'sure' : 'maybe'
+}
+
+/** The levels of a table when no heading names one: from the left, as long as the names stand in one place each. */
+function guessLevels(rows: readonly Row[], columns: readonly string[]): string[] {
+  const names = columns.filter((c) => mayBeLevel(rows, c))
+  const cellsOf = (c: string) => rows.flatMap((r) => (r[c] === undefined ? [] : [String(r[c])]))
+  // The names of a domain stand together. The names of the persons at the left of it do not.
+  const start = names.findIndex((c) => {
+    const cells = cellsOf(c)
+    const own = new Set(cells).size
+    return own < cells.length && cells.filter((v, i) => v !== cells[i - 1]).length <= own * 1.2
+  })
+  const levels = names.splice(0, Math.max(0, start) + 1).slice(-1)
+  for (const c of names) {
+    if (levels.length === 5) break
+    if (fitBelow(rows, levels, c) === 'sure') levels.push(c)
+  }
+  return levels
 }
 
 /** Find the columns that describe the tree. */
@@ -387,6 +504,11 @@ export function detectColumns(rows: readonly Row[]): TableOptions {
   const id = match(idNames)
   if (parent && label) return { id, parent, label }
   let levels = columns.filter((c) => !Number.isNaN(numbered(c))).sort((a, b) => numbered(a) - numbered(b))
+  // Only the last heading can have a number: `Domain`, `Group`, `Capability`, `Level 4`.
+  if (levels.length && numbered(levels[0]) > 1) {
+    const words = columns.slice(0, columns.indexOf(levels[0])).filter((c) => !levels.includes(c) && rank(c))
+    levels.unshift(...words.slice(0, numbered(levels[0]) - 1))
+  }
   if (!levels.length) {
     levels = columns.filter((c) => rank(c))
     // A group after the capability is only a level when no level stands before the capability.
@@ -410,21 +532,28 @@ export function detectColumns(rows: readonly Row[]): TableOptions {
         if (wrong.length <= depths.length * 0.05 && new Set(depths).size > 1) return { id, label, outline }
       }
       if (!levels.length) levels = [label]
+      // `Theme` at the left of `Capability`, with the same word in the rows of one part, is the level above it.
+      const left = columns[columns.indexOf(levels[0]) - 1]
+      if (levels.length === 1 && left && !notLevel(left)) {
+        const [upper] = guessLevels(rows, [left])
+        if (upper && repeats(rows, [upper]) && fitBelow(rows, [upper], levels[0]) === 'sure')
+          levels = [upper, ...levels]
+      }
     }
   }
-  const words = columns.filter(
-    (c) =>
-      !levels.includes(c) &&
-      !other(c) &&
-      rows.filter((r) => typeof r[c] === 'string').length > rows.length / 2,
-  )
-  if (!levels.length) levels = words.splice(0, 3)
+  if (!levels.length) levels = guessLevels(rows, columns)
   if (!levels.length) levels = columns.filter((c) => typeof rows[0][c] === 'string').slice(0, 3)
+  // The next column can be one more level, also when only some branches have it.
+  for (;;) {
+    const next = columns[columns.indexOf(levels.at(-1)!) + 1]
+    if (!next || levels.includes(next) || notLevel(next) || fitBelow(rows, levels, next) !== 'sure') break
+    levels = [...levels, next]
+  }
   // Many rows with the same names show that the column with the capability has a name that is not known.
   const same = repeats(rows, levels)
   if (same > rows.length * 0.2) {
-    const [best] = words
-      .filter((c) => !levels.includes(c))
+    const [best] = columns
+      .filter((c) => !levels.includes(c) && !notLevel(c) && fitBelow(rows, levels, c) === 'sure')
       .map((c) => ({ c, left: repeats(rows, [...levels, c]) }))
       .sort((a, b) => a.left - b.left)
     if (best && best.left <= same * 0.2) levels = [...levels, best.c]

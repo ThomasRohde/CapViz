@@ -1158,3 +1158,114 @@ test('one typing mistake in a cost does not change the other costs, and a wide r
   const total = await openFile(table('Cost EUR', typo) + '\n,Total,,1170000')
   assert.equal(sum(leaves(total.model), 'Cost'), 1170000)
 })
+
+/** A map with five levels, where only some branches go down to the last one. `stairs` leaves out the names above. */
+const fiveLevels = (last, stairs, more = []) => {
+  const rows = [['Domain', 'Group', 'Capability', 'Sub-capability', last, ...more.map(([n]) => n)]]
+  let y = 0
+  const add = (path) => {
+    const cells = Array.from({ length: 5 }, (_, i) =>
+      i >= path.length || (stairs && i < path.length - 1) ? '' : path[i],
+    )
+    const lowest = path.length > 3
+    rows.push([...cells, ...more.map(([, values]) => (lowest ? values[y % values.length] : ''))])
+    y++
+  }
+  for (const d of ['Sales', 'Risk']) {
+    add([d])
+    for (const g of ['Plan', 'Run', 'Learn']) {
+      add([d, `${d} ${g}`])
+      for (const c of ['Alpha', 'Beta']) {
+        const name = `${c} ${g} ${d}`
+        add([d, `${d} ${g}`, name])
+        for (const s of ['North', 'South']) {
+          add([d, `${d} ${g}`, name, `${s} ${name}`])
+          if (g === 'Run')
+            for (const e of ['one', 'two']) add([d, `${d} ${g}`, name, `${s} ${name}`, `${e} ${s} ${name}`])
+        }
+      }
+    }
+  }
+  return rows
+}
+
+test('the last level can have any heading, and a date, a number or a person is never a level', async () => {
+  const more = [
+    ['Accountable', ['Bo Lund', 'Ann Berg', 'Kim Voss']],
+    ['Assessment date', ['2026-01-10', '2026-03-02', '2026-05-07', '2026-02-11', '2026-02-12']],
+    ['Region of use', ['North', 'South', 'East']],
+    ['Maturity', [1, 2, 3, 4]],
+  ]
+  for (const stairs of [false, true])
+    for (const last of ['Detail', 'Sub-sub-capability', 'Level 5', 'Activity'])
+      for (const extra of [[], more, [...more].reverse(), more.slice(1, 2)]) {
+        const what = [last, stairs, extra.length].join(' ')
+        const { model, reading } = await read(sheet('Map', fiveLevels(last, stairs, extra)))
+        const all = flat(model)
+        assert.equal(all.length, 2 + 6 + 12 + 24 + 16, what)
+        assert.equal(Math.max(...all.map((n) => n.depth)), 5, what)
+        const levels = reading.columns.filter((c) => c.use === 'level').map((c) => c.name)
+        assert.deepEqual(levels, ['Domain', 'Group', 'Capability', 'Sub-capability', last], what)
+        assert.deepEqual(asks(reading), [], what)
+      }
+  // The user can see how CapViz read an unknown heading, and change it.
+  const rows = sheet('Map', fiveLevels('Detail', false))
+  const { asked } = await read(rows)
+  assert.equal(
+    asked['level:which'].text,
+    'CapViz does not know the heading Detail. It reads the column as level 5',
+  )
+  const [five, four] = asked['level:which'].choices
+  assert.deepEqual([five.gives, four.gives], ['60 capabilities on 5 levels', '44 capabilities on 4 levels'])
+  const other = await read(rows, { plan: { answers: { 'level:which': four.id } } })
+  assert.equal(flat(other.model).length, 44)
+  // Without `Detail`, the dates are the only column that makes the rows different. They are still no level.
+  const without = fiveLevels('Detail', false, more.slice(1, 2)).map((r) => r.filter((_, x) => x !== 4))
+  assert.equal(flat((await read(sheet('Map', without))).model).length, 44)
+})
+
+test('persons are no level, also below headings that CapViz does not know', async () => {
+  const rows = [
+    ['Alfa', 'Pris', 3, 120, 'Eva'],
+    ['Alfa', 'Tilbud', 2, 80, 'Ib'],
+    ['Alfa', 'Ordre', 2, 80, 'Eva'],
+    ['Beta', 'Plan', 4, 200, 'Eva'],
+    ['Beta', 'Lager', 4, 100, 'Ib'],
+    ['Beta', 'Fragt', 1, 20, 'Eva'],
+  ]
+  const known = {
+    swedish: ['Domän', 'Förmåga', 'Mognad', 'Kostnad', 'Ansvarig'],
+    norwegian: ['Domene', 'Kapabilitet', 'Modenhet', 'Kostnad', 'Eier'],
+    dutch: ['Domein', 'Capaciteit', 'Volwassenheid', 'Kosten', 'Eigenaar'],
+    french: ['Domaine', 'Capacité', 'Maturité', 'Coût', 'Responsable'],
+    spanish: ['Dominio', 'Capacidad', 'Madurez', 'Costo', 'Responsable'],
+  }
+  const unknown = {
+    finnish: ['Alue', 'Kyvykkyys', 'Kypsyys', 'Kustannus', 'Omistaja'],
+    polish: ['Obszar', 'Zdolność', 'Dojrzałość', 'Koszt', 'Właściciel'],
+    chinese: ['领域', '能力', '成熟度', '成本', '负责人'],
+    letters: ['D', 'C', 'M', 'K', 'O'],
+  }
+  const places = ['Alfa', 'Alfa / Pris', 'Alfa / Tilbud', 'Alfa / Ordre']
+  for (const [name, heads] of Object.entries({ ...known, ...unknown })) {
+    const { model, reading } = await read(sheet('Map', [heads, ...rows]))
+    assert.deepEqual(paths(model).slice(0, 4), places, name)
+    assert.equal(flat(model).length, 8, name)
+    const roles = reading.columns.map((c) => c.role).filter(Boolean)
+    assert.deepEqual(roles, name in known ? ['maturity', 'cost', 'units'] : [], name)
+    // With unknown headings, a person must tell if this is correct.
+    assert.deepEqual(asks(reading), name in known ? [] : ['level:which'], name)
+  }
+  // The persons can also stand at the left side, and the first row is not the only sign.
+  const left = await read(
+    sheet(
+      'Map',
+      [unknown.finnish, ...rows].map((r) => [r[4], ...r.slice(0, 4)]),
+    ),
+  )
+  assert.deepEqual(paths(left.model).slice(0, 4), places)
+  // `Theme` is not a usual heading, and it stands at the left of `Capability`.
+  const theme = await read(sheet('Map', [['Theme', 'Capability', 'Maturity', 'Cost', 'Owner'], ...rows]))
+  assert.deepEqual(paths(theme.model).slice(0, 4), places)
+  assert.deepEqual(asks(theme.reading), ['level:which'])
+})

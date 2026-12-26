@@ -182,6 +182,11 @@ export function tableOf(sheet: Sheet, data = false): Table | undefined {
   const width = heads?.width ?? sheet.rows.reduce((a, r) => Math.max(a, r.length), 0)
   const raw = heads?.names ?? Array.from({ length: width }, () => '')
   const kinds = raw.map((n) => (n ? columnKind(n) : undefined))
+  // A word above a column of numbers is its name, also in a language that CapViz does not know.
+  const over = raw.some((n, x) => {
+    const cells = sheet.rows.slice(last + 1, last + 200).flatMap((r) => r[x] || [])
+    return /\p{L}/u.test(n) && cells.length > 1 && cells.every((c) => /\d/.test(c) && !/\p{L}/u.test(c))
+  })
   const lines = sheet.rows.map((r) => [...r])
   // A merged cell has its value only in the first row. An amount is a total, so it is not repeated.
   const filled = lines.map((r) => r.some(Boolean))
@@ -248,7 +253,7 @@ export function tableOf(sheet: Sheet, data = false): Table | undefined {
     lines: rows.map(({ row, cells }) => ({ sheet, row, at, cells: at.map((x) => cells[x] ?? '') })),
     ...(title ? { title } : {}),
     named,
-    unsure: named && !known,
+    unsure: named && !known && !over,
     left,
   }
 }

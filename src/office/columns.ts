@@ -1,4 +1,17 @@
-import { asked, earned, graded, level, listLabel, needs, setRole, slug } from '../model/table.js'
+import {
+  asked,
+  comment,
+  earned,
+  graded,
+  ident,
+  level,
+  listLabel,
+  needs,
+  personal,
+  roleWord,
+  setRole,
+  slug,
+} from '../model/table.js'
 import type { ListColumn } from '../model/table.js'
 import { guessRole } from '../model/roles.js'
 import type { ColumnUse, Question } from '../model/reading.js'
@@ -8,8 +21,8 @@ import { amountOf, isEmpty, markOfTexts, median, splitOf } from './amounts.js'
 import type { Amount, Cell, Mark } from './amounts.js'
 import { cellOf } from './grid.js'
 import type { Table } from './grid.js'
-import { momentOf } from './moments.js'
-import type { Moment, Order } from './moments.js'
+import { momentOf } from '../model/moments.js'
+import type { Moment, Order } from '../model/moments.js'
 import { arePeople, formsOf, namesIn, nobody } from './persons.js'
 import { cut, listed, many, number, topic } from './questions.js'
 import type { Questions } from './questions.js'
@@ -77,10 +90,6 @@ export interface Upper {
   examples: Question['examples']
 }
 
-export const ident =
-  /(^|[^\p{L}])(cent(?:re|er)|kostenstelle|omkostningssted|account|konto|phone|telefon|zip|postcode|post code|code|nummer|nr|no|id)\.?$/iu
-export const comment =
-  /(comments?|remarks?|notes?|kommentar(?:er|e)?|bemærkning(?:er)?|bemerkung(?:en)?|notiz(?:en)?|rationale|reason|explanation|evidence|begrundelse|begründung|url|link|e-?mail|source|kilde|quelle)$/i
 const apart =
   /(^|[^\p{L}])(gap|delta|diff|difference|variance|trend|weight|rank|savings?|reduction|afvigelse|abweichung|lücke)([^\p{L}]|$)|\bper\s/iu
 const about = [
@@ -115,24 +124,14 @@ export const needed = [
   'benötigt',
   'abhängigvon',
 ]
-/** Words for one person in the name of a column, also when a role stands before it: `Risk owner`. */
-export const personal =
-  /(^|[\s_-])(owners?|leads?|managers?|responsible|sponsors?|stewards?|contacts?|heads?|smes?|ejere?|leder|ansvarlige?|verantwortlicher?|leiter|eigentümer|inhaber|accountable)$|^owned by$/i
 const dated =
   /date|dato|datum|review|start|end\b|ends|until|since|assessed|updated|frist|deadline|go-?live|expir|retire|stand\b|slut|beginn|ende\b/i
-/** Words for a role that the list of roles does not have. */
-const more: readonly [RegExp, string][] = [
-  [/bedeutung|relevanz|kritikalit|betydning|væsentlighed|strategic value|business impact/i, 'importance'],
-  [/risiko/i, 'risk'],
-  [/mitarbeiter|ansatte|^vzä$/i, 'people'],
-]
-
 /** What a heading means to a view: `maturity`, `cost` and so on. */
 export function roleOf(h: Heading): { role?: string; label?: string } {
   if (ident.test(h.base) || comment.test(h.base) || personal.test(h.base) || apart.test(h.base)) return {}
   const [, question, label] = asked.find(([words]) => words.test(h.base)) ?? []
   if (question) return { role: question, label }
-  const role = guessRole(h.base, undefined) ?? more.find(([words]) => words.test(h.base))?.[1]
+  const role = roleWord(h.base)
   if (role === 'maturity' && h.when === 'target') return { role: 'target' }
   if (role === undefined && h.when === 'target' && /reifegrad|modenhed|mognad/i.test(h.base))
     return { role: 'target' }

@@ -1,10 +1,22 @@
 import { alike, nameKey } from '../model/alike.js'
 import type { ColumnUse, ReadingPlan } from '../model/reading.js'
-import { blank, codeOf, depthOf, detectColumns, fromTable, upper } from '../model/table.js'
+import {
+  blank,
+  codeOf,
+  columnKind,
+  depthOf,
+  detectColumns,
+  fitBelow,
+  fromTable,
+  ident,
+  mayBeLevel,
+  sizeOf,
+  slug,
+  upper,
+} from '../model/table.js'
 import type { Row, TableOptions } from '../model/table.js'
 import type { CapabilityInput } from '../model/types.js'
 import { plain, put } from '../model/words.js'
-import { ident } from './columns.js'
 import { oneLine } from './grid.js'
 import type { Line, Table } from './grid.js'
 import { cut, listed, many } from './questions.js'
@@ -188,6 +200,94 @@ function levelColumn(
   return chosen === 'tree' ? { id: options.id, label, outline: table.names[x] } : options
 }
 
+/** Ask about the levels that CapViz found from the values, because their headings do not tell it. */
+function askLevels(
+  table: Table,
+  options: TableOptions,
+  ask: Questions,
+  sheet: string | undefined,
+): TableOptions {
+  const { levels } = options
+  if (!levels?.length || options.parent || options.outline || options.coded) return options
+  const rows = quick(table)
+  const gives = (list: readonly string[]) =>
+    `${many(sizeOf(rows, list), 'capability', 'capabilities')} on ${many(list.length, 'level')}`
+  const heads = (list: readonly string[]) =>
+    listed(
+      list.map((n) => cut(n, 30)),
+      6,
+    )
+  const named = levels.filter((n) => columnKind(n) === 'level')
+  const next = table.names[table.names.indexOf(levels.at(-1)!) + 1]
+  const words = (n: string) =>
+    [...new Set(table.lines.flatMap((l) => l.cells[table.names.indexOf(n)] || []))].slice(0, 3)
+  if (named.length === levels.length) {
+    // Names that come back in different places can be a level, but also persons or places.
+    if (!next || columnKind(next) || fitBelow(rows, levels, next) !== 'maybe') return options
+    const chosen = ask.add(
+      {
+        id: 'level:next',
+        sheet,
+        column: next,
+        weight: 'ask',
+        text: `${cut(next)} can be one more level, or a value. The same words stand below different capabilities, such as "${cut(words(next)[0])}"`,
+        examples: words(next).map((from) => ({ from: cut(from) })),
+        count: table.lines.filter((l) => l.cells[table.names.indexOf(next)]).length,
+        choices: [
+          { id: 'value', label: 'It is a value of each capability', gives: gives(levels) },
+          { id: 'level', label: `It is level ${levels.length + 1}`, gives: gives([...levels, next]) },
+        ],
+      },
+      'value',
+    )
+    return chosen === 'level' ? { ...options, levels: [...levels, next] } : options
+  }
+  const unknown = levels.filter((n) => !named.includes(n))
+  // Below a level with a known heading, names that each stand in one place are a level too.
+  const sure =
+    named.length > 0 &&
+    unknown.length === 1 &&
+    levels.at(-1) === unknown[0] &&
+    fitBelow(rows, named, unknown[0]) === 'sure'
+  // Other ways to read the same columns: without the last one, without the first one, and with one more.
+  const free = table.names.slice(table.names.indexOf(levels.at(-1)!) + 1).find((n) => mayBeLevel(rows, n))
+  const ways = [levels, levels.slice(0, -1)]
+  if (!sure) ways.push(levels.slice(1), ...(free ? [[...levels, free]] : []))
+  for (let i = ways.length - 1; i >= 0; i--)
+    if (!ways[i].length || ways.findIndex((w) => w.join('\n') === ways[i].join('\n')) < i) ways.splice(i, 1)
+  if (ways.length < 2) return options
+  const way = (w: readonly string[]) => slug(w.join(' '))
+  const chosen = ask.add(
+    {
+      id: 'level:which',
+      sheet,
+      column: unknown[0],
+      weight: sure ? 'tell' : 'ask',
+      text:
+        `CapViz does not know the ${unknown.length === 1 ? 'heading' : 'headings'} ${heads(unknown)}. It reads ` +
+        (levels.length === 1
+          ? 'the column as the names of the capabilities'
+          : sure
+            ? 'the column as level ' + levels.length
+            : heads(levels) + ' as the levels of the map'),
+      examples: levels.map((n) => ({ from: cut(n, 30), to: listed(words(n).map((w) => cut(w, 30))) })),
+      count: levels.length,
+      choices: ways.map((w) => ({
+        id: way(w),
+        label:
+          'The levels are ' +
+          listed(
+            w.map((n) => cut(n, 30)),
+            6,
+          ),
+        gives: gives(w),
+      })),
+    },
+    way(levels),
+  )
+  return { ...options, levels: ways.find((w) => way(w) === chosen) ?? levels }
+}
+
 /** The paths in the cells with the names, when most of them have the same sign between two names. */
 function pathsIn(
   table: Table,
@@ -279,6 +379,7 @@ export function treeOf({ table, ask, given, plan }: TreeSource): { tree: Tree; t
   const totals = takeTotals(table, nameColumns(), at(options.id))
   if (totals.length && before !== table.lines.length && !own && table.lines.length) options = find()
   options = levelColumn(table, options, ask, sheet, plan)
+  if (!own && !planned(table, plan)) options = askLevels(table, options, ask, sheet)
 
   const uses: Tree['uses'] = new Map()
   const columns = nameColumns()
