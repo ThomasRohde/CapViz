@@ -77,7 +77,7 @@ function besideOf(v: unknown): Beside {
           at: numberOf(x.at)!,
           name: textOf(x.name) ?? 'Version',
           why: (whys.includes(String(x.why)) ? x.why : 'named') as Version['why'],
-          size: textOf(x.size) ?? '',
+          count: numberOf(x.count) ?? 0,
           note: textOf(x.note),
           edited: numberOf(x.edited),
           ...(isObject(x.extra) && { extra: x.extra }),

@@ -6,6 +6,7 @@ import type { Side } from './side.js'
 import { same, store } from './store.js'
 import type { Version } from './store.js'
 import { clock, dayName, stamp, when } from './time.js'
+import { sizeOf } from './work.js'
 import type { Work } from './work.js'
 
 /** What is different between two states of a model. */
@@ -484,7 +485,7 @@ export class Versions {
         if (turn !== this.turn) return
         const [old, now] = [since && (await read(since.id)), since && (await read(v.id))]
         const words = !since
-          ? v.size
+          ? await this.size(v)
           : old && now
             ? inWords(old.input, now.input, difference(old, now))
             : 'Atlas cannot read this version'
@@ -497,6 +498,12 @@ export class Versions {
     } catch {
       // A model that cannot be compared has no text. The version itself still works.
     }
+  }
+
+  /** The size of the oldest version, in the words of all texts. */
+  private async size(v: Version) {
+    const body = await this.work.body(v.id)
+    return body ? sizeOf(body, this.work.card?.root).words : 'Atlas cannot read this version'
   }
 
   private async details(version: Atlas | null, id: string, turn: number) {

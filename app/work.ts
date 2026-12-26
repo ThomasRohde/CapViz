@@ -97,11 +97,14 @@ export interface Dispute {
 /** `both`: the merged model. `later`: the user did not choose yet. */
 export type Choice = 'mine' | 'theirs' | 'both' | 'later'
 
-/** The sizes that are known, in words. A model never changes, so its size stays. */
-const sizes = new WeakMap<ModelInput, string>()
-export function sizeOf(m: ModelInput, root?: boolean) {
-  const size = sizes.get(m) ?? modelCount(createAtlas(m, { root }))
-  sizes.set(m, size)
+/** The sizes that are known: the number of names at all levels, and the words for the user. A model never changes. */
+const sizes = new WeakMap<ModelInput, { count: number; words: string }>()
+export function sizeOf(m: ModelInput, root?: boolean, atlas?: Atlas) {
+  let size = sizes.get(m)
+  if (!size) {
+    const a = atlas ?? createAtlas(m, { root })
+    sizes.set(m, (size = { count: a.full.total, words: modelCount(a) }))
+  }
   return size
 }
 const pureName = (s: string) => s.trim().replace(/\s+/g, ' ')
@@ -214,7 +217,7 @@ export class Work {
   /** What Atlas has to do one time before it looks for a model. */
   private ready() {
     return (this.rescued ??= (async () => {
-      await takeOld((m) => sizeOf(m))
+      await takeOld((m) => sizeOf(m).words)
       // The first change of a sample can come just before the page closes. Then only its last words know the model.
       for (const { by, card, model } of late.all()) {
         if (!model || (await store.get('cards', card.id))) continue
@@ -351,13 +354,13 @@ export class Work {
     const now = Date.now()
     const name = about.name || input.name || 'My model'
     const model: ModelInput = { name, ...rest }
-    const atlas = createAtlas(model, { root: about.root })
+    const { count, words } = sizeOf(model, about.root)
     const card: Card = {
       id: newId('m'),
       made: now,
       changed: now,
       ...about,
-      size: modelCount(atlas),
+      size: words,
       name,
     }
     const first: Version = {
@@ -366,7 +369,7 @@ export class Work {
       at: now,
       name: 'First version',
       why: 'import',
-      size: card.size,
+      count,
     }
     const all = versions.length ? versions : [[first, await pack(model)] as const]
     await this.fit(() =>
@@ -453,11 +456,9 @@ export class Work {
     if (first) this.adopt()
     // The first change of a day keeps the state of the last day.
     else if (dayOf(card!.changed) < dayOf(now)) this.guard('End of the day', card!.changed)
-    const size = modelCount(atlas)
-    sizes.set(model, size)
     this.model = model
     this.atlas = atlas
-    Object.assign(this.card!, { size, changed: now })
+    Object.assign(this.card!, { size: sizeOf(model, false, atlas).words, changed: now })
     if (model.name) this.card!.name = model.name
     delete this.card!.gone
     // The first change makes a new model. The store must know it before the page can close.
@@ -478,7 +479,7 @@ export class Work {
       made: now,
       changed: now,
       opened: now,
-      size: modelCount(this.atlas),
+      size: sizeOf(this.model, false, this.atlas).words,
       origin: { sample: sample?.name, at: now },
     }
     this.guard('The sample', now, 'import')
@@ -778,7 +779,7 @@ export class Work {
       at,
       name,
       why,
-      size: sizeOf(model, this.card?.root),
+      count: sizeOf(model, this.card?.root).count,
       note,
     }
     if (extra && Object.keys(extra).length) v.extra = extra

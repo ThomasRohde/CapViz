@@ -47,8 +47,7 @@ export interface Version {
    * `auto`: Atlas kept it before a large change. `restore`: just before the user went back to an older one.
    */
   why: 'import' | 'update' | 'named' | 'auto' | 'restore'
-  /** The size in words. */
-  size: string
+  count: number
   /** One sentence about what is different from the version before. */
   note?: string
   /** When the user gave it another name. */

@@ -1020,7 +1020,7 @@ export class SharedFiles {
   private choose({ file, mine, theirs, base, merged }: Dispute): Promise<Choice> {
     this.asking = true
     const lines = (m: ModelInput) => {
-      if (!base && m === mine) return [el('p', {}, sizeOf(m, this.work.card?.root))]
+      if (!base && m === mine) return [el('p', {}, sizeOf(m, this.work.card?.root).words)]
       const from = base ?? mine
       const d = changes(from, m)
       const more = d.lines.length - 4
