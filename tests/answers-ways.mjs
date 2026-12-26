@@ -268,6 +268,19 @@ try {
   assert.ok(!(await esc.locator('#rows').isVisible()), 'then the rows')
   await esc.close()
 
+  // A file of a picture says which level it shows, because the line above the picture does not go with it.
+  const deep = await open('?model=universal-bank&view=map&theme=light')
+  await deep.waitForFunction(() => window.atlasApp?.stage.scene)
+  const { level, height } = await deep.evaluate(() => {
+    const { scene } = window.atlasApp.stage
+    return { level: scene.atlas.options.level, height: scene.height }
+  })
+  await deep.click('#share-open')
+  const drawing = String(await file(() => deep.click('[data-file=svg]'), deep))
+  assert.match(drawing, new RegExp(`level ${level} of 5`))
+  assert.equal(Number(/viewBox="0 0 \S+ (\S+)"/.exec(drawing)[1]), height + 20)
+  await deep.close()
+
   // The headline that a person chose, and the marks of a sentence -------------------------------------
   const own = await open('?view=iris&theme=light')
   await says('of 87 capabilities', own)
