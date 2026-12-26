@@ -304,11 +304,7 @@ export class Own {
     this.text.hidden = typeof source.data !== 'string'
     const parts = [
       [this.left, this.under, () => this.tree(source.atlas)],
-      [
-        this.right,
-        this.right,
-        () => [...this.questions(source), ...this.sheets(source), ...views(source.atlas)],
-      ],
+      [this.right, this.right, () => [...this.questions(source), ...this.sheets(source), ...views(source)]],
     ] as const
     // On a phone, the two columns are one, and the body scrolls.
     swap(
@@ -416,7 +412,15 @@ export class Own {
         ...asks.map((q) => ask(source, q, choose)),
       )
     out.push(...checks(source))
-    if (!out.length && source.reading) out.push(el('h3', {}, 'CapViz has no question about your data'))
+    // A model in JSON or ArchiMate has no columns, and so no questions about them.
+    if (!out.length && (source.reading || alsoDid.length))
+      out.push(
+        el(
+          'h3',
+          {},
+          source.reading ? 'CapViz has no question about your data' : 'How CapViz read this model',
+        ),
+      )
     if (alsoDid.length) {
       const say = (n: string) => el('li', {}, n.replace(/\.?$/, '.'))
       out.push(
@@ -461,7 +465,7 @@ export class Own {
           ...tells.map((q) => ask(source, q, choose)),
         ),
       )
-    return [el('section', { class: 'own-asks', 'aria-label': 'Questions' }, ...out)]
+    return out.length ? [el('section', { class: 'own-asks', 'aria-label': 'Questions' }, ...out)] : []
   }
 
   // The sheets and the columns ----------------------------------------------------------------------
@@ -558,7 +562,7 @@ export class Own {
 }
 
 /** Which views this data opens, and which columns would open more. */
-function views(atlas: Atlas) {
+function views({ atlas, reading }: Source) {
   const all = overview(atlas)
   const ready = all.filter((s) => s.ready)
   const more = new Map<string, number>()
@@ -579,7 +583,8 @@ function views(atlas: Atlas) {
         el(
           'p',
           {},
-          'One more column opens more views: ' +
+          (reading ? 'One more column opens' : 'More data opens') +
+            ' more views: ' +
             best
               .map(([label, n]) => label.charAt(0).toLowerCase() + label.slice(1) + ' (' + n + ')')
               .join(', ') +
