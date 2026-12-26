@@ -74,9 +74,10 @@ When your own model is open, select **Update**, or drop the newer file on the pa
 - **Your own changes stay.** Atlas keeps the last file with your model, so it knows who changed what. When you and the file changed the same thing, you decide. Press `1` or `2`.
 - **You choose.** Each group and each change has a tick. Open a group to see its changes with their place.
 - **A part of the model.** A file with one domain, with some columns, or with only names and values changes only what it talks about. An empty cell does not remove a value. You can also paste the ratings from a workshop.
-- **No wrong totals.** When a column has another unit than before, Atlas asks. It can divide the values for you.
+- **No wrong totals.** When a column has another unit than before, Atlas asks. It can divide the values for you, and it knows the answer in the next month.
+- **You can correct the reading.** Open **How Atlas reads the columns** to give a column another meaning. When rows have no name, Atlas cannot read them. Then it does not remove what is not in the file, unless you tick it.
 
-An open decision stays open: the next update asks it again. Atlas keeps a version from before and one from after the update, and undo brings the model back. At the end, you get a text for a mail.
+An open decision stays open: the next update asks it again. You can close the review and go on later with the same file, because your decisions stay until you close the page. Atlas keeps a version from before and one from after the update, and undo brings the model back. At the end, you get a text for a mail.
 
 ## A large model
 
