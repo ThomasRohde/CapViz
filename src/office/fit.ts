@@ -26,7 +26,7 @@ export interface Place {
 const point = (9.3 * 72) / slideSize.width
 /** The smallest letters of a name that a board must read, and of a number at an axis, in points. */
 const leastName = 10
-const leastTick = 9
+const leastTick = 10
 /** A drawing rounds its sizes, so a little less is the same size. */
 const near = 0.05
 
@@ -68,6 +68,7 @@ const rules: Readonly<Record<string, Rule>> = {
   division: { sizes: [0.78] },
   eyes: { trim: 9 },
   fortress: { sizes: [0.84] },
+  freight: { wide: [1], sizes: [1] },
   garden: { wide: [1, 0.84, 0.72] },
   iris: { sizes: [0.95, 0.84], named: true },
   ladders: { low: 380, wide: [0.92, 0.76] },
@@ -79,9 +80,10 @@ const rules: Readonly<Record<string, Rule>> = {
   mobile: { wide: [0.8, 0.72], sizes: [0.77, 0.72], keep: true },
   outage: { sizes: [0.84] },
   patchwork: { most: 40 },
+  periodic: { most: 48 },
   pinball: { sizes: [0.72] },
   pulse: { wide: [1, 0.84, 0.72] },
-  receipt: { keep: true, wide: [1] },
+  receipt: { wide: [1], sizes: [1] },
   redline: { most: 48, sizes: [1] },
   regatta: { wide: [0.76] },
   relief: { most: 40, sizes: [1] },
@@ -375,8 +377,8 @@ export function slideScene(
         width: Math.round(box.width * size),
         height: Math.round(box.height * size),
         ...(!rule.keep && {
-          minText: ((leastName - near) * size) / point,
-          minNumber: ((leastTick - near) * size) / point,
+          minText: (leastName * size) / point,
+          minNumber: (leastTick * size) / point,
         }),
       })
       const points = pointsOf(raw, place)

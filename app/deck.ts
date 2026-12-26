@@ -1135,7 +1135,7 @@ class Panel {
       if (document.activeElement !== p.texts) p.texts.value = shown.texts.join('\n\n')
       fitTexts(p.texts)
       if (!scene) return
-      p.label.textContent = scene.view.question
+      p.label.textContent = scene.question
       p.foot.textContent = this.stage.atlas.full.source ?? ''
       p.picture.parentElement!.classList.toggle('wide', isWide(scene) && shown.texts.length > 0)
       this.view = live(p.picture, this.view, this.stage, slide, shown)

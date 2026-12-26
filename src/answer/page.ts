@@ -271,7 +271,7 @@ export function compose(
       id: s.id,
       view: view.id,
       title: view.title,
-      question: view.question,
+      question: scene.question,
       guide: view.guide,
       headline: s.headline,
       ...(s.texts?.length && { texts: s.texts }),

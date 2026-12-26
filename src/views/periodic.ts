@@ -2,7 +2,7 @@ import { allOf, eachOf, levelEnd, shownCount } from '../model/count.js'
 import { rect } from '../scene/node.js'
 import type { Item, Node } from '../model/types.js'
 import { At, insideOf } from './inside.js'
-import { count, defineView, list } from './view.js'
+import { count, defineView, list, lower } from './view.js'
 import type { Context, Data } from './view.js'
 
 /** A short symbol for each capability, in the way of the chemical elements. */
@@ -110,11 +110,16 @@ export const periodic = defineView({
     const units = rows.reduce((a, r) => a + Math.max(...r.map(deep)), 0)
     const free = (c.height - rows.length * (headDomain + headGroup + 12)) / units
     const high = free > best.high * 1.15 ? Math.min(free, cell * 1.22) : best.high
+    const nameSize = Math.max(Math.min(15, high * 0.2, high > cell ? cell * 0.2 : 15), c.smallest)
+    // In a very small cell, only the symbol is readable. So it takes the room of the name.
+    const named = c.smallest ? high > nameSize * 3.4 && cell > nameSize * 4.5 : nameSize >= 7.6
+    const big = named
+      ? Math.max(c.smallest, Math.min(36, high * 0.38, cell * 0.3))
+      : Math.min(36, high * 0.6, cell * 0.42)
     // The numbers go when they are too small, or when one of them does not fit beside its symbol.
-    const big = Math.min(36, high * 0.38, cell * 0.3)
     const digits = Math.min(11.5, high * 0.19)
     const numbered =
-      digits >= 7.5 &&
+      digits >= Math.max(7.5, c.smallest) &&
       c.atlas.leaves.every(
         (l) =>
           c.text.width(sym.get(l.id)!, big, 700) + c.text.width(String(l.index + 1), digits) < cell - 15,
@@ -152,8 +157,8 @@ export const periodic = defineView({
           const head = c.text.place(group.short, {
             width: cell - 6,
             height: 30,
-            max: 12.5,
-            min: 9.5,
+            max: Math.max(12.5, c.smallest),
+            min: Math.max(9.5, c.smallest),
             lines: 2,
           })
           if (!(group.implicit && cols[di].length === 1))
@@ -180,12 +185,11 @@ export const periodic = defineView({
                   : c.shade(hue, c.theme.dark ? 0 : 0.42)
                 : c.tint(hue, 0.88)
             const ink = c.on(fill)
-            const nameSize = Math.min(15, high * 0.2, high > cell ? cell * 0.2 : 15)
             const name = c.text.place(l.short, {
               width: cell - 11,
               height: high - big * 1.25 - 5,
               max: nameSize,
-              min: Math.min(nameSize, 8.5),
+              min: Math.max(Math.min(nameSize, 8.5), c.smallest),
               lines: high > cell ? 3 : 2,
             })
             c.add(
@@ -200,17 +204,22 @@ export const periodic = defineView({
                   'stroke-width': item && on && c.given(hue) ? 2.6 : 1.2,
                   rx: 1.5,
                 }),
-                c.label(gx + 6, cy + big * 1.02 + 2, sym.get(l.id)!, big, {
-                  'font-weight': 700,
-                  fill: ink,
-                }),
+                c.label(
+                  gx + 6,
+                  named ? cy + big * 1.02 + 2 : cy + high / 2 + big * 0.35,
+                  sym.get(l.id)!,
+                  big,
+                  {
+                    'font-weight': 700,
+                    fill: ink,
+                  },
+                ),
                 numbered &&
                   c.label(gx + cell - 7, cy + 12.5, String(l.index + 1), digits, {
                     'text-anchor': 'end',
                     fill: ink,
                   }),
-                // In a very small cell, only the symbol is readable.
-                nameSize >= 7.6 &&
+                named &&
                   c.lines(gx + 6, cy + big * 1.02 + 4 + name.size, name.lines, name.size, name.leading, {
                     fill: ink,
                   }),
@@ -234,8 +243,8 @@ export const periodic = defineView({
         const formula = c.text.place(it.nodes.map((q) => sym.get(q.id)).join(' '), {
           width: side - 24,
           height: h - 26,
-          max: 14,
-          min: 10,
+          max: Math.max(14, c.smallest),
+          min: Math.max(10, c.smallest),
         })
         c.add({
           tag: 'g',
@@ -288,6 +297,8 @@ export const periodic = defineView({
           none.map((u) => u.l),
         )
     } else c.find('The table has ' + shownCount(c.atlas) + ' in ' + count(groups.length, 'column') + '.')
+    if (set && !['products', 'journeys', 'programmes'].includes(set.role ?? ''))
+      c.question = `Which capabilities belong to each of the ${lower(set.label)}?`
     c.description =
       'A table with one element for ' +
       eachOf(shownCount(c.atlas)) +

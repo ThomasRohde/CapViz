@@ -309,7 +309,7 @@ export async function deckScenes(
   const views = left.map(({ slide, review }): SlideInput & { title: string; question: string } => {
     const drawn = pictureOf(model, slide, paper)
     const { scene } = drawn
-    const { question } = scene.view
+    const { question } = scene
     const headline = slide.own ? slide.headline : (review.now?.text ?? slide.headline)
     const title = headline.trim() || question
     // A link needs an id for one slide only, and a person can copy a slide.

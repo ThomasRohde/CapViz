@@ -151,7 +151,7 @@ export function show(stage: Stage, slides: Slides) {
               },
               el('b', {}, p.shown!.title),
               // With many slides, the questions would be too small to read from a chair.
-              all.length > 10 ? '' : el('small', {}, p.shown!.scene!.view.question),
+              all.length > 10 ? '' : el('small', {}, p.shown!.scene!.question),
             ),
           ),
         ),
@@ -162,7 +162,7 @@ export function show(stage: Stage, slides: Slides) {
   /** The texts of the last slide go away first, then the new ones come. The picture moves in the meantime. */
   function words(shown: Shown) {
     const put = () => {
-      label.textContent = shown.scene!.view.question
+      label.textContent = shown.scene!.question
       headline.textContent = shown.title
       // A long headline takes smaller letters, and not a third line.
       headline.classList.toggle('long', shown.title.length > 78)

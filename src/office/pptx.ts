@@ -307,7 +307,7 @@ async function build(input: readonly (Scene | Slide)[], options: PptxOptions): P
       )
     }
     const page = design.view({
-      title: s.title ?? view.question,
+      title: s.title ?? scene.question,
       label: s.label ?? [view.title, levelLabel(scene.atlas)].filter(Boolean).join('. '),
       findings,
       ...(s.source && { source: s.source }),
