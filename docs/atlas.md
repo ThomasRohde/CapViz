@@ -107,7 +107,7 @@ The browser can delete the data of a site, for example when the disk is full. **
 
 In Chrome and Edge, a model can live in a file. On the page with all models, select ⋯ and then **Keep this model in a file**, and choose a folder of OneDrive, SharePoint or Teams that is on both computers. On the other computer, select **Open a file** and choose the same file. Atlas writes each change to the file, and it looks for the changes of the other computer when you come back to the page and each 4 seconds while you see it.
 
-When both sides changed the model, Atlas puts the changes together. It asks only when both changed the same thing, or when it does not know the last state that the two had in common. Then it shows both states, you choose one of them or, when that is possible, both together, and Atlas keeps both as versions. Two tabs with the same model work in the same way.
+When both sides changed the model, Atlas puts the changes together. It asks only when both changed the same thing, or when it does not know the last state that the two had in common. Then it shows both states, you choose one of them or, when that is possible, both together, and Atlas keeps both as versions. Two tabs with the same model work in the same way. When one tab deletes a model for ever, the other tab says so, and a change there makes a new model of it.
 
 Firefox and Safari cannot write to a file. There, you download the file and open it on the other computer. Atlas knows what the two have in common.
 

@@ -39,6 +39,8 @@ interface Step {
   at: number
   /** Steps with the same key within some seconds are one step, such as the letters of one name. */
   key?: string
+  /** What stands beside the model, before and after the step. Only when the step changed it. */
+  facts?: { before: Card['extra']; after: Card['extra'] }
 }
 /** How far an undo goes back. */
 const most = 200
@@ -109,6 +111,9 @@ export function apart(all: Card['extra']): Facts {
     plan: isObject(plan) ? (plan as unknown as ReadingPlan) : undefined,
   }
 }
+/** The facts of a version. They are complete. Null: the version has only the model. */
+export const factsOf = (v: Version): Facts | null => (v.extra ? apart(together(v)) : null)
+
 /** Both sides changed the model, and the user must say what stays. */
 export interface Dispute {
   /** The other side: a file with this name, or another tab. */
@@ -173,8 +178,10 @@ export class Work {
   state: 'saved' | 'later' | 'failed' = 'saved'
   /** This number goes up with each change of the versions. */
   turn = 0
-  /** The change on the screen made this copy of a sample. */
-  adopted = false
+  /** Why the model on the screen has a new id: it is a copy of a sample, or another tab deleted the first one. */
+  adopted: 'sample' | 'deleted' | null = null
+  /** Another tab deleted this model for ever, so it is only on this page. */
+  lost = false
   /** How two changed states become one. Another part can put a better way here. */
   merge: Merge = safeMerge
   /** Ask the user which state stays. */
@@ -341,6 +348,12 @@ export class Work {
         this.full = isFull(error)
         return h.card
       })
+      if (other === 'gone' && this.held.get(id) === h) {
+        await this.renew(h.card)
+        // This list has it next, as a new model.
+        if (this.held.get(id) === h && this.held.delete(id)) this.held.set(h.card.id, h)
+        continue
+      }
       // After a change of another tab, the user has to look, so it waits until he opens the model.
       if (other || this.held.get(id) !== h || h.model !== model) continue
       this.held.delete(id)
@@ -355,7 +368,7 @@ export class Work {
     this.held.delete(id)
     const { past = [], future = [], common = { model: ready, extra: together(card ?? {}) } } = held ?? {}
     Object.assign(this, { id, card, model: ready, atlas, past, future, common, state: 'saved' })
-    Object.assign(this, { waiting: null, adopted: false, kept: null })
+    Object.assign(this, { waiting: null, adopted: null, lost: false, kept: null })
     this.say({ reason: 'open', label: '', before: null })
   }
 
@@ -474,7 +487,15 @@ export class Work {
   private step(from: Step[], to: Step[], reason: Reason) {
     const s = from.pop()
     if (!s) return
-    to.push({ label: s.label, model: this.model, at: 0 })
+    const { card } = this
+    const back: Step = { label: s.label, model: this.model, at: 0 }
+    if (s.facts && card) {
+      const now = together(card)
+      // What the user changed after this step stays.
+      Object.assign(card, apart(mergeExtra(s.facts.after, now, s.facts.before).extra))
+      back.facts = { before: now, after: together(card) }
+    }
+    to.push(back)
     this.put(s.model, this.build(s.model), reason, s.label)
   }
 
@@ -500,7 +521,7 @@ export class Work {
     const now = Date.now()
     const sample = samples.find((s) => s.id === this.id)
     this.id = newId('m')
-    this.adopted = true
+    this.adopted = 'sample'
     this.common = null
     this.card = {
       id: this.id,
@@ -614,6 +635,15 @@ export class Work {
     const extra = together(card)
     try {
       const other = await this.fit(() => store.save(card, model ? [['models', card.id, model]] : []))
+      if (other === 'gone') {
+        // Without a change of the model, nothing comes back. The user reads what happened.
+        if (!model) {
+          if (this.card === card) this.lost = true
+          return this.tell()
+        }
+        await this.renew(card)
+        return await this.write(card, model)
+      }
       if (other) return await this.meet(card, model, other)
       if (!this.waiting || this.card !== card) this.forget(card.id)
       if (model && this.card === card) this.common = { model, extra }
@@ -626,6 +656,25 @@ export class Work {
       if (model && this.card === card) Object.assign(this, { state: 'failed', waiting: 'model' })
     }
     if (model) this.tell()
+  }
+
+  /**
+   * Another tab deleted this model for ever, and then the user changed it here. The change must not go away, and the
+   * deleted model must not come back without a word. So it is a new model from now on.
+   */
+  private async renew(card: Card) {
+    const { id } = card
+    const now = this.card === card
+    this.forget(id)
+    Object.assign(card, { id: newId('m'), made: Date.now(), dropped: undefined, against: undefined })
+    Object.assign(card, { rev: undefined, wrote: undefined })
+    if (now) Object.assign(this, { id: card.id, common: null, lost: false, adopted: 'deleted' })
+    // The versions from the time after the deletion belong to the new model.
+    await this.keeping
+    const own = await versionsOf(id)
+    if (own.length) await store.put(own.map((v) => ['versions', v.id, { ...v, model: card.id }] as const))
+    if (now && this.card === card && this.earlier) await this.compareWith(null)
+    this.news(card.id)
   }
 
   /** The store has all of this model, so the last words about it can go. */
@@ -684,6 +733,10 @@ export class Work {
     // Without a change here, the state of the other tab is the right one.
     this.writing = this.writing.then(async () => {
       const [card, model] = await this.stored(news.id)
+      if (!card && this.id === news.id && this.card?.rev && !this.lost) {
+        this.lost = true
+        this.tell()
+      }
       if (card && model && !card.gone && this.id === card.id && !this.waiting)
         this.take(model, card, 'Change from another tab', false)
     })
@@ -745,8 +798,8 @@ export class Work {
   async settle(d: Dispute, both: Facts, theirs: Facts): Promise<Choice> {
     const from = d.file ? 'the file' : 'the other tab'
     const id = this.id
-    await this.once('My state, before ' + from, d.mine, this.card?.extra)
-    await this.once('The state in ' + from, d.theirs, theirs.extra)
+    await this.once('My state, before ' + from, d.mine, this.card ?? {})
+    await this.once('The state in ' + from, d.theirs, theirs)
     const choice = await this.choose(d)
     if (this.id !== id) return 'later'
     // A change from the moment before the question is not in the version yet.
@@ -760,11 +813,11 @@ export class Work {
     return choice
   }
   /** Keep a version, but not two times the same one. */
-  private async once(name: string, model: ModelInput, extra: Card['extra']) {
+  private async once(name: string, model: ModelInput, facts: Facts) {
     for (const v of (await this.versions()).slice(0, 4))
-      if (v.why === 'update' && same(v.extra ?? {}, extra ?? {}) && same(await this.body(v.id), model))
-        return v
-    return this.record(this.id, name, 'update', model, undefined, Date.now(), extra)
+      if (v.why === 'update' && v.extra && same(together(v), together(facts)))
+        if (same(await this.body(v.id), model)) return v
+    return this.record(this.id, name, 'update', model, undefined, Date.now(), facts)
   }
 
   /**
@@ -775,6 +828,7 @@ export class Work {
     if (!this.card) return
     const model = withIds(input)
     const { extra, plan, origin, dropped, rev, wrote } = card
+    const facts = together(this.card)
     // The facts of a state are complete, so what is not in them is gone.
     const about = { extra, plan, ...(origin && { origin }), ...(dropped && { dropped }) }
     Object.assign(this.card, about, rev !== undefined && { rev, wrote })
@@ -783,6 +837,7 @@ export class Work {
       if (Math.abs(atlas.full.total - this.atlas.full.total) >= large.capabilities)
         this.guard('Before: ' + label)
       this.past.push({ label, model: this.model, at: Date.now() })
+      this.beside(facts)
       this.future = []
       this.put(model, atlas, 'update', label)
     } else this.tell()
@@ -796,14 +851,26 @@ export class Work {
     this.tell()
   }
 
+  /** The last step also changed what stands beside the model. `before` is how that was. */
+  private beside(before: Card['extra']) {
+    const after = together(this.card ?? {})
+    if (!same(before, after)) this.past.at(-1)!.facts = { before, after }
+  }
+
   // Versions ----------------------------------------------------------------------------------------
 
-  /** Keep the model as it is now. */
-  async keep(name: string, why: Version['why'] = 'named', model = this.model, note?: string) {
+  /** Keep the model as it is now. With `facts`, the version also has what stands beside the model. */
+  async keep(
+    name: string,
+    why: Version['why'] = 'named',
+    model = this.model,
+    note?: string,
+    facts?: Facts,
+  ) {
     if (!this.card) this.adopt()
     this.later('model')
     await this.flush()
-    const v = await this.record(this.id, name, why, model, note)
+    const v = await this.record(this.id, name, why, model, note, Date.now(), facts)
     if (model === this.model) this.kept = model
     this.tell()
     return v
@@ -816,7 +883,7 @@ export class Work {
     model: ModelInput,
     note?: string,
     at = Date.now(),
-    extra?: Card['extra'],
+    facts?: Facts,
   ) {
     const v: Version = {
       id: newId('v'),
@@ -828,7 +895,7 @@ export class Work {
       asOf: dateOf(model.asOf),
       note,
     }
-    if (extra && Object.keys(extra).length) v.extra = extra
+    if (facts) Object.assign(v, { extra: facts.extra ?? {} }, facts.plan && { plan: facts.plan })
     const body = await pack(model)
     await this.fit(() =>
       store.put([
@@ -909,9 +976,15 @@ export class Work {
   async restore(v: Version) {
     const body = await this.body(v.id)
     if (!body) throw new Error('Atlas cannot read this version')
-    if (this.kept !== this.model) await this.keep('Before I went back to ' + v.name, 'restore')
-    if (v.extra) this.note({ extra: { ...this.card?.extra, ...v.extra } })
+    const facts = factsOf(v)
+    const now = apart(together(this.card ?? {}))
+    const other = facts && !same(together(now), together(facts)) ? now : undefined
+    if (this.kept !== this.model || other)
+      await this.keep('Before I went back to ' + v.name, 'restore', this.model, undefined, other)
+    const before = together(this.card ?? {})
+    if (facts) this.note(facts)
     this.set(body, 'Go back to ' + v.name, 'restore')
+    this.beside(before)
     this.kept = this.model
   }
 
@@ -980,7 +1053,7 @@ export class Work {
   }
   async copy(id: string): Promise<Card> {
     await this.flush()
-    const [card, stored] = await this.stored(id)
+    const [card, stored] = id === this.id ? [this.card, this.model] : await this.stored(id)
     const model = stored ?? (await loadSample(id))
     const from = card?.name ?? samples.find((s) => s.id === id)?.name ?? model.name ?? 'My model'
     const names = new Set((await this.list()).map((c) => c.name))
@@ -1012,6 +1085,8 @@ export class Work {
     this.later('card')
     await this.flush()
     const there = await store.get<Card>('cards', id)
+    // Another tab deleted it already.
+    if (on && !there) return
     if (!!there?.gone !== on) {
       card.gone = there?.gone
       throw new Error('The browser did not store this, so nothing changed')

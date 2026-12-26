@@ -7,7 +7,7 @@ import type { Side } from './side.js'
 import { same, store } from './store.js'
 import type { Version } from './store.js'
 import { clock, dayName, stamp, when } from './time.js'
-import { sizeOf } from './work.js'
+import { factsOf, sizeOf } from './work.js'
 import type { Work } from './work.js'
 
 /** What is different between two states of a model. */
@@ -242,8 +242,7 @@ export class Versions {
       const from = work.name
       await work.create(model, {
         name: from + ', ' + v.name,
-        plan: work.card?.plan,
-        extra: v.extra ?? work.card?.extra,
+        ...(factsOf(v) ?? { extra: work.card?.extra, plan: work.card?.plan }),
         root: work.card?.root,
         origin: { model: from, kind: 'version', at: Date.now() },
       })

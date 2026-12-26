@@ -528,8 +528,8 @@ export class SharedFiles {
       saved: new Date().toISOString(),
       made: card.made,
       changed: card.changed,
-      extra: card.extra,
-      plan: card.plan,
+      // The facts that the link remembers. The user can change them while Atlas reads the versions.
+      ...apart(side.extra),
       origin: card.origin,
       dropped: card.dropped,
       root: card.root,
@@ -961,6 +961,12 @@ export class SharedFiles {
                 ? '. It has no room for more data, so they are only in this page.'
                 : '. They are only in this page.'),
         does: [copy, again],
+        alarm: true,
+      }
+    else if (work.lost)
+      told = {
+        text: 'Another tab deleted this model. It is only on this page now. A change makes a new model of it.',
+        does: [['Keep it as a new model', () => void work.retry()], copy],
         alarm: true,
       }
     else if (work.room)

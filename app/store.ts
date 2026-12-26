@@ -56,8 +56,12 @@ export interface Version {
   edited?: number
   /** What is different from the version `since`, after Atlas compared the two. */
   sum?: { since: string; text: string }
-  /** The other data of the model, when two people changed it at the same time. */
+  /**
+   * What stood beside the model, when two people changed it at the same time: all of it, so an empty `extra` says that
+   * there was nothing. Without `extra`, the version has only the model.
+   */
   extra?: Record<string, unknown>
+  plan?: ReadingPlan
 }
 
 type Table = 'cards' | 'models' | 'versions' | 'bodies' | 'pictures' | 'files'
@@ -174,9 +178,9 @@ class Store {
   }
   /**
    * The same as `put` for a model that has the card `card.rev`. When another tab wrote the model after that,
-   * nothing happens, and the answer is the card of the other tab.
+   * nothing happens, and the answer is the card of the other tab. The answer is `gone` when another tab deleted it.
    */
-  async save(card: Card, values: readonly Write[] = []): Promise<Card | null> {
+  async save(card: Card, values: readonly Write[] = []): Promise<Card | 'gone' | null> {
     const rev = (card.rev ?? 0) + 1
     const model = values.some(([t, id, v]) => t === 'models' && id === card.id && v !== undefined)
     const wrote = model ? { rev, by: page } : card.wrote
@@ -185,13 +189,15 @@ class Store {
     return had
   }
 
-  private async write(values: readonly Write[], guard?: Card): Promise<Card | null> {
+  private async write(values: readonly Write[], guard?: Card): Promise<Card | 'gone' | null> {
     if (!values.length) return null
     const db = await this.open()
-    const newer = (had: Card | undefined) => !!guard && !!had && (had.rev ?? 0) !== (guard.rev ?? 0)
+    /** What stands in the way of this write. A card without a number was never in the store. */
+    const other = (had: Card | undefined) =>
+      !guard ? null : !had ? (guard.rev ? 'gone' : null) : (had.rev ?? 0) !== (guard.rev ?? 0) ? had : null
     if (!db) {
-      const had = guard && (this.memory.get('cards')!.get(guard.id) as Card | undefined)
-      if (newer(had)) return had!
+      const stop = other(guard && (this.memory.get('cards')!.get(guard.id) as Card | undefined))
+      if (stop) return stop
       for (const [t, id, v] of values)
         if (v === undefined) this.memory.get(t)!.delete(id)
         else this.memory.get(t)!.set(id, v)
@@ -201,10 +207,12 @@ class Store {
     const end = finished(change)
     try {
       if (guard) {
-        const had = await wait(change.objectStore('cards').get(guard.id) as IDBRequest<Card | undefined>)
-        if (newer(had)) {
+        const stop = other(
+          await wait(change.objectStore('cards').get(guard.id) as IDBRequest<Card | undefined>),
+        )
+        if (stop) {
           await end
-          return had!
+          return stop
         }
       }
       for (const [t, id, v] of values)
@@ -384,6 +392,8 @@ export async function erase(id: string) {
     ...remove('files', [id]),
     ...remove('pictures', [id]),
   ])
+  for (const { by } of late.all(id)) late.drop(id, by)
+  store.tell({ what: 'model', id })
 }
 
 /** The models that are in the bin for a long time go. */

@@ -83,6 +83,7 @@ function besideOf(v: unknown): Beside {
           note: textOf(x.note),
           edited: numberOf(x.edited),
           ...(isObject(x.extra) && { extra: x.extra }),
+          ...(isObject(x.plan) && { plan: x.plan as unknown as ReadingPlan }),
           body: x.body as string | ModelInput,
         },
       ]
