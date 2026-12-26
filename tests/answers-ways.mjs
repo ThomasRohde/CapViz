@@ -254,6 +254,19 @@ try {
   await keys.click('#deck-open')
   assert.deepEqual(await shown(), ['#deck'])
 
+  // Escape closes the top thing only, and the focus goes back ------------------------------------------
+  const esc = await open('?view=iris&theme=light')
+  await says('of 87 capabilities', esc)
+  await esc.click('#headline-rows')
+  await esc.waitForSelector('#rows [data-row]')
+  await esc.click('#filter-open')
+  await esc.keyboard.press('Escape')
+  assert.ok(await esc.locator('#rows').isVisible(), 'the filter closes first')
+  assert.equal(await esc.evaluate(() => document.activeElement.id), 'filter-open')
+  await esc.keyboard.press('Escape')
+  assert.ok(!(await esc.locator('#rows').isVisible()), 'then the rows')
+  await esc.close()
+
   // The headline that a person chose, and the marks of a sentence -------------------------------------
   const own = await open('?view=iris&theme=light')
   await says('of 87 capabilities', own)
