@@ -691,6 +691,31 @@ test('a page of draw has the columns of its views, and names each column with pe
   assert.match(owners, /Names of people can be in the capability owners\./)
 })
 
+test('a deck stops before its first file, and an error names the file that is damaged', async () => {
+  const model = { roots: [1, 2, 3].map((n) => ({ id: `c${n}`, name: `Part ${n}`, cost: n, maturity: n })) }
+  write('mine.json', JSON.stringify(model))
+  write('old.pptx', 'the deck of last week')
+  const make = ['deck', 'mine.json', '--about', 'save', '--out', 'old.pptx']
+  const { stderr } = await run([...make, '--save', 'mine.json'], { code: 2 })
+  assert.match(stderr, /mine\.json is a file that this command reads\. Give --save another name/)
+  assert.equal(read('old.pptx'), 'the deck of last week')
+  const good = readFileSync('tests/files/templates/left.pptx')
+  write('broken.pptx', good.subarray(0, good.length / 2))
+  const damaged = await run([...make, '--template', 'broken.pptx'], { code: 3 })
+  assert.match(damaged.stderr, /broken\.pptx is damaged/)
+  assert.doesNotMatch(damaged.stderr, /mine\.json/)
+})
+
+test('the title above the list is the name of the organisation, and a note is not', async () => {
+  const list = 'Domain,Capability,Maturity,Cost\nA,Buy,2,5\nA,Sell,3,9\nB,Pay,4,2\n'
+  const name = 'Universal bank: business capability model'
+  write('march.csv', `${name},,,\nVersion March 2026,,,\n${list}`)
+  const said = await text('deck', 'march.csv', '--about', 'save')
+  assert.match(said, new RegExp(`^${name}\\. [A-Z]`, 'm'))
+  write('april.csv', `Contact: Ann Berg,,,\n${list}`)
+  assert.match(await text('deck', 'april.csv', '--about', 'save'), /^april: /m)
+})
+
 test('a question in plain words finds the view, also for one domain', async () => {
   const bank = 'sample:retail-bank'
   const firstOf = async (question) =>

@@ -255,7 +255,9 @@ function subtitleOf(model: Atlas, { story, part, parts }: ReturnType<typeof want
     const tells = made
       .filter((p) => told.includes(p))
       .map((p) => (cost ? p.tells! : p.tells!.replace(/money goes/, 'people work')))
-    return `${name}: ${listed([...new Set(tells)])}`
+    const text = listed([...new Set(tells)])
+    // `Universal bank: business capability model` has a colon of its own.
+    return name.includes(':') ? `${name}. ${text[0].toUpperCase()}${text.slice(1)}` : `${name}: ${text}`
   }
   // A deck that does not answer its question must say so, and tell what the model needs.
   const hint = parts

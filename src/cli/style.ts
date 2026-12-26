@@ -3,7 +3,7 @@ import { makeTheme, templateLook, themes } from '../capviz.js'
 import type { ThemeInput } from '../capviz.js'
 import { slideSize } from '../office/size.js'
 import type { Input } from './args.js'
-import { bytesOf } from './files.js'
+import { bytesOf, explained } from './files.js'
 import { Fail, run } from './kit.js'
 
 /** Red for a low value and green for a high one, as many managers know it. */
@@ -48,6 +48,8 @@ export async function styleOf(input: Input, kind: string | undefined): Promise<S
   if (kind !== undefined && kind !== 'pptx')
     throw new Fail('wrong-value', '--template is for slides, so --out must end in .pptx')
   const template = bytesOf(path)
-  const look = await templateLook(template)
+  const look = await templateLook(template).catch((error: unknown) => {
+    throw explained(error, path)
+  })
   return { theme: theme ?? look.theme, template, ...look.picture, notes: look.notes }
 }

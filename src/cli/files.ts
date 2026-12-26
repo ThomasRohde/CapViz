@@ -59,7 +59,9 @@ function heading({ sheets, sheet }: Opened): string | undefined {
   const top = rows.map((r) => r.filter((v) => v.trim())).find((r) => r.length)
   const text =
     top?.length === 1 && rows.some((r) => r.filter((v) => v.trim()).length > 1) ? top[0].trim() : ''
-  return text.length > 3 && text.length <= 60 && !/[:.!?]/.test(text) ? text : undefined
+  // `Universal bank: business capability model` is a title, and `Contact: Ann` is a note.
+  const note = /[.!?]/.test(text) || (text.includes(':') && !/capabilit|\bmap\b|kapabilitet/i.test(text))
+  return text.length > 3 && text.length <= 80 && !note ? text : undefined
 }
 
 export const samples = () =>
@@ -184,9 +186,12 @@ async function read(file: string, input: Input, lists: ReadonlyMap<string, strin
 }
 
 /** An error of the library, with the place in the help that explains it. */
-function explained(error: unknown, file: string): unknown {
-  const { code, message } = error as { code?: unknown; message: string }
+export function explained(error: unknown, file: string): unknown {
+  const { code, message: says } = error as { code?: unknown; message: string }
   if (error instanceof Fail || typeof code !== 'string') return error
+  // A command can read a model, a second file and a template, so the message must tell which one is wrong.
+  const named = says.replace(/^(The|This) file\b/, () => file)
+  const message = file === '-' ? says : code === 'unknown-file' ? `${file}: ${says}` : named
   const next = code === 'unknown-sheet' ? [run('inspect', file)] : []
   return new Fail(code, message, [...next, run('help', 'errors')], exits.data)
 }
@@ -504,11 +509,17 @@ export async function open(input: Input): Promise<Source> {
   }
 }
 
+/** Stop before the first file when one of them would replace a file that the command reads. */
+export function free(path: string, words: readonly string[], option = '--out') {
+  const full = resolve(path)
+  if (words.some((w) => resolve(w) === full))
+    throw new Fail('same-file', `${path} is a file that this command reads. Give ${option} another name`)
+}
+
 /** Write a file, and tell where it is and how large it is. It never replaces the file that the model came from. */
 export function save(path: string, data: string | Uint8Array, source?: Source) {
   const full = resolve(path)
-  if (source && source.words.some((w) => resolve(w) === full))
-    throw new Fail('same-file', `${path} is a file that this command reads. Give --out another name`)
+  if (source) free(path, source.words)
   try {
     mkdirSync(dirname(full), { recursive: true })
     writeFileSync(full, data)

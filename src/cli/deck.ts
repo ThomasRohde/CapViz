@@ -12,7 +12,7 @@ import type { Atlas } from '../capviz.js'
 import { lostName } from './answer.js'
 import type { Input } from './args.js'
 import { kindOf } from './draw.js'
-import { open, save, sizeOf } from './files.js'
+import { free, open, save, sizeOf } from './files.js'
 import { Fail, exits, host, line, listed, many, number, run } from './kit.js'
 import type { Result } from './kit.js'
 import { readAs } from './shape.js'
@@ -272,6 +272,9 @@ export async function deck(input: Input): Promise<Result> {
     throw new Fail('wrong-value', `--save needs a file name that ends in .json, and not ${keep}`)
   const source = await open(input)
   const { atlas, words } = source
+  const reads = [...words, ...[input.text('template') ?? []].flat()]
+  if (out !== undefined) free(out, reads)
+  if (keep !== undefined) free(keep, reads, '--save')
   const style = await styleOf(input, kind)
   const { focus } = atlas.options
   const lost = about === undefined ? undefined : lostName(ask(about, atlas), source)
