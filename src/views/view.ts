@@ -185,6 +185,19 @@ export interface Bound {
   bands?: readonly Band[]
 }
 
+/**
+ * From this value, a capability is important, or high in another measure. It is the upper quarter of the scale: 4 of
+ * 5, and 75 of 100. On a scale with four steps, such as Low, Medium, High and Very high, it is the two highest ones.
+ */
+export function highFrom(m: Bound): number {
+  const { low, high } = m
+  const steps = high - low
+  if (steps === 3) return high - 1
+  const v = low + 0.75 * steps
+  // Without whole numbers at both ends, it is not a scale with steps.
+  return steps > 3 && Number.isInteger(low) && Number.isInteger(high) ? Math.ceil(v - 1e-9) : v
+}
+
 /** Limits for the colours of one drawing, for each measure. */
 export type Bands = Readonly<Record<string, BandsInput | undefined>>
 
@@ -223,7 +236,27 @@ export class Data {
   maybe(key: string): Bound | undefined {
     const id = this.encoding[key]
     const measure = typeof id === 'string' ? this.atlas.measures.get(id) : undefined
-    return measure && this.bind(measure)
+    if (!measure) return undefined
+    const bound = this.bind(measure)
+    return key === 'target' ? this.toTarget(bound) : bound
+  }
+
+  /**
+   * The target beside the value of today. In a group, some parts can have only one of the two. Then the target is the
+   * value of today with the mean gap of the parts that have both, so that all views give the same gap.
+   */
+  private toTarget(target: Bound): Bound {
+    const { atlas } = this
+    const today = this.view.channels.find((ch) => ch.kind === 'measure' && ch.roles?.includes('maturity'))
+    const id = today && this.encoding[today.key]
+    const now = typeof id === 'string' ? atlas.measures.get(id) : undefined
+    if (!now || now === target.measure) return target
+    return this.bind(target.measure, (node) => {
+      const [a, b] = [atlas.number(now, node), target.of(node)]
+      if (a === undefined || b === undefined) return b
+      const gap = atlas.gap(now, target.measure, node)
+      return gap === undefined ? undefined : Math.abs(b - a - gap) < 1e-9 ? b : a + gap
+    })
   }
 
   measure(key: string): Bound {
@@ -246,11 +279,10 @@ export class Data {
     return this.atlas.links
   }
 
-  bind(measure: Measure): Bound {
+  bind(measure: Measure, of = (node: Node) => this.atlas.number(measure, node)): Bound {
     const date = measure.type === 'date'
     const values = date ? this.atlas.leaves.map((l) => this.atlas.number(measure, l) ?? 0) : []
     const [low, high] = date ? [0, Math.max(1, ...values)] : measure.domain
-    const of = (node: Node) => this.atlas.number(measure, node)
     const unit = date ? 'months' : measure.unit
     const own = measure.type === 'number' || date ? this.limits[measure.id] : undefined
     const read = own && readBands(own, measure.role)

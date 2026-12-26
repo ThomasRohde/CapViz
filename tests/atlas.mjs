@@ -128,6 +128,10 @@ try {
   // The list closes first, and the capability comes with the next picture of the screen.
   await page.waitForFunction(() => /pricing/i.test(document.querySelector('#notes h2.name')?.textContent))
   assert.equal(await page.locator('dialog[open]').count(), 0)
+  assert.ok(
+    await page.evaluate(() => !!document.activeElement.closest('#stage-a')),
+    'the keys work after Find',
+  )
 
   // The panel at the right: small numbers, the date of a group, and a text that belongs to a capability above.
   await page.evaluate(() =>
@@ -171,10 +175,7 @@ try {
     await facts('p'),
     'Cost 0.06 EUR m Budget 3 EUR m its part of Sales Reviewed 2026-01-10 Comment Talk to Ann first from Sales',
   )
-  assert.equal(
-    await facts('s'),
-    'Cost 13.4 EUR m Budget 9 EUR m Reviewed 2026-02 Comment Talk to Ann first',
-  )
+  assert.equal(await facts('s'), 'Cost 13.4 EUR m Budget 9 EUR m Comment Talk to Ann first')
   assert.match(await text('#notes .capability'), /3 capabilities\. Values are combined/)
   assert.equal(await facts('l'), 'Comment 2 different values')
   await page.goto(base + 'atlas/?theme=light')
@@ -188,6 +189,35 @@ try {
   await page.goto(base + 'atlas/?view=map&by-color=strategic-importance&theme=light')
   await view('map')
   assert.equal(await page.evaluate(() => window.atlasApp.view().scene.support.encoding.color), 'importance')
+
+  // The panel has the full names of the path, and all names of a long list.
+  const deep = await open()
+  await deep.goto(base + 'atlas/?model=universal-bank&view=map&focus=11&select=11.5&theme=light')
+  await deep.waitForSelector('#stage-a svg')
+  assert.equal(await deep.textContent('#notes .path'), 'Technology and data')
+  await deep.click('#notes .path button')
+  const long = await deep.locator('#notes dd:has(button)').first().elementHandle()
+  const [, rest] = /and (\d+) more$/.exec(await long.textContent())
+  await (await long.$('button')).click()
+  const names = await long.innerText()
+  assert.equal(names.split(', ').length, 3 + Number(rest), names)
+  assert.equal(await deep.locator('#notes .fact', { hasText: 'Last assessment' }).count(), 0)
+  await deep.keyboard.press('/')
+  await deep.keyboard.type('identity and access')
+  await deep.waitForSelector('.ask-row[data-find="11.5.1"][aria-selected=true]')
+  await deep.keyboard.press('Enter')
+  await deep.waitForFunction(() => new URL(location.href).searchParams.get('select') !== '11.5')
+  // The group that was selected is not visible now, and that does not clear the new selection.
+  assert.equal(new URL(deep.url()).searchParams.get('select'), '11.5.1')
+  assert.equal(await deep.textContent('#notes h2.name'), 'Identity and access')
+  // Two quick steps up are two steps, also while the picture moves.
+  await deep.evaluate(() => window.atlasApp.view().open('11.5'))
+  await deep.waitForFunction(() => new URL(location.href).searchParams.get('focus') === '11.5')
+  await deep.keyboard.press('Backspace')
+  assert.equal(new URL(deep.url()).searchParams.get('focus'), '11')
+  await deep.keyboard.press('Backspace')
+  await deep.waitForFunction(() => !new URL(location.href).searchParams.get('focus'))
+  await deep.close()
 
   // Two views share the selection.
   await page.click('#more-open')

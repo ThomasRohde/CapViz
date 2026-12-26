@@ -5,6 +5,7 @@ import type { Mark } from '../scene/node.js'
 import { standsFor } from './inside.js'
 import { halo } from './parts.js'
 import { count, defineView, list } from './view.js'
+import { idleText, splitOf } from './work.js'
 import type { Context } from './view.js'
 import { groundOf } from '../scene/theme.js'
 
@@ -281,6 +282,13 @@ export const loom = defineView({
         who.map(standsFor),
       )
     } else if (known.length) c.find('No ' + words[0] + ' has three programmes at the same time.')
+    const { over: past, live } = splitOf(c.atlas, set)
+    if (past.length)
+      c.find(
+        live.length
+          ? `${past.length} of ${count(items.length, 'programme')} ${past.length === 1 ? 'has' : 'have'} ended: ${list(past.map((i) => i.name))}.`
+          : idleText(c.atlas, set),
+      )
     if (undated.length)
       c.find(
         known.length

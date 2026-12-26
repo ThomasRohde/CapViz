@@ -431,7 +431,12 @@ function report(
   right: readonly Weight[],
 ) {
   if (!list.length) {
-    c.find('No capability' + levelEnd(c.atlas) + ' has a value for ' + lower(m.label) + '.')
+    const known = c.atlas.leaves.some((l) => m.of(l) !== undefined)
+    c.find(
+      'No capability' +
+        levelEnd(c.atlas) +
+        (known ? ` has a value above zero for ${lower(m.label)}.` : ` has a value for ${lower(m.label)}.`),
+    )
     return
   }
   const all = totalOf(list)

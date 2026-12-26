@@ -5,6 +5,7 @@ import { circle, g, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { decimal, list, lower } from './view.js'
 import type { Context, Data, Param } from './view.js'
+import { splitOf } from './work.js'
 
 // Marks on a map: what people know about a capability, such as its pain points, risks and projects. Each kind has
 // its own shape and colour. With one kind and few things, each thing has a number, and the legend has its name.
@@ -369,12 +370,17 @@ export class Marks {
     const sorted = kind.set.items
       .filter((i) => i.nodes.length)
       .sort((a, b) => b.nodes.length - a.nodes.length)
-    const [most, next] = sorted
-    if (!next || most.nodes.length < 2 || most.nodes.length === next.nodes.length) return
+    const [most] = sorted
+    const same = sorted.filter((i) => i.nodes.length === most.nodes.length)
+    if (sorted.length < 2 || most.nodes.length < 2 || same.length > 3 || same.length === sorted.length)
+      return
     const where = levelName(atlas)
+    const count = `${decimal(most.nodes.length)} capabilities${where ? ' ' + where : ''}`
     this.c.find(
-      `${most.name} is on ${decimal(most.nodes.length)} capabilities${where ? ' ' + where : ''}, more than any other ${kind.one}.`,
-      most.nodes,
+      same.length === 1
+        ? `${most.name} is on ${count}, more than any other ${kind.one}.`
+        : `${list(same.map((i) => i.name))} are each on ${count}, more than any other ${kind.one}.`,
+      same.flatMap((i) => i.nodes),
     )
   }
 
@@ -390,13 +396,15 @@ export class Marks {
     const { full } = c.atlas
     const lowest = (set: ItemSet) =>
       new Set((full.sets.get(set.id)?.items ?? []).flatMap((i) => i.nodes.map((n) => n.id)))
-    const busy = lowest(work)
+    // A project that has ended works on nothing now.
+    const { live, over } = splitOf(full, full.sets.get(work.id))
+    const busy = new Set(live.flatMap((i) => i.nodes.map((n) => n.id)))
     const open = new Set(troubles.flatMap((k) => [...lowest(k.set)]).filter((id) => !busy.has(id)))
     const inside = (l: Node) =>
       open.has(l.id) ? 1 : (full.find(l.id)?.leaves ?? []).filter((x) => open.has(x.id)).length
     const found = c.atlas.leaves.filter((l) => inside(l))
     const trouble = list(troubles.map((k) => an(k.one))).replace(' and ', ' or ')
-    const project = words(work).one
+    const project = (over.length ? 'active ' : '') + words(work).one
     if (!found.length) return c.find(`Each capability with ${trouble} also has ${an(project)}.`)
     const sorted = [...found].sort((a, b) => this.weight(b, troubles) - this.weight(a, troubles))
     const deep = found.some((l) => !open.has(l.id))

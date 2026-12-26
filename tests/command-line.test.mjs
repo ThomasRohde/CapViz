@@ -716,6 +716,12 @@ test('simulate and rank agree with the library', async () => {
     )
   }
   assert.match(await text('rank', 'sample:retail-bank', '--of', 'systems'), /--fail systems\//)
+  // A capability of the large bank without own links does not stop anything, but the links can stand above it.
+  assert.match(
+    await text('rank', 'sample:universal-bank'),
+    /^\d+ of 2,518 stop nothing else\. The links of [\d,]+ more stand above them\.$/m,
+  )
+  assert.doesNotMatch(await text('rank', 'sample:retail-bank'), /stand above them/)
   // The airline has delays, and no restart times and no tolerance.
   assert.match(await text('rank', 'sample:airline'), /Doubt: the model has no restart times.+no tolerance/)
   assert.doesNotMatch(await text('rank', 'sample:airline', '--restart', '2', '--tolerance', '8'), /Doubt/)

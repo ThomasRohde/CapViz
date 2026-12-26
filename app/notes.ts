@@ -19,12 +19,26 @@ const text = (v: number) =>
     'en-GB',
     Math.abs(v) < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 1 },
   )
-/** A mean of dates is a number of months. The words are the same as in the grid. */
-const month = (v: number) => {
-  const m = Math.round(v)
-  return Math.floor(m / 12) + '-' + String((m % 12) + 1).padStart(2, '0')
-}
 const given = (v: unknown) => v !== undefined && v !== null && v !== ''
+
+/** All names of a list. With more than four, the first ones and a button for the rest. */
+function namesOf(names: string[]): (Node | string)[] {
+  if (names.length < 5) return [names.join(', ')]
+  const rest = el('span', { hidden: true }, ', ' + names.slice(3).join(', '))
+  const more = el(
+    'button',
+    {
+      type: 'button',
+      class: 'link',
+      onclick: () => {
+        rest.hidden = false
+        more.remove()
+      },
+    },
+    `and ${names.length - 3} more`,
+  )
+  return [names.slice(0, 3).join(', '), rest, ' ', more]
+}
 
 /** The panel at the right: what the view says, how to read it, and the selected capability. */
 export class Notes {
@@ -118,26 +132,18 @@ export class Notes {
     const path = atlas.path(node).slice(0, -1)
     const rows = [...atlas.measures.values()].flatMap((m) => {
       const v = atlas.value(m, node)
-      if (v === undefined || m.type === 'series') return []
+      // The dates of a group are those of its parts, and there is no mean of dates.
+      if (v === undefined || m.type === 'series' || (m.type === 'date' && !leaf)) return []
       const from = this.from(atlas, m, node)
       if (m.type !== 'number' || typeof v !== 'number') {
-        const label =
-          typeof v === 'number'
-            ? month(v)
-            : (m.categories.find((c) => c.value === String(v))?.label ?? String(v))
+        const label = m.categories.find((c) => c.value === String(v))?.label ?? String(v)
         return [
           el(
             'div',
             { class: 'fact' },
             el('dt', {}, m.label),
             // Many different texts, such as comments, have no text together.
-            el(
-              'dd',
-              {},
-              from.texts > 1 && typeof v !== 'number'
-                ? from.texts.toLocaleString('en-GB') + ' different values'
-                : label,
-            ),
+            el('dd', {}, from.texts > 1 ? from.texts.toLocaleString('en-GB') + ' different values' : label),
             from.above && el('small', {}, 'from ' + from.above),
           ),
         ]
@@ -186,7 +192,7 @@ export class Notes {
               'div',
               { class: 'fact' },
               el('dt', {}, s.label),
-              el('dd', {}, items.length > 4 ? String(items.length) : items.map((i) => i.name).join(', ')),
+              el('dd', {}, ...namesOf(items.map((i) => i.name))),
             ),
           ]
         : []
@@ -203,7 +209,7 @@ export class Notes {
             { class: 'path' },
             ...path.flatMap((p, i) => [
               i > 0 && ' / ',
-              el('button', { type: 'button', class: 'link', onclick: () => act.select(p.id) }, p.short),
+              el('button', { type: 'button', class: 'link', onclick: () => act.select(p.id) }, p.name),
             ]),
           ),
         el(

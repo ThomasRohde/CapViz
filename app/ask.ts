@@ -633,6 +633,8 @@ class Asking {
     if (id) {
       this.input.value = ''
       stage.select(id)
+      // The keys of the picture work at once, for example Backspace to go up.
+      document.querySelector<HTMLElement>('#stage-a [tabindex="0"]')?.focus({ preventScroll: true })
     }
     if (deck) {
       this.input.value = ''
