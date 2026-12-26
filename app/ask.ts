@@ -1,9 +1,10 @@
 import { viewOf } from '@trohde/capviz'
-import type { Hit } from '@trohde/capviz'
-import type { Asked, Look } from '@trohde/capviz/answers'
+import type { Atlas, Hit } from '@trohde/capviz'
+import type { Asked, Headline, Look } from '@trohde/capviz/answers'
 import { el, get, plural } from './dom.js'
 import { headline, promise } from './headline.js'
 import { filtering } from './list.js'
+import { rows, sourceOf } from './proof.js'
 import { painted } from './slides.js'
 import { answers, orders } from './stage.js'
 import type { Stage } from './stage.js'
@@ -14,6 +15,8 @@ import type { Message, Reply, Short } from './think.js'
 interface Row {
   /** The picture that it opens. */
   look?: Look
+  /** The number that the question asks for. Its rows open at the side of the picture. */
+  fact?: Headline
   /** Or the capability that it opens. */
   id?: string
   /** Or the words that a new deck is about. */
@@ -148,6 +151,10 @@ class Asking {
       this.input.select()
     })
     stage.on(() => {
+      if (this.proven && this.proven !== this.stage.atlas) {
+        this.proven = null
+        if (rows(this.stage).kind === 'fact') rows(this.stage).close(false)
+      }
       if (this.opened && this.opened !== this.stage.look.view) {
         this.opened = ''
         if (document.activeElement !== this.input) this.input.value = ''
@@ -353,6 +360,38 @@ class Asking {
     })
   }
 
+  /** The number that the question asks for, with the first rows behind it. */
+  private number(fact: Headline, look?: Look) {
+    const { how, columns, rows, more = 0 } = fact.proof
+    const shown = rows.slice(0, 4)
+    const left = rows.length - shown.length + more
+    const value = (v: string | number | undefined) =>
+      typeof v === 'number' ? v.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : (v ?? '')
+    this.add({
+      fact,
+      look,
+      element: el(
+        'li',
+        { class: 'ask-row fact', role: 'option', 'aria-selected': 'false' },
+        el(
+          'span',
+          { class: 'ask-words' },
+          el('b', { class: 'ask-line' }, fact.text),
+          el('span', {}, how),
+          shown.length > 0 &&
+            el(
+              'span',
+              { class: 'ask-proof' },
+              el('small', {}),
+              el('small', {}, columns[0] ?? ''),
+              ...shown.flatMap((r) => [el('span', {}, r.name), el('b', {}, value(r.values[0]))]),
+            ),
+          el('span', {}, left > 0 ? `Open all ${rows.length + more} rows` : 'Open the rows'),
+        ),
+      ),
+    })
+  }
+
   /** The capabilities with these words in their names. */
   private found() {
     const { names, named } = this
@@ -400,17 +439,19 @@ class Asking {
 
   /** The answers to the words of the person. */
   private answers(asked: Asked, list?: Short, deck?: string) {
-    const { about, unknown, answers, together } = asked
+    const { about, unknown, answers, together, lacks, fact } = asked
     this.answered = asked.question
     const words = [...new Set(about.filter((a) => !list || a.kind !== 'data').map((a) => a.text))]
     const { named } = this
-    const nothing = !answers.length && !list && !this.names.length && !deck
+    const nothing = !answers.length && !list && !fact && !this.names.length && !deck
     // A person can be at a name already.
     const at = named ? Math.max(0, this.active) : 0
     this.start(
+      !!lacks && !named && el('p', { class: 'ask-lacks' }, lacks),
       words.length > 0 &&
         !named &&
         !deck &&
+        !lacks &&
         el('p', {}, 'About ', ...words.flatMap((w, i) => [i > 0 && ', ', el('b', {}, w)])),
       !!unknown?.length &&
         !named &&
@@ -428,7 +469,9 @@ class Asking {
         el(
           'p',
           {},
-          'No view answers this question. Try other words, or one of these questions that your data can answer.',
+          lacks
+            ? 'Your data can answer these questions:'
+            : 'No view answers this question. Try other words, or one of these questions that your data can answer.',
         ),
       !!together?.length &&
         el(
@@ -445,6 +488,11 @@ class Asking {
     }
     if (deck) this.offer(deck)
     if (named) this.found()
+    if (fact)
+      this.number(
+        fact,
+        answers.find((a) => a.ready),
+      )
     // The map shows the marks best. So the line of the list opens it, and it is not an answer of its own.
     const map = list ? answers.findIndex((a) => a.view === 'map') : -1
     if (list) {
@@ -470,6 +518,10 @@ class Asking {
         ),
       })
     }
+    const heading = (text: string) =>
+      this.list.append(el('li', { class: 'ask-more ask-heading', role: 'presentation' }, text))
+    if (answers.length && lacks && !named) heading('Near to your question')
+    else if (answers.length && fact) heading('Pictures that tell more')
     for (const [at, a] of answers.entries()) {
       // The first line opens this view with the marks and the list.
       if (at === map) continue
@@ -502,8 +554,11 @@ class Asking {
       this.add({ look: looks(a), element })
     }
     if (!named) this.found()
-    this.mark(at, false)
+    // The data does not answer, so no line is ready to open: the person must see that first.
+    const near = !!lacks && !named && !fact && !list && !deck
+    this.mark(near ? -1 : at, false)
     this.speak()
+    if (near) this.eager = false
     if (this.eager && asked.question === this.input.value.trim()) this.choose(0)
   }
 
@@ -523,9 +578,12 @@ class Asking {
 
   private speak() {
     const first = this.rows[0]?.element.querySelector('.ask-words')
-    this.live.textContent = this.input.value.trim()
-      ? `${plural(this.rows.length, 'answer')}. ${first?.firstElementChild?.textContent ?? ''}`
-      : ''
+    const lacks = this.told.querySelector('.ask-lacks')?.textContent
+    this.live.textContent = !this.input.value.trim()
+      ? ''
+      : lacks
+        ? `${lacks} ${plural(this.rows.length, 'answer')} near to your question.`
+        : `${plural(this.rows.length, 'answer')}. ${first?.firstElementChild?.textContent ?? ''}`
   }
 
   private mark(at: number, scroll = true) {
@@ -566,7 +624,7 @@ class Asking {
   private async choose(at: number) {
     const row = this.rows[at]
     if (!row) return
-    const { look, where, id, deck } = row
+    const { look, where, id, deck, fact } = row
     const { stage } = this
     this.close()
     this.input.blur()
@@ -580,7 +638,8 @@ class Asking {
       this.input.value = ''
       orders.deck?.(deck)
     }
-    if (!look) return
+    if (fact) document.body.classList.add('with-rows')
+    if (!look) return void (fact && this.prove(fact))
     this.opened = look.view
     // The answer that a person chose stays the headline, also when the picture has marks.
     const { question } = row.element.dataset
@@ -591,9 +650,34 @@ class Asking {
       this.filter.expect()
     }
     stage.show(look.detail === 'all' ? { ...look, detail: stage.atlas.levels.length } : look)
+    if (fact) return this.prove(fact)
     // The next Tab goes to the rows behind the answer, and a screen reader says the answer.
     if (!where) document.querySelector<HTMLElement>('.headline')!.focus({ preventScroll: true })
   }
+
+  /** The number of the question and all its rows, at the side of the picture. It is true for the model of now only. */
+  private async prove(fact: Headline) {
+    const { stage } = this
+    const { dateText } = await answers()
+    const { atlas } = stage
+    const source = sourceOf(stage, dateText)
+    this.proven = atlas
+    await rows(stage).show({
+      kind: 'fact',
+      title: fact.text,
+      lead: [
+        fact.proof.how,
+        source
+          .slice(1)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join(' '),
+      ],
+      proof: fact.proof,
+      about: [['Answer', fact.text], ...source],
+      file: atlas.name + ' answer',
+    })
+  }
+  private proven: Atlas | null = null
 }
 
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
