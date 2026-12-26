@@ -284,7 +284,8 @@ const first = {
     if (list.length < 2) return
     if (!old) return assert.match(h.text, /(both|all) .*less than/i)
     if (old === list.length) return assert.match(h.text, /(both|all [\d,]+) .*(or more|without a date)/i)
-    has(h.text, `${big(old)} of ${big(list.length)} `)
+    has(h.text, `${big(old)} of ${p.end ? 'the ' : ''}${big(list.length)} `)
+    assert.match(h.text, RegExp(` values?${p.end} (is|are|will be) `))
     assert.equal(size(h), old)
   },
   ladders(p, s, h) {
@@ -458,9 +459,11 @@ const first = {
   },
   autumn(p, s, h) {
     const [m, importance, lead] = ['size', 'importance', 'advantage'].map((c) => using(p, s, c))
-    const needed = new Map(p.leaves.map((l) => [l, 0]))
-    if (s.support.encoding.links !== undefined || p.model.links?.length)
-      for (const l of p.links()) needed.set(l.from, needed.get(l.from) + 1)
+    // The ones that need a capability can be outside the opened part.
+    const needed = new Map(p.leaves.map((l) => [l.id, 0]))
+    if (p.model.links?.length)
+      for (const { from } of new Own(p.model, { level: p.level }).links())
+        if (needed.has(from.id)) needed.set(from.id, needed.get(from.id) + 1)
     const most = top([...needed.values()])
     const hold = p.leaves.flatMap((l) => {
       const parts = [importance, lead].flatMap((x) => {
@@ -468,7 +471,7 @@ const first = {
         return v === undefined ? [] : placed(x, v)
       })
       if (!parts.length) return []
-      if (most) parts.push(Math.sqrt(needed.get(l) / most))
+      if (most) parts.push(Math.sqrt(needed.get(l.id) / most))
       return [[l, Math.round(100 * mean(parts))]]
     })
     const falls = hold.filter((x) => x[1] < Number(s.values.wind)).map((x) => x[0])
@@ -491,7 +494,8 @@ const first = {
     if (n > 1) has(h.text, ` ${big(n)} of `.slice(/^\d/.test(h.text) ? 1 : 0))
     if (/ half /.test(h.text)) assert.ok(Math.abs(own(n) - 0.5) < 0.015, own(n))
     else has(h.text, percent(own(n), 1))
-    // No other number is nearer to the half.
+    // No other number is nearer to the half, when the user did not choose the number.
+    if (n !== s.params.find((q) => q.key === 'left').default) return assert.equal(n, s.values.left)
     for (const k of [n - 1, n + 1])
       if (k > 0 && k <= list.length)
         assert.ok(Math.abs(own(k) - 0.5) > Math.abs(own(n) - 0.5) - 1e-9, `${k} is nearer than ${n}`)
@@ -507,8 +511,7 @@ const every = {
     const layered = new Set(set.items.map((i) => i.layer)).size > 1
     const layer = (i) => (layered ? (i.layer ?? '') : '')
     const on = (l) => items.filter((i) => i.nodes.includes(l))
-    const leaves = (i) =>
-      isEnd(i.state) || /^(stop|retire|eliminate|remove|replace)/i.test(i.decision ?? '')
+    const leaves = (i) => isEnd(i.state) || i.state === 'ended'
     const n = p.leaves.length
     if (/ (two|\d+) systems( or more)?( on one layer)?($|,)/.test(h.text) && !/must leave/.test(h.text)) {
       const most = p.leaves.map((l) =>
@@ -570,7 +573,7 @@ const every = {
     }
     if (/ more than one$| more than one \w+$/.test(h.text)) {
       const two = p.leaves.filter((l) => items.filter((i) => i.nodes.includes(l)).length > 1).length
-      if (!/^(In .*, )?each capability has more/i.test(h.text)) part(h.text, two, n, p)
+      if (!/^(In .*, )?each capability .*has more/i.test(h.text)) part(h.text, two, n, p)
       assert.equal(size(h), two)
       return true
     }
@@ -606,6 +609,7 @@ const every = {
     }
   },
   stadium(p, s, h) {
+    if (s.values.show !== undefined && s.values.show !== 'need') return
     const [now, target, value] = ['value', 'target', 'importance'].map((c) => using(p, s, c))
     if (!target || !value) return
     const all = gaps(p, now, target)
@@ -675,7 +679,8 @@ const every = {
 for (const id of Object.keys(every)) first[id] = every[id]
 
 /** The depth of a level that a sentence names. The words "the lowest level" are for all that is there. */
-const named = (text) => Number(/\bat level (\d)/i.exec(text)?.[1]) || undefined
+const named = (text) =>
+  Number(/^At level (\d)|(?<!groups?) at level (\d)/.exec(text)?.slice(1).join('')) || undefined
 
 /** All pictures of a model that have their data, and their headlines. Returns the number of first headlines tested. */
 function check(model, name, options = {}, atlas = new Atlas(model), ids = mine) {
@@ -714,7 +719,7 @@ function check(model, name, options = {}, atlas = new Atlas(model), ids = mine) 
       const level = named(h.text)
       const plain = level
         ? at(level + full.root)
-        : countsShown.has(id) && !/ the lowest level/i.test(h.text)
+        : countsShown.has(id) && !/ capabilit| the lowest level/i.test(h.text)
           ? shown
           : full
       try {
@@ -729,7 +734,7 @@ function check(model, name, options = {}, atlas = new Atlas(model), ids = mine) 
   }
   return tested
 }
-/** The views whose first sentence is about the level of the picture. */
+/** The views whose first sentence is about the level of the picture, also when it counts nothing. */
 const countsShown = new Set([
   ...['map', 'constellations', 'garden', 'ladders', 'mobile', 'fortress', 'orchard', 'autumn', 'balance'],
   ...['tenants', 'jugglers', 'stadium'],
@@ -785,15 +790,18 @@ test('other settings give other sentences, and they are true too', () => {
   assert.ok(changed > 40, 'only ' + changed + ' settings change the headline')
 })
 
-test('a large model: each sentence counts the last level, or names the one that it counts', () => {
+test('a large model: the numbers are true at each level', () => {
   const model = read('universal-bank')
   const atlas = new Atlas(model)
-  assert.ok(check(model, 'universal-bank', {}, atlas) >= 18)
+  for (const detail of [undefined, 1, 2, 3])
+    assert.ok(check(model, 'universal-bank', { detail }, atlas) >= 26, 'level ' + detail)
   for (const id of ['2', '5', '11']) check(model, 'universal-bank', { focus: id }, atlas)
-  for (const id of mine) {
-    const scene = picture(atlas, id)
-    for (const h of scene ? headlines(scene) : []) assert.ok(!/^At level/.test(h.text), h.text)
-  }
+  check(model, 'universal-bank', { focus: '5', detail: 2 }, atlas)
+})
+
+test('a small model: the numbers are true at a higher level', () => {
+  const model = read('retail-bank')
+  for (const detail of [1, 2, 3]) check(model, 'retail-bank', { detail })
 })
 
 test('a headline takes less than a moment, also for a large model', () => {

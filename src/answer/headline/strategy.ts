@@ -40,7 +40,7 @@ import {
   word,
 } from './help-a.js'
 import type { Draft, Names, Stock } from './help-a.js'
-import { capital, plain } from './words.js'
+import { openedOf, capital, plain } from './words.js'
 
 /** The capabilities of a finding, by its first words. */
 const told = (t: Telling, test: RegExp) =>
@@ -818,7 +818,12 @@ const autumn: Teller = (t) => {
   const what = amountName(s, m)
   const verb = m.measure.role === 'cost' ? ['costs', 'cost'] : ['has', 'have']
   const needed = new Map<Node, number>()
-  if (t.has('links')) for (const l of t.links) needed.set(l.from, (needed.get(l.from) ?? 0) + 1)
+  // As in the picture of an opened part, those outside it that need a capability count too.
+  if (t.has('links'))
+    for (const { from } of t.atlas.wide.links) {
+      const node = t.atlas.find(from.id)
+      if (node) needed.set(node, (needed.get(node) ?? 0) + 1)
+    }
   const linked = needed.size > 0
   const reasons = [
     place(importance),
@@ -828,7 +833,7 @@ const autumn: Teller = (t) => {
       : []),
   ]
   const wind = Number(t.setting('wind'))
-  const how = `Each ${s.one} has a number from 0 to 100${reasons.length > 1 ? `, the mean of these, multiplied by 100: ${reasons.join('; ')}` : `: 100 × ${reasons[0]}`}. The ones that matter least have a number below ${whole(wind)}, the wind in the picture.`
+  const how = `Each ${s.one} has a number from 0 to 100${reasons.length > 1 ? `, the mean of these, multiplied by 100: ${reasons.join('; ')}` : `: 100 × ${reasons[0]}`}. The ones that matter least have a number below ${whole(wind)}, the wind in the picture.${linked && openedOf(t.atlas) ? ' One that is outside, and needs one of these, counts too.' : ''}`
   const columns = [
     'Number',
     s.head(m),

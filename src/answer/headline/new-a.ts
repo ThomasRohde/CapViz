@@ -15,6 +15,7 @@ import type { Context } from '../../views/view.js'
 import type { Teller, Telling } from '../tell.js'
 import {
   Stock,
+  a,
   amount,
   at,
   cell,
@@ -27,6 +28,7 @@ import {
   limit,
   mean,
   neat,
+  partOf,
   percentOf,
   share,
   sum,
@@ -396,9 +398,9 @@ const jugglers: Teller = (t) => {
         text: [
           () =>
             shared.length === all && all > 1
-              ? `each capability has more than one ${word}`
+              ? `each ${s.one} has more than one ${word}`
               : shared.length
-                ? `each capability has ${an(word)}, and ${p.text} ${p.have} more than one`
+                ? `each ${s.one} has ${an(word)}, and ${p.text} ${p.have} more than one`
                 : `each ${s.one} has one ${word}`,
           () => `${p.text} ${p.have} more than one ${word}`,
         ],
@@ -668,15 +670,19 @@ const jigsaw: Teller = (t) => {
     const high = all.filter((l) => value(l) >= line)
     const open = wanting.filter((l) => value(l) >= line)
     if (!open.length) return false
-    const only = chosen ? `no ${chosen.noun}` : `not all kinds of facts`
+    const least = `${lower(m.label)} of ${amount(m, line)} or more`
+    const p = s.part(open.length, high.length, ` with ${a(least)}`)
+    const end = chosen ? `${p.have} no ${chosen.noun}` : `${p.are} not complete`
+    const level = s.level && ' ' + s.level
+    const short = partOf(open.length, high.length, [
+      'important capability' + level,
+      'important capabilities' + level,
+    ])
     return {
-      text: [
-        () =>
-          `${open.length === high.length ? 'all' : whole(open.length) + ' of the'} ${whole(high.length)} capabilities with ${lower(m.label)} ${amount(m, line)} or more ${chosen ? 'have ' + only : 'are not complete'}`,
-      ],
+      text: [() => `${p.text} ${end}`, () => `${short} ${end}`],
       nodes: open,
       how:
-        `A capability is complete when the model has all these kinds of facts for it: ${wanted.map((f) => f.noun).join(', ')}.` +
+        `Important means ${a(least)}. A capability is complete when the model has all these kinds of facts for it: ${wanted.map((f) => f.noun).join(', ')}.` +
         s.notes(t, m),
       columns: ['Missing', s.head(m)],
       rows: [...open]
