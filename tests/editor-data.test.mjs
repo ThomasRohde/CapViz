@@ -486,6 +486,81 @@ test('a copy of a row goes to the same items, also when two of them have one nam
   ])
 })
 
+test('a copy has the state from the moment of the copy, also when the row changed or went away after it', () => {
+  const then = new Sheet(
+    createAtlas({
+      measures: { cost: { type: 'number', unit: 'EUR m' }, risk: { type: 'number' } },
+      sets: {
+        owners: {
+          items: [
+            { id: 'o1', name: 'Anna', capabilities: ['a'] },
+            { id: 'o2', name: 'Bo', capabilities: ['b'] },
+          ],
+        },
+      },
+      roots: [
+        {
+          id: 'a',
+          name: 'Alpha',
+          cost: 10,
+          risk: 2,
+          phase: 'One',
+          children: [{ id: 'a1', name: 'Alpha one', cost: 4 }],
+        },
+        { id: 'b', name: 'Beta' },
+      ],
+      links: [{ from: 'b', to: 'a', delay: 4 }],
+    }),
+  )
+  const paste = (...edits) => {
+    const sheet = after(then, edits)
+    const { edits: made, ids } = data.copies(sheet, ['a'], null, sheet.kids(null).length, then)
+    const now = after(sheet, made)
+    const n = now.node(ids[0])
+    const { id: _, name, children, ...values } = n.data
+    return {
+      name,
+      values,
+      inside: n.children.map((c) => [c.id, c.name, c.data.cost]),
+      owners: now.names('owners', n.id),
+      needs: now.links.texts('needs', n.id),
+      now,
+    }
+  }
+  const first = { cost: 10, risk: 2, phase: 'One' }
+  // Each part of the row changes: the values, the name, a part inside it, the owner and the link.
+  const all = paste(
+    { do: 'remove', id: 'a1' },
+    { do: 'set', id: 'a', values: { name: 'Omega', cost: 20, phase: 'Two' } },
+    { do: 'list', set: 'owners', id: 'a', names: ['Bo'] },
+    { do: 'unlink', from: 'b', to: 'a' },
+  )
+  assert.equal(all.name, 'Alpha')
+  assert.deepEqual(all.values, first)
+  assert.deepEqual(all.inside, [['a1-copy', 'Alpha one', 4]])
+  assert.deepEqual(all.owners, ['Anna'])
+  assert.deepEqual(all.needs, ['Beta (4 h)'])
+  // The row itself keeps its new state.
+  assert.equal(all.now.node('a').data.cost, 20)
+  assert.deepEqual(all.now.names('owners', 'a'), ['Bo'])
+  // The row went away.
+  const gone = paste({ do: 'remove', id: 'a' })
+  assert.deepEqual([gone.values, gone.owners, gone.needs], [first, ['Anna'], ['Beta (4 h)']])
+  // The other end of its link went away, so the link has no place.
+  assert.deepEqual(paste({ do: 'remove', id: 'b' }).needs, [])
+  // An owner with a new name is the same owner.
+  const renamed = paste({ do: 'item', set: 'owners', item: 'o1', values: { name: 'Anna Berg' } })
+  assert.deepEqual(renamed.owners, ['Anna Berg'])
+  assert.equal(renamed.now.atlas.input.sets.owners.items.length, 2)
+  // A column with another unit has other numbers now, and a column that went away does not come back.
+  const unit = paste(
+    { do: 'measure', id: 'cost', values: { unit: 'EUR k' } },
+    { do: 'set', id: 'a', values: { cost: 10_000 } },
+    { do: 'measure', id: 'risk', values: null },
+  )
+  assert.deepEqual(unit.values, { phase: 'One', cost: 10_000 })
+})
+
 test('a group keeps an amount that nobody divided, and a sentence says which part of it the others get', () => {
   const sheet = new Sheet(
     createAtlas({

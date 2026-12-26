@@ -1160,38 +1160,78 @@ export const keepCalculated = (n: number, c?: Column) =>
 /**
  * The copies of some capabilities, with all inside them, and the edits that put their names in the sets again. A copy
  * has the links of its row too. A link between two capabilities of the copy is a link between their copies.
+ *
+ * `then` is the model at the moment when the person copied the rows. The copy has the state from that moment, as the
+ * clipboard has, also when a row changed or went away after it.
  */
 export function copies(
   sheet: Sheet,
   ids: Iterable<string>,
   parent: string | null,
   at: number,
-  taken: ReadonlySet<string> = new Set(sheet.order.keys()),
+  then = sheet,
 ): { edits: Edit[]; ids: string[] } {
   const edits: Edit[] = []
-  const used = new Set(taken)
+  const used = new Set(sheet.order.keys())
   const made: string[] = []
   const twin = new Map<string, string>()
+  const data = then === sheet ? (n: CapabilityNode) => n.data : dataThen(then, sheet)
+  const lists = then === sheet ? () => [] : listsThen(then, sheet)
   const visit = (n: CapabilityNode): { id: string; name: string } => {
     let id = n.id + '-copy'
     for (let i = 2; used.has(id); i++) id = n.id + '-copy-' + i
     used.add(id)
     twin.set(n.id, id)
-    edits.push({ do: 'places', id, of: n.id })
-    const { children: _, ...data } = n.data as { children?: unknown }
-    return { ...data, name: n.name, id, ...(n.children.length ? { children: n.children.map(visit) } : {}) }
+    if (sheet.order.has(n.id)) edits.push({ do: 'places', id, of: n.id })
+    edits.push(...lists(n.id, id))
+    const { children: _, ...own } = data(n) as { children?: unknown }
+    return { ...own, name: n.name, id, ...(n.children.length ? { children: n.children.map(visit) } : {}) }
   }
-  const adds: Edit[] = tops(sheet, ids).map((n, i) => {
+  const adds: Edit[] = tops(then, ids).map((n, i) => {
     const capability = visit(n)
     made.push(capability.id)
     return { do: 'add', capability, parent, at: at + i }
   })
   // A link to a capability that the model does not have, or to itself, says nothing. It stays only at the original.
-  const real = (id: string) => sheet.order.has(id)
-  for (const { from, to, ...values } of sheet.atlas.input.links ?? [])
+  const real = (id: string) => then.order.has(id) && (twin.has(id) || sheet.order.has(id))
+  for (const { from, to, ...values } of then.atlas.input.links ?? [])
     if ((twin.has(from) || twin.has(to)) && real(from) && real(to) && from !== to)
       edits.push({ do: 'link', from: twin.get(from) ?? from, to: twin.get(to) ?? to, values })
   return { edits: [...adds, ...edits], ids: made }
+}
+/**
+ * The values of a row at an earlier moment. When a column has another type or unit now, or when it went away, an old
+ * value can be wrong there. Then the copy gets the value that the row has now.
+ */
+function dataThen(then: Sheet, now: Sheet) {
+  const other = new Set<string>()
+  for (const m of then.atlas.measures.values()) {
+    const next = now.atlas.measures.get(m.id)
+    if (next ? next.type !== m.type || next.unit !== m.unit : m.declared) other.add(m.id)
+  }
+  return (n: CapabilityNode) => {
+    const old = Object.entries(n.data).filter(([k]) => !other.has(k))
+    const values = Object.entries(now.node(n.id)?.data ?? {}).filter(([k]) => other.has(k))
+    return Object.fromEntries([...old, ...values])
+  }
+}
+/** The names of a row at an earlier moment, for each set where they are not the same now. */
+function listsThen(then: Sheet, now: Sheet) {
+  const sets = Object.entries(now.atlas.input.sets ?? {}).flatMap(([set, { items }]) => {
+    const old = then.atlas.input.sets?.[set]
+    if (old === now.atlas.input.sets![set]) return []
+    // An item can have a new name now. It is still the same item.
+    const names = new Map((items ?? []).flatMap((it) => (it.id ? [[it.id, it.name] as const] : [])))
+    const was = (old?.items ?? []).map((it) => ({ ...it, name: (it.id && names.get(it.id)) || it.name }))
+    return [{ set, was: namesIn({ ...old, items: was }) }]
+  })
+  return (of: string, id: string): Edit[] =>
+    sets.flatMap(({ set, was }) => {
+      const names = was.get(of) ?? []
+      const has = now.names(set, of)
+      const same = names.length === has.length && names.every((x) => has.includes(x))
+      return same ? [] : [{ do: 'list', set, id, names }]
+    })
 }
 
 /** The capabilities that are new, moved or not the same as before, for example after an undo. */
