@@ -249,7 +249,10 @@ const first = {
     const wide = all.filter((v) => v >= 0.36 * (m.domain[1] - m.domain[0]) - 1e-9).length
     if (!wide) {
       // Without all values, nobody knows that there are no differences.
-      if (all.length < ranges.length) assert.match(h.text, /is known to have (large )?differences/i)
+      const lost = shown
+        .groups()
+        .some((g) => shown.inside(g).some((l) => shown.value(l, m.key) === undefined))
+      if (lost) assert.match(h.text, /is known to have (large )?differences/i)
       return assert.match(
         h.text,
         /no \w+( \w+)*( at level \d)? (has large|is known to have (large )?) ?differences|the same/i,

@@ -272,11 +272,13 @@ test('A programme that has ended works on nothing now', () => {
   // Only one of them has ended. A month lasts to its end, so the month of the model still counts.
   const some = dated(bank, (i) => i.id === 'crime-shield' && over(i))
   const all = visible(worked(some), 2)
-  assert.ok(
-    says(some, 'eyes', { level: 2 })[0].startsWith(
-      all.filter((x) => x.goal > x.now && !x.live).length + ' ',
-    ),
-  )
+  // "No programme" is for none at all. The gaps after the last programme have their own number.
+  const gaps = all.filter((x) => x.goal > x.now && !x.live)
+  const after = gaps.filter((x) => x.ever).length
+  assert.ok(after > 0)
+  const [first] = says(some, 'eyes', { level: 2 })
+  assert.ok(first.startsWith(gaps.length - after + ' '), first)
+  assert.match(first, new RegExp(`For ${after} more, the last programme has ended`))
   assert.match(
     says(some, 'ladders', { level: 1 }).join('\n'),
     /No programme lifts this weak capability: Compliance\./,
