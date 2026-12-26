@@ -297,6 +297,24 @@ function placeIn(list: readonly string[], order: readonly string[], id: string) 
   }
   return list.length
 }
+/** The same places, for all things of `order` at once. In a flat list, each one would need a look at all others. */
+function placesIn(list: readonly string[], order: readonly string[]) {
+  const at = new Map(list.map((id, i) => [id, i]))
+  const out = new Map<string, number>()
+  let last: number | undefined
+  let open: string[] = []
+  for (const id of order) {
+    if (last === undefined) open.push(id)
+    else out.set(id, last)
+    const here = at.get(id)
+    if (here === undefined) continue
+    for (const o of open) if (o !== id) out.set(o, here)
+    open = open.filter((o) => o === id)
+    last = here + 1
+  }
+  for (const o of open) out.set(o, list.length)
+  return out
+}
 
 class Planner {
   readonly mine: Flat
@@ -880,6 +898,21 @@ class Planner {
         placed.set(idOf.get(t)!, { m, t, home })
       }
 
+    const places = new Map<string, Map<string, number>>()
+    const placeOf = (id: string, t: Spot, home: string) => {
+      const k = key(home, t.parent!.id)
+      let found = places.get(k)
+      if (!found) {
+        const list = (home === '' ? mine.top : mine.byId.get(home))?.children ?? []
+        found = placesIn(
+          list.map((c) => c.id),
+          t.parent!.children.map((c) => idOf.get(c)!),
+        )
+        places.set(k, found)
+      }
+      return found.get(id)!
+    }
+
     // New capabilities, and those that the person removed.
     const lists = [...this.setKeys].flatMap(([k, to]) => {
       const set = this.theirs.model.sets![k]
@@ -893,7 +926,6 @@ class Planner {
       const values = this.valuesOf(t)
       // Something that the person removed, and that the file changed since then, is a decision.
       const says = base ? this.since(base, t.name, home, values) : []
-      const list = mine.byId.get(home)?.children ?? (home === '' ? mine.top.children : [])
       this.push(
         {
           key: key('added', id),
@@ -908,11 +940,7 @@ class Planner {
               do: 'add',
               capability: { ...values, id, name: t.name } as CapabilityInput,
               parent: home || null,
-              at: placeIn(
-                list.map((c) => c.id),
-                t.parent!.children.map((c) => idOf.get(c)!),
-                id,
-              ),
+              at: placeOf(id, t, home),
             },
             ...lists.flatMap(({ to, on }): Edit[] => {
               const own = on.get(t.id)
@@ -997,7 +1025,6 @@ class Planner {
           if (p && own && own.parent!.id !== p.home) needs.push(key('moved', id))
           id = p ? p.home : own?.parent?.id
         }
-      const list = (home === '' ? mine.top : mine.byId.get(home))?.children ?? []
       const change = this.push({
         key: key('moved', m.id),
         kind: 'moved',
@@ -1012,11 +1039,7 @@ class Planner {
             do: 'move',
             id: m.id,
             parent: home || null,
-            at: placeIn(
-              list.map((c) => c.id),
-              t.parent.children.map((c) => idOf.get(c)!),
-              m.id,
-            ),
+            at: placeOf(m.id, t, home),
           },
         ],
         needs,

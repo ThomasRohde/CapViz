@@ -159,8 +159,8 @@ export const sameValue = (a: unknown, b: unknown): boolean => {
 }
 
 const notValues = new Set(['id', 'name', 'short', 'description', 'children', 'collapsed'])
-export const group = <T>(list: readonly T[], key: (x: T) => string) => {
-  const out = new Map<string, T[]>()
+export const group = <T, K>(list: readonly T[], key: (x: T) => K) => {
+  const out = new Map<K, T[]>()
   for (const x of list) {
     const k = key(x)
     const had = out.get(k)
@@ -314,6 +314,19 @@ class Inside {
   }
 }
 
+/** The rounds compare many names again. */
+const remember = (score: (a: string, b: string) => number) => {
+  const known = new Map<string, number>()
+  return (a: string, b: string) => {
+    const k = a + '\n' + b
+    const had = known.get(k)
+    if (had !== undefined) return had
+    const now = score(a, b)
+    known.set(k, now)
+    return now
+  }
+}
+
 /** A pair below this is a question. */
 const clear = 0.8
 
@@ -341,6 +354,7 @@ export class Matcher {
     seeds: readonly Pair[] = [],
     /** Capabilities of the file that must stay alone. */
     private readonly closed: ReadonlySet<Spot> = new Set(),
+    readonly like = remember(alike),
   ) {
     this.mineNames = group(mine.all, (s) => s.key)
     this.theirNames = group(theirs.all, (s) => s.key)
@@ -409,7 +423,7 @@ export class Matcher {
       const m = this.mine.byCode.get(t.code)
       if (!m) continue
       common++
-      if (m.key === t.key || alike(m.name, t.name) > 0.6) good++
+      if (m.key === t.key || this.like(m.name, t.name) > 0.6) good++
     }
     return common && good >= common * 0.4 ? kind : 'none'
   }
@@ -440,7 +454,7 @@ export class Matcher {
 
   private reasons(m: Spot, t: Spot) {
     const out: string[] = []
-    const names = m.key === t.key ? 1 : alike(m.name, t.name)
+    const names = m.key === t.key ? 1 : this.like(m.name, t.name)
     if (names > 0.6) out.push(names === 1 ? 'The names are the same' : 'The names are almost the same')
     if (this.ids !== 'none' && this.ids !== 'name' && m.code === t.code)
       out.push('Both have the ID ' + t.id)
@@ -454,7 +468,7 @@ export class Matcher {
 
   /** How much two names look the same. The words of the parent say nothing about a difference between siblings. */
   private names(m: Spot, t: Spot) {
-    const whole = alike(m.name, t.name)
+    const whole = this.like(m.name, t.name)
     const above = new Set([...(m.parent?.key ?? '').split(' '), ...(t.parent?.key ?? '').split(' ')])
     const rest = (s: Spot) =>
       s.key
@@ -464,7 +478,7 @@ export class Matcher {
     const a = rest(m),
       b = rest(t)
     if (!a || !b || (a === m.key && b === t.key)) return whole
-    return (whole + alike(a, b)) / 2
+    return (whole + this.like(a, b)) / 2
   }
 
   run() {
@@ -571,18 +585,28 @@ export class Matcher {
         if (score >= 0.5) this.weigh(m, t, 'id', score)
       }
     // Another name, with the same capabilities inside.
-    ;[a, b] = this.open(mp, tp)
+    ;[a, b] = this.open(mp, tp).map((list) => list.filter((s) => s.children.length)) as [Spot[], Spot[]]
+    if (!a.length || !b.length) return
+    const rank = new Map(b.map((t, i) => [t, i]))
+    const having = group(
+      b.flatMap((t) => [...this.inside.names(t)].map((name) => ({ name, t }))),
+      (h) => h.name,
+    )
     const groups = a.flatMap((m) => {
-      const found = b
-        .map((t) => ({ m, t, common: this.inside.common(m, t), score: 0 }))
+      // Only groups with a name in common.
+      const near = new Set([...this.inside.names(m)].flatMap((k) => (having.get(k) ?? []).map((h) => h.t)))
+      return [...near]
+        .sort((x, y) => rank.get(x)! - rank.get(y)!)
+        .map((t) => ({ m, t, common: this.inside.common(m, t) }))
         .filter((q) => q.common >= 0.5)
-      return found.map((q) => ({ ...q, score: q.common + 0.3 * alike(m.name, q.t.name) }))
+        .map((q) => ({ ...q, score: q.common + 0.3 * this.like(m.name, q.t.name) }))
     })
     groups.sort((x, y) => y.score - x.score)
+    const [ofMine, ofTheirs] = [group(groups, (q) => q.m), group(groups, (q) => q.t)]
     for (const q of groups) {
       if (!this.free(q.m, q.t)) continue
-      const rival = groups.some(
-        (r) => r !== q && (r.m === q.m || r.t === q.t) && this.free(r.m, r.t) && r.score > q.score - 0.1,
+      const rival = [...ofMine.get(q.m)!, ...ofTheirs.get(q.t)!].some(
+        (r) => r !== q && this.free(r.m, r.t) && r.score > q.score - 0.1,
       )
       this.weigh(q.m, q.t, 'children', rival ? 0.7 : 0.6 + 0.5 * q.common)
     }
@@ -686,7 +710,7 @@ export class Matcher {
       a,
       b,
       (x, y) => {
-        const names = alike(x.name, y.name)
+        const names = this.like(x.name, y.name)
         if (names < (this.list ? 0.6 : 0.8)) return 0
         return Math.min(this.list ? 0.79 : 1, names * 0.75 + this.evidence.read(x, y).weight)
       },
@@ -729,9 +753,10 @@ export class Matcher {
       }
     }
     found.sort((x, y) => y.score - x.score)
+    const same = group(found, (q) => q.t)
     for (const q of found) {
       if (!this.free(q.m, q.t)) continue
-      const rivals = found.filter((r) => r !== q && r.t === q.t && this.free(r.m, r.t))
+      const rivals = same.get(q.t)!.filter((r) => r !== q && this.free(r.m, r.t))
       const close = rivals.some((r) => r.score > q.score - 0.08)
       this.weigh(
         q.m,
@@ -780,7 +805,7 @@ export function matcher(mine: Flat, theirs: Flat, options: MatchOptions) {
       closed.add(t)
     }
   }
-  return { all: new Matcher(mine, theirs, pairs, seeds, closed).run(), dropped, old }
+  return { all: new Matcher(mine, theirs, pairs, seeds, closed, first.like).run(), dropped, old }
 }
 
 /**

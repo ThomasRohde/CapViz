@@ -1377,3 +1377,23 @@ test('a picture of a high level counts each change inside a box, and calls none 
   // One level higher, all of it is inside.
   assert.ok(text(1).words.includes('3 changed values'))
 })
+
+test('two long flat lists with other names are fast', () => {
+  const words = ['Payment', 'Risk', 'Credit', 'Loan', 'Fraud', 'Card', 'Report', 'Data', 'Market', 'Trade']
+  const list = (id, from) => ({
+    name: 'List',
+    roots: Array.from({ length: 3000 }, (_, i) => ({
+      id: id + i,
+      name:
+        [1, 10, 100].map((d) => words[Math.floor(i / d) % 10]).join(' ') + ' ' + (from + i).toString(36),
+      cost: i % 97,
+    })),
+  })
+  const [mine, file] = [list('a', 5000), list('b', 90000)]
+  const start = process.cpuUsage().user
+  const plan = planUpdate(mine, file)
+  assert.deepEqual(names(applyPlan(mine, plan, 'all')), names(file))
+  const time = (process.cpuUsage().user - start) / 1000
+  // It was 47 seconds, because each new capability looked for its place in the full list.
+  assert.ok(time < 6000, 'It took ' + Math.round(time) + ' ms')
+})
