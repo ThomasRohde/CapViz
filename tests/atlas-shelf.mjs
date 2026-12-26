@@ -895,12 +895,6 @@ try {
   await shelf(left)
   assert.match(await left.locator('.sh-safe').innerText(), /This browser cannot write to a file by itself/)
   const name = await left.evaluate(() => window.atlasApp.work.name)
-  const download = async (page, does) => {
-    const [file] = await Promise.all([page.waitForEvent('download'), does()])
-    const path = folder + file.suggestedFilename()
-    await file.saveAs(path)
-    return path
-  }
   const sent = await download(left, () => menu(left, name, 'Download the file for another computer'))
   assert.match(sent, /\.capviz\.json$/)
   const right = await open(safari)
