@@ -1604,7 +1604,7 @@ class Planner {
           ...declared,
           ...((renamed || (whole && own?.label)) && { label: heading }),
         } as Record<string, unknown>
-        if (facts.label !== undefined && sameHeading(String(facts.label), label)) delete facts.label
+        if (facts.label !== undefined && this.sameLabel(String(facts.label), label)) delete facts.label
         if (!whole && !known?.new) {
           delete facts.unit
           // The scale of the model is that of all its values.
@@ -1833,7 +1833,7 @@ class Planner {
       const facts = this.options.whole ? { ...blank(own), ...about, items: own.items } : { ...about }
       const heading = about.label === undefined ? label : String(about.label)
       const other = this.columns.some((c) => c.kind === 'set' && c.mine === id && c.file !== id)
-      if (other || sameHeading(heading, label)) delete facts.label
+      if (other || this.sameLabel(heading, label)) delete facts.label
       for (const part of this.split(key('set', id), own, facts, base))
         if (part.any)
           this.push({
@@ -1848,6 +1848,11 @@ class Planner {
       if (onlyNames(id, theirs) && onlyNames(id, own)) this.names(id, label, own, theirs, base)
       else this.items(id, label, own, theirs, base)
     }
+  }
+
+  /** In a file, `Cost` and `Cost (EUR)` are one heading. In a full state, a person wrote each letter of a label. */
+  private sameLabel(a: string, b: string) {
+    return this.options.whole ? a === b : sameHeading(a, b)
   }
 
   /**
@@ -1908,12 +1913,20 @@ class Planner {
           ? same
           : own.items.find((o) => itemName(o) === (one.get(name) ?? name))
       if (!partner) {
-        if (Object.keys(extra).length) news.set(name, extra)
+        // A new owner of a full state keeps its id too, so that both sides stay equal.
+        const values = { ...(this.options.whole && it.id !== undefined && { id: it.id }), ...extra }
+        if (Object.keys(values).length) news.set(name, values)
         continue
       }
-      const renamed = partner === same && other
-      if (renamed) alias.set(name, was!)
-      const old = base?.items.find((o) => itemKey(o) === itemKey(partner))
+      const had = itemName(partner)
+      // In a full state, `Sales Team` in place of `Sales team` is a new name too.
+      const rewritten = this.options.whole && name !== had && !theirs.items.some((o) => itemName(o) === had)
+      const renamed = (partner === same && other) || rewritten
+      if (renamed) alias.set(name, had)
+      const words = (n: string) => one.get(n) ?? n
+      const old =
+        base?.items.find((o) => itemKey(o) === itemKey(partner)) ??
+        (rewritten ? base?.items.find((o) => words(itemName(o)) === words(had)) : undefined)
       const facts = {
         ...(this.options.whole && blank(factsOf(partner))),
         name: itemName(partner),
@@ -1928,6 +1941,22 @@ class Planner {
     const now = namesOn(own),
       next = namesOn(theirs),
       last = namesOn(base)
+    // One side took an owner away, and the other one gave it another colour or name: a decision.
+    const edited = new Map<string, string[]>()
+    if (this.options.whole)
+      for (const [here, there] of [
+        [own, theirs],
+        [theirs, own],
+      ])
+        for (const it of here.items) {
+          const is = (o: ItemInput) =>
+            itemKey(o) === itemKey(it) || word(itemName(o)) === word(itemName(it))
+          const was = base?.items.find(is)
+          if (!was || there.items.some(is)) continue
+          const all = { ...blank(factsOf(was)), ...factsOf(it) }
+          const other = Object.entries(all).filter(([f, v]) => !sameValue(get(factsOf(was), f), v))
+          if (other.length) edited.set(word(itemName(it)), said(factsOf(was), Object.fromEntries(other)))
+        }
     let written = 0
     let example = ''
     for (const [m, t] of this.to) {
@@ -1945,7 +1974,10 @@ class Planner {
         continue
       }
       const c = this.old && canon(last.get(m.id))
-      const by = !c || same(a, c) ? 'file' : same(b, c) ? 'you' : 'both'
+      const says = [...a, ...b].flatMap((n) =>
+        a.includes(n) === b.includes(n) ? [] : (edited.get(n) ?? []).map((text) => n + ': ' + text),
+      )
+      const by = says.length ? 'both' : !c || same(a, c) ? 'file' : same(b, c) ? 'you' : 'both'
       this.push(
         {
           key: key('list', m.id, id),
@@ -1958,6 +1990,7 @@ class Planner {
           from: a,
           to: b,
           ...(c && !same(a, c) && { was: c }),
+          ...(says.length && { says }),
           edits: [
             { do: 'list', set: id, id: m.id, names: b },
             ...b.flatMap((n): Edit[] => {
@@ -2104,8 +2137,12 @@ class Planner {
         const more = sameSteps(now.capabilities, it.capabilities, role)
           ? []
           : this.stepsSaid(now.capabilities, it.capabilities ?? [])
+        // In a full state, a value that is not there any more is a change too.
+        const spoken = whole
+          ? [...new Set([...fields, ...Object.keys(last ? factsOf(last) : {})])]
+          : [...fields].filter((f) => !empty(it[f]))
         const other = Object.fromEntries(
-          [...fields].filter((f) => !empty(it[f]) && !sameValue(get(now, f), it[f])).map((f) => [f, it[f]]),
+          spoken.filter((f) => !sameValue(get(now, f), it[f])).map((f) => [f, it[f]]),
         )
         const says = last ? [...said(now, other), ...more] : []
         let name = itemKey(it)

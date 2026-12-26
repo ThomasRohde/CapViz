@@ -983,7 +983,8 @@ export class Update {
     return this.asking(
       c,
       el('p', {}, el('b', {}, c.name), about ? ', ' + about : ''),
-      [place, was].filter(Boolean).join(' · ') || null,
+      // For a list of names, both sides show only the names. The colour of an owner is not in them.
+      [place, was, c.kind === 'list' && c.says?.join('. ')].filter(Boolean).join(' · ') || null,
       this.pick(1, 'Your change', yours, () => this.decided(c) && !on(), choose(false)),
       this.pick(
         2,

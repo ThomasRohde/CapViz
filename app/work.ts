@@ -9,6 +9,7 @@ import {
   dropVersions,
   isFull,
   late,
+  idInFile,
   newId,
   pack,
   same,
@@ -527,6 +528,17 @@ export class Work {
     },
   }
 
+  /** Versions that the user removed, here or on another computer. An older file must not bring them back. */
+  async keepDropped(id: string, versions: readonly string[]) {
+    const more = (card: Card) => [...new Set([...(card.dropped ?? []), ...versions])]
+    if (id === this.id && this.card) this.memo({ dropped: more(this.card) })
+    else
+      await this.other(id, (card) => {
+        card.dropped = more(card)
+        return null
+      })
+  }
+
   /** Store soon: half a second after the last change, but at least each two seconds during work. */
   private later(what: 'model' | 'card', ms = 500) {
     if (what === 'model') this.state = 'later'
@@ -890,14 +902,15 @@ export class Work {
     if (this.against?.id === v.id) await this.compareWith(null)
     await dropVersions([v.id])
     this.news(v.model)
-    if (this.id === v.model) this.note({ dropped: [...(this.card?.dropped ?? []), v.id] })
+    const gone = idInFile(v.id)
+    if (this.id === v.model) this.note({ dropped: [...(this.card?.dropped ?? []), gone] })
     return async () => {
       await store.put([
         ['versions', v.id, v],
         ['bodies', v.id, body],
       ])
       this.news(v.model)
-      if (this.id === v.model) this.note({ dropped: this.card?.dropped?.filter((x) => x !== v.id) })
+      if (this.id === v.model) this.note({ dropped: this.card?.dropped?.filter((x) => x !== gone) })
       this.tell()
     }
   }

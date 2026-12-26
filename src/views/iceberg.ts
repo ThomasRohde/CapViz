@@ -111,7 +111,7 @@ const open = 4
 export const iceberg = defineView({
   id: 'iceberg',
   title: 'Iceberg',
-  question: 'How much work is below the water, behind the part that is in sight?',
+  question: 'How much work is below what the customer sees?',
   family: 'connection',
   limit: 130,
   most: 700,
@@ -183,6 +183,8 @@ export const iceberg = defineView({
     const depth = depthsOf(c)
     const { parts, home, hidden, steps, unknown } = depth
     const sight = sightOf(c)
+    // Without a column that tells it, nobody knows what the customer sees.
+    if (!sight.seen) c.question = 'How much work is below the water, behind the part that is in sight?'
     const top = atlas.find(String(c.param('top')))
     // With one capability in focus, the pieces that do not support it become pale.
     const own = new Set(depth.dry.filter((l) => home(l) === top))

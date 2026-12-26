@@ -244,6 +244,13 @@ export const newId = (kind: 'm' | 'v' | 'w') =>
   '-' +
   [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(36).padStart(2, '0')).join('')
 
+/**
+ * Two models can come from copies of one file, and then their versions have the same ids. The second model keeps such
+ * a version under an id of its own, with a dot in it. The file always has the first id, which `idInFile` gives.
+ */
+export const ownVersionId = (version: string, model: string) => version + '.' + model
+export const idInFile = (version: string) => version.split('.')[0]
+
 /** This page, until it closes. */
 export const page = newId('w')
 

@@ -22,9 +22,11 @@ const [enter, escape, right] = ['\uE007', '\uE00C', '\uE014']
 async function check(name, base) {
   const b = await engine(name)
   try {
-    const drawn = () => b.wait(() => Boolean(window.atlasApp?.view()?.scene))
+    // A driver can answer while the page before is still there, so that page gets a mark.
+    const drawn = () => b.wait(() => !window.before && Boolean(window.atlasApp?.view()?.scene))
     const open = async (address, width = 1440, height = 900) => {
       await b.size(width, height)
+      await b.run(() => void (window.before = true))
       await b.go(base + 'atlas/' + address)
       await drawn()
       await b.run(() => {

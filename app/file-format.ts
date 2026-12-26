@@ -1,5 +1,6 @@
 import { createAtlas, withIds } from '@trohde/capviz'
 import type { ModelInput, ReadingPlan } from '@trohde/capviz'
+import { isoDay } from './dates.js'
 import type { Card, Version } from './store.js'
 
 // What is in a file of Atlas. All here is pure: it takes a text and gives a model, or a reason why not.
@@ -78,6 +79,7 @@ function besideOf(v: unknown): Beside {
           name: textOf(x.name) ?? 'Version',
           why: (whys.includes(String(x.why)) ? x.why : 'named') as Version['why'],
           count: numberOf(x.count) ?? 0,
+          asOf: isoDay(x.asOf),
           note: textOf(x.note),
           edited: numberOf(x.edited),
           ...(isObject(x.extra) && { extra: x.extra }),
