@@ -1121,3 +1121,40 @@ test('a person can read words with an order as a number that no view knows', asy
   )
   assert.ok(!createAtlas(model).measures.get('Importance').role)
 })
+
+test('one typing mistake in a cost does not change the other costs, and a wide range is no mistake', async () => {
+  const table = (heading, values) =>
+    `ID,Capability,Parent ID,${heading}\na,Sales,,\n` +
+    values.map((v, i) => `a${i},Cap ${i}x,a,${v}`).join('\n')
+  const wide = [1200, 3500000, 8000, 4100000, 2500, 3900000, 1500, 3300000, 4000, 2900000, 900, 5000000]
+  const typo = [100000, 200000, 250000000, 300000, 150000, 170000]
+  for (const [heading, values] of [
+    ...['Cost EUR', 'Cost', 'Cost (EUR)', 'Budget'].flatMap((h) => [
+      [h, typo],
+      [h, wide],
+    ]),
+    ['Cost (kEUR)', wide],
+    // The heading names euro, and only one of the values can be in euro.
+    ['Cost EUR', [0.28, 0.3, 0.4, 280000, 0.2, 0.5, 0.6]],
+  ]) {
+    const { model, reading } = await openFile(table(heading, values))
+    const key = heading === 'Budget' ? heading : 'Cost'
+    assert.deepEqual(
+      leaves(model).map((n) => n[key]),
+      values,
+      heading,
+    )
+    const [size] = reading.questions.filter((q) => q.id.endsWith(':size'))
+    assert.equal(size.weight + ' ' + size.chosen, 'ask as-is')
+    assert.match(size.text, /larger than the others, such as/)
+  }
+  // The unit in the heading proves that one value is in euro. The five other values stay.
+  const { model } = await openFile(table('Cost (EUR m)', [0.28, 0.3, 0.4, 280000, 0.2, 0.5, 0.6]))
+  assert.deepEqual(
+    leaves(model).map((n) => n.Cost),
+    [0.28, 0.3, 0.4, 0.28, 0.2, 0.5, 0.6],
+  )
+  // A total in the file proves it too.
+  const total = await openFile(table('Cost EUR', typo) + '\n,Total,,1170000')
+  assert.equal(sum(leaves(total.model), 'Cost'), 1170000)
+})

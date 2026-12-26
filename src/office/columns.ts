@@ -986,7 +986,7 @@ export class Reader {
       if (chosen === 'hundred') values = hundred
     }
 
-    values = this.sizes(x, key, cells, read, values, { size, sum, money, unit: unit(' ') })
+    values = this.sizes(x, key, cells, read, values, { size, sum, unit: unit(' ') })
     if (sum) values = this.levels(x, key, values, unit(' '))
     this.lost(x, cells, read, 'number')
     values = values.map((v) => (v === undefined ? undefined : round(v)))
@@ -1029,7 +1029,7 @@ export class Reader {
     cells: readonly Cell[],
     read: readonly (Amount | undefined)[],
     values: Numbers,
-    { size, sum, money, unit }: { size: number | undefined; sum: boolean; money: boolean; unit: string },
+    { size, sum, unit }: { size: number | undefined; sum: boolean; unit: string },
   ): (number | undefined)[] {
     const { ask, who, total, agree } = this.scope
     const places = values.flatMap((v, i) => (v !== undefined && !read[i]!.size ? [i] : []))
@@ -1049,14 +1049,16 @@ export class Reader {
       const rows = many(all, 'row', 'rows') + ' with a total'
       const test = !all
         ? ''
-        : good === all
-          ? `. ${all === 1 ? 'The row with a total agrees' : 'All ' + rows + ' agree'}`
+        : good === all || all === 1
+          ? `. ${all > 1 ? 'All ' + rows + ' agree' : 'The row with a total ' + (good ? 'agrees' : 'does not agree')}`
           : `. ${good} of ${rows} ${verb(good, 'agrees', 'agree')}`
       return { gives: 'Total ' + number(total(list)) + unit + test }
     }
     // In a column in millions, no capability costs ten billion. Then the heading is wrong for all of the values.
-    const middle = places.length && !sized.length ? median(places.map((i) => Math.abs(values[i]!))) : 0
-    if (!found && sum && size !== undefined && size > 1 && middle * size >= 1e10) {
+    const usual = (list: readonly number[]) => median(list.map((i) => Math.abs(values[i]!)))
+    const impossible = (list: readonly number[]) =>
+      sum && size !== undefined && size > 1 && list.length > 0 && usual(list) * size >= 1e10
+    if (size && !sized.length && impossible(found ? found.small.map((k) => places[k]) : places)) {
       const [i] = places
       const less = values.map((v) => (v === undefined ? undefined : round(v / size)))
       const chosen = ask.add(
@@ -1106,13 +1108,10 @@ export class Reader {
     }
     const { factor } = found
     const [large, small] = [found.large.map((k) => places[k]), found.small.map((k) => places[k])]
-    // The heading tells which part is wrong. Without it, the smaller part is.
-    const down =
-      size !== undefined && size > 1
-        ? true
-        : size === 1
-          ? false
-          : large.length <= small.length + sized.length
+    // The most values are correct, also when the heading names another unit: one typing mistake must not change all the
+    // others. Only amounts of ten billion each show that the heading is not about them.
+    const absurd = impossible(large)
+    const down = absurd || large.length <= small.length + sized.length
     const wrong = down ? large : small
     if (!wrong.length) return [...values]
     const set = new Set(wrong)
@@ -1120,20 +1119,27 @@ export class Reader {
       .map((v, i) => (set.has(i) ? v! * (down ? 1 / factor : factor) : v))
       .map((v) => v && round(v))
     const empty = values.map((v, i) => (set.has(i) ? undefined : v))
-    // The way that the cells are written, the heading and the totals of the file show that it is another unit.
-    const grouped = (list: readonly number[]) =>
-      list.filter((i) => read[i]!.grouped || cells[i].typed).length
+    // Without a proof, a number stays as the file has it. A proof is a total in the file, a unit in the heading or in
+    // the cells that is exactly this step away, or another way to write the numbers.
+    const [changed, kept] = [same, values].map((list) => (sum ? agree(x, list).good : 0))
+    const step = down ? (size ?? 1) / factor : (size ?? 1) * factor
+    const units = (down && size === factor) || sized.some((i) => read[i]!.size === step)
+    const few = absurd || wrong.length < places.length - wrong.length + sized.length
+    const share = (list: readonly number[], test: (i: number) => boolean) =>
+      list.filter(test).length / Math.max(1, list.length)
+    const others = down ? small : large
+    const asText = (i: number) => !!read[i]!.grouped || cells[i].typed
+    const decimals = (i: number) => values[i]! % 1 !== 0
     const written =
-      grouped(wrong) >= wrong.length * 0.8 && grouped(down ? small : large) <= places.length * 0.2
-    const tests = [same, values, empty].map((list) => agree(x, list))
-    const proof = sum && tests[0].all > 0
-    const probable =
-      size === factor ||
-      written ||
-      sized.length > 0 ||
-      (money && wrong.length > 4 && factor === 1e6) ||
-      (sum && wrong.length > 4)
-    const guess = proof ? (tests[0].good >= tests[1].good ? 'same' : 'as-is') : probable ? 'same' : 'as-is'
+      (share(wrong, asText) >= 0.8 && share(others, asText) <= 0.2) ||
+      // `0.28` and `280000`: no currency has both.
+      (sum &&
+        factor === 1e6 &&
+        wrong.length > 4 &&
+        share(large, decimals) === 0 &&
+        share(small, decimals) >= 0.8)
+    const proof = changed === kept ? few && (units || written) : changed > kept
+    const guess = proof ? 'same' : 'as-is'
     const [i] = wrong
     const times = factor === 1e3 ? 'a thousand' : 'a million'
     const chosen = ask.add(
@@ -1144,7 +1150,7 @@ export class Reader {
         text:
           `${many(wrong.length, 'value')} in ${cut(key)} ${verb(wrong.length, 'is', 'are')} about ${times} times ${down ? 'larger' : 'smaller'} than the others, such as ${cells[i].text}` +
           (sized.length
-            ? `. ${number(sized.length)} more ${verb(sized.length, 'has', 'have')} a unit of their own, such as ${cells[sized[0]].text}`
+            ? `. ${number(sized.length)} more ${verb(sized.length, 'has a unit of its own', 'have a unit of their own')}, such as ${cells[sized[0]].text}`
             : ''),
         examples: [
           ...wrong.slice(0, 4).map((k) => example(k, same[k]!)),
