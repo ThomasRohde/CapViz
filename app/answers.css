@@ -873,7 +873,25 @@ body.with-rows:not(.editing) {
   }
 }
 @media (min-width: 861px) and (max-width: 1240px) {
-  /* The bar has little space, so the field becomes wide while a person writes. */
+  /* The bar is full, and the question is its most important part. So the name of the model gives way to it. */
+  header.bar {
+    gap: 2px;
+    padding: 0 10px 0 20px;
+  }
+  header.bar .model {
+    max-width: 172px;
+  }
+  .bar .model small {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  header.bar button.solid {
+    margin: 0 4px;
+  }
+  /* The field becomes wide while a person writes. */
   .ask-box {
     height: 34px;
   }
