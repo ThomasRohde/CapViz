@@ -93,6 +93,7 @@ H Ledger carries 2 of 3 domains, more than any other system
 F CRM is at the end of support.
 F Sales stands on 1 layer at the end of support.
 F Replace CRM first. It carries 1 domain.
+F The support of Van app ends in May 2027.
 F The widest layer is Ledger, under 2 of 3 domains.
 == compass
 H 1 other capability needs Quotes, and it needs 1

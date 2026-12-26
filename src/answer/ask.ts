@@ -15,7 +15,7 @@ import { everyday, inData, sinceToday } from './ask-everyday.js'
 import { factIn, failureFact } from './ask-facts.js'
 import { chooses, isJudging, leftOver, unusedText, without } from './ask-guard.js'
 import { lacksIn } from './ask-lacks.js'
-import { itemFact } from './ask-item.js'
+import { heldFact, itemFact } from './ask-item.js'
 import { ownerFact } from './ask-owner.js'
 import { amongFact, bestFact, partFact, shareFact } from './ask-part.js'
 import { tableFact } from './ask-table.js'
@@ -496,6 +496,7 @@ function factFor(
     () => (out ? undefined : itemFact(plain, u.names, raw, atlas, full)),
     () => (out ? undefined : ownerFact(plain, u.names, raw, atlas, full)),
     () => (out ? undefined : tableFact(plain, u.names, raw, atlas, full)),
+    () => (out ? undefined : heldFact(plain, atlas, full)),
     () => partFact(plain, atlas),
     () => bestFact(plain, atlas),
   ]
@@ -510,7 +511,7 @@ function factFor(
     const { taken = '', lacks, asked = plain, text, nodes, proof, look } = found
     const rest = leftOver(without(asked, taken), u.names, found, atlas, full)
     if (!rest.length)
-      return { fact: { text, nodes, proof, look: { ...look, asked: question } }, lacks, sure: i < 6 }
+      return { fact: { text, nodes, proof, look: { ...look, asked: question } }, lacks, sure: i < 7 }
     left ??= rest
   }
   return { left }
@@ -630,19 +631,19 @@ function askOne(question: string, atlas: Atlas | undefined, options: AskOptions)
     answers.find((a) => a.ready)?.where === mark &&
     find(filterOf(mark, atlas!), atlas!).ids.length > 1
   // The list has all that Lucas has, so it is no answer when the question chooses some of it.
-  const ignored = alone
+  const unread = alone
     ? leftOver(
         plain,
         u.names,
         { text: `${nameOf(u.names[0])} has capabilities`, proof: { how: '', columns: [], rows: [] } },
         atlas!,
         namesOf(atlas!).words,
-      ).filter(chooses)
+      )
     : []
+  const ignored = unread.filter(chooses)
   const missed = !fact && !filter && !lacks && !its && atlas ? missedIn(plain, u, answers[0]) : []
   const open =
-    lacks ??
-    (ignored.length || missed.length ? unused(question, plain, [...ignored, ...missed]) : undefined)
+    lacks ?? (unread.length || missed.length ? unused(question, plain, [...unread, ...missed]) : undefined)
   const where = filter?.text ?? (alone && !ignored.length ? mark : undefined)
   return {
     question,
@@ -685,8 +686,11 @@ function openIn(
       ) ?? [])
   if (soon && [...atlas.sets.values()].some((s) => s.dated))
     return `Your data does not say from which date it is, so CapViz cannot read “${soon}”. Write a year, such as 2027.`
-  const past = atlas.today() ? undefined : sinceToday(plain, atlas)
-  if (past)
+  const past = sinceToday(plain, atlas)
+  const projects = [...atlas.sets.values()].find((s) => s.role === 'programmes')
+  if (past && projects && !projects.items.some((i) => i.end !== undefined))
+    return `The list ${projects.label} has no date for the end, so CapViz cannot read “${past.trim()}”.`
+  if (past && !atlas.today())
     return `Your data does not say from which date it is, so CapViz cannot read “${past.trim()}”. Write a date, such as “before 1 June 2027”.`
   if (told?.left)
     return `CapViz has no number for this question. It cannot use these words with the number: “${unusedText(question, plain, told.left)}”.`

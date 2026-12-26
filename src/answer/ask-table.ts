@@ -600,9 +600,13 @@ function dated(
   const rows = known.filter((t) => isIn(t, set, time, kind)).sort((x, y) => by.of(x)! - by.of(y)!)
   const n = rows.length
   const one = (n || 1) === 1
-  const does = { start: one ? 'starts' : 'start', end: one ? 'ends' : 'end', run: one ? 'runs' : 'run' }[
-    kind
-  ]
+  // What is over by the day of the data is no plan any more.
+  const past = time.to <= atlas.today() + 1 / 31
+  const does = {
+    start: past ? 'started' : one ? 'starts' : 'start',
+    end: past ? 'ended' : one ? 'ends' : 'end',
+    run: one ? 'runs' : 'run',
+  }[kind]
   const verb = by.label === 'end of support' ? `${one ? 'has its' : 'have their'} end of support` : does
   const which = kind === 'end' ? (['end'] as const) : (['start', 'end'] as const)
   const shown = which.filter((w) => dateOf(set, w))
@@ -694,7 +698,7 @@ function single(
       return undefined
     const which = (['start', 'end'] as const).filter((w) => dateIn2(thing, w))
     return {
-      text: `${name} ${set.role === 'systems' ? 'has its end of support' : kind === 'end' ? 'ends' : 'starts'} ${/^\d+ /.test(dateSaid(thing, kind)) ? 'on' : 'in'} ${dateSaid(thing, kind)}`,
+      text: `${name} ${set.role === 'systems' ? 'has its end of support' : (kind === 'end' ? 'end' : 'start') + (dateOf(set, kind)!.of(thing)! < atlas.today() ? 'ed' : 's')} ${/^\d+ /.test(dateSaid(thing, kind)) ? 'on' : 'in'} ${dateSaid(thing, kind)}`,
       nodes: nodesOfThings([thing]),
       proof: {
         how: `This date comes from the list ${set.label}.`,

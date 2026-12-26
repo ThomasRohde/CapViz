@@ -128,6 +128,12 @@ test('a question for a column of a list gets the value of this item', () => {
     ],
     ['Which vendor makes BagTrace?', 'The vendor of BagTrace is Norrland'],
     ['Who makes BagTrace?', 'The vendor of BagTrace is Norrland'],
+    ['Which vendor is behind BagTrace?', 'The vendor of BagTrace is Norrland'],
+    [
+      'Which projects does Ida Holm sponsor?',
+      'Ida Holm is the sponsor of 2 of the 4 projects: Winter ready and Clear signs',
+    ],
+    ['When did Winter ready start?', 'Winter ready started on 1 May 2025'],
     ['What is the severity of Ransomware attack?', 'The severity of Ransomware attack is High'],
     ['Who owns the objective No bag left behind?', 'The owner of No bag left behind is Per Lind'],
     ['When does the support of BagTrace end?', 'BagTrace has its end of support on 31 December 2030'],
@@ -158,13 +164,13 @@ test('what is over, what runs and what starts later goes to the day of the data'
   for (const [question, answer] of [
     [
       'Which projects are finished already?',
-      '1 of the 4 projects ends before 26 December 2026: Winter ready',
+      '1 of the 4 projects ended before 26 December 2026: Winter ready',
     ],
-    ['Which projects have ended?', '1 of the 4 projects ends before 26 December 2026: Winter ready'],
+    ['Which projects have ended?', '1 of the 4 projects ended before 26 December 2026: Winter ready'],
     // A project that starts today has started, and one that ends in December runs to its last day.
     [
       'Which projects have started?',
-      '3 of the 4 projects start by 26 December 2026: New baggage hall, Winter ready and Clear signs',
+      '3 of the 4 projects started by 26 December 2026: New baggage hall, Winter ready and Clear signs',
     ],
     ['Which projects have not started?', '1 of the 4 projects starts after 26 December 2026: Cyber lift'],
     [
@@ -177,7 +183,7 @@ test('what is over, what runs and what starts later goes to the day of the data'
     ],
     [
       'Which projects end before 11 December 2026?',
-      '1 of the 4 projects ends before 11 December 2026: Winter ready',
+      '1 of the 4 projects ended before 11 December 2026: Winter ready',
     ],
     [
       'Which projects end after the 1st of June 2027?',
@@ -190,6 +196,18 @@ test('what is over, what runs and what starts later goes to the day of the data'
   const { fact, lacks } = ask('Which projects are finished already?', createAtlas(undated))
   assert.equal(fact, undefined)
   assert.match(lacks, /does not say from which date it is, so CapViz cannot read “are finished already”/)
+})
+
+test('a word that nobody read stands beside the list of a name', () => {
+  const { where, lacks } = ask('Should we keep BagTrace?', atlas)
+  assert.match(where, /BagTrace/)
+  assert.match(lacks, /No answer uses “Should/)
+  const open = structuredClone(input)
+  for (const p of open.sets.projects.items) delete p.end
+  assert.match(
+    ask('Which projects are finished?', createAtlas(open)).lacks,
+    /^The list Projects has no date for the end, so CapViz cannot read “are finished”/,
+  )
 })
 
 test('the second and the third one have their place, and the ones before them', () => {

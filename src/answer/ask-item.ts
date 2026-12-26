@@ -3,7 +3,7 @@ import type { Item, ItemSet } from '../model/types.js'
 import type { Match } from './ask-names.js'
 import { plain, Sentence, verbs } from './ask-sentence.js'
 import { lookOf } from './ask-table.js'
-import { capabilitiesOf, itemsOf, wordsOf } from './ask-things.js'
+import { capabilitiesOf, counted, itemsOf, wordsOf } from './ask-things.js'
 import { split } from './ask-words.js'
 import { inside } from './filter-columns.js'
 import { dateText, withUnit } from './filter-read.js'
@@ -17,7 +17,7 @@ import type { Fact } from './types.js'
 const calls: readonly (readonly [RegExp, RegExp])[] = [
   [/\b(?:sponsor\w*|fund(?:s|ed|ing)?|pays? for)\b/g, /sponsor/i],
   [
-    /\b(?:makes?|made|sells?|sold|suppl(?:y|ies|ied|iers?)|provid(?:es?|ed|ers?)|vendors?|delivers?|come from|from)\b/g,
+    /\b(?:makes?|made|sells?|sold|suppl(?:y|ies|ied|iers?)|provid(?:es?|ed|ers?)|vendors?|delivers?|behind|come from|from)\b/g,
     /vendor|supplier|provider|manufacturer|leverandør/i,
   ],
   [
@@ -81,7 +81,7 @@ export function itemFact(
   const { set, item, words } = found
   const s = new Sentence(plain(question, [], [], [...full]))
   s.text = ` ${s.text} `.replace(` ${words.join(' ')} `, ' ').trim()
-  const cells = cellsOf(s, set, item)
+  const cells = cellsOf(s, set, item, atlas.today())
   if (!cells.length || cells.every((c) => c.numeric)) return undefined
   s.drop(new RegExp(`\\b(?:${wordsOf(set)})\\b`, 'gu'))
   s.drop(verbs)
@@ -116,11 +116,60 @@ export function itemFact(
   }
 }
 
+/**
+ * `Which projects does Ida sponsor?`: the items with this value in one column of their list. `The sponsor` or `makes` in
+ * the question tells which column.
+ */
+export function heldFact(question: string, atlas: Atlas, full: readonly string[]): Fact | undefined {
+  if (!/^\W*(?:which|what|how many)\b/i.test(question)) return undefined
+  const text = ` ${split(question).join(' ')} `
+  for (const set of atlas.sets.values()) {
+    if (set.role === 'units') continue
+    for (const [words, label] of calls) {
+      const keys = [...new Set(set.items.flatMap((i) => Object.keys(i.data)))].filter((k) => label.test(k))
+      if (keys.length !== 1 || text.search(words) < 0) continue
+      const [key] = keys
+      const by = new Map<string, Item[]>()
+      for (const i of set.items) {
+        const v = i.data[key]
+        if (typeof v === 'string' && v.trim()) by.set(v.trim(), [...(by.get(v.trim()) ?? []), i])
+      }
+      const [name] = [...by.keys()]
+        .filter((n) => text.includes(` ${split(n).join(' ')} `))
+        .sort((a, b) => b.length - a.length)
+      if (!name) continue
+      const s = new Sentence(plain(question, [], [], [...full]))
+      s.text = ` ${s.text} `.replace(` ${split(name).join(' ')} `, ' ').trim()
+      s.drop(words)
+      s.drop(new RegExp(`\\b(?:${wordsOf(set)})\\b`, 'gu'))
+      s.drop(verbs)
+      s.drop(/\bhow many\b/g)
+      if (s.left.length) continue
+      const things = itemsOf(set, atlas)
+      const own = new Set(by.get(name))
+      const on = things.list.filter((t) => own.has(t.item!))
+      const names = on.length < 6 ? `: ${listed(on.map((t) => t.name))}` : ''
+      const column = inside(key.replace(/ *\([^()]*\)$/, ''))
+      return {
+        text: `${name} is the ${column} of ${on.length} of the ${counted(set.items.length, things)}${names}`,
+        nodes: [...new Set(on.flatMap((t) => t.item!.nodes.map((n) => n.id)))],
+        proof: {
+          how: `This comes from the column ${key} of the list ${set.label}.`,
+          columns: [titleOf(set, key), 'Capabilities'],
+          rows: on.map((t) => ({ name: t.name, values: [name, t.leaves.length] })),
+        },
+        look: lookOf(question, { atlas, things, amount: capabilitiesOf() }, on),
+      }
+    }
+  }
+  return undefined
+}
+
 const titleOf = (set: ItemSet, key: string) =>
   key === 'end' && set.role === 'systems' ? 'End of support' : key[0].toUpperCase() + key.slice(1)
 
 /** The columns that the question asks for, in its order, and the sentence without their words. */
-function cellsOf(s: Sentence, set: ItemSet, item: Item): Cell[] {
+function cellsOf(s: Sentence, set: ItemSet, item: Item, today: number): Cell[] {
   const keys = [...new Set(set.items.flatMap((i) => Object.keys(i.data)))].filter((k) => !hidden.test(k))
   const out: { at: number; cell: Cell }[] = []
   const cell = (key: string): Cell => {
@@ -128,7 +177,9 @@ function cellsOf(s: Sentence, set: ItemSet, item: Item): Cell[] {
     const v = item.data[key]
     const name = inside(label)
     const known = (typeof v === 'string' && v.trim()) || typeof v === 'number'
-    const value = typeof v === 'number' ? withUnit(v, unit) : String(v ?? '').trim()
+    const said = String(v ?? '').trim()
+    const value =
+      typeof v === 'number' ? withUnit(v, unit) : /^\d{4}-\d{2}-\d{2}$/.test(said) ? dateText(said) : said
     return {
       label: name,
       numeric: typeof v === 'number',
@@ -164,7 +215,9 @@ function cellsOf(s: Sentence, set: ItemSet, item: Item): Cell[] {
     if (at < 0 || !/\b(?:when|date|day)\b/.test(s.text)) continue
     const date = item.data[which]
     if (typeof date !== 'string' || !date) continue
-    const verb = set.role === 'systems' && which === 'end' ? 'has its end of support' : which + 's'
+    const past = !!today && item[which] !== undefined && item[which]! < today
+    const verb =
+      set.role === 'systems' && which === 'end' ? 'has its end of support' : which + (past ? 'ed' : 's')
     out.push({
       at,
       cell: {

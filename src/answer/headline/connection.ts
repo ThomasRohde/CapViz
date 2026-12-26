@@ -1,9 +1,10 @@
 import { duration, simulate } from '../../model/simulate.js'
+import { severity } from '../../model/roles.js'
 import { damage, failedThings, rivals } from '../../model/worst.js'
 import type { Simulation } from '../../model/simulate.js'
 import { chainOf } from '../../model/chain.js'
 import { allLevels, levelName, lowestIn } from '../../model/count.js'
-import { supportOf } from '../../model/support.js'
+import { endsSoon, isDecided, soonMonths, supportOf } from '../../model/support.js'
 import type { Item, Link, Node } from '../../model/types.js'
 import { loopsOf, waitsAt, waitingAt, worksOf } from '../../views/clockwork-net.js'
 import { firstSplit, splitsOf } from '../../views/division-split.js'
@@ -858,6 +859,22 @@ const bedrock: Teller = (t) => {
       : ''
   const ends = items.filter((i) => state(i) === 2)
   const old = items.filter((i) => state(i) === 1)
+  // `Eliminate` is a decision, and it does not say that the support has ended.
+  const decided = ends.filter((i) => isDecided(atlas, set, i))
+  const ending = (list: readonly Item[], own: string, more: string) => {
+    const go = list.filter((i) => decided.includes(i)).length
+    return !go ? own : go === list.length ? more : `${own} or ${more}`
+  }
+  const areAt = ending(ends, 'are at the end of support', 'must go')
+  const thatAre = ending(ends, 'at the end of their support', 'that must go')
+  // `Supported` with a date in the next months is not ageing.
+  const soon = old.filter((i) => endsSoon(atlas, set, i) && !severity(i.state)).length
+  const lose = `${one(old.length, 'loses', 'lose')} support within ${soonMonths} months`
+  const areOld = !soon
+    ? `${one(old.length, 'is', 'are')} ageing`
+    : soon === old.length
+      ? lose
+      : `are ageing or ${lose}`
   // Work by hand, or a system that nobody supports, has no end of support.
   const without = items.filter((i) => state(i) === 3).length
 
@@ -885,11 +902,11 @@ const bedrock: Teller = (t) => {
       out.push(
         say(
           text(
-            `${part(ends.length, items.length, kind)} are at the end of support, and ${share(above.length)} ${one(above.length, 'stands', 'stand')} on them`,
+            `${part(ends.length, items.length, kind)} ${areAt}, and ${share(above.length)} ${one(above.length, 'stands', 'stand')} on them`,
           ),
           above,
           how(
-            `The rows are the ${ends.length} ${systems} at the end of support, with the ${nouns} that stand on each.`,
+            `The rows are the ${ends.length} ${systems} ${ending(ends, 'at the end of support', 'that must go')}, with the ${nouns} that stand on each.`,
           ),
           names1,
           rows,
@@ -899,19 +916,29 @@ const bedrock: Teller = (t) => {
     out.push(
       say(
         top.length === 1
-          ? text(`${plain(top[0].name)} is at the end of its support, and ${stand} it`)
+          ? text(
+              `${plain(top[0].name)} ${ending(top, 'is at the end of its support', 'must go')}, and ${stand} it`,
+            )
           : fit(
-              text(`${itemNames(top)} are at the end of their support, and ${stand} each`),
-              text(`${itemNames(top)} are at the end of support, and carry ${things(most)} each`),
-              text(`${top.length} ${systems} at the end of their support carry ${things(most)} each`),
+              text(
+                `${itemNames(top)} ${ending(top, 'are at the end of their support', 'must go')}, and ${stand} each`,
+              ),
+              text(
+                `${itemNames(top)} ${ending(top, 'are at the end of support', 'must go')}, and carry ${things(most)} each`,
+              ),
+              text(
+                `${top.length} ${systems} ${ending(top, 'at the end of their support', 'that must go')} carry ${things(most)} each`,
+              ),
             ),
         columns.filter((c) => below(c, top).length),
         how(
           top.length === 1
-            ? `The rows are the ${things(most)}. No other ${system} at the end of its support carries more.`
-            : `The rows are the ${systems} at the end of their support, with the number of ${nouns} that stand on each.`,
+            ? `The rows are the ${things(most)}. No other ${system} ${ending(ends, 'at the end of its support', 'that must go')} carries more.`
+            : `The rows are the ${systems} ${thatAre}, with the number of ${nouns} that stand on each.`,
         ),
-        top.length === 1 ? [`${capital(systems)} at the end of support`] : itemColumns,
+        top.length === 1
+          ? [`${capital(systems)} ${ending(ends, 'at the end of support', 'that must go')}`]
+          : itemColumns,
         top.length === 1
           ? on.get(top[0])!.map((c) =>
               rowOf(
@@ -931,19 +958,17 @@ const bedrock: Teller = (t) => {
         say(
           worst.all.length === 1
             ? text(
-                `${nameOf(atlas, worst.all[0])} stands on ${worst.most} ${systems} at the end of their support, more than any other ${noun}`,
+                `${nameOf(atlas, worst.all[0])} stands on ${worst.most} ${systems} ${thatAre}, more than any other ${noun}`,
               )
             : fit(
                 text(
-                  `${listed(namesOf(atlas, worst.all))} each stand on ${worst.most} ${systems} at the end of their support`,
+                  `${listed(namesOf(atlas, worst.all))} each stand on ${worst.most} ${systems} ${thatAre}`,
                 ),
-                text(
-                  `${things(worst.all.length)} each stand on ${worst.most} ${systems} at the end of their support`,
-                ),
+                text(`${things(worst.all.length)} each stand on ${worst.most} ${systems} ${thatAre}`),
               ),
           worst.all,
           how(`Each row is a ${noun}, with the number of these ${systems} that it stands on.`),
-          [`Number of ${systems} at the end of support`, 'Names'],
+          [`Number of ${systems} ${ending(ends, 'at the end of support', 'that must go')}`, 'Names'],
           columns
             .filter((c) => below(c, ends).length)
             .sort((a, b) => below(b, ends).length - below(a, ends).length)
@@ -970,13 +995,14 @@ const bedrock: Teller = (t) => {
                 : [
                     told(
                       t,
-                      `no ${system} is at the end of its support, but ${old.length < items.length ? `${old.length} of ${items.length}` : 'all'} ${one(old.length, 'is', 'are')} ageing, below ${share(above.length)}`,
+                      `no ${system} is at the end of its support, but ${old.length < items.length ? `${old.length} of ${items.length}` : 'all'} ${areOld}, below ${share(above.length)}`,
                     ),
                   ]),
               told(
                 t,
-                `${part(old.length, items.length, kind)} ${one(old.length, 'is', 'are')} ageing, and ${share(above.length)} ${one(above.length, 'stands', 'stand')} on ${one(old.length, 'it', 'them')}`,
+                `${part(old.length, items.length, kind)} ${areOld}, and ${share(above.length)} ${one(above.length, 'stands', 'stand')} on ${one(old.length, 'it', 'them')}`,
               ),
+              ...(soon ? [told(t, `${part(old.length, items.length, kind)} ${areOld}`)] : []),
             )
           : told(
               t,
@@ -987,7 +1013,7 @@ const bedrock: Teller = (t) => {
         above,
         how(
           old.length
-            ? `The ${one(old.length, 'row is', 'rows are')} the ${counting(kind)(old.length)} that ${one(old.length, 'is', 'are')} ageing, with the ${nouns} that stand on ${one(old.length, 'it', 'each')}.`
+            ? `The ${one(old.length, 'row is', 'rows are')} the ${counting(kind)(old.length)} that ${areOld}, with the ${nouns} that stand on ${one(old.length, 'it', 'each')}.`
             : `The rows are the ${systems} with their state.`,
         ),
         old.length ? names1 : itemColumns,
@@ -1147,15 +1173,16 @@ const compass: Teller = (t) => {
     north = t.set('north')
   const below = south?.items.filter((i) => i.nodes.includes(me)) ?? []
   const poor = south ? below.filter((i) => supportOf(atlas, south, i) === 2) : []
+  const gone = poor.some((i) => isDecided(atlas, south!, i))
   if (poor.length)
     out.push(
       say(
         fit(
           text(
-            `${name} stands on ${itemNames(poor)}, which ${one(poor.length, 'is', 'are')} at the end of ${one(poor.length, 'its', 'their')} support`,
+            `${name} stands on ${itemNames(poor)}, which ${gone ? 'must go' : `${one(poor.length, 'is', 'are')} at the end of ${one(poor.length, 'its', 'their')} support`}`,
           ),
           text(
-            `${name} stands on ${counting(itemNoun(south, 'systems'))(poor.length)} at the end of ${one(poor.length, 'its', 'their')} support`,
+            `${name} stands on ${counting(itemNoun(south, 'systems'))(poor.length)} ${gone ? 'that must go' : `at the end of ${one(poor.length, 'its', 'their')} support`}`,
           ),
         ),
         [me],

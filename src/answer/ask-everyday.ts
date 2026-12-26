@@ -241,6 +241,7 @@ const say: readonly Rule[] = [
     /\b(who|which (?:of (?:our|the) )?(?:owners?|managers?|people|persons?|teams?|units?|departments?|leaders?)) (?:owns?|(?:is|are) (?:responsible|accountable) for|(?:is|are) in charge of|looks? after|manages?|runs?|controls?|answers? for) (?:the )?(most|least|highest|largest|biggest|lowest|smallest) (?:of (?:our|the) )?(?=(?:\p{L}+ )?(?:costs?|spend|spending|money|budgets?)\b)/giu,
     '$1 has the $2 ',
   ],
+  [/\b(which (?:vendor|supplier|company|firm)|who) (?:is|are|stands?) behind\b/gi, '$1 makes'],
   // What the customer sees.
   [
     /\b(?:the |our )?(?:customers?|clients?) (?:(?:do|does|can|will) )?(?:not|never) (?:ever )?(?:see|sees|notice|notices)\b/gi,
@@ -369,7 +370,7 @@ const momentsIn = (text: string, atlas: Atlas): readonly Moment[] => {
 }
 /** The words such as `finished already`, which nobody can count without the date of the data. */
 export const sinceToday = (text: string, atlas: Atlas): string | undefined =>
-  momentsIn(text, atlas)
+  [...(projects.test(text) ? moments : []), ...momentsIn(text, atlas)]
     .map(([re]) => text.match(re)?.[0])
     .find(Boolean)
 /** `Before summer 2027` is before June. */

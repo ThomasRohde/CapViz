@@ -64,12 +64,12 @@ const needs: readonly (readonly [RegExp, RegExp])[] = [
   // The cost of today is not what a bank should spend, and not the price of a change.
   [
     /^(?:must|should|shall|might|ought|will|would|could)$/,
-    /\b(?:with|state|support|below|above|target|(?:starts?|ends?|runs?) (?:in|on|by|from|since|until|till|before|after|first|last))\b/i,
+    /\b(?:with|state|support|below|above|target|(?:start(?:s|ed)?|end(?:s|ed)?|runs?) (?:in|on|by|from|since|until|till|before|after|first|last))\b/i,
   ],
   [/^chang(?:e|es|ed|ing)$/, /\b(?:projects?|programmes?|programs?|initiatives?|change)\b/i],
   [
     /^(?:starts?|starting|ends?|ended|ending|finish|finishes|complete|deliver|delivers|delivered)$/,
-    /\b(?:(?:starts?|ends?|runs?) (?:in|on|by|from|since|until|till|before|after|first|last)|support)\b/i,
+    /\b(?:(?:start(?:s|ed)?|end(?:s|ed)?|runs?) (?:in|on|by|from|since|until|till|before|after|first|last)|support)\b/i,
   ],
   [
     /^(?:suppliers?|supply|supplies|provided?|bought|made)$/,
