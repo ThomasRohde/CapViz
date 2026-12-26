@@ -115,6 +115,8 @@ export class Editor {
   private filter: Filter = noFilter
   /** What the filter found at the time when the user set it. A row does not go away while the user works on it. */
   private hits: Set<string> | null = null
+  /** What the filter found, and a change took away. An undo brings it back. */
+  private readonly gone = new Set<string>()
   private readonly shut = new Set<string>()
   private readonly wide = new Set<string>()
   private order: Order | null = null
@@ -299,7 +301,7 @@ export class Editor {
       beside: '',
     })
     this.find.value = ''
-    for (const s of [this.opened, this.shut, this.wide, this.picked, this.kept]) s.clear()
+    for (const s of [this.opened, this.shut, this.wide, this.picked, this.kept, this.gone]) s.clear()
     const saved = this.work.extra.get<Prefs>('columns')
     this.prefs = {
       order: [...(saved?.order ?? [])],
@@ -326,10 +328,12 @@ export class Editor {
     this.sheet = sheet
     if (!old) this.later.pause = sheet.nodes.length > 500 ? 500 : 0
     if (old) {
-      // A new capability is there for the user, also when a filter would not find it.
+      // A new capability is there for the user, also when a filter would not find it. After an undo, the list has what
+      // it had before.
+      const came = this.stepped && filters(this.filter) ? hitsOf(sheet, this.filter, this.all) : null
       if (this.hits || this.flat)
         for (const n of sheet.nodes)
-          if (!old.order.has(n.id)) {
+          if (!old.order.has(n.id) && (!came || came.has(n.id) || this.gone.has(n.id))) {
             this.hits?.add(n.id)
             this.flat?.push(n.id)
           }
@@ -338,7 +342,8 @@ export class Editor {
     }
     for (const s of [this.opened, this.picked, this.kept])
       for (const id of s) if (!sheet.order.has(id)) s.delete(id)
-    if (this.hits) this.hits = new Set([...this.hits].filter((id) => sheet.order.has(id)))
+    if (this.hits)
+      this.hits = new Set([...this.hits].filter((id) => sheet.order.has(id) || (this.gone.add(id), false)))
     if (this.flat) this.flat = this.flat.filter((id) => sheet.order.has(id))
     if (sheet.blank && !this.draft) this.draft = { parent: null, at: 0 }
     const at = this.places.get(this.row) ?? 0
@@ -357,8 +362,11 @@ export class Editor {
     if (old && this.stepped && !sheet.blank) {
       const ids = changed(old, sheet)
       if (ids.length && !ids.includes(this.row ?? '')) {
-        const list = tops(sheet, ids).map((n) => n.id)
-        this.go(list[0])
+        // A filter shows only what it found, also after an undo.
+        const list = tops(sheet, ids)
+          .map((n) => n.id)
+          .filter((id) => !this.hits || this.places.has(id))
+        if (list.length) this.go(list[0])
         if (list.length > 1) this.pick(list, this.col)
         this.bring()
         this.paint()
@@ -709,8 +717,13 @@ export class Editor {
   }
   /** Put the focus on the active cell. */
   focus() {
-    if (this.cell) this.cell.input.focus({ preventScroll: true })
-    else this.at()?.focus({ preventScroll: true })
+    if (this.cell) return this.cell.input.focus({ preventScroll: true })
+    // Without a row, the names of the columns have the focus, so that the keys and the undo still work.
+    if (!this.at() && !this.lines.length) {
+      this.top = true
+      this.marks()
+    }
+    this.at()?.focus({ preventScroll: true })
   }
   private get column() {
     return this.columns.find((c) => c.key === this.col) ?? this.columns[0]
@@ -760,8 +773,9 @@ export class Editor {
       to = this.places.get(row)
     if (from !== undefined && to !== undefined)
       for (let i = Math.min(from, to); i <= Math.max(from, to); i++) {
-        const id = this.lines[i]?.id
-        if (id) this.picked.add(id)
+        const r = this.lines[i]
+        // A grey row is only there to show the way. It is not a part of a selection of more rows.
+        if (r && (!r.dim || from === to)) this.picked.add(r.id)
       }
     const a = Math.max(
       0,
@@ -1017,6 +1031,7 @@ export class Editor {
     this.filter = f
     this.shut.clear()
     this.wide.clear()
+    this.gone.clear()
     this.hits = filters(f) ? hitsOf(sheet, f, this.all) : null
     if (this.order) this.flat = sorted(sheet, this.orderColumn!, this.order.down, this.hits)
     // After a filter, the row of the user is open in the tree.
@@ -2186,7 +2201,7 @@ export class Editor {
     const { edits, gone, list } = removeAll(sheet, ids)
     if (!list.length) return
     const next = this.beyond(ids)
-    const label = 'Remove ' + this.withAll(list)
+    const label = 'Remove ' + this.withAll(ids)
     this.safe(gone, label)
     if (next) this.put(next, this.col)
     if (this.change(edits, label)) toast(label.replace('Remove', 'Removed') + '. Undo brings it back')
@@ -2196,9 +2211,20 @@ export class Editor {
     } else this.after()
   }
 
-  private withAll(list: readonly CapabilityNode[]) {
-    const inside = list.reduce((a, n) => a + this.sheet!.inside(n), 0)
-    return called(list) + (inside ? ' with ' + capabilities(inside) + ' inside' : '')
+  /** What some capabilities take with them. A selection can have a group and also some of its parts. */
+  private withAll(ids: ReadonlySet<string>) {
+    const sheet = this.sheet!
+    const all = tops(sheet, ids).reduce((a, n) => a + 1 + sheet.inside(n), 0)
+    const inside = all - ids.size
+    return (
+      called([...ids].map((id) => sheet.node(id)!)) +
+      (inside
+        ? ' with ' +
+          capabilities(inside) +
+          ' inside' +
+          (ids.size > 1 ? ', ' + all.toLocaleString('en-GB') + ' in all' : '')
+        : '')
+    )
   }
 
   /** Empty the selected cells. */
@@ -2231,16 +2257,29 @@ export class Editor {
     if (!rest.length) return
     const n = sheet.node(first)!
     const [a, b] = this.span
-    const columns = this.columns.slice(a, b + 1).filter((c) => c.kind !== 'name' && c.type !== 'series')
+    const all = this.columns.slice(a, b + 1).filter((c) => c.kind !== 'name' && c.type !== 'series')
+    if (!all.length) return
+    // An empty cell, or the sum of a group, is nothing to copy. The values below it stay.
+    const columns = all.filter((c) => sheet.own(c, n) !== undefined)
+    const none = all.filter((c) => !columns.includes(c))
+    const left = none.length
+      ? short(n.name) +
+        ' has no ' +
+        none.map((c) => c.label).join(' and no ') +
+        ' of its own, so there is nothing to copy'
+      : ''
     const edits = columns.flatMap((c) =>
-      targets(sheet, new Set(rest), c).map((x) => put(c, x.id, sheet.own(c, n) ?? null)),
+      targets(sheet, new Set(rest), c)
+        .filter((x) => String(sheet.own(c, x) ?? '') !== String(sheet.own(c, n)))
+        .map((x) => put(c, x.id, sheet.own(c, n))),
     )
+    if (!edits.length) return toast(left || 'All have the same value already')
     const what = columns.length === 1 ? columns[0].label : plural(columns.length, 'column')
-    if (!columns.length) return
     this.change(
       [...keepType(sheet, columns), ...edits],
       'Copy ' + what + ' of ' + short(n.name) + ' to ' + capabilities(rest.length),
     )
+    if (left) toast(left)
     this.after()
   }
 
@@ -2547,8 +2586,7 @@ export class Editor {
       }
       if (this.copied && same(this.copied) && this.copied.ids.every((id) => sheet.order.has(id))) {
         const made = copies(sheet, this.copied.ids, parent, at)
-        const list = tops(sheet, this.copied.ids)
-        this.change(made.edits, 'Paste ' + this.withAll(list))
+        this.change(made.edits, 'Paste ' + this.withAll(new Set(this.copied.ids)))
         this.pick(made.ids)
         return this.after()
       }
@@ -2656,9 +2694,14 @@ export class Editor {
     const one = block.length === 1 && block[0].length === 1
     const start = Math.min(...ids.map((id) => this.places.get(id)!))
     const fill = ids.length > 1 && ids.length % block.length === 0
+    // A filter shows grey rows that it did not find. A column of values goes past them.
     const rows = fill
       ? ids
-      : this.lines.slice(start, start + block.length).flatMap((r) => (r ? [r.id] : []))
+      : this.lines
+          .slice(start)
+          .flatMap((r, i) => (r && (!r.dim || (i === 0 && block.length === 1)) ? [r.id] : []))
+          .slice(0, block.length)
+    if (!rows.length) return toast('Select a row that the filter found')
     const width = one || (b > a && (b - a + 1) % block[0].length === 0) ? b - a + 1 : block[0].length
     const columns = this.columns.slice(a, a + width)
     const comma = usesComma(block.flat())

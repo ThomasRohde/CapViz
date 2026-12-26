@@ -536,6 +536,90 @@ try {
     await ui.close()
   }
 
+  // Only the rows that the filter found -----------------------------------------------------------------
+  {
+    const ui = await start('?model=retail-bank')
+    const { page, keys, cell, at, value, undo, clip, total } = ui
+    const find = async (text) => {
+      await page.locator('.ed-find input').fill(text)
+      await page.waitForFunction(
+        (t) => document.querySelector('.ed-status').textContent.includes(' of 119') === !!t,
+        text,
+      )
+    }
+    // Four capabilities, and the grey group and domain above them.
+    await find('product des')
+    await find('customer s')
+    const found = await ui.status()
+    const n = Number(found.split(' ')[0])
+    const grey = await page.locator('.ed-row.dim:visible').count()
+    assert.ok(n > 1 && grey > 1, found)
+    await keys('Enter', 'Control+a')
+    assert.equal(await page.locator('.ed-bulk b').textContent(), n + ' capabilities')
+    assert.equal(await page.locator('.ed-row.dim[aria-selected=true]').count(), 0)
+    const inside = await page.evaluate(() => {
+      const ids = [...document.querySelectorAll('.ed-row[aria-selected=true]')].map((r) => r.dataset.id)
+      const all = new Set()
+      const visit = (x) => (all.add(x.id), x.children.forEach(visit))
+      for (const id of ids) visit(window.atlasApp.work.atlas.full.find(id))
+      return all.size
+    })
+    await keys('Delete')
+    assert.equal(await total(), 119 - inside)
+    assert.ok((await ui.toast()).includes(inside + ' in all'), await ui.toast())
+    // Nothing is left on the screen, and the undo still works. The filter shows what it showed before.
+    await undo(/^Remove \d+ capabilities with/)
+    assert.equal(await ui.status(), found)
+    await keys('Control+y')
+    await keys('Control+z')
+    assert.equal(await ui.status(), found)
+
+    // A column of values goes past the grey rows.
+    await find('')
+    await page.locator('#ed-filter').click()
+    await page.getByRole('menuitem', { name: 'A condition on a column…' }).click()
+    await page.getByLabel('Column', { exact: true }).selectOption({ label: 'Maturity' })
+    await page.getByLabel('Condition').selectOption({ label: 'is below' })
+    await page.getByLabel('Value', { exact: true }).fill('2')
+    await keys('Enter')
+    await cell('Product retirement', 'm:maturity').click()
+    await clip('3\r\n4\r\n5\r\n')
+    await keys('Control+v')
+    assert.deepEqual(
+      [
+        await value('Product retirement', 'maturity'),
+        await value('Sales and service', 'maturity'),
+        await value('Customer offboarding', 'maturity'),
+        await value('Data quality management', 'maturity'),
+      ],
+      [3, undefined, 4, 5],
+    )
+    await undo(/^Paste Maturity for 3 capabilities$/)
+    await page.locator('.ed-tag .close').first().click()
+
+    // A group shows the average of its parts. Ctrl and D does not take the values of the parts away.
+    await page.getByRole('button', { name: 'Show all levels' }).click()
+    await page.evaluate(() => window.atlasApp.editor.reveal('market-insight'))
+    await cell('Market insight', 'm:maturity').click()
+    await cell('Competitor intelligence', 'm:maturity').click({ modifiers: ['Shift'] })
+    const last = await ui.undoes()
+    await keys('Control+d')
+    assert.equal(await ui.undoes(), last)
+    assert.equal(await value('Market research', 'maturity'), 3)
+    assert.match(await ui.toast(), /^Market insight has no Maturity of its own/)
+
+    // A move into a capability with a cost: the total stays, and the user reads the new values.
+    await cell('Competitor intelligence').click()
+    await keys('Tab')
+    assert.equal(
+      await ui.toast(),
+      'Yearly spend of Market research goes from 1.2 to 1.8 million euro, and the total stays 388.3',
+    )
+    await undo(/^Move Competitor intelligence into Market research$/)
+    assert.match(await at(), /^Competitor intelligence/)
+    await ui.close()
+  }
+
   // Unusual models ------------------------------------------------------------------------------------
   {
     const ui = await start('', { model: { name: 'Empty', roots: [{ id: 'new', name: 'New capability' }] } })
