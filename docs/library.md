@@ -718,6 +718,7 @@ Keep the same set of props from one render to the next, because React needs a li
 |---|---|
 | `@trohde/capviz` | Everything on this page, and the layout engine |
 | `@trohde/capviz/base` | The same without the list of views, and without the files of Excel, ArchiMate and PowerPoint. For [a page with one or two views](#only-the-views-that-you-use) |
+| `@trohde/capviz/answers` | Questions in plain words, headlines with their rows, the check of a headline, decks for one question, and a page to send. [A recipe](recipes.md#from-excel-to-a-powerpoint-deck) shows how to use it |
 | `@trohde/capviz/views/iris` | One view, with its id as the name. The [page about the views](views.md) has all ids |
 | `@trohde/capviz/engine` | The [layout engine](api.md) alone, without types of the browser |
 | `@trohde/capviz/fonts.css` | The two fonts |

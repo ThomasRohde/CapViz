@@ -16,13 +16,29 @@ Atlas is now a place to keep your model, and not only to look at it. There are n
 - **Send what you see.** The slide, the deck and the page have the headline, the level, the capability and the filter of the screen. A list of up to 60 capabilities has [its own map](docs/atlas.md#questions-and-answers) with only these.
 - **No wait.** From level 2 to 2,230 boxes takes half a second, and not six.
 
+**From a question to a slide**
+
+- **Ask in your own words.** Type a question in [Atlas](docs/atlas.md#questions-and-answers) or give it to [`capviz answer`](docs/cli.md#ask-a-question): "Which domain has the lowest maturity?", "the weak and important ones of Anna", "What stops if payments fail?". You get one sentence with the number, the picture that shows it, and the rows behind it. When the data has no answer, CapViz says so, and says what the data has.
+- **Each view has a headline.** It is true for the level that you see, and its numbers come from the same function as the picture. "See the rows" opens the capabilities behind it, and you can copy them or save them as Excel.
+- **Your own headline.** Write it, and CapViz compares its numbers and names with the data.
+- **One slide with one click.** The title is the answer, all text has 10 points or more, and the shapes and the notes are there to edit. It can use the template of your company.
+- **A deck for one question.** Choose "Where should we invest?" or write your own question. Atlas and [`capviz deck`](docs/cli.md#make-a-deck) choose the pictures, put them in an order and write the headlines. With the data of next month, the same deck shows which headlines changed, with before and now.
+- **A page to send.** One file with the picture, its headline and its rows. It opens without an account and without a network, sends nothing, and has only the columns that it shows.
+
 **The library**
 
+- The new entry [`@trohde/capviz/answers`](docs/recipes.md#from-excel-to-a-powerpoint-deck) has `ask`, `headlines`, `checkHeadline`, `find`, `planDeck`, `reviewDeck`, `deckBytes` and `deckPage`, for your own app.
 - `ask` now answers a question that a pivot table answers: the largest, the smallest, the total, the mean, a limit, a date or two things side by side, for domains, levels, owners, projects, applications and their vendors. `Asked.fact` has the sentence, all rows and [the picture that shows it](docs/recipes.md). A `DeckSlide` with `asked` keeps the question, so the slide has the number of the new data. A cost of a shared capability is in equal parts everywhere.
 - [`planUpdate`, `applyPlan`, `nextBase`, `mergeModels`](docs/library.md#update-a-model-from-a-newer-file) bring a newer file into a model. `applyEdits` changes a model with data, and `checkModel` finds what is wrong in it.
 - `openFile` gives [a `reading`](docs/model.md#the-reading-and-its-questions): what CapViz understood in each sheet and column, and its questions. Give your answers in `plan`.
 - `onlyScene` draws the map with only the capabilities of a filter, `careOf` tells what a person cannot read on a slide, and `reviewDeck` has the state `look` for a title in your own words when the number of CapViz is different now.
 - `modelCount` gives the size of a model in words. `createAtlas` has the option `now` for a model without a date.
+
+**The command line**
+
+- **The page of `draw` has only the columns that its views use**, as the page of `answer` and `deck`. The message names each column that can have names of people. `--all-columns` puts all of them in.
+- **A saved deck** shows what CapViz said before and says now also under your own words, and tells when it was made for a different model.
+- A CSV file starts no formula in Excel, a control character in a name stops nothing, an error names the damaged file, and the title above the list is the name of the model.
 
 **When you update**
 
@@ -95,9 +111,6 @@ We gave the command line to new AI assistants in ten rounds, with eight tasks of
 
 **The command line**
 
-- **The page of `draw` has only the columns that its views use**, as the page of `answer` and `deck`. The message names each column that can have names of people. `--all-columns` puts all of them in.
-- **A saved deck** shows what CapViz said before and says now also under your own words, and tells when it was made for a different model.
-- A CSV file starts no formula in Excel, a control character in a name stops nothing, an error names the damaged file, and the title above the list is the name of the model.
 - **The first page is enough for most work.** It has the usual commands, the usual views, your own words on a slide, and a CSV to copy for a new model.
 - **Your own words on each slide.** `--title map="We do 87 things" --text map="Payments is strong."` is for one slide of a deck or one view of a page. Without `map=`, the words are for the cover or the page. A list of views in `--view` gives exactly these slides.
 - **`compare` has the values too**: each cost, score and owner that changed, with the sum or the mean before and after. `--out changes.html` makes a picture of all changes.
