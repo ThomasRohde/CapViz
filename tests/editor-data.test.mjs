@@ -380,3 +380,36 @@ test('the links of each sample come back as the same links from their text', () 
     }
   }
 })
+
+test('a copy of rows keeps their links, and a link between two of the copies is between the copies', () => {
+  const sheet = new Sheet(
+    createAtlas({
+      roots: [
+        { id: 'a', name: 'Alpha', children: [{ id: 'a1', name: 'Alpha one' }] },
+        { id: 'b', name: 'Beta' },
+        { id: 'c', name: 'Gamma' },
+      ],
+      links: [
+        { from: 'b', to: 'a', delay: 4 },
+        { from: 'a1', to: 'b', delay: 8, label: 'orders' },
+        { from: 'c', to: 'b' },
+      ],
+    }),
+  )
+  const all = (s) =>
+    s.atlas.input.links.map((l) => [l.from, l.to, l.delay, l.label].filter(Boolean).join(' '))
+  const own = all(sheet)
+  const copy = (...ids) => {
+    const made = data.copies(sheet, ids, null, 3)
+    const now = after(sheet, made.edits)
+    assert.deepEqual(all(now).slice(0, own.length), own)
+    return all(now).slice(own.length)
+  }
+  // One end is in the copy: the other end stays. A part inside the copied row brings its links too.
+  assert.deepEqual(copy('a'), ['b a-copy 4', 'a1-copy b 8 orders'])
+  // Both ends are in the copy. Gamma is not, so it supplies the copy of Beta too.
+  assert.deepEqual(copy('a', 'b'), ['b-copy a-copy 4', 'a1-copy b-copy 8 orders', 'c b-copy'])
+  // The text of the cells is the same as in the row that the person copied.
+  const now = after(sheet, data.copies(sheet, ['a'], null, 3).edits)
+  assert.deepEqual(now.links.texts('needs', 'a-copy'), sheet.links.texts('needs', 'a'))
+})

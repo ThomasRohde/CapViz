@@ -1106,7 +1106,10 @@ export const keepCalculated = (n: number, c?: Column) =>
     ? (n === 1 ? ' has' : ' have') + ' no names of ' + (n === 1 ? 'its' : 'their') + ' own, and no change'
     : (n === 1 ? ' keeps its' : ' keep their') + ' calculated value')
 
-/** The copies of some capabilities, with all inside them, and the edits that put their names in the sets again. */
+/**
+ * The copies of some capabilities, with all inside them, and the edits that put their names in the sets again. A copy
+ * has the links of its row too. A link between two capabilities of the copy is a link between their copies.
+ */
 export function copies(
   sheet: Sheet,
   ids: Iterable<string>,
@@ -1117,11 +1120,13 @@ export function copies(
   const edits: Edit[] = []
   const used = new Set(taken)
   const made: string[] = []
+  const twin = new Map<string, string>()
   const sets = Object.keys(sheet.atlas.input.sets ?? {})
   const visit = (n: CapabilityNode): { id: string; name: string } => {
     let id = n.id + '-copy'
     for (let i = 2; used.has(id); i++) id = n.id + '-copy-' + i
     used.add(id)
+    twin.set(n.id, id)
     for (const set of sets) {
       const names = sheet.names(set, n.id)
       if (names.length) edits.push({ do: 'list', set, id, names })
@@ -1134,6 +1139,9 @@ export function copies(
     made.push(capability.id)
     return { do: 'add', capability, parent, at: at + i }
   })
+  for (const { from, to, ...values } of sheet.atlas.input.links ?? [])
+    if (twin.has(from) || twin.has(to))
+      edits.push({ do: 'link', from: twin.get(from) ?? from, to: twin.get(to) ?? to, values })
   return { edits: [...adds, ...edits], ids: made }
 }
 
