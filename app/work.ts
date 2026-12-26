@@ -100,7 +100,7 @@ export function apart(all: Card['extra']): Facts {
   const { [planKey]: plan, ...rest } = all ?? {}
   return {
     extra: Object.keys(rest).length ? rest : undefined,
-    ...(isObject(plan) && { plan: plan as unknown as ReadingPlan }),
+    plan: isObject(plan) ? (plan as unknown as ReadingPlan) : undefined,
   }
 }
 /** Both sides changed the model, and the user must say what stays. */
@@ -689,10 +689,8 @@ export class Work {
   /** Another tab wrote this model after the last look of this tab. */
   private async meet(card: Card, model: ModelInput | null, other: Card): Promise<void> {
     const theirs = await store.get<ModelInput>('models', card.id)
-    // A version that one of the tabs removed stays away. One that is in the store came back.
-    const here = new Set((await versionsOf(card.id)).map((v) => idInFile(v.id)))
-    const all = new Set([...(card.dropped ?? []), ...(other.dropped ?? [])])
-    const dropped = [...all].filter((v) => !here.has(v))
+    // A version that one of the tabs removed stays away.
+    const dropped = [...new Set([...(card.dropped ?? []), ...(other.dropped ?? [])])]
     Object.assign(card, { rev: other.rev, wrote: other.wrote, dropped })
     if (!model && same(theirs, this.model)) {
       // Only the cards are different. The view is a fact of this tab, and all other facts are the newer ones.
@@ -764,11 +762,12 @@ export class Work {
    * Show what another tab or another person did to the open model. It has an undo. `save` is false when the store
    * has it already.
    */
-  take(input: ModelInput, card: Partial<Card>, label: string, save: boolean) {
+  take(input: ModelInput, card: Facts & Partial<Card>, label: string, save: boolean) {
     if (!this.card) return
     const model = withIds(input)
     const { extra, plan, origin, dropped, rev, wrote } = card
-    const about = { extra, ...(plan && { plan }), ...(origin && { origin }), ...(dropped && { dropped }) }
+    // The facts of a state are complete, so what is not in them is gone.
+    const about = { extra, plan, ...(origin && { origin }), ...(dropped && { dropped }) }
     Object.assign(this.card, about, rev !== undefined && { rev, wrote })
     if (!same(model, this.model)) {
       const atlas = this.build(model)
@@ -915,7 +914,10 @@ export class Work {
     this.news(v.model)
     this.tell()
   }
-  /** Remove a version. The answer brings it back. */
+  /**
+   * Remove a version. The answer brings it back with a new id, because another computer can know already that the
+   * old one is gone.
+   */
   async dropVersion(v: Version): Promise<() => Promise<void>> {
     const body = await store.get('bodies', v.id)
     if (this.against?.id === v.id) await this.compareWith(null)
@@ -923,13 +925,14 @@ export class Work {
     this.news(v.model)
     const gone = idInFile(v.id)
     if (this.id === v.model) this.note({ dropped: [...(this.card?.dropped ?? []), gone] })
+    const id = newId('v')
     return async () => {
       await store.put([
-        ['versions', v.id, v],
-        ['bodies', v.id, body],
+        ['versions', id, { ...v, id }],
+        ['bodies', id, body],
       ])
       this.news(v.model)
-      if (this.id === v.model) this.note({ dropped: this.card?.dropped?.filter((x) => x !== gone) })
+      if (this.id === v.model) this.note({})
       this.tell()
     }
   }

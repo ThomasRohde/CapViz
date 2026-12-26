@@ -854,6 +854,43 @@ try {
       return all.length > 1 && all
     })
     assert.deepEqual(beside.sort(), ['mine', 'theirs'])
+    // An undo of a removal is a new version for the other computers, because they know that the old one is gone.
+    const inside = () =>
+      p.evaluate(async () => {
+        const h = await (await navigator.storage.getDirectory()).getFileHandle('c.capviz.json')
+        return JSON.parse(await (await h.getFile()).text()).atlas
+      })
+    const back = await p.evaluate(async () => {
+      const { work } = window.atlasApp
+      const v = (await work.versions())[0]
+      window.back = await work.dropVersion(v)
+      return { id: v.id.split('.')[0], name: v.name }
+    })
+    await p.waitForTimeout(1500)
+    await stays(p, 'Saved in the file')
+    assert.ok((await inside()).dropped.includes(back.id))
+    await p.evaluate(() => window.back())
+    await p.waitForTimeout(1500)
+    await stays(p, 'Saved in the file')
+    const after = await inside()
+    assert.ok(after.dropped.includes(back.id))
+    assert.ok(!after.versions.some((v) => v.id === back.id))
+    assert.ok(after.versions.some((v) => v.name === back.name))
+    // The file has no way to read the next file any more, so Atlas forgets it too.
+    assert.ok(await p.evaluate(() => window.atlasApp.work.card.plan))
+    const { plan: _, ...bare } = after
+    bare.trail.push('w-0a0b0c0d0f10')
+    await put(p, 'c.capviz.json', JSON.stringify({ ...equal, atlas: bare }))
+    await look(p)
+    await until(p, async () => !window.atlasApp.work.card.plan)
+    await stays(p, 'Saved in the file')
+    // Another program writes only the model. The facts beside it stay.
+    const only = structuredClone(equal)
+    flat(only.roots).find((x) => x.id === 'pricing').name = 'Only the model'
+    await put(p, 'c.capviz.json', JSON.stringify(only))
+    await look(p)
+    await named(p, 'pricing', 'Only the model')
+    assert.deepEqual(await p.evaluate(() => window.atlasApp.work.extra.get('ignore')), ['mine'])
     await c.close()
   }
 

@@ -353,7 +353,11 @@ export class SharedFiles {
     if (!theirs) return mineNew || (await this.owes(id, link)) ? 'write' : 'same'
 
     const { beside } = theirs
-    const other = sideOf(beside, theirs.model)
+    // A program that does not know Atlas can write only the model. The facts beside it did not change then.
+    const only = !beside.trail.length && !beside.extra && !beside.plan
+    const other: Side = only
+      ? { model: theirs.model, extra: (base ?? mine.side).extra }
+      : sideOf(beside, theirs.model)
     const learn = async () => {
       await this.learn(link, theirs, seen)
       await this.keepLink(link)
