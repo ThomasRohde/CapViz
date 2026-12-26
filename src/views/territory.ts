@@ -7,7 +7,7 @@ import type { Box, Point, Polygon } from '../scene/geometry.js'
 import { groundOf } from '../scene/theme.js'
 import { boxIn } from '../scene/voronoi.js'
 import { divideLand, island } from './land.js'
-import { lower } from './parts.js'
+import { belowZero, lower } from './parts.js'
 import { decimal, defineView, list } from './view.js'
 
 /** Move boxes that cover each other up and down until they are apart. They stay in the drawing. */
@@ -318,7 +318,8 @@ export const territory = defineView({
         5,
       ) +
       '.'
-    if (leaves.length > 1)
+    const debt = belowZero(leaves, m)
+    if (leaves.length > 1 && !debt)
       c.find(
         c.findings.length ? most : atLevel(c.atlas, most),
         top.map((t) => t.l),
@@ -328,7 +329,7 @@ export const territory = defineView({
     for (const l of leaves) ground.set(l.domain, (ground.get(l.domain) ?? 0) + (m.of(l) ?? 0))
     const [first, second] = [...domains].sort((a, b) => ground.get(b)! - ground.get(a)!)
     const share = part(ground.get(first)!)
-    if (domains.length > 1 && ground.get(first) !== ground.get(second))
+    if (domains.length > 1 && !debt && ground.get(first) !== ground.get(second))
       c.find(`${first.name} is the largest country, with ${share} of the land.`, [first])
     else if (leaves.length === 1) c.find(`${leaves[0].short} has all of the land.`, leaves)
     c.legends.push({

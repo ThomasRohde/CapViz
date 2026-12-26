@@ -12,7 +12,7 @@ import type { Outline, Stone, Taste, Weight } from './balance-pile.js'
 import { beam, hanger, hookOf, stand, tones, turnOf } from './balance-scale.js'
 import type { Rig, Tones } from './balance-scale.js'
 import { At, insideOf } from './inside.js'
-import { known, lower } from './parts.js'
+import { belowZero, known, lower } from './parts.js'
 import { insideLacking, shareKnown } from './unknown.js'
 import { count, decimal, defineView } from './view.js'
 import type { Bound, Context, Data } from './view.js'
@@ -455,6 +455,7 @@ function report(
         percent(totalOf(left) / all) +
         (lost.length ? ' of the known ' : ' of the ') +
         word +
+        (belowZero(c.atlas.leaves, m) ? ' above zero' : '') +
         '.' +
         (left.length === level
           ? ''
@@ -507,7 +508,7 @@ function report(
   if (hidden) c.find(hidden)
   if (free.length)
     c.find(
-      `The ${lower(m.label)} of ${count(free.length, 'capability')}${levelEnd(c.atlas)} is ${m.text(0)}, so the pans do not have ${free.length === 1 ? 'it' : 'them'}.`,
+      `The ${lower(m.label)} of ${count(free.length, 'capability')}${levelEnd(c.atlas)} is ${m.text(0)}${free.some((l) => (m.of(l) ?? 0) < 0) ? ' or less' : ''}, so the pans do not have ${free.length === 1 ? 'it' : 'them'}.`,
       free,
     )
 }

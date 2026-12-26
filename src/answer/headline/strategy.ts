@@ -5,6 +5,7 @@ import { floorOf } from '../../views/fortress.js'
 import { brief } from '../../views/fortress-names.js'
 import { lower } from '../../views/parts.js'
 import { paid, slipsOf } from '../../views/receipt-slips.js'
+import { highFrom } from '../../views/view.js'
 import type { Bound, Context, Param } from '../../views/view.js'
 import type { Teller, Telling } from '../tell.js'
 import {
@@ -226,6 +227,8 @@ const relief: Teller = (t) => {
   const label = now.s.label(tone)
   const most = weak.length > 1 ? top(weak, (x) => x.value) : undefined
   // The view takes the highest blocks of all, also those without a colour.
+  // One without a maturity can have more. Nobody knows it.
+  const sure = now.s.leaves.some((l) => m.of(l) === undefined || tone.of(l) === undefined) ? 'known ' : ''
   const costed = now.s.known(m).sort((x, y) => y.value - x.value)
   const three = costed.slice(0, 3)
   const height = sum(costed.map((x) => x.value))
@@ -237,11 +240,11 @@ const relief: Teller = (t) => {
       !divided(now.s, m) && {
         text: (name) =>
           now.s.before(
-            `${name(most.all[0].node)} has the most ${lower(m.label)} below ${a(label)} of ${limit(tone, line)}: ${amount(m, most.value)}`,
+            `${name(most.all[0].node)} has the most ${sure}${lower(m.label)} below ${a(label)} of ${limit(tone, line)}: ${amount(m, most.value)}`,
           ),
         brief: (name) =>
           now.s.before(
-            `${name(most.all[0].node)} has the most ${lower(m.label)} below ${a(label)} of ${limit(tone, line)}`,
+            `${name(most.all[0].node)} has the most ${sure}${lower(m.label)} below ${a(label)} of ${limit(tone, line)}`,
           ),
         nodes: [most.all[0].node],
         how:
@@ -422,6 +425,8 @@ const sealevel: Teller = (t) => {
     })
     .filter((x) => x.all)
   const lost = domains.filter((x) => !x.dry)
+  // One without a value can be above the market too.
+  const blank = lost.some((x) => x.all < x.d.leaves.length)
   const [, parts] = tops(t)
   const p = s.part(high.all.length, all.length)
   const names = high.all.map((x) => x.node)
@@ -450,8 +455,13 @@ const sealevel: Teller = (t) => {
       !flat(t) &&
       lost.length > 0 &&
       lost.length < domains.length && {
-        text:
-          lost.length === 1
+        text: blank
+          ? lost.length === 1
+            ? (name) =>
+                `no ${s.one} in ${name(lost[0].d)} is known to have ${a(s.label(m))} above ${market}`
+            : () =>
+                `in ${whole(lost.length)} of ${whole(domains.length)} ${parts}, no ${s.one} is known to have ${a(s.label(m))} above ${market}`
+          : lost.length === 1
             ? (name) => `no ${s.one} in ${name(lost[0].d)} has ${a(s.label(m))} above ${market}`
             : () =>
                 `${whole(lost.length)} of ${whole(domains.length)} ${parts} have no ${s.one} with ${a(s.label(m))} above ${market}`,
@@ -585,30 +595,42 @@ const fortress: Teller = (t) => {
     const open = important
       .filter((x): x is typeof x & { lead: number } => x.lead !== undefined && x.lead < border)
       .sort((x, y) => y.value - x.value || x.lead - y.lead || x.node.index - y.node.index)
-    return { s, lead, value, floor, border, important, open }
+    const known = important.filter((x): x is typeof x & { lead: number } => x.lead !== undefined)
+    // A higher level can have a lower border, because few means are high. Then the word is another one too.
+    const kind = floor < highFrom(value) - 1e-6 ? 'most important' : 'important'
+    return { s, lead, value, floor, border, important, known, kind, open }
   }
   type Read = ReturnType<typeof read>
   const nameOf = (s: Stock, m: Bound) => (s.label(m).startsWith('mean ') ? 'mean ' : '') + lower(brief(m))
   const columns = ({ s, value, lead }: Read) => [s.head(value), s.head(lead)]
   const rows = (list: Read['important']) =>
     list.map((x) => ({ node: x.node, values: [cell(x.value), cell(x.lead)] }))
-  const means = ({ s, value, floor, important }: Read) => {
+  const means = ({ s, lead, value, floor, important, known, kind }: Read) => {
     const p = s.part(important.length, s.leaves.length)
-    return `Important means that the ${s.label(value)} is ${limit(value, floor)} or more, and ${p.text} ${p.have} that.`
+    const lost = important.length - known.length
+    return (
+      `${capital(kind)} means that the ${s.label(value)} is ${limit(value, floor)} or more, and ${p.text} ${p.have} that.` +
+      (lost ? ` ${whole(lost)} of these ${lost === 1 ? 'has' : 'have'} no ${lower(lead.label)}.` : '')
+    )
   }
   const about = (r: Read): Draft | undefined => {
-    const { s, lead, border, important, open } = r
+    const { s, lead, border, important, known, kind, open } = r
+    // One without a value is not strong. Nobody knows it, so it is not in the total.
+    const sure = known.length < important.length ? ` with a known ${lower(brief(lead))}` : ''
     if (!important.length) return undefined
     const wall = `${a(nameOf(s, lead))} below ${limit(lead, border)}`
     const [, parts] = tops(t)
     const domains = s.atlas.domains.map((d) => ({ d, own: open.filter((x) => x.node.domain === d) }))
     const { value: n, all } = top(domains, (x) => x.own.length)
-    const p = `${whole(open.length)} important ${open.length === 1 ? s.one : s.many} ${open.length === 1 ? 'has' : 'have'} ${wall}`
+    const some =
+      kind === 'important' || open.length === known.length
+        ? `${whole(open.length)} ${kind} ${open.length === 1 ? s.one : s.many}`
+        : `${whole(open.length)} of the ${whole(known.length)} ${kind} ${s.many}`
+    const p = `${some} ${open.length === 1 ? 'has' : 'have'} ${wall}`
     if (!open.length) {
-      const known = important.filter((x): x is typeof x & { lead: number } => x.lead !== undefined)
       if (!known.length) return undefined
       return {
-        text: () => `no important ${s.one} has ${wall}`,
+        text: () => `no ${kind} ${s.one}${sure} has ${wall}`,
         how: means(r) + s.notes(t, lead),
         columns: columns(r),
         rows: rows([...known].sort((x, y) => x.lead - y.lead)),
@@ -624,11 +646,11 @@ const fortress: Teller = (t) => {
                 `${p}, ${n < open.length ? word(n) : n === 2 ? 'both' : 'all'} in ${name(all[0].d)}`,
             ]
           : []),
-        ...(important.length > 1
-          ? [
-              () =>
-                `${open.length < important.length ? `${whole(open.length)} of ${s.level ? 'the ' : ''}${whole(important.length)}` : open.length === 2 ? 'both' : `all ${whole(open.length)}`} important ${s.many} ${open.length === 1 ? 'has' : 'have'} ${wall}`,
-            ]
+        ...(known.length > 1
+          ? [sure, sure && ' with a value'].map(
+              (end) => () =>
+                `${open.length < known.length ? `${whole(open.length)} of ${s.level || sure ? 'the ' : ''}${whole(known.length)}` : open.length === 2 ? 'both' : `all ${whole(open.length)}`} ${kind} ${s.many}${end} ${open.length === 1 ? 'has' : 'have'} ${wall}`,
+            )
           : []),
         () => p,
       ],
@@ -641,10 +663,9 @@ const fortress: Teller = (t) => {
   const now = read(drawn(t))
   const s = last(t, 'wall', 'importance')
   const [first] = told(t, /rival can break in at /)
-  const { lead, value, important } = now
+  const { lead, value, known: strong, kind } = now
   const thin = first && lead.of(first)!
   const little = first && (thin! > 0 ? 'only ' : '') + amount(lead, thin!)
-  const strong = important.filter((x): x is typeof x & { lead: number } => x.lead !== undefined)
   const best = strong.length > 1 ? top(strong, (x) => x.lead) : undefined
   return drafts(t, [
     about(now),
@@ -652,7 +673,8 @@ const fortress: Teller = (t) => {
       text: [
         (name) =>
           `${name(first)} has ${a(now.s.label(value))} of ${amount(value, value.of(first)!)}, but ${a(nameOf(now.s, lead))} of ${little}`,
-        (name) => `${name(first)} is important, but has ${a(nameOf(now.s, lead))} of ${little}`,
+        (name) =>
+          `${name(first)} is ${kind === 'important' ? '' : 'one of the '}${kind}, but has ${a(nameOf(now.s, lead))} of ${little}`,
       ],
       nodes: [first],
       how:
@@ -669,7 +691,7 @@ const fortress: Teller = (t) => {
     !s.drawn && about(read(s)),
     best?.all.length === 1 && {
       text: (name) =>
-        `${name(best.all[0].node)} has the highest ${nameOf(now.s, lead)} of ${now.s.level ? 'the ' : ''}${whole(strong.length)} important ${now.s.many}: ${amount(lead, best.value)}`,
+        `${name(best.all[0].node)} has the highest ${nameOf(now.s, lead)} of ${now.s.level ? 'the ' : ''}${whole(strong.length)} ${kind} ${now.s.many}${strong.length < now.important.length ? ' with a value' : ''}: ${amount(lead, best.value)}`,
       nodes: [best.all[0].node],
       how: means(now) + now.s.notes(t),
       columns: columns(now),
@@ -720,8 +742,16 @@ function fruits(t: Telling, s: Stock) {
     have += order[few.length].value
     few.push(order[few.length])
   }
+  const guess = (m: Bound | undefined, by: string) => {
+    const n = m ? all.filter((x) => m.of(x.node) === undefined).length : 0
+    return n
+      ? ` ${whole(n)} of them ${n === 1 ? 'has' : 'have'} no ${lower(m!.label)}, and CapViz takes ${by}.`
+      : ''
+  }
   const how =
     `CapViz estimates both, and neither is an amount of money. The value of an improvement is its gap to the target${weight ? ` times its ${lower(weight.label)}` : ''}, and the effort is the gap${cost ? ` times its ${lower(cost.label)}` : ''}. Each part is a part of the sum for all ${whole(all.length)} improvements.` +
+    guess(cost, 'the mean of the others') +
+    guess(weight, 'the middle of the scale') +
     s.notes(t)
   const columns = [
     'Gap',
@@ -904,11 +934,17 @@ const autumn: Teller = (t) => {
   const lost = t.atlas.domains
     .map((d) => ({ d, on: fallen.filter((l) => l.domain === d) }))
     .map((x) => ({ ...x, own: cost(x.d.leaves) }))
-    .filter((x) => x.own > 0)
+    .filter((x) => x.own > 0 && !(x.on.length && x.on.every((l) => m.of(l) === undefined)))
     .map((x) => ({ ...x, part: cost(x.on) / x.own }))
     .sort((x, y) => y.part - x.part)
   const most = lost.length > 2 && !flat(t) ? top(lost, (x) => x.part) : undefined
-  const total = ` Together they have ${amount(m, cost(fallen))} of ${amount(m, all.total)}.`
+  // An amount that is missing is not zero. When no one has it, nobody knows what they take together.
+  const blank = fallen.filter((l) => m.of(l) === undefined).length
+  const dark = blank === fallen.length
+  const total = dark
+    ? ` ${fallen.length === 1 ? 'It has' : 'They have'} no ${lower(m.label)} in the data, so nobody knows what they take of ${amount(m, all.total)}.`
+    : ` Together they have ${amount(m, cost(fallen))} of ${amount(m, all.total)}.` +
+      (blank ? ` ${whole(blank)} of them ${blank === 1 ? 'has' : 'have'} no ${lower(m.label)}.` : '')
   const known =
     hold.size === s.leaves.length
       ? ''
@@ -916,8 +952,12 @@ const autumn: Teller = (t) => {
   return drafts(t, [
     fallen.length > 0 &&
       fallen.length < s.leaves.length && {
-        text:
-          fallen.length === 1
+        text: dark
+          ? fallen.length === 1
+            ? (name) => `${name(fallen[0])} matters the least, and its ${lower(m.label)} is not known`
+            : () =>
+                `the ${whole(fallen.length)} ${s.many} that matter least have no ${lower(m.label)}, so nobody knows ${m.measure.role === 'cost' ? 'what they cost' : 'how much that is'}`
+          : fallen.length === 1
             ? [
                 ...(m.unit
                   ? [

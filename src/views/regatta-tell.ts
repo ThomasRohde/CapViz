@@ -67,11 +67,16 @@ function project(c: Context, season: Season, gaps: readonly Part[], item: Item) 
 }
 
 /** The mean of all capabilities, and the mean target. */
-function means(c: Context, { fleet, digits }: Season) {
+function means(c: Context, season: Season) {
+  const { fleet, digits, parts } = season
   const m = c.measure('maturity'),
     t = c.measure('target')
   const text = (v: number) => t.text(v).replace(decimal(v), write(v, digits))
-  return { what: 'the mean ' + lower(m.label), now: text(fleet.now!), goal: text(fleet.goal!), text }
+  const both = parts.filter((p) => p.now !== undefined && p.goal !== undefined).length
+  // The mean of all known values is another number, so the sentence says of how many this one is.
+  const of =
+    both < parts.length ? ` of the ${count(both, 'capability')}${levelOf(season)} with both values` : ''
+  return { what: 'the mean ' + lower(m.label) + of, now: text(fleet.now!), goal: text(fleet.goal!), text }
 }
 
 /** The boats with the longest way in one sentence. Some boats can have the same one. */
@@ -100,7 +105,7 @@ function ahead(c: Context, season: Season, last: number) {
   const { unit } = c.measure('target')
   const then = way(fleet.now!, placeAt(fleet, never)!, unit === '%' ? unit : '')
   const open = openPart(fleet.parts)
-  const rest = open ? ` ${open}% of the gap has no project.` : ''
+  const rest = open ? ` ${open}% of the gap stays open.` : ''
   c.find(
     `${when}, ${what} goes ${then}. The mean target is ${goal}.${rest}${text}`,
     boats.filter((b) => b.parts.some((p) => p.legs.length)).map((b) => b.node),
@@ -154,13 +159,19 @@ function later({ c, season, step, time }: Stage) {
 
 /** The gaps that no project closes, and the ones to look at first. */
 function alone(c: Context, season: Season, gaps: readonly Part[]) {
-  const own = gaps.filter((p) => !p.legs.length)
+  // A gap whose last project is over has its own sentence.
+  const own = gaps.filter((p) => !p.legs.length && !p.over.length)
+  const after = gaps.some((p) => !p.legs.length && p.over.length)
   const nodes = holders(season, own)
-  const unknown = season.parts.some((p) => p.gap === undefined)
+  const unknown = season.parts.some((p) => p.now === undefined || p.goal === undefined)
+  if (!own.length && after) return
   if (!own.length)
     c.find(`Each capability with a ${unknown ? 'known ' : ''}gap has a project that moves it.`)
   else if (own.length === 1)
-    c.find(`No project moves ${own[0].node.short}, which has a gap. It is the only one.`, nodes)
+    c.find(
+      `No project moves ${own[0].node.short}, which has a gap.${after ? '' : ' It is the only one.'}`,
+      nodes,
+    )
   else {
     const weight = c.maybe('importance')?.measure
     const need = new Map(
@@ -170,8 +181,8 @@ function alone(c: Context, season: Season, gaps: readonly Part[]) {
     const level = levelOf(season) ? 'At the lowest level, ' : ''
     const all =
       own.length === gaps.length
-        ? `${level ? 'none' : 'None'} of the ${decimal(gaps.length)} capabilities with a gap has a project.`
-        : `${decimal(own.length)} of the ${decimal(gaps.length)} capabilities with a gap have no project.`
+        ? `${level ? 'none' : 'None'} of the ${decimal(gaps.length)} capabilities with ${unknown ? 'a known' : 'a'} gap has a project.`
+        : `${decimal(own.length)} of the ${decimal(gaps.length)} capabilities with ${unknown ? 'a known' : 'a'} gap ${own.length === 1 ? 'has' : 'have'} no project.`
     c.find(`${level}${all} Look first at ${names(top)}.`, nodes)
   }
 }
@@ -230,8 +241,9 @@ function becalmed(c: Context, season: Season) {
     calm.map((d) => d.short),
     calm.length === 4 ? 4 : 3,
   )
+  const lost = season.parts.some((p) => p.now === undefined || p.goal === undefined)
   c.find(
-    `No project closes a gap in ${text}. All boats with a gap stand still there.`,
+    `No project closes a ${lost ? 'known ' : ''}gap in ${text}. All boats with a ${lost ? 'known ' : ''}gap stand still there.`,
     calm.flatMap((d) => d.leaves),
   )
 }

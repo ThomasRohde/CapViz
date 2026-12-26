@@ -13,7 +13,8 @@ import type { Chain, Part as Hook } from '../../views/chains-model.js'
 import { percent } from '../../views/chains-scene.js'
 import { degrees, isOut, tiesOf } from '../../views/freight-trains.js'
 import { lower } from '../../views/parts.js'
-import { digitsFor, never, openPart, placeAt, readSeason, write } from '../../views/regatta-course.js'
+import { sum } from '../../scene/geometry.js'
+import { digitsFor, never, placeAt, readSeason, write } from '../../views/regatta-course.js'
 import type { Boat, Part as Sailor } from '../../views/regatta-course.js'
 import type { Node } from '../../model/types.js'
 import { count, decimal } from '../../views/view.js'
@@ -88,8 +89,16 @@ const chains: Teller = (t) => {
     aim === undefined
       ? `${label} ${value(v)} of ${value(maturity.high)}`
       : `${label} ${value(v)} and target ${value(aim)}`
+  // A link without a target cannot show that it is far enough, so it is a part of the scale, as in the picture.
+  const parts = new Map(list.flatMap((k) => k.links).map((p) => [p.id, p]))
+  const bare = !target
+    ? 0
+    : [...parts.values()].filter((p) => p.value !== undefined && p.target === undefined).length
   const rule =
     ` The strength of a capability is its ${label} divided by ${target ? 'its ' + lower(target.label) : 'the top of the scale'}, and never more than 100%. A ${noun} is as strong as the weakest capability that it needs.` +
+    (bare
+      ? ` ${count(bare, 'capability', 'capabilities')} ${one(bare, 'has', 'have')} no ${lower(target!.label)}, so ${one(bare, 'its', 'their')} strength is a part of the top of the scale, ${value(maturity.high)}.`
+      : '') +
     (steps ? ` The first ${count(steps, 'repair')} of the plan ${one(steps, 'is', 'are')} done.` : '')
   const nodes = (list: readonly Hook[]) => [...new Set(list.map((p) => p.node))]
   const columns = [
@@ -364,7 +373,7 @@ const chains: Teller = (t) => {
           `${left.length} ${steps ? 'more ' : ''}repairs lift the ${dark.length ? 'known ' : ''}strength of the weakest ${noun} from ${percent(floor)} to ${percent(last.floor)}`,
         ),
         nodes(left.map((r) => r.part)),
-        `The rows are the repairs in their order. A repair brings a capability to ${target ? 'its target' : 'the top of the scale'}. The next one is always the weakest capability that helps most ${kinds[1]}.${rule}`,
+        `The rows are the repairs in their order. A repair brings a capability to ${target ? 'its target' + (bare ? ', or to the top of the scale when it has none' : '') : 'the top of the scale'}. The next one is always the weakest capability that helps most ${kinds[1]}.${rule}`,
         ['Weakest strength after it (%)', ...partColumns],
         left.map((r) => partRow(r.part, hundred(r.floor))),
       ),
@@ -655,7 +664,17 @@ const regatta: Teller = (t) => {
 
   const step = Math.round(Number(t.setting('month') ?? 0)) || 0
   const moment = season.moments[step]
-  const what = `the mean ${known}${label}`
+  // The mean of all known values can be another number. Then the sentence says of how many this one is.
+  const mean = (list: (number | undefined)[]) => {
+    const own = list.filter((v) => v !== undefined)
+    return value(sum(own) / own.length)
+  }
+  const plain = mean(parts.map((p) => p.now)) === now
+  const usual = `the mean ${known}${label}`
+  const what =
+    plain && mean(parts.map((p) => p.goal)) === goal
+      ? usual
+      : `the mean ${label} of ${capabilities(both.length)}`
   if (step > 0 && moment) {
     const then = value(placeAt(fleet, moment.time)!)
     const when = /^After/.test(moment.label) ? lower(moment.label) : 'in ' + moment.label
@@ -709,7 +728,7 @@ const regatta: Teller = (t) => {
       say(
         fit(
           text(`the projects bring ${what} from ${now} to ${then} ${end}. The target is ${goal}`),
-          text(`the projects bring ${what} from ${now} to ${then} ${end}`),
+          text(`the projects bring ${plain ? usual : what} from ${now} to ${then} ${end}`),
           text(`the projects bring ${what} from ${now} to ${then}`),
         ),
         boats.filter((b) => b.parts.some((p) => p.legs.length)).map((b) => b.node),
@@ -720,19 +739,21 @@ const regatta: Teller = (t) => {
     )
   }
 
-  const alone = gaps.filter((p) => !p.legs.length)
-  if (season.planned && gaps.length) {
+  // Those with a project that is over have their own sentence. They are not without a project.
+  const alone = gaps.filter((p) => !p.legs.length && !p.over.length)
+  const after = gaps.some((p) => !p.legs.length && p.over.length)
+  if (season.planned && gaps.length && (alone.length || !after)) {
     const weight = t.maybe('importance')?.measure
     const need = (p: Sailor) => p.gap * (weight ? (atlas.full.number(weight, p.node) ?? 0) : 1)
     const n = alone.length
-    const share = openPart(fleet.parts)
+    const share = shareOf(sum(alone.map((p) => p.gap)), sum(gaps.map((p) => p.gap)))
     const heads = ['Gap', unitOf(maturity), unitOf(target)]
     const base = `${n < gaps.length ? partOf(n, gaps.length, lowest) : part(n, n, lowest)} with a ${known}gap ${one(n, 'has', 'have')} no project`
     out.push(
       n
         ? say(
             fit(
-              ...(n < gaps.length ? [text(`${base}: ${share}% of the full ${known}gap`)] : []),
+              ...(n < gaps.length ? [text(`${base}: ${share} of the full ${known}gap`)] : []),
               text(base),
             ),
             seen(alone),

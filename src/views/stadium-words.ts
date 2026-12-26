@@ -86,10 +86,14 @@ function many(c: Context, q: Queue, bad: readonly Seat[]) {
     return
   }
   if (all === 1) return c.find(bad[0].node.short + ' ' + q.one + '.', nodes(bad))
+  // One without a value can also pass the border. Nobody knows it, so it is not in the total.
+  const lost = q.known.length < all
+  const known = count(q.known.length, 'capability') + levelOf(c)
   const part =
-    bad.length < all
-      ? decimal(bad.length) + (levelOf(c) ? ' of the ' : ' of ') + total
-      : sentence(allOf(all, 'capability', 'capabilities')) + levelOf(c)
+    (bad.length < q.known.length
+      ? decimal(bad.length) + (levelOf(c) || lost ? ' of the ' : ' of ') + known
+      : sentence(allOf(q.known.length, 'capability', 'capabilities')) + levelOf(c)) +
+    (lost ? ' with a known ' + q.noun : '')
   c.find(part + ' ' + (bad.length === 1 ? q.one : q.many) + '.' + whereOf(c, bad), nodes(bad))
 }
 

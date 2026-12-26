@@ -9,6 +9,7 @@ import {
   levelsOf,
   shareOf,
   shownCount,
+  takenFromGroup,
 } from '../model/count.js'
 import { path, rect } from '../scene/node.js'
 import { clamp, draw } from '../scene/geometry.js'
@@ -17,7 +18,7 @@ import { count, decimal, defineView, list } from './view.js'
 import { groundOf } from '../scene/theme.js'
 import type { Node } from '../model/types.js'
 import type { Context } from './view.js'
-import { rowsOf } from './parts.js'
+import { lower, rowsOf } from './parts.js'
 
 /** The number of units for each visible capability. */
 function unitsIn(atlas: Atlas, set: string): Map<Node, number> {
@@ -226,6 +227,9 @@ function tellOwners(c: Context, set: string) {
     for (let n = atlas.full.find(node.id) ?? null; n; n = n.parent) if (groups.includes(n)) return true
     return false
   }
+  const { label } = atlas.sets.get(set)!
+  // The same word as in the headline: "owners", when the model calls them so.
+  const units = /s$/.test(label) ? lower(label) : 'units'
   const shared = sharedIn(atlas, set)
   const same = shared.map((s) => s.node)
   const patches = [...unitsIn(atlas, set)].filter(([, n]) => n > 1)
@@ -236,8 +240,8 @@ function tellOwners(c: Context, set: string) {
       atLevel(
         atlas,
         full.length === atlas.leaves.length && full.length > 1
-          ? `Each capability has work of ${most} units.`
-          : `The most units work in ${list(full.map((l) => l.short))}: ${most}${full.length > 1 ? ' in each' : ''}.`,
+          ? `Each capability has work of ${most} ${units}.`
+          : `The most ${units} work in ${list(full.map((l) => l.short))}: ${most}${full.length > 1 ? ' in each' : ''}.`,
       ),
       full,
     )
@@ -245,7 +249,7 @@ function tellOwners(c: Context, set: string) {
   if (top.length) {
     const plain = !isDeep(atlas) && top.every((n) => !n.children.length)
     c.find(
-      `${shared[0].units} units do the same work in ${count(top.length, 'capability')}${plain ? '' : levelOfAll(atlas, top)}: ` +
+      `${shared[0].units} ${units} do the same work in ${count(top.length, 'capability')}${plain ? '' : levelOfAll(atlas, top)}: ` +
         list(top.map((n) => n.short)) +
         '.',
       seen(top),
@@ -258,15 +262,20 @@ function tellOwners(c: Context, set: string) {
   const [none, one, more] = [of((n) => !n), of((n) => n === 1), of((n) => n > 1)]
   const place = levelName(base) || (levelEnd(atlas) && 'at level ' + levelsOf(base).shown)
   const others = top.length && !none.length && more.every((l) => within(l, top))
+  const taken = takenFromGroup(atlas, atlas.sets.get(set)!).filter((l) => one.includes(l))
   if (one.length)
     c.find(
-      others
+      (others
         ? `${one.length === 1 ? 'The' : 'Each'} other capability${place && ' ' + place} has one owner.`
         : one.length < owners.length
           ? `${shareOf(base, one.length)} ${one.length === 1 ? 'has' : 'have'} one owner.`
           : one.length > 2
             ? `Each of the ${shownCount(base)} has one owner.`
-            : `${one.length === 2 ? 'Both capabilities have' : 'The capability has'} one owner.`,
+            : `${one.length === 2 ? 'Both capabilities have' : 'The capability has'} one owner.`) +
+        // The number is of the lowest level, so it stands beside others of that level only.
+        (taken.length && base.leaves.length === whole.leaves.length
+          ? ` ${decimal(taken.length)} of them ${taken.length === 1 ? 'takes the one of its' : 'take the one of their'} group.`
+          : ''),
       seen(one),
     )
   if (none.length)

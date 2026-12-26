@@ -6,12 +6,14 @@ import type { Load, Loads } from '../../views/jugglers-load.js'
 import { loadOf } from '../../views/jugglers-plan.js'
 import { adds } from '../../views/jugglers-load.js'
 import { an, wordOf } from '../../views/jugglers-report.js'
-import { lower } from '../../views/parts.js'
+import { belowZero, lower } from '../../views/parts.js'
 import { equals } from '../../views/stadium-words.js'
 import { queue } from '../../views/stadium-need.js'
 import type { Mode, Seat } from '../../views/stadium-need.js'
 import { homesOf } from '../../views/tenants-homes.js'
 import type { Homes, Part, Tenant } from '../../views/tenants-homes.js'
+import { takenFromGroup } from '../../model/count.js'
+import { highFrom } from '../../views/view.js'
 import type { Context } from '../../views/view.js'
 import type { Teller, Telling } from '../tell.js'
 import {
@@ -248,6 +250,7 @@ const jugglers: Teller = (t) => {
     `The number of ${s.many} of each ${word}${m && adds(m) ? `, and the sum of their ${lower(m.label)}` : ''}. One with more than one ${word} counts for each of them${m && adds(m) ? `, with an equal part of the ${lower(m.label)}` : ''}. The mean load is ${sized ? amount(m!, middle) : neat(middle)}.` +
     s.notes(t)
   const chosen = q.all.find((l) => l.item.id === t.setting('owner'))
+  const taken = takenFromGroup(t.atlas, t.set('units')!)
   const nodes = (x: readonly { node: Node }[]) => x.map((b) => b.node)
   const partsOf = (l: Load) => l.balls.flatMap((b) => b.parts)
   const known = (l: { money: number | undefined }) => l.money ?? -1
@@ -275,7 +278,16 @@ const jugglers: Teller = (t) => {
 
   // The fewest owners that have half of the money. The owners of one capability share its money equally.
   const money = (): Draft | undefined => {
-    if (!m || !adds(m) || q.all.length < 4) return undefined
+    if (
+      !m ||
+      !adds(m) ||
+      q.all.length < 4 ||
+      belowZero(
+        q.parts.map((p) => p.node),
+        m,
+      )
+    )
+      return undefined
     const sumOf = sum(q.parts.map((p) => p.money ?? 0))
     const few: Load[] = []
     let got = 0
@@ -286,10 +298,17 @@ const jugglers: Teller = (t) => {
     }
     if (!(sumOf > 0) || got < sumOf / 2 || few.length > q.all.length / 2) return undefined
     const what = (s.known(m).length < all ? 'known ' : '') + lower(m.label)
+    const last = few[few.length - 1].size
+    const tie = q.all.some((l) => !few.includes(l) && Math.abs(l.size - last) < 1e-9)
     return {
       text: [
-        () =>
-          `${few.length === 1 ? 'one' : whole(few.length)} of ${whole(q.all.length)} ${words} ${few.length === 1 ? 'has' : 'have'} ${share(got, sumOf)} of the ${what}: ${names(few)}`,
+        // The next one can have the same amount, and then these names are no answer.
+        ...(tie
+          ? []
+          : [
+              () =>
+                `${few.length === 1 ? 'one' : whole(few.length)} of ${whole(q.all.length)} ${words} ${few.length === 1 ? 'has' : 'have'} ${share(got, sumOf)} of the ${what}: ${names(few)}`,
+            ]),
         () =>
           `${few.length === 1 ? 'one' : whole(few.length)} of ${whole(q.all.length)} ${words} ${few.length === 1 ? 'has' : 'have'} ${share(got, sumOf)} of the ${what}`,
       ],
@@ -318,7 +337,9 @@ const jugglers: Teller = (t) => {
     if (!worst || worst.weak.length < 2 || worst.part <= usual.part * 1.15) return undefined
     if (next && Math.abs(next.part - worst.part) < 1e-9) return undefined
     const is = rule.one === rule.many ? 'a ' + rule.text : 'a ' + rule.one
-    const own = `${percentText(worst.part)} of the capabilities of ${plain(worst.l.item.name)} have ${is}${rule.one === rule.many ? '' : ' to the target'}`
+    // Those without a value are not in the part, so the sentence names the others.
+    const lost = worst.known.length < partsOf(worst.l).length ? ' with known values' : ''
+    const own = `${percentText(worst.part)} of the capabilities of ${plain(worst.l.item.name)}${lost} have ${is}${rule.one === rule.many ? '' : ' to the target'}`
     return {
       text: [
         () => s.before(`${own}, and ${percentText(usual.part)} of all capabilities`),
@@ -398,6 +419,14 @@ const jugglers: Teller = (t) => {
     !free.length &&
       q.all.length > 1 && {
         text: [
+          ...(taken.length && !shared.length
+            ? [
+                () =>
+                  `each ${s.one} has one ${word}, and ${whole(taken.length)} ${taken.length === 1 ? 'takes' : 'take'} the one of ${taken.length === 1 ? 'its' : 'their'} group`,
+                () =>
+                  `${s.part(taken.length, all).text} ${taken.length === 1 ? 'takes' : 'take'} the ${word} of ${taken.length === 1 ? 'its' : 'their'} group`,
+              ]
+            : []),
           () =>
             shared.length === all && all > 1
               ? `each ${s.one} has more than one ${word}`
@@ -407,7 +436,12 @@ const jugglers: Teller = (t) => {
           () => `${p.text} ${p.have} more than one ${word}`,
         ],
         nodes: nodes(shared),
-        how: `The number of items of ${t.set('units')!.label} that each one has.` + s.notes(t),
+        how:
+          `The number of items of ${t.set('units')!.label} that each one has.` +
+          (taken.length
+            ? ` The data gives no ${word} of ${taken.length === 1 ? 'its' : 'their'} own to ${whole(taken.length)} of them, so CapViz takes the one of the group above.`
+            : '') +
+          s.notes(t),
         columns: ['Number of ' + words],
         rows: [...shared]
           .sort((a, b) => b.owners - a.owners || a.node.index - b.node.index)
@@ -499,14 +533,16 @@ const stadium: Teller = (t) => {
               (name) =>
                 `start with ${name.list(lead.map((x) => x.node))}: the ${q.best} ${q.noun} ${s.among(q.known.length).replace(/ with a value$/, '')}${known}`,
               (name) =>
-                s.before(`start with ${name.list(lead.map((x) => x.node))}: the ${q.best} ${q.noun}`),
+                s.before(
+                  `start with ${name.list(lead.map((x) => x.node))}: the ${q.best} ${known ? 'known ' : ''}${q.noun}`,
+                ),
               (name) => s.before(`start with ${name.list(lead.map((x) => x.node))}`),
               (name) => `start with ${name.list(lead.map((x) => x.node))}`,
             ],
       brief: (name) =>
         s.before(
           lead.length < 2
-            ? `start with ${name(lead[0].node)}: the ${q.best} ${q.noun}`
+            ? `start with ${name(lead[0].node)}: the ${q.best} ${known ? 'known ' : ''}${q.noun}`
             : `start with ${name(lead[0].node)} and ${whole(lead.length - 1)} more`,
         ),
       nodes: lead.map((x) => x.node),
@@ -519,7 +555,8 @@ const stadium: Teller = (t) => {
         text: [
           () =>
             `${s.part(equal.length, q.known.length, known).text} share the first place: the ${q.best} ${q.noun}, ${q.text(equal[0].need!)}`,
-          () => `${s.count(equal.length)} share the first place: the ${q.best} ${q.noun}`,
+          () =>
+            `${s.count(equal.length)} share the first place: the ${q.best} ${known ? 'known ' : ''}${q.noun}`,
         ],
         nodes: equal.map((x) => x.node),
         how,
@@ -679,7 +716,7 @@ const jigsaw: Teller = (t) => {
   const important = (): Draft | false => {
     if (!m || chosen?.id === m.id || facts.length < 2) return false
     const { full } = t.atlas
-    const line = m.low + (m.high - m.low) * 0.75
+    const line = highFrom(m)
     const value = (l: Node) => full.number(m.measure, l) ?? -Infinity
     const high = all.filter((l) => value(l) >= line)
     const open = wanting.filter((l) => value(l) >= line)
@@ -725,11 +762,12 @@ const jigsaw: Teller = (t) => {
     return drafts(t, [
       {
         text: chosen
-          ? () => `each of the ${s.count(total)} has ${article(chosen.noun)}`
+          ? () =>
+              `${total === 1 ? `the only ${s.one}` : `each of the ${s.count(total)}`} has ${article(chosen.noun)}`
           : [
               () =>
-                `each of the ${s.count(total)} has ${every}${absent.length ? ' that the model uses' : ''}`,
-              () => `each of the ${s.count(total)} has ${every}`,
+                `${total === 1 ? `the only ${s.one}` : `each of the ${s.count(total)}`} has ${every}${absent.length ? ' that the model uses' : ''}`,
+              () => `${total === 1 ? `the only ${s.one}` : `each of the ${s.count(total)}`} has ${every}`,
             ],
         how,
       },

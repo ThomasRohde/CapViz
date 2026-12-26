@@ -1,0 +1,261 @@
+== map
+H Refunds and Billing have the lowest known maturity: 1
+H Each of the 3 domains has 4 capabilities
+H The model has 12 capabilities in 3 domains
+F The model has 12 capabilities in 3 domains.
+F The lowest known maturity is 1: Refunds and Billing.
+== deep
+H The model has 15 capabilities on 2 levels, in 3 domains
+H Each of the 3 domains has 4 capabilities
+F The model has 15 capabilities on 2 levels. You see all of them.
+== wordmap
+H 2 important capabilities are 2 points or more below their target
+H 4 of the 8 capabilities with a value have the highest importance, 3
+H The model has 12 capabilities in 3 domains
+F 4 capabilities have the highest importance. 4 have no known importance.
+F Start here. 2 capabilities are important and far from the target: Pricing and Billing.
+== periodic
+H Ann has 3 capabilities, and 1 of them also has other owners
+H Quotes has the most owners: 2 of 4
+H 3 of 12 capabilities have none of the 4 owners
+F Ann uses 3 elements. 1 of them is also in others.
+F Most shared: Quotes, in 2 of 4.
+F 3 elements are in no item of this set.
+== patchwork
+H 1 of 12 capabilities has two owners, and none has more
+H 3 of 12 capabilities have none of the owners
+H 8 of 12 capabilities have only one of the owners
+F 2 owners do the same work in 1 capability: Quotes.
+F 8 of 12 capabilities have one owner.
+F 3 capabilities have no owner in the model.
+== iris
+H 3 of the 4 capabilities with both values are 2 points below their target
+H Sales and Money are the furthest below target of 3 domains: 2 points on average
+H 1 of the 4 capabilities with both values is at or above its target
+F The mean maturity is 2.14, and the mean target is 3.57. Some capabilities have only one of the two values, so these means are not of the same ones.
+F Close these gaps first: Pricing, Billing and Refunds.
+F 1 of the 4 capabilities with a value is at the target now.
+F The largest gap is 2, in Pricing, Billing and Refunds.
+== spread
+H The mean maturity hides large differences in 2 of 3 domains, up to 2 points
+H The maturity in Sales goes from 1 in Refunds to 3 in Quotes
+F The mean hides a wide spread in 2 of 3 domains. The widest are Sales and Service, with 2 between the lowest and the highest.
+F 5 of 12 capabilities have no maturity, so the means are not certain.
+== garden
+- needs more data
+== fog
+- needs more data
+== territory
+H Money takes 44% of the known cost
+H Billing has the highest cost of the 6 capabilities with a value: 30 EUR m
+F One capability takes 32% of the known total: Billing.
+F Money is the largest country, with 44% of the land.
+== relief
+H 40% of the cost with a known maturity is in capabilities with a maturity below 2
+F Where both values are known, 40% of cost is in 1 capability where maturity is below 2.
+F The highest block with low maturity: Billing (30 EUR m).
+F For 8 of 12 capabilities, the cost or the maturity is not known.
+== mobile
+H Money takes 44% of the known cost for 30% of the importance
+H Sales takes 32% of the known cost for 40% of the importance
+H The known cost matches the importance in none of the 3 domains
+F Money gets more than its importance: 44% of the known cost for 30% of the importance.
+F Sales gets less: 32% of the known cost for 40% of the importance.
+F For 4 of 12 capabilities, the importance is not known. They count as the mean of their group.
+F 6 of 12 capabilities have no cost, so the percentages do not have them.
+== sealevel
+H 2 of the 7 capabilities with a value have a maturity above 2
+H Repairs has the highest maturity of the 7 capabilities with a value: 4
+H No capability in Money is known to have a maturity above 2
+F At a market level of 2, 2 of the 7 capabilities with a value stay above the water. 5 have no value.
+F The highest islands are Repairs and Quotes.
+== transit
+- needs more data
+== contact
+H 1 of the 5 links goes from one domain to another
+F No link crosses a seam between domains side by side here.
+F The strongest contact between two domains is Sales and Money, with 1 link.
+== shockwave
+H If Orders stays down, 1 other capability feels it directly and 2 within 4 steps
+H If Orders stops, Quotes is the first to feel it, directly
+F If Orders stops, 1 capability feels it in 1 step and 2 in 4 steps.
+F The first to feel it: Quotes and Pricing.
+== outage
+H If Credit stops for 8 hours, 4 of 11 other capabilities stop too
+H Of the 12 capabilities, none does more harm than Credit when it stops for 8 hours
+F If Credit stops for 8 hours, 4 other capabilities stop too.
+F It is the worst of 12 failures of the same length.
+F The worst time begins after 4 hours: 5 capabilities are down together.
+F No link has a delay, so each one counts as 1 hour.
+== bedrock
+H CRM is at the end of its support, and 1 of 3 domains stands on it
+H Ledger carries 2 of 3 domains, more than any other system
+F CRM is at the end of support.
+F Sales stands on 1 layer at the end of support.
+F Replace CRM first. It carries 1 domain.
+F The widest layer is Ledger, under 2 of 3 domains.
+== compass
+H 1 other capability needs Quotes, and it needs 1
+H Quotes stands on CRM, which is at the end of its support
+F Quotes needs 1 capability. 1 capability needs it.
+F It stands on CRM, at the end of support.
+== pulse
+- needs more data
+== score
+- needs more data
+== loom
+H No two programmes change the same domain in the same quarter
+H Q2 2026 and Q1 2027 are the busiest quarters, with 2 of 3 programmes in each
+F No domain has three programmes in the same quarter.
+F 1 of 3 programmes has ended: New price list.
+== redline
+- needs more data
+== zipper
+- needs more data
+== iceberg
+H 68% of the known cost is in capabilities that other capabilities need
+H Billing has the largest known cost of the ones that others need: 30 EUR m
+F 68% of the known money is in capabilities that other capabilities need: 5 of 12 capabilities.
+F The largest amount below the water is Billing: 30 EUR m, 3 steps from the top of the ice.
+F Each capability below the water has a path to the top of the ice.
+F 6 capabilities have no cost, so the percentages do not have them.
+== constellations
+H 6 capabilities from 2 domains work closely together, among them Quotes and Orders
+H 27% of all ties between capabilities cross the border between two domains, by strength
+H The strongest tie between two domains joins Orders and Billing
+H 3 of 12 capabilities have no tie to another one
+F One group of 6 capabilities comes from 2 domains: Quotes, Orders, Billing and 3 more.
+F 1 of 2 constellations stays inside one domain: Repairs.
+F 27% of all ties, by strength, cross the border between two domains. The strongest one joins Orders and Billing.
+F 3 capabilities stand alone, with no tie to another one: Refunds, Advice and Audit.
+== clockwork
+H No capability waits for itself: the 5 links make no loop
+H The longest chain has 5 capabilities, from Credit to Pricing
+F This model has no loop. No capability waits for itself, so all gears can turn.
+F The longest chain has 5 capabilities, from Credit to Pricing.
+== division
+H If Ann leaves, 3 capabilities need a copy and 2 links must be cut
+H Cid is the easiest unit to separate: it needs no copy
+H Only 2 of the 3 capabilities of Ann work for no other unit
+F If the unit Ann leaves, 3 capabilities need a copy and 2 links must be cut.
+F Only 2 of the 3 capabilities of Ann work for no other unit.
+F Cid is the easiest unit to separate, with no copy.
+== pinball
+- needs more data
+== ladders
+H Repairs has a maturity of 4, but it needs Returns, which has only 2
+H A programme works on 1 of the 3 capabilities known to be below target
+H A programme must lift the maturity of Billing from 1 to 3
+F Repairs is strong at 4, but it needs Returns at 2.
+F A programme changes Returns, but the target is not known, so nobody knows how far it goes up.
+F The longest ladder takes Billing from 1 to 3.
+F 5 capabilities have no value and no square: Orders, Advice, Visits and 2 more.
+== spectrum
+H Ann and Bob share 25% of their capabilities: 1 of 4
+H Quotes has the most owners: 2 of 4
+H 3 of 12 capabilities have none of the 4 owners
+F Ann and Bob share 25% of their capabilities: 1 of 4 is in both.
+F 3 of 12 capabilities are in no strip.
+F Cid and Dee are the most different. Each of them has no capability in common with another strip.
+== receipt
+- needs more data
+== fortress
+H Both important capabilities with a known maturity have a maturity below 3.4
+H Billing has an importance of 3, but a maturity of only 1
+H Pricing has the highest maturity of 2 important capabilities with a value: 2
+F A rival can break in at 2 places, where important work has a maturity below 3.4. The most open one is Billing: importance 3, maturity 1.
+F Repairs has a thick wall for a small store: importance 1, maturity 4.
+== orchard
+H Start with Pricing and Refunds: 63% of the estimated value for 46% of the effort
+F Pick these first: Pricing and Refunds. They give 63% of the estimated value for 46% of the effort.
+== autumn
+H Of 8 capabilities with data, the 2 that matter least take 13% of the known cost
+H Taxes and Repairs matter the least of 8 capabilities with data
+F The first leaves to fall are Taxes and Repairs.
+F 2 of 12 capabilities fall in this wind. 4 capabilities have no value, so nobody knows how well they hold.
+F With more wind, the next to fall are Pricing, Advice and Quotes.
+== balance
+H 2 of the 6 capabilities with a cost take 53% of it
+F 2 of the 6 capabilities with a value take 53% of the known money.
+F 6 capabilities have no cost, so the pans do not have them.
+== circuit
+- needs more data
+== eyes
+H 1 of the 3 capabilities known to be below target has no programme
+H 1 capability is still below target after its last programme ended
+H 1 capability at or above target has a programme, and 1 known to be below it has none
+F 1 capability has a gap and no programme. For 1 more, the last programme has ended. The largest eyes: Pricing and Refunds.
+F 1 programme has ended. 1 capability that it changed still has a gap: Pricing.
+F 1 capability is already at the target, but a programme changes it: Repairs.
+F 6 capabilities have no programme, and their gaps are not known, because a value is missing.
+== forecast
+- needs more data
+== arrivals
+H The plan closes 1 of the 3 known gaps to the target by June 2027
+H 1 gap is still open after the last programme for it has ended
+F 1 capability has a gap and no programme. It is Refunds: from 1 to 3.
+F 1 capability is late. The last programme has ended, and the gap is still there: Pricing.
+== table
+H “One bill” changes the work of 3 of 4 units, and 2 other capabilities feel it
+H 1 of 2 capabilities in “One bill” has more than one owner
+F One bill needs 3 units at the table.
+F 2 capabilities outside the programme feel the change, in the group Sales.
+F 1 of the 2 capabilities at the table has more than one owner.
+== ascent
+H All 3 capabilities with a known gap of 0.5 points or more can start now
+F No capability is known to wait for another one. With the known gaps, all 3 can start now.
+F For 8 of 12 capabilities, the gap is not known, so they are not on the mountain.
+== tenants
+H Only Orders has 2 systems
+H CRM must leave, and 2 capabilities then have no system
+H 5 of 12 capabilities have no known system
+F One of the 12 capabilities has two systems or more: Orders.
+F 5 of the 12 capabilities have no known system: Advice, Credit, Refunds and 2 more.
+F CRM must leave. After that, 2 capabilities have no system: Pricing and Quotes.
+F CRM and Ledger support the most capabilities: 3 each.
+== jugglers
+H Ann and Cid have the most: 3 of 12 capabilities each, 1.2 times the mean load
+H Nobody owns Refunds, Advice and Audit
+H 2 of 4 owners have 65% of the known cost: Dee and Ann
+F Ann and Cid have the most: 3 of 12 capabilities each, 1.2 times the mean load.
+F Nobody owns Refunds, Advice and Audit, with at least 8 EUR m.
+F 2 of 4 owners have 65% of the known money: Dee and Ann.
+F One capability has more than one owner. It counts for each owner, with an equal part of the money.
+== stadium
+H Start with Billing and Pricing: the highest need of the 3 capabilities with a known need
+H 2 of the 3 capabilities with a known need are important and more than 1 point below target
+H 9 of 12 capabilities have no known need
+F Start with Billing and Pricing. Their need is 6, the highest of all.
+F 2 of the 3 capabilities with a known need have an importance of 2.5 or more and are more than 1 point below the target.
+F 9 seats are empty, because the need is not known: 5 have no target, 5 no maturity and 4 no importance.
+== jigsaw
+H The model knows 61% of its facts, and 2 of 12 capabilities have all 7 kinds of facts
+H 6 of 12 capabilities have no cost
+H 2 of the 4 capabilities with an importance of 2.5 or more are not complete
+F The model knows 61% of its facts, but only 2 of 12 capabilities have all 7 kinds of facts. The largest hole: 6 have no cost.
+F Money has no target for 3 of its 4 capabilities, so a view of target leaves them out.
+F 2 of the 4 capabilities with importance 2.5 or more are not complete. Start with Advice: it has no owner, no maturity, no application and 1 more.
+== chains
+H “One bill” breaks first, at Billing: maturity 1 and target 3
+H Repair Billing, and “One bill” goes from 33% to 60% of its strength
+H 3 repairs lift the strength of the weakest project from 33% to 100%
+F “One bill” breaks first, at Billing: the maturity is 1, and the target is 3.
+F Repair Billing, and “One bill” goes from 33% to 60%. Then Quotes is its weakest link.
+F The 3 repairs in the list give each project all of its strength.
+== freight
+H 5 capabilities are needed the most: by 1 other each
+H No two capabilities need each other
+H 5 capabilities need nothing, and nobody needs them
+F 5 capabilities are needed by 1 other each, for example Quotes, Orders and Returns. No capability is needed by more.
+F 5 capabilities need 1 other each, for example Pricing, Quotes and Orders. No capability needs more.
+F No two capabilities need each other.
+F Refunds, Advice, Visits and 2 more need nothing, and nobody needs them.
+== regatta
+H The projects bring the mean maturity of 4 capabilities from 2 to 2.5 by June 2027
+H 1 of the 3 capabilities with a known gap has no project: 33% of the full known gap
+H 1 capability is still below target after its last project ended
+H Billing has the longest known way: from 1 to 3
+F By the end of the last project, in June 2027, the mean maturity of the 4 capabilities with both values goes from 2 to 2.5. The mean target is 3.5. 67% of the gap stays open. Billing has the longest way, from 1 to 3.
+F No project moves Refunds, which has a gap.
+F 1 project is over, but 1 capability that it changed is still below the target, and no other project follows.
+F No project closes a known gap in Sales. All boats with a known gap stand still there.

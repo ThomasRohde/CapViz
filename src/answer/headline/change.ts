@@ -1,4 +1,3 @@
-import { toMonths } from '../../model/atlas.js'
 import type { Atlas } from '../../model/atlas.js'
 import { compare, compareValues } from '../../model/compare.js'
 import type { Difference } from '../../model/compare.js'
@@ -10,6 +9,7 @@ import type { Plan } from '../../views/ascent-plan.js'
 import { readForecast, stormsIn } from '../../views/forecast-air.js'
 import type { Known } from '../../views/forecast-air.js'
 import { lower, month } from '../../views/parts.js'
+import { runAtOnce, splitOf } from '../../views/work.js'
 import { count, Data, decimal } from '../../views/view.js'
 import type { Bound } from '../../views/view.js'
 import { say } from '../tell.js'
@@ -628,11 +628,7 @@ const loom: Teller = (t) => {
   if (top.most > 1 && top.all.length === 1) {
     const [x] = top.all
     // A programme can end before another one starts in the same quarter, and then they are not at the same time.
-    const together = x.at.filter((p) =>
-      Array.from({ length: long }, (_, k) => p.a + k).some(
-        (m) => x.at[0].own.length === p.own.filter((i) => runs(i, m, m + 1)).length,
-      ),
-    )
+    const together = x.at.filter((p) => runAtOnce(p.own))
     const same = together.length ? together : x.at
     const when = same.length < 3 ? ` in ${itemNames(same)}` : ''
     const name = nameOf(atlas, x.c)
@@ -1187,6 +1183,8 @@ function gapsOf(t: Telling, s: Data, [value, target]: readonly [string, string])
     goal = s.measure(target),
     importance = s.maybe('importance')
   const items = atlas.sets.get(t.set('programmes')!.id)!.items.filter((i) => i.nodes.length)
+  // A programme that ended before the date of the model works on nothing now.
+  const gone = new Set(splitOf(atlas, atlas.sets.get(t.set('programmes')!.id)).over)
   const works = new Map<Node, Item[]>()
   for (const i of items) for (const n of i.nodes) works.set(n, [...(works.get(n) ?? []), i])
   const who = atlas.leaves.map((node) => {
@@ -1196,7 +1194,8 @@ function gapsOf(t: Telling, s: Data, [value, target]: readonly [string, string])
     const gap = a === undefined || b === undefined ? undefined : Math.max(0, round9(b - a))
     return {
       node,
-      own: works.get(node) ?? [],
+      own: (works.get(node) ?? []).filter((i) => !gone.has(i)),
+      over: (works.get(node) ?? []).filter((i) => gone.has(i)),
       gap,
       need: (gap ?? 0) * (importance ? (importance.of(node) ?? 0) : 1),
     }
@@ -1214,7 +1213,9 @@ function gapsOf(t: Telling, s: Data, [value, target]: readonly [string, string])
     : ''
   return {
     ...{ atlas, now, goal, importance, items, who, gaps, known, heavy, noun, things, combined, missing },
-    dark: heavy(gaps.filter((w) => !w.own.length)),
+    dark: heavy(gaps.filter((w) => !w.own.length && !w.over.length)),
+    /** Those whose last programme has ended. They have none any more, and that is another thing. */
+    left: heavy(gaps.filter((w) => !w.own.length && w.over.length)),
     /** `below their target`. A value of many capabilities is a mean, and the sentence says so. */
     below: (n: number) =>
       `${combined ? 'with a mean ' : ''}${missing ? 'known to be ' : ''}below ${one(n, 'its', 'their')} target`,
@@ -1253,7 +1254,7 @@ const eyes: Teller = (t) => {
   const nodes = (list: readonly Who[]) => list.map((w) => w.node)
   if (!known.length) return []
   const main = (x: typeof g): Headline => {
-    const { gaps, dark, things, below, rule, columns, row } = x
+    const { gaps, dark, left, things, below, rule, columns, row } = x
     const n = gaps.length
     const seen = (list: readonly Who[]) => (x === g ? nodes(list) : seenAs(t, nodes(list)))
     if (!n)
@@ -1266,6 +1267,26 @@ const eyes: Teller = (t) => {
         columns,
         x.known.map((w) => row(w)),
       )
+    if (left.length) {
+      const some = dark.length || left.length
+      const of = `${some === n ? things(n) : `${decimal(some)} of the ${things(n)}`} ${below(2).replace(' their', '')}`
+      const ended = `the last ${word} for ${decimal(left.length)}`
+      return say(
+        dark.length
+          ? fit(
+              text(`${of} ${one(some, 'has', 'have')} no ${word}, and ${ended} more has ended`, true),
+              text(`${of} ${one(some, 'has', 'have')} no ${word}`, true),
+            )
+          : text(`the last ${word} for ${of} has ended`),
+        seen(dark.length ? dark : left),
+        (dark.length
+          ? `The rows are the ${things(dark.length)} with a gap and without a ${word}. For ${decimal(left.length)} more, the last ${word} has ended.`
+          : `The rows are the ${things(left.length)} with a gap for which the last ${word} has ended.`) +
+          rule,
+        columns,
+        (dark.length ? dark : left).map((w) => row(w)),
+      )
+    }
     return say(
       !dark.length
         ? n === 1
@@ -1352,6 +1373,19 @@ const eyes: Teller = (t) => {
         ),
       )
   }
+  if (g.left.length)
+    out.push(
+      say(
+        text(
+          `${things(g.left.length)} ${one(g.left.length, 'is', 'are')} still below target after ${one(g.left.length, 'its', 'their')} last ${word} ended`,
+          true,
+        ),
+        nodes(g.left),
+        `The rows have a gap. All ${words} for them ended before the date of the model.${g.rule}`,
+        [capital(words), ...g.columns],
+        g.left.map((w) => g.row(w, w.over.map((i) => i.name).join('; '))),
+      ),
+    )
   const done = g.who.filter((w) => w.gap === 0 && w.own.length)
   if (done.length)
     out.push(
@@ -1359,7 +1393,7 @@ const eyes: Teller = (t) => {
         fit(
           text(
             dark.length
-              ? `${things(done.length)} at or above target ${one(done.length, 'has', 'have')} a ${word}, and ${decimal(dark.length)} below it ${one(dark.length, 'has', 'have')} none`
+              ? `${things(done.length)} at or above target ${one(done.length, 'has', 'have')} a ${word}, and ${decimal(dark.length)} ${g.missing ? 'known to be ' : ''}below it ${one(dark.length, 'has', 'have')} none`
               : `${things(done.length)} at or above target ${one(done.length, 'has', 'have')} a ${word}, and so has each one ${g.missing ? 'known to be ' : ''}below it`,
             true,
           ),
@@ -1384,15 +1418,15 @@ const eyes: Teller = (t) => {
         own.length < dark.length
           ? fit(
               text(
-                `${own.length} of the ${dark.length} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}, the most of all`,
+                `${decimal(own.length)} of the ${decimal(dark.length)} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}, the most of all`,
                 true,
               ),
               text(
-                `${own.length} of the ${dark.length} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}`,
+                `${decimal(own.length)} of the ${decimal(dark.length)} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}`,
                 true,
               ),
             )
-          : text(`all ${dark.length} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}`),
+          : text(`all ${decimal(dark.length)} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}`),
         nodes(own),
         `Each row is a ${top[0]}, with the number of its ${noun[1]} that have a gap and no ${word}.${g.rule}`,
         ['Gaps'],
@@ -1624,11 +1658,7 @@ const arrivals: Teller = (t) => {
   const set = t.set('programmes')!
   const [word, words] = itemNoun(set, 'programmes')
   const gate = atlas.domains.find((d) => d.id === t.setting('gate'))
-  const { asOf } = atlas.input
-  const date =
-    set.dated && typeof asOf === 'string' && /^\d{4}-\d{2}/.test(asOf)
-      ? Math.floor(toMonths(asOf))
-      : undefined
+  const date = atlas.today()
   const read = (s: Data) => {
     const g = gapsOf(t, s, ['value', 'target'])
     const here = (n: Node) => !gate || n.domain.id === gate.id
@@ -1636,16 +1666,17 @@ const arrivals: Teller = (t) => {
     const rows = known
       .filter((w) => w.gap)
       .map((w) => {
-        const end = Math.max(...w.own.map((i) => i.end ?? -Infinity))
-        return { ...w, end: w.own.length && Number.isFinite(end) ? end : undefined }
+        const all = w.own.length ? w.own : w.over
+        const end = Math.max(...all.map((i) => i.end ?? -Infinity))
+        return { ...w, end: Number.isFinite(end) ? end : undefined }
       })
     const flying = rows.filter((r) => r.own.length)
-    const late = flying.filter((r) => date !== undefined && r.end !== undefined && Math.floor(r.end) < date)
+    const late = rows.filter((r) => !r.own.length && r.over.length)
     const missing = g.who.filter((w) => here(w.node)).length - known.length
     const rule =
       ` A gap is ${lower(g.goal.label)} minus ${lower(g.now.label)}, when it is above 0. It closes when the last ${word} for it ends.${missing ? ` ${g.things(missing)} without a value ${one(missing, 'does', 'do')} not count.` : ''}` +
       (s.atlas === t.atlas ? valueNote(t, g.now, g.goal) : countedBelow(t, g.noun))
-    return { ...g, known, rows, late, closes: flying.filter((r) => !late.includes(r)), rule, missing }
+    return { ...g, known, rows, late, closes: flying, rule, missing }
   }
   const drawn = read(t)
   const { known, rows, closes, late, rule, things } = drawn
@@ -1795,7 +1826,7 @@ const arrivals: Teller = (t) => {
           true,
         ),
         nodes(late),
-        `The rows had their last ${word} before ${month(date!)}, the date of the model.${rule}`,
+        `The rows had their last ${word} before ${month(date)}, the date of the model.${rule}`,
         [`Last ${word} ended`],
         late.map((r) => rowOf(atlas, r.node, when(r))),
       ),

@@ -124,7 +124,9 @@ const first = {
     const [weight, now, target] = ['size', 'now', 'target'].map((c) => using(p, s, c))
     if (!/ below /.test(h.text)) return
     const known = gaps(p, now, target)
-    const from = weight.domain[0] + 0.75 * (weight.domain[1] - weight.domain[0])
+    // Important is from 4 of 5, from 75 of 100, and with four steps, the two highest.
+    const [low, high] = weight.domain
+    const from = high - low === 3 ? high - 1 : low + 0.75 * (high - low)
     const important = known.filter((x) => (p.value(x.l, weight.key) ?? -Infinity) >= from - 1e-9)
     // When the sentence has no place for the border, it is in the proof.
     const line =
@@ -141,7 +143,8 @@ const first = {
       assert.equal(n, 1)
       return has(h.text, ` ${figure(important.find((x) => x.gap >= Number(line[1]) - 1e-9).gap)} `)
     }
-    if (/ are important and /.test(h.text)) part(h.text, n, known.length, p)
+    if (/ are important and /.test(h.text))
+      part(h.text, n, known.filter((x) => p.value(x.l, weight.key) !== undefined).length, p)
     else has(h.text, `${n} important`)
     assert.equal(size(h), n)
   },
@@ -244,7 +247,17 @@ const first = {
     const all = ranges.filter((v) => v !== undefined)
     if (!all.length || ranges.length < 2) return
     const wide = all.filter((v) => v >= 0.36 * (m.domain[1] - m.domain[0]) - 1e-9).length
-    if (!wide) return assert.match(h.text, /no \w+( \w+)*( at level \d)? has large differences|the same/i)
+    if (!wide) {
+      // Without all values, nobody knows that there are no differences.
+      const lost = shown
+        .groups()
+        .some((g) => shown.inside(g).some((l) => shown.value(l, m.key) === undefined))
+      if (lost) assert.match(h.text, /is known to have (large )?differences/i)
+      return assert.match(
+        h.text,
+        /no \w+( \w+)*( at level \d)? (has large|is known to have (large )?) ?differences|the same/i,
+      )
+    }
     part(h.text, wide, ranges.length, p, shown.groupNames)
     const most = /up to ([\d.]+)/.exec(h.text)
     if (most) near(Number(most[1]), top(all))
@@ -443,20 +456,29 @@ const first = {
     const higher = p.leaves.length > s.atlas.leaves.length && own !== undefined
     const line = Number(higher ? own : s.values.limit)
     const open = important.filter((l) => p.value(l, wall.key) < line)
+    // One without a value is important, but nobody knows if it is open. So it is not in the total.
+    const known = important.filter((l) => p.value(l, wall.key) !== undefined)
+    const lost = important.length - known.length
+    if (lost)
+      assert.match(h.proof.how, new RegExp(` ${lost.toLocaleString('en-GB')} of these ha(s|ve) no `))
+    // The upper quarter of the scale is "important". A lower border has another word.
+    const kind = /^Most important means/.test(h.proof.how) ? 'most important' : 'important'
+    const [low, high] = value.domain ?? []
+    if (high !== undefined) assert.equal(kind === 'important', floor >= low + 0.66 * (high - low))
     if (Math.abs(line - Number(s.values.limit)) > 1e-4) assert.ok(open.length <= 10)
     if (p.leaves.length > 1)
       has(
         h.proof.how,
         `and ${p.part(important.length, p.leaves.length)} ${important.length === 1 ? 'has' : 'have'} that`,
       )
-    if (!open.length) return assert.match(h.text, /no important/i)
+    if (!open.length) return assert.match(h.text, new RegExp(`no ${kind}`, 'i'))
     says(
       h.text,
       /^(In .*, )?\d+ of /.test(h.text)
-        ? `${open.length} of ${p.end ? 'the ' : ''}${important.length} important`
+        ? `${open.length} of ${p.end || lost || kind !== 'important' ? 'the ' : ''}${known.length} ${kind}`
         : /^(In .*, )?(both|all) /i.test(h.text)
-          ? p.part(open.length, important.length, ['important', 'important'])
-          : `${open.length} important`,
+          ? p.part(open.length, known.length, [kind, kind])
+          : `${open.length} ${kind}`,
     )
     assert.equal(size(h), open.length)
     const said = /, (?:and )?(\w+) (?:of them are )?in /.exec(h.text)?.[1]
@@ -626,7 +648,9 @@ const every = {
       assert.ok(got(few) >= 0.5 - 1e-9 && got(few - 1) < 0.5)
       return true
     }
-    const gap = /([\d.]+)% of the capabilities of (.*?) have a large gap/.exec(h.text)
+    const gap = /([\d.]+)% of the capabilities of (.*?)(?: with known values)? have a large gap/.exec(
+      h.text,
+    )
     if (gap) {
       const [now, target] = ['maturity', 'target'].map((role) => p.measure(role))
       const step = (now.domain[1] - now.domain[0]) / 4

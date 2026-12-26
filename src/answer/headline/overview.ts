@@ -2,6 +2,7 @@ import type { Item, ItemSet, Node } from '../../model/types.js'
 import { tiesOf } from '../../views/constellations-ties.js'
 import { alike, kin } from '../../views/spectrum-order.js'
 import { border, lower } from '../../views/parts.js'
+import { highFrom } from '../../views/view.js'
 import type { Bound } from '../../views/view.js'
 import type { Teller, Telling } from '../tell.js'
 import { allLevels, isDeep } from '../../model/count.js'
@@ -139,13 +140,15 @@ function lowest(t: Telling, s: Stock, m: Bound): Draft | undefined {
   const have = nodes.length === 1 ? 'has' : 'have'
   const of = nodes.length === 1 ? ' ' + s.among(list.length) : ''
   const p = s.part(low.length, list.length)
+  // Without all values, another one can be lower.
+  const sure = list.length < s.leaves.length ? 'known ' : ''
   return {
     text: all
       ? () => `${p.text} have the same ${label}, ${value}`
       : low.length < 4
         ? [
-            (name) => `${name.list(nodes)} ${have} the ${end} ${label}${of}: ${value}`,
-            (name) => s.before(`${name.list(nodes)} ${have} the ${end} ${label}: ${value}`),
+            (name) => `${name.list(nodes)} ${have} the ${end} ${of ? '' : sure}${label}${of}: ${value}`,
+            (name) => s.before(`${name.list(nodes)} ${have} the ${end} ${sure}${label}: ${value}`),
             () => `${p.text} ${p.have} the ${end} ${label}: ${value}`,
           ]
         : () => `${p.text} ${p.have} the ${end} ${label}, ${value}`,
@@ -231,47 +234,50 @@ function urgent(t: Telling, s: Stock, again = false): Draft | undefined {
     now = s.maybe('now'),
     target = s.maybe('target')
   if (!size || !now || !target || size.measure.role !== 'importance') return undefined
-  const all = s.leaves.flatMap((node) => {
+  const both = s.leaves.flatMap((node) => {
     const a = now.of(node),
       b = target.of(node)
     return a === undefined || b === undefined ? [] : [{ node, a, b, gap: b - a }]
   })
-  const gaps = all.map((x) => x.gap).filter((v) => v > 1e-9)
+  const gaps = both.map((x) => x.gap).filter((v) => v > 1e-9)
   if (!gaps.length) return undefined
   // As in the view, each level has its own border, with one decimal.
   const line = border(gaps, (now.high - now.low) / 2)
   const wide = line < 0.1 ? line : Math.floor(line * 10 + 1e-6) / 10
-  const from = size.low + 0.75 * (size.high - size.low)
+  const from = highFrom(size)
+  // Without its importance, nobody knows if one with a large gap is important.
+  const all = both.filter((x) => size.of(x.node) !== undefined)
+  if (!all.length) return undefined
   const lost = all.length < s.leaves.length
-  const both = all
-    .filter((x) => x.gap >= wide - 1e-9 && (size.part(x.node) ?? 0) >= 0.75)
+  const hot = all
+    .filter((x) => x.gap >= wide - 1e-9 && size.of(x.node)! >= from)
     .sort((x, y) => y.gap - x.gap || (size.of(y.node) ?? 0) - (size.of(x.node) ?? 0))
-  if (again && !both.length) return undefined
-  const p = s.part(both.length, all.length)
+  if (again && !hot.length) return undefined
+  const p = s.part(hot.length, all.length, lost ? ' with all three values' : '')
   const far = `${stepLimit(now, wide)} or more below ${p.their} target`
-  const nodes = both.map((x) => x.node)
+  const nodes = hot.map((x) => x.node)
   return {
     text:
-      both.length === 0
+      hot.length === 0
         ? lost
           ? () =>
-              `of the ${s.count(all.length)} with both values, no important one is ${stepLimit(now, wide)} or more below target`
+              `of the ${s.count(all.length)} with all three values, no important one is ${stepLimit(now, wide)} or more below target`
           : () => `no important ${s.one} is ${stepLimit(now, wide)} or more below its target`
-        : both.length === 1
+        : hot.length === 1
           ? [
               (name) =>
                 all.length === 1
-                  ? `${name(nodes[0])} is important and ${step(now, both[0].gap)} below its target`
-                  : `${s.among(all.length)}, only ${name(nodes[0])} is both important and ${step(now, both[0].gap)} below target`,
+                  ? `${name(nodes[0])} is important and ${step(now, hot[0].gap)} below its target`
+                  : `${s.among(all.length)}, only ${name(nodes[0])} is both important and ${step(now, hot[0].gap)} below target`,
               (name) =>
                 s.before(
-                  `only ${name(nodes[0])} is both important and ${step(now, both[0].gap)} below target`,
+                  `only ${name(nodes[0])} is both important and ${step(now, hot[0].gap)} below target`,
                 ),
-              (name) => `${name(nodes[0])} is important and ${step(now, both[0].gap)} below its target`,
+              (name) => `${name(nodes[0])} is important and ${step(now, hot[0].gap)} below its target`,
             ]
           : [
               () => `${p.text} are important and ${far}`,
-              () => `${whole(both.length)} important ${s.many} are ${far}`,
+              () => `${whole(hot.length)} important ${s.many} are ${far}`,
               () => `${p.text} are important and far below their target`,
             ],
     nodes,
@@ -279,7 +285,7 @@ function urgent(t: Telling, s: Stock, again = false): Draft | undefined {
       `Important means that the ${s.label(size)} is ${limit(size, from)} or more. The gap is the target minus the ${s.label(now)}. It counts from ${stepLimit(now, wide)}.` +
       s.notes(t, size, now, target),
     columns: [s.head(size), s.head(now), s.head(target), 'Gap'],
-    rows: both.map((x) => ({
+    rows: hot.map((x) => ({
       node: x.node,
       values: [cell(size.of(x.node)), cell(x.a), cell(x.b), cell(x.gap)],
     })),
@@ -333,14 +339,17 @@ const periodic: Teller = (t) => {
   const shared = item.nodes.filter((n) => uses.get(n)!.length > 1)
   const things = itemsOf(set)
   const has = ['products', 'journeys'].includes(set.role ?? '') ? 'uses' : 'has'
+  // A capability is in a product, but it has an owner.
+  const owned = set.role === 'units'
+  const inside = (many: boolean) => (owned ? (many ? 'have' : 'has') : many ? 'are in' : 'is in')
   const also =
     items.length < 2
       ? ''
       : shared.length === 0
-        ? `, and none of them is in other ${things}`
+        ? `, and none of them ${inside(false)} other ${things}`
         : shared.length === item.nodes.length
-          ? `, and all of them are also in other ${things}`
-          : `, and ${whole(shared.length)} of them ${shared.length === 1 ? 'is' : 'are'} also in other ${things}`
+          ? `, and all of them ${owned ? 'also have' : 'are also in'} other ${things}`
+          : `, and ${whole(shared.length)} of them ${owned ? 'also ' + inside(shared.length > 1) : shared.length === 1 ? 'is also in' : 'are also in'} other ${things}`
   const others = (n: Node) =>
     uses
       .get(n)!
@@ -373,16 +382,16 @@ const periodic: Teller = (t) => {
       text:
         often.value === items.length
           ? most.length < 4
-            ? (name) =>
-                `${name.list(most)} ${most.length === 1 ? 'is' : 'are'} in ${every(items.length, things)}`
-            : () => `${s.part(most.length, s.leaves.length).text} are in ${every(items.length, things)}`
+            ? (name) => `${name.list(most)} ${inside(most.length > 1)} ${every(items.length, things)}`
+            : () =>
+                `${s.part(most.length, s.leaves.length).text} ${inside(true)} ${every(items.length, things)}`
           : most.length < 4
             ? (name) =>
                 s.before(
-                  `${name.list(most)} ${most.length === 1 ? 'is' : 'are'} in the most ${things}: ${often.value} of ${n}`,
+                  `${name.list(most)} ${inside(most.length > 1)} the most ${things}: ${often.value} of ${n}`,
                 )
             : () =>
-                `${s.part(most.length, s.leaves.length).text} are in ${often.value} of ${n} ${things}, and none is in more`,
+                `${s.part(most.length, s.leaves.length).text} ${inside(true)} ${often.value} of ${n} ${things}, and none ${inside(false)} more`,
       nodes: most,
       how:
         `The number of ${things} that have each of the ${s.many}. The highest number is ${often.value}.` +
@@ -396,7 +405,7 @@ const periodic: Teller = (t) => {
       text: () =>
         items.length === 1
           ? `${p.text} ${p.are} not in ${plain(item.name)}`
-          : `${p.text} ${p.are} in ${none(items.length, things)}`,
+          : `${p.text} ${owned ? p.have : p.are + ' in'} ${none(items.length, things)}`,
       nodes: free,
       how: `The ${s.many} that no item of ${set.label} has.` + s.notes(t),
       rows: free.map((node) => ({ node, values: [] })),

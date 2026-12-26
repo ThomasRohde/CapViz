@@ -91,7 +91,14 @@ const list: readonly Idea[] = [
   { view: 'freight', ask: 'Which work do all the others need?' },
   { view: 'garden', ask: 'What holds each group back?' },
   { view: 'pulse', ask: 'When are we the busiest?' },
-  { view: 'iceberg', ask: 'How much work does the customer not see?' },
+  {
+    view: 'iceberg',
+    // Without the visibility, nobody knows what the customer sees.
+    ask: (s) =>
+      s.support.encoding.seen
+        ? 'How much work does the customer not see?'
+        : 'How much work do others need?',
+  },
   { view: 'zipper', ask: 'What do we keep when the two organisations become one?' },
   { view: 'map', ask: 'What do we do?' },
   { view: 'regatta', ask: 'How far do our projects bring us?' },

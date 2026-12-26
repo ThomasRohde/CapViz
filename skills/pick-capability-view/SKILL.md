@@ -158,7 +158,7 @@ Say it. A table is better to look up exact values. A line chart is better for on
 - `outage` What happens, hour by hour, when this stops?
 - `bedrock` What does each capability stand on?
 - `compass` What is around this one capability?
-- `iceberg` How much work is below what the customer sees?
+- `iceberg` How much work is below the water, behind the part that is in sight?
 - `clockwork` Where do we wait for ourselves?
 - `division` What must we cut or copy if one part leaves?
 - `pinball` How many times does the work change hands?

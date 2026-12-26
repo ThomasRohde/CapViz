@@ -43,7 +43,8 @@ const table: Readonly<Record<string, string>> = {
   be: `is|are|be|being|remain|remains|stay|stays|sit|sits|stand|stands|lie|lies|rank|ranks|is rated|are rated|is scored|
     are scored|is ranked|are ranked|is now|comes out|come out|is assessed|are assessed|means|equals`,
   score: 'score|scores|rate|rates|rating',
-  have: 'has|have|having|shows|show|reports|report|has got|have got|counts|includes|include|contains|contain',
+  have: `has|have|having|shows|show|reports|report|has got|have got|counts|includes|include|contains|contain|owns|
+    is responsible for|are responsible for|is accountable for|are accountable for`,
   with: 'with',
   take: `takes|take|taking|gets|get|receives|receive|uses|use|consumes|consume|absorbs|absorb|eats|eat|eats up|
     accounts for|account for|makes up|make up|represents|represent|holds|hold|swallows|carries|carry|claims|is given|
@@ -63,6 +64,8 @@ const table: Readonly<Record<string, string>> = {
   all: 'all|every|every one of|every single|all of|each of',
   each: 'each|apiece',
   any: 'any',
+  anyelse: 'anyone else|anybody else|everyone else|everybody else|all others|all the others|any other one',
+  run: 'run|operate|manage',
   most: 'most',
   mostof: 'most of|the majority of|a majority of|the bulk of|the lion share of',
   least: 'least|fewest',

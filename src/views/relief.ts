@@ -4,7 +4,7 @@ import { g, n, path, rect } from '../scene/node.js'
 import { sum } from '../scene/geometry.js'
 import { At, insideOf } from './inside.js'
 import type { Inside } from './inside.js'
-import { halo, lower } from './parts.js'
+import { belowZero, halo, lower } from './parts.js'
 import { floorPlan, nameSize, titleSize } from './plan.js'
 import type { Place } from './plan.js'
 import { count, decimal, defineView, list } from './view.js'
@@ -259,7 +259,7 @@ export const relief = defineView({
     const open = (inside?.leaves ?? leaves).length - single.length
     const all = sum(single.map((l) => money.of(l)!)),
       low = single.filter((l) => quality.of(l)! < limit)
-    if (low.length)
+    if (low.length && !belowZero(single, money))
       c.find(
         `${open ? 'Where both values are known, ' : ''}${Math.round((sum(low.map((l) => money.of(l)!)) / all) * 100)}% of ${lower(m.label)} is in ${inside ? 'the ' : ''}${count(low.length, 'capability')}${inside ? ' ' + inside.level : ''} where ${lower(tone.label)} is below ${tone.text(limit)}.`,
         inside ? [] : low,
@@ -283,7 +283,7 @@ export const relief = defineView({
       m.of,
       3,
     )
-    if (costed.length > 6 && top.length === 3)
+    if (costed.length > 6 && top.length === 3 && !belowZero(costed, m))
       c.find(
         'The three highest blocks have ' +
           Math.round((top.reduce((a, l) => a + m.of(l)!, 0) / total) * 100) +

@@ -38,7 +38,7 @@ interface Climb {
   changed: number
 }
 /** What programmes do in a visible capability: they close all of its gaps, or some of them, or it has none. */
-type Lifted = ReadonlyMap<Node, 'all' | 'some' | 'done'>
+type Lifted = Map<Node, 'all' | 'some' | 'done' | 'unknown'>
 
 /** All links from a weak capability to a stronger one, the worst first. */
 function fallsOf(data: Data, level: Bound, weight: Bound | undefined): Fall[] {
@@ -85,7 +85,7 @@ function climbsOf(
   target: Bound | undefined,
   weight: Bound | undefined,
 ): { climbs: Climb[]; lifted: Lifted } {
-  const lifted = new Map<Node, 'all' | 'some' | 'done'>()
+  const lifted: Lifted = new Map()
   if (!target) return { climbs: [], lifted }
   const set = data.set('programmes')
   const { live } = splitOf(data.atlas, set)
@@ -96,8 +96,11 @@ function climbsOf(
     planned: Climb[] = []
   for (const { node, value } of known(data.atlas.leaves, level)) {
     const goal = digits.of(node)
-    if (goal === undefined) continue
     const work = live.filter((i) => i.nodes.includes(node))
+    if (goal === undefined) {
+      if (work.length) lifted.set(node, 'unknown')
+      continue
+    }
     const own = pieces(node)
     const changed = own.filter((p) => p.live.length)
     const add = (list: Climb[], to: number, work: Item[]) => {
@@ -881,7 +884,8 @@ function tell(
     // The board can be without snakes, and then there is nothing to say about their low ends.
     const weak = [...new Set(falls.map((x) => x.weak))]
     const bare = weak.filter((x) => !lifted.has(x)),
-      some = weak.filter((x) => lifted.get(x) === 'some')
+      some = weak.filter((x) => lifted.get(x) === 'some'),
+      dim = weak.filter((x) => lifted.get(x) === 'unknown')
     if (lifted.size && bare.length)
       c.find(
         `No programme lifts ${bare.length === 1 ? 'this weak capability' : 'these weak capabilities'}: ${names(bare)}.`,
@@ -891,6 +895,11 @@ function tell(
       c.find(
         `Programmes lift only a part of ${some.length === 1 ? 'this weak capability' : 'these weak capabilities'}: ${names(some)}.`,
         some,
+      )
+    else if (dim.length)
+      c.find(
+        `A programme changes ${names(dim)}, but the target is not known, so nobody knows how far it goes up.`,
+        dim,
       )
     else if (weak.length && weak.every((x) => lifted.get(x) === 'all'))
       c.find('A programme lifts each weak capability at the end of a snake.', weak)

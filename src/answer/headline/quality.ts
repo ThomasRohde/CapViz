@@ -2,6 +2,7 @@ import type { Item, Node } from '../../model/types.js'
 import { clamp } from '../../scene/geometry.js'
 import { allLevels } from '../../model/count.js'
 import { border, lower, month } from '../../views/parts.js'
+import { splitOf } from '../../views/work.js'
 import type { Atlas } from '../../model/atlas.js'
 import type { Bound } from '../../views/view.js'
 import type { Teller, Telling } from '../tell.js'
@@ -125,12 +126,11 @@ const iris: Teller = (t) => {
   const { atlas } = t
   const meanNow = atlas.overall(now.measure),
     meanGoal = atlas.overall(target.measure)
-  // The same decimals as in the finding, so that a reader can take one number from the other.
+  // The same decimals as in the finding. The difference is rounded at its end: 2.834 and 3.96 differ by 1.13, not 1.12.
   const short = (v: number) => Number(v.toFixed(now.high - now.low <= 10 ? 2 : 0))
   const full = allLevels(atlas)
   const both = full.leaves.every((l) => (now.of(l) === undefined) === (target.of(l) === undefined))
-  const average =
-    !both || meanNow === undefined || meanGoal === undefined ? 0 : cell(short(meanGoal) - short(meanNow))!
+  const average = !both || meanNow === undefined || meanGoal === undefined ? 0 : short(meanGoal - meanNow)
   const text = (m: Bound, v: number) =>
     limit(m, short(v)).replace(exact(short(v)), v.toFixed(now.high - now.low <= 10 ? 2 : 0))
   const worst = domains.length > 1 && !flat(t) ? top(domains, (x) => x.gap) : undefined
@@ -220,23 +220,30 @@ const spread: Teller = (t) => {
       s.notes(t, m)
     const [x] = groups
     const p = partOf(far.length, all, noun)
+    // Values that are missing can make a difference, also in a group with one value.
+    const lost = leaves.length < s.leaves.length
     const lead: Draft = {
-      text: far.length
-        ? all === 1
-          ? (name) =>
-              `the ${label} in ${name(x.group)} goes from ${amount(m, x.low.value)} to ${amount(m, x.high.value)}`
-          : [
-              () =>
-                `the mean ${lower(m.label)} hides large differences in ${p}, up to ${step(m, most.value)}`,
-              () => `the mean ${lower(m.label)} hides large differences in ${p}`,
-            ]
-        : most.value
-          ? [
-              () =>
-                `no ${one} has large differences inside: the ${label} differs by ${step(m, most.value)} at most`,
-              () => `no ${one} has large differences inside: ${step(m, most.value)} at most`,
-            ]
-          : () => `in each ${one}, all ${s.many} have the same ${label}`,
+      text:
+        !far.length && lost
+          ? most.value
+            ? () => `no ${one} is known to have large differences inside: ${step(m, most.value)} at most`
+            : () => `no ${one} is known to have differences in ${label} inside`
+          : far.length
+            ? all === 1
+              ? (name) =>
+                  `the ${label} in ${name(x.group)} goes from ${amount(m, x.low.value)} to ${amount(m, x.high.value)}`
+              : [
+                  () =>
+                    `the mean ${lower(m.label)} hides large differences in ${p}, up to ${step(m, most.value)}`,
+                  () => `the mean ${lower(m.label)} hides large differences in ${p}`,
+                ]
+            : most.value
+              ? [
+                  () =>
+                    `no ${one} has large differences inside: the ${label} differs by ${step(m, most.value)} at most`,
+                  () => `no ${one} has large differences inside: ${step(m, most.value)} at most`,
+                ]
+              : () => `in each ${one}, all ${s.many} have the same ${label}`,
       nodes: far.map((x) => x.group),
       how,
       columns: ['Lowest', 'Highest', 'Difference'],
@@ -530,7 +537,8 @@ const ladders: Teller = (t) => {
   const target = deep.maybe('target')
   const set = t.set('programmes')
   const work = new Map<Node, Item[]>()
-  for (const i of (set && deep.atlas.sets.get(set.id)?.items) ?? [])
+  // A programme that has ended works on nothing now.
+  for (const i of splitOf(deep.atlas, set && deep.atlas.sets.get(set.id)).live)
     for (const n of i.nodes) work.set(n, [...(work.get(n) ?? []), i])
   const low = target ? gapsOf(deep, deep.measure('level'), target).filter((x) => x.gap > 1e-9) : []
   const busy = low.filter((x) => work.has(x.node))
@@ -571,9 +579,13 @@ const ladders: Teller = (t) => {
       low.length > 1 && {
         text: () => {
           const end = deep.level && ' ' + deep.level
+          const blank = deep.leaves.some(
+            (l) => deep.measure('level').of(l) === undefined || target!.of(l) === undefined,
+          )
+          const kind = `capabilities ${blank ? 'known to be ' : ''}below target${end}`
           return busy.length === low.length
-            ? `a programme works on each of the ${whole(low.length)} capabilities below target${end}`
-            : `a programme works on ${busy.length ? whole(busy.length) : 'none'} of the ${whole(low.length)} capabilities below target${end}`
+            ? `a programme works on each of the ${whole(low.length)} ${kind}`
+            : `a programme works on ${busy.length ? whole(busy.length) : 'none'} of the ${whole(low.length)} ${kind}`
         },
         nodes: busy.map((x) => x.node),
         how:

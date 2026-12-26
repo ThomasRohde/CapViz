@@ -1,5 +1,5 @@
 import type { Atlas } from './atlas.js'
-import type { Node } from './types.js'
+import type { ItemSet, Node } from './types.js'
 
 /**
  * The words for a count of capabilities. All texts of CapViz use them, so that one number always stands for one
@@ -176,4 +176,28 @@ export function groupWords(atlas: Atlas): [one: string, more: string] {
   if (!own || inDomain) return ['group', 'groups']
   if (own === groups.length || options.focus !== undefined) return [topLevel, topLevel + 's']
   return [`${topLevel} or group`, `${topLevel}s and groups`]
+}
+
+/**
+ * The capabilities at the lowest level that an item of a set has only because it has a group above them. An owner of
+ * a group goes down to all that is in it, but nobody gave these capabilities that owner. Without a clear list of
+ * names, nobody knows, and then there are none.
+ */
+export function takenFromGroup(atlas: Atlas, set: ItemSet): Node[] {
+  const refs = set.items.flatMap((i): unknown[] =>
+    Array.isArray(i.data.capabilities) ? i.data.capabilities : [],
+  )
+  // The one capability above all others is not a node, but it can have an owner.
+  const { full, root } = atlas
+  const own = new Set(
+    refs.map((r) => (typeof r === 'string' && (full.find(r) ? r : root?.id === r && r)) || ''),
+  )
+  if (!refs.length || own.has('')) return []
+  const { leaves } = allLevels(atlas)
+  const has = new Set(
+    allLevels(atlas)
+      .sets.get(set.id)
+      ?.items.flatMap((i) => i.nodes),
+  )
+  return leaves.filter((l) => has.has(l) && !own.has(l.id))
 }

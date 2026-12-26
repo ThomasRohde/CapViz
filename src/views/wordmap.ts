@@ -248,7 +248,7 @@ export const wordmap = defineView({
             ' the highest ' +
             size.label.toLowerCase() +
             '.' +
-            (none ? ' ' + lacking(none, lower(size.label)) : ''),
+            (none ? ' ' + lacking(none, 'known ' + lower(size.label)) : ''),
           top,
         )
       const both = far.filter((l) => (size.of(l) ?? -Infinity) >= highFrom(size))

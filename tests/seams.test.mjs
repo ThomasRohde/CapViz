@@ -125,10 +125,13 @@ test('units do the same work only when the model gives one capability to more th
     for (const id of capabilities) owners.set(id, [...(owners.get(id) ?? []), name])
   const shared = [...owners].filter(([, names]) => names.length > 1).map(([id]) => tree.nodes.get(id))
   assert.equal(shared.length, 1)
+  // The word of the model, as in the headline.
+  const word = bank.sets.units.label.toLowerCase()
+  assert.match(word, /s$/)
   for (const detail of [1, 2, 3])
     assert.equal(
       one(says(bank, 'patchwork', { detail }), /the same work/),
-      `2 units do the same work in 1 capability at level 2: ${shared[0].name}.`,
+      `2 ${word} do the same work in 1 capability at level 2: ${shared[0].name}.`,
     )
   // The most units in one domain. Two of them have the same number.
   const inDomain = tree.top.map((d) => {
@@ -139,7 +142,7 @@ test('units do the same work only when the model gives one capability to more th
   const names = inDomain.filter((d) => d.units === most).map((d) => d.name)
   assert.equal(
     says(bank, 'patchwork', { detail: 1 })[0],
-    `At level 1, the most units work in ${names.join(' and ')}: ${most} in each.`,
+    `At level 1, the most ${word} work in ${names.join(' and ')}: ${most} in each.`,
   )
   // An opened part without such a capability does not say it.
   assert.doesNotMatch(says(bank, 'patchwork', { focus: '11', detail: 1 }).join(' '), /the same work/)
