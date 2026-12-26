@@ -497,6 +497,97 @@ test('kEUR beside EUR, in two columns and in one', async () => {
   )
 })
 
+/** One column with costs. `ways` are functions that write a number, and the rows take them in turn. */
+const costs = async (
+  heading,
+  ways,
+  values = [1959, 6549, 2220, 183, 7092, 1518, 610, 8039, 27, 5800, 933, 3184],
+) => {
+  const { model, asked, reading } = await read(
+    sheet('Map', [
+      ['Domain', 'Capability', heading],
+      ...values.map((v, i) => [i % 2 ? 'Pay' : 'Lend', 'Part ' + (i + 1), ways[i % ways.length](v)]),
+    ]),
+  )
+  const found = new Map(leaves(model).map((n) => [n.name, n]))
+  const { key } = reading.columns.find((c) => c.name === heading)
+  // The values are in thousands.
+  return {
+    got: values.map((_, i) => found.get('Part ' + (i + 1))[key]),
+    values,
+    asked,
+    asks: asks(reading),
+  }
+}
+const grouped = (n, sign) => String(n).replace(/\B(?=(\d{3})+$)/g, sign)
+const millions = (v, sign, digits = 3) => (v / 1000).toFixed(digits).replace('.', sign)
+
+test('each way to write a cost in one column has its own sign before the decimals', async () => {
+  const full = (sign, before, after) => (v) => before + grouped(v * 1000, sign) + after
+  for (const [heading, size, ways] of [
+    ['Cost (EUR)', 1000, [(v) => `€${millions(v, '.')}M`, full(',', '€', '')]],
+    // The same sign has two meanings.
+    ['Cost (EUR)', 1000, [(v) => `€${millions(v, '.')}M`, full('.', '', '')]],
+    [
+      'Cost (EUR k)',
+      1,
+      [(v) => grouped(v, ','), (v) => `€${millions(v, '.')}M`, (v) => grouped(v, ',') + '.0'],
+    ],
+    [
+      'Omkostning (kr.)',
+      1000,
+      [
+        full('.', '', ' kr.'),
+        (v) =>
+          `${Number(v / 1000)
+            .toString()
+            .replace('.', ',')} mio. kr.`,
+        (v) => grouped(v, '.') + ' t.kr.',
+        (v) => v * 1000,
+      ],
+    ],
+    ['Kosten', 0.001, [(v) => `${millions(v, ',')} Mio. €`, (v) => `EUR ${millions(v, '.')}m`]],
+  ]) {
+    const { got, values, asks } = await costs(heading, ways)
+    values.forEach((v, i) => near(got[i], v * size, `${heading}: ${ways[i % ways.length](v)}`))
+    assert.deepEqual(asks, [], heading)
+  }
+})
+
+test('a way to write a cost that is not clear is a question, and one choice is the true number', async () => {
+  // `1.959` beside `6,549.0`: the size says 1,959, and the point says 1.959.
+  const unsure = await costs('Cost (EUR k)', [(v) => grouped(v, '.'), (v) => grouped(v, ',') + '.0'])
+  assert.deepEqual(unsure.asks, ['cost:thousands-point'])
+  assert.deepEqual(unsure.got, unsure.values)
+  assert.match(unsure.asked['cost:thousands-point'].choices[1].label, /: 1\.959 is 1\.959$/)
+  // `€183,000` below a heading in thousands follows the heading, or it is in full euros.
+  const heading = await costs('Cost (EUR k)', [
+    (v) => `€${grouped(v * 1000, ',')}`,
+    (v) => `€${millions(v, '.', 2)}M`,
+  ])
+  assert.deepEqual(heading.asks, ['cost:size'])
+  assert.equal(heading.asked['cost:size'].text.includes('have only a currency, such as €1,959,000'), true)
+  assert.equal(heading.got[0], 1959)
+  // `1.96` beside `€6.5M` is in millions too.
+  const bare = await costs('Cost (EUR)', [(v) => millions(v, '.', 2), (v) => `€${millions(v, '.', 2)}M`])
+  assert.deepEqual(bare.asks, ['cost:size'])
+  assert.equal(bare.got[0], 1960000)
+})
+
+test('a column with one way to write a cost gives no question', async () => {
+  for (const [heading, cells, want] of [
+    ['Cost', ['1.5', '2.75', '1.200', '0.8'], [1.5, 2.75, 1.2, 0.8]],
+    ['Cost (EUR)', ['1234.25', '9850.5', '2023.75', '23.125'], [1234.25, 9850.5, 2023.75, 23.125]],
+    ['Cost (EUR k)', ['€1,200', '€850', '€2,400', '€640'], [1200, 850, 2400, 640]],
+    ['Cost (EUR)', ['€597,000', '€645,000', '€415,000', '€27,000'], [597000, 645000, 415000, 27000]],
+    ['FTE', [5, 12, '1,5', '2,250'], [5, 12, 1.5, 2.25]],
+  ]) {
+    const { got, asks } = await costs(heading, [(i) => cells[i]], [0, 1, 2, 3])
+    assert.deepEqual(got, want, heading)
+    assert.deepEqual(asks, [], heading)
+  }
+})
+
 test('a value that is not on the scale, a value between two grades, and one amount in another size', async () => {
   const { model, asked, reading } = await read(
     sheet('Map', [

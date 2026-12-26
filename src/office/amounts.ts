@@ -111,24 +111,38 @@ export function amountOf(cell: Cell, mark?: Mark): Amount | undefined {
   return done(whole)
 }
 
-/** The sign before the decimals in cells with text, when one of them is clear. */
-export function markOfTexts(cells: Iterable<string>): Mark | undefined {
-  let [point, comma] = [0, 0]
-  for (const text of cells) {
-    const found = /(?:^|[^\d.,])(\d[\d.,]*)(?![\d.,])/.exec(text)?.[1].replace(/[.,]$/, '')
-    if (!found || !/[.,]/.test(found)) continue
-    const [p, c] = [found.lastIndexOf('.'), found.lastIndexOf(',')]
-    if (p >= 0 && c >= 0) p > c ? point++ : comma++
-    else {
-      const sign = p >= 0 ? '.' : ','
-      if (found.split(sign).length > 2) {
-        // `1.200.000` has points between the thousands.
-        if (/^\d{1,3}([.,]\d{3})+$/.test(found)) sign === '.' ? comma++ : point++
-      } else if (!double.test(found)) sign === '.' ? point++ : comma++
-    }
-  }
-  return point && comma ? undefined : point ? '.' : comma ? ',' : undefined
+/** What the signs of one number tell. In `1,200.5` both are clear, and in `1.200` the sign can be one or the other. */
+export interface Signs {
+  sign?: Mark
+  thousands?: Mark
+  decimals?: Mark
+  /** How many digits stand behind the last sign. */
+  digits?: number
+  /** True for a number such as `1234.5`. Its writer puts no sign between the thousands. */
+  bare?: boolean
 }
+export function signsOf(text: string): Signs {
+  const found = /(?:^|[^\d.,])(\d[\d.,]*)(?![\d.,])/.exec(text)?.[1].replace(/[.,]$/, '')
+  if (!found || !/[.,]/.test(found)) return {}
+  const [point, comma] = [found.lastIndexOf('.'), found.lastIndexOf(',')]
+  const sign = point > comma ? '.' : ','
+  const digits = found.length - Math.max(point, comma) - 1
+  if (point >= 0 && comma >= 0) return { sign, decimals: sign, thousands: sign === '.' ? ',' : '.', digits }
+  // `1.200.000` has points between the thousands.
+  if (found.split(sign).length > 2)
+    return /^\d{1,3}([.,]\d{3})+$/.test(found) ? { sign, thousands: sign, digits } : {}
+  if (double.test(found)) return { sign, digits }
+  return { sign, decimals: sign, digits, ...(found.length - digits > 4 ? { bare: true } : {}) }
+}
+
+/** The sign before the decimals, when all clear numbers have the same one. */
+export function markOf(list: readonly Signs[]): Mark | undefined {
+  const marks = new Set(
+    list.flatMap((s) => s.decimals ?? (s.thousands ? (s.thousands === '.' ? ',' : '.') : [])),
+  )
+  return marks.size === 1 ? [...marks][0] : undefined
+}
+export const markOfTexts = (texts: readonly string[]) => markOf(texts.map(signsOf))
 
 /** Words for a cell that a person did not fill yet. */
 const empty =
@@ -173,6 +187,15 @@ export function splitOf(list: readonly number[], sure: readonly number[]): Split
         )
       : undefined
     if (factor) return { factor, large: at.map((a) => a.i), small: [] }
+    // `0.6` and `1.9` beside `€1.9M`, `€0.6M` and `€2.2M` are in millions too.
+    const less =
+      at.length && known.length > 2
+        ? fits(
+            at.map((a) => a.v),
+            known,
+          )
+        : undefined
+    if (less) return { factor: less, large: [], small: at.map((a) => a.i) }
   }
   let best = { j: -1, gap: 10 }
   for (let j = 0; j + 1 < at.length; j++) {

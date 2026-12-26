@@ -295,6 +295,7 @@ const model = await fromWorkbook(readFileSync('capabilities.xlsx'))
 - A title above the list, a merged cell, an empty row, headings in two rows and a row with a total are not a problem. CapViz compares each total with its rows, and tells you when they do not agree.
 - Spaces or an indent before the names, the groups at the left side of Excel, or a number in the name such as `1.2 Cards` can also give the levels.
 - One column can have an amount in more than one form. In a column with the heading `Run cost (EUR m)`, the cells `0.28`, `€ 0.28m` and `280,000` are the same amount.
+- Two persons can write numbers in two ways in one column. `€1.959M` is 1,959,000, and `€183,000` or `183.000 kr.` is 183,000. CapViz finds out for each way what the sign means, from its other numbers and from the size of the amounts. When that is not clear, it asks.
 - `Berg, Anna`, `anna berg` and `A. Berg` are the owner Anna Berg, when the file has no other person with that name.
 - `Low`, `Medium` and `High` become 1, 2 and 3, so that a view can compare them. The words stay in the measure.
 - A column with the same word in all rows, and a column with comments, stay in the model as text. The views do not use them.

@@ -2,7 +2,8 @@ import { slug } from '../model/table.js'
 import type { Question } from '../model/reading.js'
 
 /** `1,457.68`. The signs do not depend on the computer. */
-export const number = (v: number) => v.toLocaleString('en-GB', { maximumFractionDigits: 2 })
+export const number = (v: number, digits = 2) =>
+  v.toLocaleString('en-GB', { maximumFractionDigits: digits })
 /** `1 row`, `3,073 rows`. */
 export const many = (n: number, one: string, more = one + 's') => number(n) + ' ' + (n === 1 ? one : more)
 /** `Low, Medium and High`. */
