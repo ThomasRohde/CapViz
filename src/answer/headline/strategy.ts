@@ -602,7 +602,7 @@ const fortress: Teller = (t) => {
         ...(important.length > 1
           ? [
               () =>
-                `${open.length < important.length ? `${whole(open.length)} of ${whole(important.length)}` : open.length === 2 ? 'both' : `all ${whole(open.length)}`} important ${s.many} ${open.length === 1 ? 'has' : 'have'} ${wall}`,
+                `${open.length < important.length ? `${whole(open.length)} of ${s.level ? 'the ' : ''}${whole(important.length)}` : open.length === 2 ? 'both' : `all ${whole(open.length)}`} important ${s.many} ${open.length === 1 ? 'has' : 'have'} ${wall}`,
             ]
           : []),
         () => p,

@@ -427,7 +427,7 @@ const first = {
     says(
       h.text,
       /^(In .*, )?\d+ of /.test(h.text)
-        ? `${open.length} of ${important.length} important`
+        ? `${open.length} of ${p.end ? 'the ' : ''}${important.length} important`
         : /^(In .*, )?(both|all) /i.test(h.text)
           ? p.part(open.length, important.length, ['important', 'important'])
           : `${open.length} important`,
@@ -919,7 +919,7 @@ test('the headline about the picture has the numbers of a finding', () => {
   // These sentences tell the same as the picture. A headline can add a total, the length of a list, an amount next to
   // its percentage, or the number of equal ones.
   const added = [
-    /\bof [\d,]+ (aspects|products|important)/i,
+    /\bof (the )?[\d,]+ (aspects|products|important)/i,
     / cost [\d.]+ million euro,/,
     / and \d+ more$/,
   ]
