@@ -116,9 +116,14 @@ export function orderOf(words: readonly string[]): Order | undefined {
       return undefined
     return { rank, words: known.sort((a, b) => rank(a)! - rank(b)!), low, high }
   }
+  // Two scales can know the same words. In CMMI, `Managed` comes before `Quantitatively managed`, and the other scale
+  // has one place for both. The scale with more places for these words is the right one.
   const [best] = table
-    .map((t) => ({ t, count: words.filter((w) => t.rank.has(plain(parts(w)[1]))).length }))
-    .sort((a, b) => b.count - a.count)
+    .map((t) => {
+      const places = words.flatMap((w) => t.rank.get(plain(parts(w)[1])) ?? [])
+      return { t, count: places.length, places: new Set(places).size }
+    })
+    .sort((a, b) => b.count - a.count || b.places - a.places)
   const named = make((w) => best.t.rank.get(plain(parts(w)[1])), best.t.low, best.t.high)
   if (named) return named
   // `P1` and `Tier 1` are the highest of their list, and `1 - Start` is the lowest.

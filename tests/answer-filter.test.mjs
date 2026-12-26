@@ -518,3 +518,18 @@ test('a question about the capabilities of somebody keeps all its words', () => 
   assert.match(how('maturity above 3'), /starts with the highest maturity/)
   assert.match(how('weak capabilities'), /starts with the largest gap/)
 })
+
+test('the words of CMMI have the order of CMMI, and other words for maturity keep theirs', () => {
+  const orderOf = (words, text) => {
+    const atlas = new Atlas({
+      measures: { maturity: { label: 'Maturity', type: 'category', role: 'maturity' } },
+      roots: words.map((w) => ({ name: 'Work ' + w, maturity: w })),
+    })
+    return find(filterOf(text, atlas), atlas).ids.map((id) => atlas.full.find(id).name.slice(5))
+  }
+  const cmmi = ['Incomplete', 'Initial', 'Managed', 'Defined', 'Quantitatively managed', 'Optimizing']
+  assert.deepEqual(orderOf(cmmi, 'maturity<Defined').sort(), ['Incomplete', 'Initial', 'Managed'])
+  assert.equal(orderOf(cmmi, 'maturity>=Managed').length, 4)
+  const other = ['Initial', 'Repeatable', 'Defined', 'Managed', 'Optimized']
+  assert.deepEqual(orderOf(other, 'maturity>Defined').sort(), ['Managed', 'Optimized'])
+})
