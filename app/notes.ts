@@ -1,5 +1,6 @@
-import type { Atlas, CapabilityNode, Finding, Scene } from '@trohde/capviz'
-import { el, get, plural } from './dom.js'
+import { insideText } from '@trohde/capviz'
+import type { Atlas, CapabilityNode, Finding, Measure, Scene } from '@trohde/capviz'
+import { el, get } from './dom.js'
 import { wire } from './voice.js'
 
 export interface NotesActions {
@@ -10,7 +11,18 @@ export interface NotesActions {
   ready(view: string): boolean
 }
 
-const text = (v: number) => v.toLocaleString('en-GB', { maximumFractionDigits: 1 })
+/** A number below 1 keeps three digits, so that 0.06 is not 0.1. */
+const text = (v: number) =>
+  v.toLocaleString(
+    'en-GB',
+    Math.abs(v) < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 1 },
+  )
+/** A mean of dates is a number of months. The words are the same as in the grid. */
+const month = (v: number) => {
+  const m = Math.round(v)
+  return Math.floor(m / 12) + '-' + String((m % 12) + 1).padStart(2, '0')
+}
+const given = (v: unknown) => v !== undefined && v !== null && v !== ''
 
 /** The panel at the right: what the view says, how to read it, and the selected capability. */
 export class Notes {
@@ -69,6 +81,25 @@ export class Notes {
     )
   }
 
+  /**
+   * Where a value comes from. `above`: the name of the capability above this one that has it. `texts`: the number of
+   * different texts below it, when no text is there two times.
+   */
+  private from(atlas: Atlas, m: Measure, node: CapabilityNode): { above?: string; texts: number } {
+    if (given(node.data[m.id])) return { texts: 0 }
+    const times = new Map<string, number>()
+    const walk = (n: CapabilityNode) => {
+      const v = n.data[m.id]
+      if (given(v)) times.set(String(v), (times.get(String(v)) ?? 0) + 1)
+      else n.children.forEach(walk)
+    }
+    walk(node)
+    if (times.size) return { texts: Math.max(...times.values()) === 1 ? times.size : 0 }
+    let at = node.parent
+    while (at && !given(at.data[m.id])) at = at.parent
+    return { above: at?.short ?? atlas.name, texts: 0 }
+  }
+
   private capability(atlas: Atlas, shown: Atlas, node: CapabilityNode) {
     const { act } = this
     const leaf = node.leaves.includes(node)
@@ -86,14 +117,26 @@ export class Notes {
     const rows = [...atlas.measures.values()].flatMap((m) => {
       const v = atlas.value(m, node)
       if (v === undefined || m.type === 'series') return []
+      const from = this.from(atlas, m, node)
       if (m.type !== 'number' || typeof v !== 'number') {
-        const label = m.categories.find((c) => c.value === String(v))?.label ?? String(v)
+        const label =
+          typeof v === 'number'
+            ? month(v)
+            : (m.categories.find((c) => c.value === String(v))?.label ?? String(v))
         return [
           el(
             'div',
             { class: 'fact' },
             el('dt', {}, m.label),
-            el('dd', {}, m.type === 'date' && !leaf ? '' : label),
+            // Many different texts, such as comments, have no text together.
+            el(
+              'dd',
+              {},
+              from.texts > 1 && typeof v !== 'number'
+                ? from.texts.toLocaleString('en-GB') + ' different values'
+                : label,
+            ),
+            from.above && el('small', {}, 'from ' + from.above),
           ),
         ]
       }
@@ -106,6 +149,7 @@ export class Notes {
           { class: 'fact' },
           el('dt', {}, m.label),
           el('dd', {}, text(v) + (m.unit ? (m.unit === '%' ? '' : ' ') + m.unit : '')),
+          from.above && el('small', {}, (m.aggregate === 'sum' ? 'its part of ' : 'from ') + from.above),
           own !== null &&
             el('span', { class: 'meter' }, el('i', { style: 'width:' + (own * 100).toFixed(1) + '%' })),
         ),
@@ -180,12 +224,7 @@ export class Notes {
       ),
       el('h2', { class: 'name' }, node.name),
       node.description && el('p', { class: 'guide' }, node.description),
-      !leaf &&
-        el(
-          'p',
-          { class: 'guide' },
-          plural(node.leaves.length, 'capability', 'capabilities') + '. Values are combined.',
-        ),
+      !leaf && el('p', { class: 'guide' }, insideText(atlas, node) + '. Values are combined.'),
       el(
         'div',
         { class: 'jumps' },
