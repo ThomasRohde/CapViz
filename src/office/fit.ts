@@ -24,8 +24,8 @@ const point = (9.3 * 72) / slideSize.width
 /** The smallest letters of a name that a board must read, and of a number at an axis, in points. */
 const leastName = 10
 const leastTick = 9
-/** The drawings have sizes in half pixels, so a little less is the same size. */
-const near = 0.06
+/** A drawing rounds its sizes, so a little less is the same size. */
+const near = 0.05
 
 /** What a view needs on a slide. All views without an entry have the usual values. */
 interface Rule {
@@ -37,11 +37,53 @@ interface Rule {
   most?: number
   /** In place of the smallest space of the view, when it also draws well in a smaller one. */
   least?: number
+  /** The drawing without its small names has holes, so it keeps them. */
+  keep?: boolean
+  /** The texts below 9 points say nothing that a board needs, such as a second line with dates. So they go. */
+  trim?: boolean
   /** The settings that suit a slide. A setting of the person is stronger. */
   params?: Readonly<Record<string, string | number>>
 }
 const usual = [1, 0.84, 0.72] as const
-const rules: Readonly<Record<string, Rule>> = {}
+const rules: Readonly<Record<string, Rule>> = {
+  autumn: { sizes: [0.78, 0.7] },
+  arrivals: { sizes: [0.84] },
+  balance: { sizes: [0.72, 0.65] },
+  bedrock: { wide: true, sizes: [1.08, 1] },
+  circuit: { most: 40, sizes: [0.84, 0.72] },
+  chains: { keep: true, wide: true, sizes: [1] },
+  clockwork: { wide: true, sizes: [0.84] },
+  compass: { wide: true },
+  division: { sizes: [0.78] },
+  eyes: { trim: true },
+  fortress: { sizes: [0.84] },
+  garden: { wide: true },
+  iris: { sizes: [0.84] },
+  ladders: { wide: true, sizes: [0.92, 0.76] },
+  contact: { sizes: [0.72] },
+  forecast: { sizes: [0.82] },
+  loom: { wide: true, sizes: [1] },
+  map: { most: 48, sizes: [1] },
+  orchard: { wide: true, sizes: [0.84, 1] },
+  mobile: { sizes: [0.77, 0.72] },
+  outage: { sizes: [0.84] },
+  patchwork: { most: 40 },
+  pinball: { sizes: [0.72] },
+  pulse: { wide: true },
+  receipt: { keep: true, wide: true, sizes: [1] },
+  redline: { most: 48, sizes: [1] },
+  regatta: { wide: true, sizes: [0.76] },
+  relief: { most: 40, sizes: [1] },
+  fog: { most: 40, sizes: [1] },
+  sealevel: { most: 40, sizes: [1] },
+  spread: { wide: true, sizes: [1] },
+  stadium: { least: 480, trim: true, sizes: [0.9], params: { names: 5 } },
+  table: { wide: true, trim: true, sizes: [1, 0.72] },
+  tenants: { wide: true, sizes: [1] },
+  transit: { wide: true, sizes: [0.9, 1] },
+  wordmap: { most: 40, sizes: [1] },
+  zipper: { wide: true, sizes: [1] },
+}
 
 /** What is wrong with the texts of a drawing on a slide. */
 export interface Reading {
@@ -85,20 +127,51 @@ export function readingOf(scene: Scene, points: number): Reading {
     out.texts++
     out.least = Math.min(out.least, size)
     const cut = text.endsWith('…')
-    const word = /\p{L}{4}/u.test(text)
-    if (size < (word ? leastName : leastTick) - near) out.small++
+    // A name that breaks inside a word has a hyphen that is not in the model.
+    const name =
+      /\p{L}{2}/u.test(text) &&
+      (cut || known.has(tight(text)) || known.has(tight(text).replace(/-(?=\p{Ll})/gu, '')))
+    if (size < (name ? leastName : leastTick) - 2 * near) out.small++
     if (cut) out.cut++
-    if (cut || known.has(tight(text).replace(/-(?=\p{Ll})/gu, '')) || known.has(tight(text))) out.names++
+    if (name) out.names++
   }
   for (const m of scene.marks) visit(m, 1)
   return out
 }
 
 /** How much a person cannot read. Zero is a good slide. */
-const faultOf = (r: Reading, scene: Scene) => {
+export function faultOf(r: Reading, scene: Scene): number {
   const wanted = Math.min(4, scene.atlas.leaves.length)
   const free = Math.max(1, Math.floor(r.names * 0.05))
-  return r.small * 3 + Math.max(0, r.cut - free) + (r.names < wanted ? 20 : 0)
+  return r.small * 2 + Math.max(0, r.cut - free) + (r.names < wanted ? 20 : 0)
+}
+
+/** The drawing without its texts below 9 points. A text of a capability or of an item stays. */
+function trimmed(scene: Scene, points: number): Scene {
+  const known = namesOf(scene.atlas)
+  const visit = (mark: Mark, scale: number): Mark | undefined => {
+    const move = mark.attrs.transform
+    if (move)
+      for (const [, s] of String(move).matchAll(/scale\(\s*(-?[\d.]+)/g)) scale *= Math.abs(Number(s))
+    if (mark.tag === 'text') {
+      const small = Number(mark.attrs['font-size'] ?? 13) * scale * points < leastTick - near
+      return small && !known.has(tight(wordsOf(mark))) ? undefined : mark
+    }
+    return {
+      ...mark,
+      children: mark.children.flatMap((c): (Mark | string)[] => {
+        const kept = typeof c === 'string' ? c : visit(c, scale)
+        return kept === undefined ? [] : [kept]
+      }),
+    }
+  }
+  return {
+    ...scene,
+    marks: scene.marks.flatMap((m) => {
+      const kept = visit(m, 1)
+      return kept ? [kept] : []
+    }),
+  }
 }
 
 /** The levels that a slide can show, the best one first. */
@@ -139,20 +212,24 @@ export function slideScene(
   const params = rule.params && { ...rule.params, ...rest.params }
   const drawn: View = rule.least === undefined ? view : { ...view, least: rule.least }
   let best: { scene: Scene; fault: number } | undefined
-  for (const detail of slideLevels(part, view, place, options)) {
+  for (const detail of slideLevels(part, view, place, options).slice(0, 3)) {
+    let here: typeof best
     for (const size of rule.sizes ?? usual) {
-      const scene = drawView(part, drawn, {
+      const raw = drawView(part, drawn, {
         ...rest,
         ...(params && { params }),
         detail,
         width: Math.round(box.width * size),
         height: Math.round(box.height * size),
-        minText: ((leastName - near) * size) / point,
+        ...(!rule.keep && { minText: ((leastName - near) * size) / point }),
       })
+      const scene = rule.trim ? trimmed(raw, point / size) : raw
       const fault = faultOf(readingOf(scene, point / size), scene)
-      if (!best || fault < best.fault) best = { scene, fault }
+      if (!here || fault < here.fault) here = { scene, fault }
       if (!fault) break
     }
+    // A higher level says less, so it must be much easier to read.
+    if (!best || here!.fault < best.fault / 2) best = here
     if (!best!.fault) break
   }
   const { scene } = best!

@@ -21,7 +21,9 @@ export function withoutNames(root: Mark, atlas: Atlas, least: number): Mark {
     if (mark.tag === 'text') {
       const text = plain(words(mark))
       if (!leaf && !isName(text)) return mark
-      const small = Number(mark.attrs['font-size'] ?? 13) * k < least - 0.05
+      // People read a number in a smaller size than a name, and without it, an empty badge stays.
+      const floor = /\p{L}/u.test(text) ? least : least * 0.9
+      const small = Number(mark.attrs['font-size'] ?? 13) * k < floor - 0.05
       return small || /^.{0,3}…$/.test(text) ? undefined : mark
     }
     const inside = leaf || (mark.attrs['data-cap'] !== undefined && !mark.attrs['data-group'])

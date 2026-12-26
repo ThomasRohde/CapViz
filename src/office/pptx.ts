@@ -307,6 +307,7 @@ async function build(input: readonly (Scene | Slide)[], options: PptxOptions): P
       findings,
       ...(s.source && { source: s.source }),
       number,
+      shape: scene.width / scene.height,
       picture,
       links: goes.filter((l) => !l.box),
     })

@@ -4,7 +4,7 @@ import { systemFonts } from '../scene/text.js'
 import { makeTheme, pick } from '../scene/theme.js'
 import type { Theme } from '../scene/theme.js'
 import { count } from '../views/view.js'
-import { sectionsXml } from './design.js'
+import { isWide, sectionsXml } from './design.js'
 import type { Design, Page, Parts, Slides, TextPage, ViewPage } from './design.js'
 import { fitList, linesOf, sizeFor } from './measure.js'
 import { inkOf } from './paint.js'
@@ -34,6 +34,8 @@ const spots = {
   title: { x: 0.5, y: 0.69, width: 12.33, height: 0.62 },
   picture: { x: 0.5, y: 1.36, width: 9.3, height: 5.5 },
   findings: { x: 10.05, y: 1.36, width: 2.78, height: 5.5 },
+  wide: { x: 0.5, y: 1.36, width: 12.33, height: 5.02 },
+  below: { x: 0.5, y: 6.42, width: 12.33, height: 0.5 },
   source: { x: 0.5, y: 6.96, width: 10.5, height: 0.28 },
   link: { x: 9.33, y: 0.36, width: 3.5, height: 0.28 },
   number: { x: 11.83, y: 6.96, width: 1, height: 0.28 },
@@ -471,18 +473,23 @@ const linkText = (id: number, link: { label: string; rel: string }) =>
 
 function viewShapes(p: ViewPage) {
   const parts = titled(p)
-  const { size, shown } = fitList(p.findings, spots.findings, [16, 15, 14, 13, 12])
+  const wide = p.findings.length > 0 && isWide(p.shape, spots.picture, spots.wide)
+  const { size, shown } = wide
+    ? fitList(p.findings, spots.below, [14, 13, 12], undefined, 3)
+    : fitList(p.findings, spots.findings, [16, 15, 14, 13, 12])
+  const below = '<a:pPr><a:spcBef><a:spcPts val="300"/></a:spcBef></a:pPr>'
   return (
     parts.title +
     parts.label +
-    p.picture(shown.length ? spots.picture : { ...spots.picture, width: 12.33 }) +
+    p.picture(wide ? spots.wide : shown.length ? spots.picture : { ...spots.picture, width: 12.33 }) +
     p.links.map((link, i) => linkText(2e6 + i, link)).join('') +
     (shown.length
       ? holder({
           id: 5,
           name: 'Findings',
           ph: 'type="body" sz="quarter" idx="11"',
-          text: paragraphs(shown, '', size === 14 ? '' : ` sz="${size * 100}"`),
+          ...(wide && { spot: spots.below }),
+          text: paragraphs(shown, wide ? below : '', size === 14 ? '' : ` sz="${size * 100}"`),
         })
       : '') +
     parts.source +

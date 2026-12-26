@@ -12,6 +12,11 @@ export interface Page {
   /** The colour map of the slide. Without it, the slide has the one of its master. */
   map?: string
 }
+/** True when the picture is much larger over the full width of the slide, with its sentences below it. */
+export const isWide = (shape: number, beside: Spot, below: Spot) => {
+  const across = (s: Spot) => Math.min(s.width, s.height * shape)
+  return across(below) > across(beside) * 1.15
+}
 export interface ViewPage {
   title: string
   label: string
@@ -19,6 +24,8 @@ export interface ViewPage {
   source?: string
   /** The number of the slide in the file. */
   number: number
+  /** The width of the picture for each unit of its height. */
+  shape: number
   /** The picture in its place. */
   picture: (spot: Spot) => string
   /** Small links beside the picture, with their relation. */

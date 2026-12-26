@@ -145,6 +145,8 @@ export function fitList(
   place: { width: number; height: number },
   sizes: readonly number[],
   font = 'Arial',
+  /** The space after each sentence, in points. */
+  gap = 9,
 ) {
   const face = systemFonts.body
   const factor = widthOf(font) ?? unknownWidth
@@ -161,7 +163,7 @@ export function fitList(
         }
         used += w
       }
-      return sum + lines * size * 1.2 + 9
+      return sum + lines * size * 1.2 + gap
     }, 0)
   const room = place.height * 72
   const shown = [...texts]
