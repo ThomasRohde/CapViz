@@ -45,12 +45,13 @@ try {
   await check(page)
   assert.equal(
     await text(page, '.check-state'),
-    '119 capabilities on 3 levels. The check found no error. It has 2 pieces of advice.',
+    '87 capabilities in 8 domains and 24 groups. The check found no error. It has 3 pieces of advice.',
   )
-  assert.equal(await count(page), 2)
+  assert.equal(await count(page), 3)
   assert.deepEqual(await titles(page), [
     '1 capability has a target below today',
     '16 dates of Last assessment are more than a year old',
+    'The links go in a circle in 3 groups of capabilities',
   ])
 
   // The pointer marks the capabilities of a finding, and an open finding keeps its marks.
@@ -79,14 +80,14 @@ try {
   await page.waitForSelector('.check-done')
   assert.equal(await target(), 3.5)
   assert.match(await text(page, '.check-done'), /^Done: Make its target 3.5, as it is today/)
-  await page.waitForFunction(() => document.querySelectorAll('.check-title').length === 1)
-  assert.equal(await count(page), 1)
+  await page.waitForFunction(() => document.querySelectorAll('.check-title').length === 2)
+  assert.equal(await count(page), 2)
   assert.equal(
     await page.evaluate(() => window.atlasApp.work.undoes),
     'Make its target 3.5, as it is today',
   )
   await page.click('.check-done button')
-  await page.waitForFunction(() => document.querySelectorAll('.check-title').length === 2)
+  await page.waitForFunction(() => document.querySelectorAll('.check-title').length === 3)
   assert.equal(await target(), 3)
   assert.equal(await page.locator('.check-done').count(), 0)
 
@@ -98,15 +99,15 @@ try {
     /^15 dates /.test(document.querySelectorAll('.check-title')[1]?.textContent ?? ''),
   )
   await page.click('.check-last >> text=All of these are correct')
-  await page.waitForFunction(() => document.querySelectorAll('.check-title').length === 1)
+  await page.waitForFunction(() => document.querySelectorAll('.check-title').length === 2)
   await page.evaluate(() => window.atlasApp.work.flush())
   await visit(page, await page.evaluate(() => window.atlasApp.work.id))
   await check(page)
-  assert.equal(await count(page), 1)
+  assert.equal(await count(page), 2)
   assert.match(await text(page, '.check-ignored'), /You marked 16 cases as correct or read/)
   await page.click('.check-ignored >> text=Show')
   await page.click('.check-ignored >> text=Check it again')
-  await page.waitForFunction(() => document.querySelectorAll('.check-title').length === 2)
+  await page.waitForFunction(() => document.querySelectorAll('.check-title').length === 3)
   assert.equal(await page.locator('.check-ignored').count(), 0)
 
   // After a change, the check waits for a pause. The keyboard does all, and the focus stays where it is.
@@ -120,8 +121,8 @@ try {
     )
   await change('SAP Pricing')
   await page.waitForTimeout(300)
-  assert.equal((await titles(page)).length, 2)
-  await page.waitForFunction(() => document.querySelectorAll('.check-title').length === 3)
+  assert.equal((await titles(page)).length, 3)
+  await page.waitForFunction(() => document.querySelectorAll('.check-title').length === 4)
   assert.ok(await page.locator('.check-title[aria-expanded="true"]:focus').count())
   assert.ok((await titles(page)).includes('1 name looks like a system, and not like a capability'))
 
@@ -130,7 +131,7 @@ try {
   await check(page)
   assert.equal(
     await text(page, '.check-state'),
-    '39 capabilities on 2 levels. The check found nothing wrong.',
+    '33 capabilities in 6 domains. The check found nothing wrong.',
   )
   assert.equal(
     await text(page, '.check-scope'),

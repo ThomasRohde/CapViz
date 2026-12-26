@@ -1,13 +1,6 @@
+import { LinkEdit, SetEdit, patch, slug } from './edit-index.js'
 import { ModelError } from './types.js'
-import type {
-  CapabilityInput,
-  ItemInput,
-  LinkInput,
-  MeasureInput,
-  ModelInput,
-  SetInput,
-  StepInput,
-} from './types.js'
+import type { CapabilityInput, MeasureInput, ModelInput, SetInput } from './types.js'
 
 /**
  * One change of a model, as plain data. A program can keep it, send it, or show it to a person before it
@@ -18,13 +11,18 @@ export type Edit =
   | { do: 'add'; capability: CapabilityInput; parent?: string | null; at?: number }
   /** New values: `name`, `short`, `description` and each attribute. `null` removes a value. */
   | { do: 'set'; id: string; values: Readonly<Record<string, unknown>> }
-  /** A new place. Without `parent`, it becomes a top level. `at` counts without the capability itself. */
-  | { do: 'move'; id: string; parent?: string | null; at?: number }
+  /**
+   * A new place. Without `parent`, it becomes a top level. `at` counts without the capability itself. `add` names
+   * amounts such as the cost. The own amounts of the capabilities above it change with the move, so that the total
+   * of the model stays.
+   */
+  | { do: 'move'; id: string; parent?: string | null; at?: number; add?: readonly string[] }
   /** Remove a capability with all that is below it. Its links and its places in the sets go too. */
   | { do: 'remove'; id: string }
   /**
    * Two capabilities become one. `into` stays, and it gets the children, the links and the places in the sets
-   * of `id`. Its own values stay, and an empty one is filled. The values in `add` become the sum of both.
+   * of `id`. Its own values stay, and an empty one is filled, but not when the parts of `into` give this value.
+   * The amounts in `add` become the sum of both, with their parts, and the total of the model stays.
    */
   | { do: 'merge'; id: string; into: string; add?: readonly string[] }
   /** Add a link, or give an existing one new values, such as its `delay`. */
@@ -51,41 +49,18 @@ interface Draft {
 }
 
 const own = new Set(['id', 'name', 'children'])
+/** A group does not take these from its parts. */
+const single = new Set(['description', 'color', 'collapsed'])
+const exact = (v: number) => Math.round(v * 1e9) / 1e9
 const empty = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)
-const word = (s: string) => s.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ')
 const rootsOf = (m: ModelInput) => m.roots ?? m.capabilities ?? (m.tree ? [m.tree] : [])
-const target = (c: string | StepInput) => (typeof c === 'string' ? c : c?.capability)
-
-/** Letters and digits with a line between them, for an id that a person can read. */
-const slug = (s: string) =>
-  s
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/g, '') || 'capability'
-
-/** Copy an object with new values. An empty value removes the key. */
-function patch<T extends object>(
-  old: T,
-  values: Readonly<Record<string, unknown>>,
-  keep?: ReadonlySet<string>,
-) {
-  const next = { ...old } as Record<string, unknown>
-  for (const [k, v] of Object.entries(values)) {
-    if (keep?.has(k) || k === '__proto__') continue
-    if (v === undefined || v === null || v === '') delete next[k]
-    else next[k] = v
-  }
-  return next as T
-}
 
 class Editor {
   private readonly byId = new Map<string, Draft>()
   private readonly roots: Draft[]
-  private links: LinkInput[]
-  private linksChanged = false
-  private readonly sets = new Map<string, { set: SetInput; items: ItemInput[]; changed: boolean }>()
+  /** The links and the sets open when an edit needs them. */
+  private links?: LinkEdit
+  private readonly sets: Map<string, SetInput | SetEdit>
   private setsChanged = false
   private measures: Record<string, MeasureInput>
   private readonly rest: Record<string, unknown>
@@ -93,7 +68,7 @@ class Editor {
   private treeChanged: boolean
 
   constructor(private readonly model: ModelInput) {
-    const { roots: _, capabilities, tree, links, sets, measures, ...rest } = model
+    const { roots: _, capabilities, tree, links: __, sets, measures, ...rest } = model
     this.rest = rest
     this.treeChanged = !!(capabilities || tree)
     // An id in the file always wins. A capability without one gets its position, as in an atlas.
@@ -119,15 +94,23 @@ class Editor {
       return d
     }
     this.roots = rootsOf(model).map((r, i) => visit(r, null, String(i + 1)))
-    this.links = Array.isArray(links) ? [...links] : []
-    for (const [id, set] of Object.entries(sets ?? {}))
-      this.sets.set(id, { set, items: Array.isArray(set?.items) ? [...set.items] : [], changed: false })
+    this.sets = new Map(Object.entries(sets ?? {}))
     this.measures = { ...measures }
   }
 
   private touch(d: Draft | null) {
     this.treeChanged = true
     for (let p = d; p && !p.changed; p = p.parent) p.changed = true
+  }
+  private get net() {
+    const { links } = this.model
+    return (this.links ??= new LinkEdit(Array.isArray(links) ? links : []))
+  }
+  private open(id: string) {
+    let s = this.sets.get(id)
+    if (s && !(s instanceof SetEdit))
+      this.sets.set(id, (s = new SetEdit(s, Array.isArray(s.items) ? s.items : [])))
+    return s
   }
   private find(id: string): Draft {
     const d = this.byId.get(id)
@@ -148,6 +131,44 @@ class Editor {
     const list = d.parent ? d.parent.children : this.roots
     list.splice(list.indexOf(d), 1)
     this.touch(d.parent)
+  }
+
+  /** The amount of a capability: its own one, or the sum of its parts. */
+  private amount(d: Draft, key: string): number | undefined {
+    const v = d.input[key]
+    return empty(v) ? this.parts(d, key) : typeof v === 'number' ? v : undefined
+  }
+  private parts(d: Draft, key: string): number | undefined {
+    const all = d.children.map((c) => this.amount(c, key)).filter((v) => v !== undefined)
+    return all.length ? exact(all.reduce((a, b) => a + b)) : undefined
+  }
+  /**
+   * The amount of a capability goes from one place to another. A capability above only one of the places can have an
+   * amount of its own, which hides its parts. It becomes smaller or larger, so that the total stays.
+   */
+  private carry(d: Draft, to: Draft | null, keys: readonly string[]) {
+    const above = (p: Draft | null) => {
+      const list: Draft[] = []
+      for (; p; p = p.parent) list.push(p)
+      return list
+    }
+    const from = above(d.parent),
+      into = above(to)
+    for (const key of keys) {
+      const v = this.amount(d, key)
+      if (!v) continue
+      const change = (p: Draft, by: number) => {
+        const now = p.input[key]
+        if (typeof now !== 'number') return true
+        // An amount that is smaller than its part was not the sum of its parts. Nobody can say what is left of it.
+        if (now >= 0 && now + by < 0) return false
+        p.input = { ...p.input, [key]: exact(now + by) }
+        this.touch(p)
+        return true
+      }
+      from.filter((p) => !into.includes(p)).every((p) => change(p, -v))
+      into.filter((p) => !from.includes(p)).forEach((p) => change(p, v))
+    }
   }
   private unique(name: string) {
     const base = slug(name)
@@ -172,45 +193,14 @@ class Editor {
 
   private remove(d: Draft) {
     this.lift(d)
-    const gone = new Set<string>()
+    const sets = [...this.sets.keys()].map((id) => this.open(id))
     const visit = (n: Draft) => {
-      gone.add(n.id)
       this.byId.delete(n.id)
+      this.net.remove(n.id)
+      for (const s of sets) s?.remove(n.id)
       n.children.forEach(visit)
     }
     visit(d)
-    const kept = this.links.filter((l) => !gone.has(l.from) && !gone.has(l.to))
-    if (kept.length < this.links.length) this.relink(kept)
-    this.restep((c) => (gone.has(target(c)) ? null : c))
-  }
-
-  private relink(links: LinkInput[]) {
-    this.links = links
-    this.linksChanged = true
-  }
-
-  /** Change each step of each item. An item that loses its last capability goes, when it is only a name. */
-  private restep(change: (c: string | StepInput) => string | StepInput | null) {
-    for (const [id, s] of this.sets) {
-      const items = s.items.flatMap((it) => {
-        const before = it.capabilities ?? []
-        let same = true
-        const after = before.flatMap((c) => {
-          const next = change(c)
-          if (next !== c) same = false
-          return next === null ? [] : [next]
-        })
-        if (same) return [it]
-        const bare = Object.keys(it).every((k) => ['id', 'name', 'capabilities', 'color'].includes(k))
-        return !after.length && bare ? [] : [{ ...it, capabilities: after }]
-      })
-      if (items.length === s.items.length && items.every((it, i) => it === s.items[i])) continue
-      this.reset(id, s.set, items)
-    }
-  }
-  private reset(id: string, set: SetInput, items: ItemInput[]) {
-    this.sets.set(id, { set, items, changed: true })
-    this.setsChanged = true
   }
 
   private merge(d: Draft, into: Draft, add: readonly string[]) {
@@ -222,111 +212,38 @@ class Editor {
           d.input.name + ' cannot merge into a capability inside it',
           d.id,
         )
+    let inside = false
+    for (let p = d.parent; p && !inside; p = p.parent) inside = p === into
+    const holds = (n: Draft, k: string): boolean =>
+      n.children.some((c) => c !== d && (!empty(c.input[k]) || holds(c, k)))
     const values: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(d.input)) {
-      if (own.has(k) || k === 'short' || empty(v)) continue
-      const old = into.input[k]
-      if (empty(old)) values[k] = v
-      else if (add.includes(k) && typeof old === 'number' && typeof v === 'number')
-        values[k] = Math.round((old + v) * 1e9) / 1e9
+      if (own.has(k) || k === 'short' || empty(v) || !empty(into.input[k])) continue
+      if (add.includes(k) && typeof v === 'number') continue
+      // An own value of a group hides those of its parts.
+      if (single.has(k) || this.measures[k]?.type === 'text' || !holds(into, k)) values[k] = v
     }
+    const sums = add.map((k) => {
+      const [a, b] = [this.amount(d, k), this.amount(into, k)]
+      return [k, inside ? b : a === undefined || b === undefined ? (a ?? b) : exact(a + b)] as const
+    })
+    this.carry(d, into, add)
     into.input = patch(into.input, values, own)
     this.touch(into)
     for (const c of [...d.children]) {
       this.lift(c)
       this.place(c, into.id)
     }
-    const seen = new Set<string>()
-    const at = (id: string) => (id === d.id ? into.id : id)
-    if (this.links.some((l) => l.from === d.id || l.to === d.id))
-      this.relink(
-        this.links.flatMap((l) => {
-          const from = at(l.from),
-            to = at(l.to)
-          const key = from + '\n' + to
-          if (from === to || seen.has(key)) return []
-          seen.add(key)
-          return [from === l.from && to === l.to ? l : { ...l, from, to }]
-        }),
-      )
-    for (const [id, s] of this.sets) {
-      if (!s.items.some((it) => it.capabilities?.some((c) => target(c) === d.id))) continue
-      const items = s.items.map((it) => {
-        const list = it.capabilities ?? []
-        if (!list.some((c) => target(c) === d.id)) return it
-        const has = list.some((c) => target(c) === into.id)
-        return {
-          ...it,
-          capabilities: list.flatMap((c) =>
-            target(c) !== d.id
-              ? [c]
-              : has
-                ? []
-                : [typeof c === 'string' ? into.id : { ...c, capability: into.id }],
-          ),
-        }
-      })
-      this.reset(id, s.set, items)
-    }
+    // Without `d`, the parts can have less than both had. Then the difference is only in an own amount.
+    const left = into.children
+    into.children = left.filter((c) => c !== d)
+    for (const [k, sum] of sums)
+      if (empty(into.input[k]) && sum !== undefined && this.parts(into, k) !== sum)
+        into.input = { ...into.input, [k]: sum }
+    into.children = left
+    this.net.merge(d.id, into.id)
+    for (const id of this.sets.keys()) this.open(id)?.merge(d.id, into.id)
     this.remove(d)
-  }
-
-  private list(setId: string, id: string, names: readonly string[]) {
-    this.find(id)
-    const s = this.sets.get(setId) ?? { set: { items: [] }, items: [], changed: true }
-    const wanted = new Map(names.map((n) => [word(n), n.trim()]).filter(([k]) => k) as [string, string][])
-    const items: ItemInput[] = []
-    for (const it of s.items) {
-      const key = word(it.name ?? it.id ?? '')
-      const has = !!it.capabilities?.some((c) => target(c) === id)
-      const want = wanted.delete(key)
-      if (want === has) {
-        items.push(it)
-        continue
-      }
-      const capabilities = want
-        ? [...(it.capabilities ?? []), id]
-        : it.capabilities!.filter((c) => target(c) !== id)
-      const bare = Object.keys(it).every((k) => ['id', 'name', 'capabilities', 'color'].includes(k))
-      if (capabilities.length || !bare) items.push({ ...it, capabilities })
-    }
-    const ids = new Set(items.map((it) => it.id))
-    for (const name of wanted.values()) {
-      let key = slug(name)
-      for (let i = 2; ids.has(key); i++) key = slug(name) + '-' + i
-      ids.add(key)
-      items.push({ id: key, name, capabilities: [id] })
-    }
-    this.reset(setId, s.set, items)
-  }
-
-  private item(setId: string, which: string, values: Readonly<Record<string, unknown>> | null) {
-    const s = this.sets.get(setId)
-    const at = s?.items.findIndex((it) => (it.id ?? it.name) === which || it.name === which) ?? -1
-    if (!s || at < 0)
-      throw new ModelError('unknown-item', 'The set ' + setId + ' has no item ' + which, which)
-    const items = [...s.items]
-    if (!values) items.splice(at, 1)
-    else {
-      const next = patch(items[at], values)
-      if (!next.name) next.name = items[at].name
-      const twin = items.findIndex((it, i) => i !== at && word(it.name ?? '') === word(next.name))
-      if (twin < 0) items[at] = next
-      else {
-        const has = new Set(items[twin].capabilities?.map(target))
-        items[twin] = {
-          ...next,
-          ...items[twin],
-          name: next.name,
-          capabilities: [
-            ...(items[twin].capabilities ?? []),
-            ...(next.capabilities ?? []).filter((c) => !has.has(target(c))),
-          ],
-        }
-        items.splice(at, 1)
-      }
-    }
-    this.reset(setId, s.set, items)
   }
 
   private measure(id: string, values: MeasureInput | null) {
@@ -364,6 +281,7 @@ class Editor {
               d.input.name + ' cannot move to a place inside itself',
               d.id,
             )
+        if (e.add) this.carry(d, e.parent ? this.find(e.parent) : null, e.add)
         this.lift(d)
         return this.place(d, e.parent, e.at)
       }
@@ -375,27 +293,24 @@ class Editor {
         this.find(e.from)
         this.find(e.to)
         if (e.from === e.to) throw new ModelError('self-link', 'A capability cannot need itself', e.from)
-        const at = this.links.findIndex((l) => l.from === e.from && l.to === e.to)
-        const next = [...this.links]
-        const link = patch(next[at] ?? { from: e.from, to: e.to }, e.values ?? {}, new Set(['from', 'to']))
-        if (at < 0) next.push(link)
-        else next[at] = link
-        return this.relink(next)
+        return this.net.set(e.from, e.to, e.values)
       }
       case 'unlink':
-        return this.relink(this.links.filter((l) => l.from !== e.from || l.to !== e.to))
-      case 'list':
-        return this.list(e.set, e.id, e.names)
+        return this.net.cut(e.from, e.to)
+      case 'list': {
+        this.find(e.id)
+        let s = this.open(e.set)
+        if (!s) this.sets.set(e.set, (s = new SetEdit({ items: [] }, [], true)))
+        return s.list(e.id, e.names)
+      }
       case 'item':
-        return this.item(e.set, e.item, e.values)
+        if (!this.open(e.set)?.item(e.item, e.values))
+          throw new ModelError('unknown-item', 'The set ' + e.set + ' has no item ' + e.item, e.item)
+        return
       case 'define': {
-        if (!e.values) this.sets.delete(e.set)
-        else {
-          const { items, ...values } = e.values
-          const s = this.sets.get(e.set)
-          this.reset(e.set, patch(s?.set ?? { items: [] }, values), [...(items ?? s?.items ?? [])])
-        }
         this.setsChanged = true
+        if (!e.values) this.sets.delete(e.set)
+        else this.sets.set(e.set, (this.open(e.set) ?? new SetEdit({ items: [] }, [])).with(e.values))
         return
       }
       case 'measure':
@@ -420,18 +335,19 @@ class Editor {
       return d.children.length ? { ...rest, children: d.children.map(out) } : (rest as CapabilityInput)
     }
     const { model } = this
+    const sets = [...this.sets.values()]
     return {
       ...this.rest,
       ...(Object.keys(this.measures).length ? { measures: this.measures } : {}),
-      ...(this.setsChanged
+      ...(this.setsChanged || sets.some((s) => s instanceof SetEdit && s.changed)
         ? {
             sets: Object.fromEntries(
-              [...this.sets].map(([id, s]) => [id, s.changed ? { ...s.set, items: s.items } : s.set]),
+              [...this.sets].map(([id, s]) => [id, s instanceof SetEdit ? s.done() : s]),
             ),
           }
         : model.sets && { sets: model.sets }),
       roots: this.treeChanged ? this.roots.map(out) : rootsOf(model),
-      ...(this.linksChanged ? { links: this.links } : model.links && { links: model.links }),
+      ...(this.links?.changed ? { links: this.links.done() } : model.links && { links: model.links }),
     }
   }
 }

@@ -1,4 +1,4 @@
-import { checkKey, checkModel } from '@trohde/capviz'
+import { checkKey, checkModel, modelCount } from '@trohde/capviz'
 import type {
   Atlas,
   CapabilityNode,
@@ -184,12 +184,8 @@ export class Check implements Panel {
   // The words ---------------------------------------------------------------------------------------
 
   private state(atlas: Atlas) {
-    const { total, levels } = atlas.full
     const count = (level: CheckLevel) => this.found.filter((f) => f.level === level).length
     const [wrong, missing, advice] = [count('wrong'), count('missing'), count('advice')]
-    const size =
-      caps(total) +
-      (levels.length > 1 ? ' on ' + levels.length + ' levels' : total > 1 ? ' on one level' : '')
     const parts = [
       ...(wrong ? [plural(wrong, 'thing makes', 'things make') + ' a picture wrong'] : []),
       ...(missing ? [plural(missing, 'thing is', 'things are') + ' missing'] : []),
@@ -199,7 +195,7 @@ export class Check implements Panel {
       : advice
         ? 'The check found no error. It has ' + plural(advice, 'piece', 'pieces') + ' of advice.'
         : 'The check found nothing wrong.'
-    return size + '. ' + says
+    return modelCount(atlas.full) + '. ' + says
   }
 
   /** What the check looked at. It says what the model does not have, so that no result looks better than it is. */
@@ -241,7 +237,7 @@ export class Check implements Panel {
       : null
     if (!atlas) {
       root.replaceChildren(
-        el('p', { class: 'check-state', role: 'status' }, 'Checking ' + caps(this.work.atlas.full.total)),
+        el('p', { class: 'check-state', role: 'status' }, 'Checking ' + modelCount(this.work.atlas.full)),
       )
       return
     }

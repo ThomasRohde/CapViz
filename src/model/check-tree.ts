@@ -70,7 +70,8 @@ function isCopy(a: Node, b: Node) {
 /** The edits that make one capability of two, with all that is inside them. */
 function joinEdits(from: Node, into: Node, add: readonly string[] = []): Edit[] {
   const inner = from.children.flatMap((c) => {
-    const twin = into.children.find((o) => nameKey(o.name) === nameKey(c.name))
+    // `from` can be a part of `into`, and it is no twin of its own parts.
+    const twin = into.children.find((o) => o !== from && nameKey(o.name) === nameKey(c.name))
     return twin ? joinEdits(c, twin, add) : []
   })
   return [...inner, { do: 'merge', id: from.id, into: into.id, ...(add.length && { add: [...add] }) }]

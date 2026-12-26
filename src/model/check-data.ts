@@ -54,12 +54,17 @@ function toNumber(text: string, grade: boolean, near: number): number | undefine
   if (g) return Number(g[1].replace(',', '.'))
   const m = amount.exec(text)
   if (!m) return undefined
+  const far = (x: number) => Math.abs(Math.log10(Math.abs(x || 1) / (near || 1)))
   let digits = m[1].replace(/[\s'’]/g, '')
   const last = Math.max(digits.lastIndexOf(','), digits.lastIndexOf('.'))
   if (last >= 0) {
     const sign = digits[last]
+    // `1,250` can be 1250 and 1.25. The other values of the column tell which one it is.
+    const both = digits.length - last === 4 && sign === ',' && /^-?[1-9]\d{0,2},/.test(digits)
+    const v = Number(digits.replace(/[^\d-]/g, ''))
     const thousands =
-      digits.length - last === 4 && (digits.indexOf(sign) < last || (sign === ',' && !/^-?0,/.test(digits)))
+      digits.length - last === 4 &&
+      (digits.indexOf(sign) < last || (both && (!near || far(v) <= far(v / 1000))))
     const whole = digits.slice(0, thousands ? undefined : last).replace(/[.,]/g, '')
     digits = thousands ? whole : whole + '.' + digits.slice(last + 1)
   }
@@ -68,7 +73,6 @@ function toNumber(text: string, grade: boolean, near: number): number | undefine
   const size = sizes[m[2]?.toLowerCase() ?? '']
   if (!size) return v
   // `0.28m` in a column of millions is 0.28, and in a column of euros it is 280,000.
-  const far = (x: number) => Math.abs(Math.log10(Math.abs(x || 1) / (near || 1)))
   return far(v) <= far(v * size) ? v : round(v * size)
 }
 
@@ -363,6 +367,21 @@ function sums(look: Look, m: Measure): Draft {
   const unit = unitOf(m)
   const cases: CheckCase[] = []
   const open = new Set<CheckCase>()
+  /** The total of the model, when these capabilities have no value of their own. */
+  const total = (without: ReadonlySet<Node>) => {
+    const sum = (list: readonly Node[]): number =>
+      list.reduce((a, n) => {
+        const v = n.data[m.id]
+        return a + (isNumber(v) && !without.has(n) ? v : sum(n.children))
+      }, 0)
+    return number(sum(look.atlas.domains)) + unit
+  }
+  const now = total(new Set())
+  /** The own value can be more than the parts, so without it the total can be smaller. The button says so. */
+  const says = (list: readonly Node[]) => {
+    const next = total(new Set(list))
+    return next === now ? '' : '. The total goes from ' + now + ' to ' + next
+  }
   for (const n of [...look.nodes].reverse()) {
     const v = n.data[m.id]
     const parts = n.children.map((c) => known.get(c)).filter(isNumber)
@@ -395,7 +414,7 @@ function sums(look: Look, m: Measure): Draft {
           : ''),
       fixes: [
         {
-          ...change('Use the sum of its parts: ' + number(sum) + unit, [step(n, v)], m.id),
+          ...change('Use the sum of its parts: ' + number(sum) + unit + says([n]), [step(n, v)], m.id),
           steps: [step(n, v, sum)],
         },
       ],
@@ -420,7 +439,12 @@ function sums(look: Look, m: Measure): Draft {
     // When a part has no value, the value of the parent can be the correct one.
     fixes: (c) => {
       const sure = c.filter((x) => !open.has(x))
-      return [together('Use the sum of the parts in ' + share(sure.length, c.length), sure)]
+      return [
+        together(
+          'Use the sum of the parts in ' + share(sure.length, c.length) + says(sure.map(look.first, look)),
+          sure,
+        ),
+      ]
     },
   }
 }
@@ -440,6 +464,8 @@ function targets(look: Look): Draft[] {
       cases: look.leaves.flatMap((n) => {
         const [a, b] = [look.atlas.number(now, n), look.atlas.number(goal, n)]
         if (a === undefined || b === undefined || a - b <= least) return []
+        // A value outside the scale is an error, and nobody plans to have it. Another finding shows it.
+        if (a < goal.domain[0] || a > goal.domain[1]) return []
         return [
           {
             key: n.id + ' ' + a + ' ' + b,

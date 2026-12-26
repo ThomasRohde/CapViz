@@ -77,18 +77,18 @@ test('the samples have no fault, and each advice about them is true', () => {
   const old = 'date-old:assessed'
   const expected = {
     airline: ['many-owners:owner', 'date-old:Assessed'],
-    'city-hospital': ['date-old:reviewed'],
-    'electricity-grid': [old],
-    insurer: [old],
-    manufacturer: [old],
-    'online-retailer': [old],
+    'city-hospital': ['date-old:reviewed', 'circle'],
+    'electricity-grid': [old, 'circle'],
+    insurer: [old, 'circle'],
+    manufacturer: [old, 'circle'],
+    'online-retailer': [old, 'circle'],
     // The target of Workplace management is 0.5 below today. A difference of 0.1 says nothing.
-    'retail-bank': ['target-below:target', old],
+    'retail-bank': ['target-below:target', old, 'circle'],
     'small-city': [],
-    'telecom-operator': [old],
+    'telecom-operator': [old, 'circle'],
     // Mobile bank and Data warehouse are capabilities here, and also systems.
-    'universal-bank': ['not-a-capability', old, 'long-name'],
-    university: [old],
+    'universal-bank': ['not-a-capability', old, 'long-name', 'circle'],
+    university: [old, 'circle'],
   }
   for (const [name, model] of samples) {
     assert.deepEqual(codes(model), expected[name], name)
@@ -588,4 +588,151 @@ test('3,073 capabilities are ready in less than 300 ms', () => {
     return performance.now() - start
   })
   assert.ok(Math.min(...time) < 300, time.map(Math.round).join(', ') + ' ms')
+})
+
+test('the sum of the parts says what it takes out of the total', () => {
+  const model = {
+    measures: { cost: { role: 'cost', unit: 'EUR m' } },
+    roots: [
+      {
+        id: 'a',
+        name: 'Sales',
+        cost: 5,
+        children: [
+          { id: 'a1', name: 'Pricing', cost: 2 },
+          { id: 'a2', name: 'Offers', cost: 1 },
+        ],
+      },
+      { id: 'b', name: 'Service', cost: 2, children: [{ id: 'b1', name: 'Claims', cost: 5 }] },
+    ],
+  }
+  const f = find(model, 'sum-differs')
+  assert.equal(
+    f.fixes[0].label,
+    'Use the sum of the parts in all 2. The total goes from 7 EUR m to 8 EUR m',
+  )
+  assert.equal(
+    f.cases[0].fixes[0].label,
+    'Use the sum of its parts: 3 EUR m. The total goes from 7 EUR m to 5 EUR m',
+  )
+})
+
+test('a text such as 1,250 becomes the number that fits the others', () => {
+  const model = (values) => ({
+    measures: { cost: { role: 'cost', type: 'number' } },
+    roots: values.map((cost, i) => ({ id: 'c' + i, name: 'Part ' + 'ABCDEFG'[i], cost })),
+  })
+  const label = (values) => find(model(values), 'text-in-numbers').cases[0].fixes[0].label
+  assert.equal(label(['1,250', 2, 3, 1.5]), 'Write 1.25')
+  assert.equal(label(['0,250', 2000, 3000, 1500]), 'Write 0.25')
+  assert.equal(label(['1,250', 2000, 3000, 1500]), 'Write 1,250')
+})
+
+test('a value outside the scale is no plan for a target', () => {
+  const model = {
+    measures: {
+      maturity: { type: 'number', domain: [1, 5], role: 'maturity' },
+      target: { type: 'number', domain: [1, 5], role: 'target' },
+    },
+    roots: [
+      { id: 'a', name: 'Sales', maturity: 45, target: 4 },
+      { id: 'b', name: 'Service', maturity: 4, target: 2 },
+    ],
+  }
+  const f = find(model, 'target-below')
+  assert.deepEqual(
+    f.cases.map((c) => c.ids),
+    [['b']],
+  )
+  assert.equal(find(model, 'outside-scale').count, 1)
+})
+
+test('a name on three levels, and equal names in equal names: each button works', () => {
+  const tree = (n) => (typeof n === 'string' ? { name: n } : { name: n[0], children: n.slice(1).map(tree) })
+  const part = ['Procurement', 'Buying', 'Buying', ['Suppliers', 'Rating']]
+  for (const roots of [
+    [['Procurement', ['Procurement', ['Procurement', 'Procurement', 'Tenders'], 'Contracts'], 'Tax']],
+    [
+      ['Finance', part, part, 'Tax'],
+      ['Sales', part],
+    ],
+    [
+      ['Tax', ['Tax', ['Tax']]],
+      ['Care', ['Care', 'Care', 'Care']],
+    ],
+  ]) {
+    const model = withIds({ roots: roots.map(tree) })
+    const fixes = checkModel(model).flatMap((f) => [...f.fixes, ...f.cases.flatMap((c) => c.fixes)])
+    assert.ok(fixes.length > 1)
+    for (const f of fixes) {
+      const next = createAtlas(applyEdits(model, f.edits))
+      assert.equal(next.issues.length, 0, f.label)
+    }
+  }
+  const model = withIds({
+    roots: [tree(['Procurement', ['Procurement', 'Procurement', 'Contracts'], 'Tax']), tree('Care')],
+  })
+  const all = find(model, 'same-as-parent').fixes[0]
+  assert.equal(all.label, 'Repair all 2')
+  const next = createAtlas(applyEdits(model, all.edits))
+  assert.deepEqual(next.nodes.map((n) => n.name).sort(), [
+    'Care',
+    'Contracts',
+    'Procurement',
+    'Procurement (general)',
+    'Tax',
+  ])
+})
+
+test('links in a circle: a small one has its names, and the large ones share one line', () => {
+  const link = (text) => text.split(' ').map((l) => ({ from: 'c' + l[0], to: 'c' + l[1] }))
+  const names = ['Sales', 'Booking', 'Tax', 'Care', 'Audit', 'Rent', 'Pay', 'Trade', 'Risk']
+  const model = (text) => ({ ...roots(...names), links: link(text) })
+  assert.equal(find(model('01 12 23 02 13 03'), 'circle'), undefined)
+  const two = find(model('01 10 12'), 'circle')
+  assert.equal(two.level, 'advice')
+  assert.equal(two.title, 'The links go in a circle in 1 group of capabilities')
+  assert.deepEqual(
+    two.cases.map((c) => [c.name, c.note, c.ids]),
+    [['Sales and Booking', 'Each of them needs the other', ['c0', 'c1']]],
+  )
+  // `from` supplies `to`, so `to` needs `from`.
+  assert.equal(
+    find(model('02 21 10'), 'circle').cases[0].note,
+    'Sales needs Booking, Booking needs Tax and Tax needs Sales',
+  )
+  assert.equal(find(model('01 10 12 21'), 'circle').cases[0].note, 'Each of them needs the others')
+  const many = find(model('01 10 23 34 45 56 62'), 'circle')
+  assert.equal(many.count, 2)
+  assert.deepEqual(
+    many.cases.map((c) => c.name + ': ' + c.note),
+    [
+      'Sales and Booking: Each of them needs the other',
+      '1 larger group: It has 5 capabilities. This is usual',
+    ],
+  )
+  // A person who knows that it is correct does not see it again.
+  assert.equal(
+    checkModel(model('01 10'), { ignore: [checkKey(two, two.cases[0])] }).some((f) => f.code === 'circle'),
+    false,
+  )
+  for (const [name, m] of samples) assert.ok((find(m, 'circle')?.cases.length ?? 0) < 6, name)
+})
+
+test('3,000 different owners do not stop the page', () => {
+  const syllable = (i) => 'bdfgklmnrstv'[i % 12] + 'aeiou'[Math.floor(i / 12) % 5]
+  const family = (i) => 'M' + syllable(i).slice(1) + syllable(Math.floor(i / 60)) + syllable(i % 60) + 'sen'
+  const model = {
+    roots: Array.from({ length: 3000 }, (_, i) => ({
+      id: 'c' + i,
+      name: 'Capability ' + i,
+      owner: ['Anna', 'Bo', 'Carl', 'Dina', 'Emil'][i % 5] + ' ' + family(i),
+    })),
+  }
+  model.roots[7].owner = model.roots[2].owner.toLowerCase()
+  const start = performance.now()
+  const found = find(model, 'owner-names')
+  const time = performance.now() - start
+  assert.ok(found.cases.some((c) => c.ids.includes('c7') && c.ids.includes('c2')))
+  assert.ok(time < 4000, Math.round(time) + ' ms')
 })

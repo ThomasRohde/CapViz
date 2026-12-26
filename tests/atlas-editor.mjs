@@ -117,7 +117,7 @@ try {
     const ui = await start('')
     const { page, keys, type, cell, at, value, undo, names, total } = ui
     assert.equal(await at(), 'Customer and market|name')
-    assert.equal(await ui.status(), '119 capabilities on 3 levels, 87 at the lowest level')
+    assert.equal(await ui.status(), '87 capabilities in 8 domains and 24 groups')
     await keys('ArrowDown', 'ArrowDown', 'ArrowRight')
     assert.equal(await at(), 'Market research|m:maturity')
 
@@ -365,6 +365,31 @@ try {
     assert.equal(await value('Omega', 'parent'), 'Market insight')
     await undo(/^Paste 5 capabilities$/)
     assert.equal(await total(), 119)
+
+    // A part of a sheet with a column for each level: each name one time, with its level and its value.
+    await cell('Market research').click()
+    await clip(
+      'Level 1\tLevel 2\tLevel 3\tMaturity\r\nWealth\tAdvice\tPlan\t3\r\nWealth\tAdvice\tReview\t4\r\n',
+    )
+    await keys('Control+v')
+    assert.equal(await page.locator('.ed-paste h2').textContent(), 'Paste 4 names')
+    await page.getByRole('button', { name: 'Add all as new capabilities' }).click()
+    assert.deepEqual(
+      [await value('Plan', 'parent'), await value('Advice', 'parent'), await value('Review', 'maturity')],
+      ['Advice', 'Wealth', 4],
+    )
+    await undo(/^Paste 4 capabilities$/)
+    // Values for the names that are there, and the new name with them: one undo takes both back.
+    const all = await ui.total()
+    await clip('Name\tMaturity\r\nMarket research\t4\r\nBrand new\t2\r\n')
+    await cell('Competitor intelligence').click()
+    await keys('Control+v')
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: 'Set the values' }).click()
+    assert.equal(await value('Brand new', 'maturity'), 2)
+    assert.equal(await value('Market research', 'maturity'), 4)
+    await undo(/^Paste Maturity for 1 capability, and add 1 capability$/)
+    assert.equal(await ui.total(), all)
     await ui.close()
   }
 
@@ -389,7 +414,7 @@ try {
     // Groups keep their calculated value, and a row that has the value already is not a change.
     assert.equal(
       await ui.toast(),
-      'Target of 19 capabilities changed. 11 capabilities have it already, 10 capabilities keep their calculated value',
+      'Target of 19 capabilities changed. 11 capabilities have it already. 10 capabilities keep their calculated value',
     )
     assert.equal(await value('Customer offboarding', 'target'), 4)
     assert.equal(await value('Customer strategy', 'target'), undefined)
@@ -414,6 +439,40 @@ try {
     assert.equal(await ui.total(), 117)
     await undo(/^Remove 2 capabilities$/)
 
+    // Tab goes from the cells to the bar, and F6 goes there also from the names. The rows stay selected.
+    const spot = () =>
+      page.evaluate(() => {
+        const a = document.activeElement
+        return a.closest('.ed-bulk')
+          ? a.getAttribute('aria-label')
+          : a.closest('.ed-row')
+            ? 'grid'
+            : a.tagName
+      })
+    await cell('Market research', 'm:maturity').click()
+    await keys('Shift+ArrowDown', 'Shift+ArrowDown', 'Tab')
+    assert.deepEqual(
+      [await spot(), await bar.locator('b').textContent()],
+      ['Column to change', '3 capabilities'],
+    )
+    await keys('Tab', 'Tab')
+    await type('4.1')
+    await keys('Escape')
+    assert.deepEqual([await spot(), await bar.locator('b').textContent()], ['grid', '3 capabilities'])
+    await keys('Tab', 'Tab', 'Tab', 'Enter')
+    assert.equal(await spot(), 'grid')
+    await undo(/^Set Maturity of 3 capabilities to 4\.1$/)
+    await cell('Market research').click()
+    await keys('Shift+ArrowDown', 'F6')
+    assert.deepEqual(
+      [await spot(), await bar.locator('b').textContent()],
+      ['Column to change', '2 capabilities'],
+    )
+    await keys('F6')
+    assert.equal(await spot(), 'grid')
+    await keys('Escape')
+    assert.ok(await bar.isHidden())
+
     // Filter by name, by a column without a value, and by a condition.
     await keys('Control+f')
     await type('pricing man')
@@ -426,7 +485,7 @@ try {
     await page.locator('.ed-head [data-col="m:decision"]').click()
     await page.getByRole('menuitem', { name: 'Show only rows without a value' }).click()
     const empty = await ui.status()
-    assert.match(empty, /^\d+ of 119 capabilities$/)
+    assert.match(empty, /^\d+ of 119 rows$/)
     await page.locator('.ed-tag .close').click()
     await page.locator('#ed-filter').click()
     await page.getByRole('menuitem', { name: 'A condition on a column…' }).click()
@@ -434,14 +493,14 @@ try {
     await page.getByLabel('Condition').selectOption({ label: 'is below' })
     await page.getByLabel('Value', { exact: true }).fill('2')
     await keys('Enter')
-    assert.equal(await ui.status(), '3 of 119 capabilities')
+    assert.equal(await ui.status(), '3 of 119 rows')
     // A row does not go away while the user works on it.
     await cell('Product retirement', 'm:maturity').click()
     await type('4')
     await keys('Enter')
     assert.equal(await cell('Product retirement', 'm:maturity').textContent(), '4')
     await page.getByRole('button', { name: 'Filter again' }).click()
-    assert.equal(await ui.status(), '2 of 119 capabilities')
+    assert.equal(await ui.status(), '2 of 119 rows')
     await undo(/^Set Maturity of Product retirement to 4$/)
     await page.locator('.ed-tag .close').first().click()
 
@@ -449,7 +508,7 @@ try {
     await page.evaluate(() => {
       window.atlasApp.editor.only(['pricing', 'market-research'], 'No owner')
     })
-    assert.equal(await ui.status(), '2 of 119 capabilities')
+    assert.equal(await ui.status(), '2 of 119 rows')
     assert.match(await page.locator('.ed-tag').textContent(), /No owner/)
     assert.match(await at(), /^Market research\|/)
     await page.locator('.ed-tag .close').click()
@@ -502,6 +561,14 @@ try {
       /^87 of 87 capabilities.*views need this column/,
     )
     await page.locator('.ed-dialog input').first().fill('Health')
+    // Limits outside the scale would give all capabilities the same colour.
+    await page.getByLabel('Amber starts at').fill('15')
+    await page.getByLabel('Green starts at').fill('20')
+    await page.locator('.ed-dialog .solid').click()
+    assert.equal(
+      await page.locator('.ed-says').textContent(),
+      'The two limits must be in the scale, from 1 to 5.',
+    )
     await page.getByLabel('Amber starts at').fill('2.5')
     await page.getByLabel('Green starts at').fill('3,5')
     await page.locator('.ed-dialog .solid').click()
@@ -534,6 +601,245 @@ try {
     await undo(/^Remove the column Maturity$/)
     assert.equal(await value('Market research', 'maturity'), 3)
     await ui.close()
+
+    // What a user hides and moves in a sample stays with the copy that the first change makes.
+    const sample = await start('')
+    const order = () =>
+      sample.page.locator('.ed-head .ed-cell').evaluateAll((l) => l.slice(0, 4).map((x) => x.dataset.col))
+    const act = async (col, label) => {
+      await sample.page.locator('.ed-head [data-col="' + col + '"]').click()
+      await sample.page.getByRole('menuitem', { name: label }).click()
+    }
+    await act('m:target', 'Hide')
+    await act('m:spend', 'Move left')
+    const was = await order()
+    assert.deepEqual(was, ['name', 'm:maturity', 'm:spend', 'm:importance'])
+    await sample.cell('Market research', 'm:maturity').click()
+    await sample.type('5')
+    await sample.keys('Enter')
+    await sample.page.evaluate(() => window.atlasApp.work.flush())
+    await sample.page.reload()
+    await sample.page.waitForSelector('#stage-a svg')
+    await sample.page.evaluate(
+      () => document.getElementById('table').hidden && document.getElementById('table-open').click(),
+    )
+    await sample.page.waitForSelector('.ed-row')
+    assert.equal(await sample.value('Market research', 'maturity'), 5)
+    assert.deepEqual(await order(), was)
+    await sample.close()
+  }
+
+  // Only the rows that the filter found -----------------------------------------------------------------
+  {
+    const ui = await start('?model=retail-bank')
+    const { page, keys, cell, at, value, undo, clip, total } = ui
+    const find = async (text) => {
+      const last = await page.locator('.ed-status').textContent()
+      await page.locator('.ed-find input').fill(text)
+      await page.waitForFunction((t) => document.querySelector('.ed-status').textContent !== t, last)
+    }
+    // Some capabilities, and the grey groups and domains above them.
+    await find('customer s')
+    const found = await ui.status()
+    const n = Number(found.split(' ')[0])
+    const grey = await page.locator('.ed-row.dim:visible').count()
+    assert.ok(n > 1 && grey > 1, found)
+    await keys('Enter', 'Control+a')
+    assert.equal(await page.locator('.ed-bulk b').textContent(), n + ' capabilities')
+    assert.equal(await page.locator('.ed-row.dim[aria-selected=true]').count(), 0)
+    const inside = await page.evaluate(() => {
+      const ids = [...document.querySelectorAll('.ed-row[aria-selected=true]')].map((r) => r.dataset.id)
+      const all = new Set()
+      const visit = (x) => (all.add(x.id), x.children.forEach(visit))
+      for (const id of ids) visit(window.atlasApp.work.atlas.full.find(id))
+      return all.size
+    })
+    await keys('Delete')
+    assert.equal(await total(), 119 - inside)
+    assert.ok((await ui.toast()).includes(inside + ' in all'), await ui.toast())
+    // Nothing is left on the screen, and the undo still works. The filter shows what it showed before.
+    await undo(/^Remove \d+ capabilities with/)
+    assert.equal(await ui.status(), found)
+    await keys('Control+y')
+    await keys('Control+z')
+    assert.equal(await ui.status(), found)
+
+    // A column of values goes past the grey rows.
+    await find('')
+    await page.locator('#ed-filter').click()
+    await page.getByRole('menuitem', { name: 'A condition on a column…' }).click()
+    await page.getByLabel('Column', { exact: true }).selectOption({ label: 'Maturity' })
+    await page.getByLabel('Condition').selectOption({ label: 'is below' })
+    await page.getByLabel('Value', { exact: true }).fill('2')
+    await keys('Enter')
+    await cell('Product retirement', 'm:maturity').click()
+    await clip('3\r\n4\r\n5\r\n')
+    await keys('Control+v')
+    assert.deepEqual(
+      [
+        await value('Product retirement', 'maturity'),
+        await value('Sales and service', 'maturity'),
+        await value('Customer offboarding', 'maturity'),
+        await value('Data quality management', 'maturity'),
+      ],
+      [3, undefined, 4, 5],
+    )
+    await undo(/^Paste Maturity for 3 capabilities$/)
+    await page.locator('.ed-tag .close').first().click()
+
+    // A group shows the average of its parts. Ctrl and D does not take the values of the parts away.
+    await page.getByRole('button', { name: 'Show all levels' }).click()
+    await page.evaluate(() => window.atlasApp.editor.reveal('market-insight'))
+    await cell('Market insight', 'm:maturity').click()
+    await cell('Competitor intelligence', 'm:maturity').click({ modifiers: ['Shift'] })
+    const last = await ui.undoes()
+    await keys('Control+d')
+    assert.equal(await ui.undoes(), last)
+    assert.equal(await value('Market research', 'maturity'), 3)
+    assert.match(await ui.toast(), /^Market insight has no Maturity of its own/)
+
+    // A move into a capability with a cost: the total stays, and the user reads the new values.
+    await cell('Competitor intelligence').click()
+    await keys('Tab')
+    assert.equal(
+      await ui.toast(),
+      'Yearly spend of Market research goes from 1.2 to 1.8 million euro, and the total stays 388.3',
+    )
+    await undo(/^Move Competitor intelligence into Market research$/)
+    assert.match(await at(), /^Competitor intelligence/)
+    await ui.close()
+  }
+
+  // What a person types: numbers with a comma, long texts, and a column with one text ---------------------
+  {
+    const ui = await start('?model=retail-bank')
+    const { page, keys, type, cell, value, undo, clip } = ui
+    const spend = async (text) => {
+      await cell('Market research', 'm:spend').click()
+      await type(text)
+      await keys('Enter')
+      return value('Market research', 'spend')
+    }
+    assert.equal(await spend('0,250'), 0.25)
+    assert.equal(await spend('1,250'), 1.25)
+    assert.equal(await ui.toast(), 'Atlas reads “1,250” as 1.25. If it is 1250, write 1250')
+    assert.equal(await spend('12..5'), 1.25)
+    assert.match(await page.locator('.ed-why').textContent(), /is not a number/)
+    await keys('Escape')
+    await clip('0,280\r\n0,125\r\n1,600\r\n')
+    await cell('Market research', 'm:spend').click()
+    await keys('Control+v')
+    assert.deepEqual(
+      [await value('Market research', 'spend'), await value('Customer behaviour analytics', 'spend')],
+      [0.28, 1.6],
+    )
+    await undo(/^Paste Yearly spend for 3 capabilities$/)
+
+    // A definition with line ends does not change when a person only looks at it.
+    await page.locator('#ed-columns').click()
+    await page.getByRole('menuitemcheckbox', { name: 'Description' }).click()
+    await keys('Escape')
+    const text = 'The study of markets.\nIt has surveys.'
+    await cell('Market research', 'f:description').click()
+    await clip('"' + text + '"\r\n')
+    await keys('Control+v')
+    const last = await ui.undoes()
+    await keys('F2')
+    assert.equal(await page.locator('.ed-input').inputValue(), text)
+    await keys('Enter')
+    assert.equal(await value('Market research', 'description'), text)
+    assert.equal(await ui.undoes(), last)
+    await cell('Market research', 'f:description').dblclick()
+    await keys('End', 'Alt+Enter')
+    await type('And data.')
+    await keys('Enter')
+    assert.equal(await value('Market research', 'description'), text + '\nAnd data.')
+    await ui.close()
+  }
+  {
+    const roots = ['Pipeline', 'Offers', 'Pricing', 'Partners'].map((name, i) => ({
+      id: 's' + i,
+      name,
+      maturity: [3, 4, 2, 'TBD'][i],
+    }))
+    const ui = await start('', { model: { name: 'Workshop', roots } })
+    const { page, keys, type, cell, value } = ui
+    await cell('Partners', 'm:maturity').click()
+    await type('3')
+    await keys('Enter')
+    assert.equal(await value('Partners', 'maturity'), 3)
+    await page.locator('.ed-head [data-col="m:maturity"]').click()
+    await page.getByRole('menuitem', { name: 'Settings…' }).click()
+    const holds = page.getByLabel('It holds')
+    assert.equal(await holds.inputValue(), 'number')
+    await holds.selectOption('text')
+    await page.locator('.ed-dialog .solid').click()
+    assert.equal(await value('Partners', 'maturity'), '3')
+    await page.locator('.ed-head [data-col="m:maturity"]').click()
+    await page.getByRole('menuitem', { name: 'Settings…' }).click()
+    await holds.selectOption('number')
+    await page.locator('.ed-dialog .solid').click()
+    assert.equal(await value('Partners', 'maturity'), 3)
+    await ui.close()
+  }
+
+  // Needs and Supplies: the links of the model as names in a cell ------------------------------------------
+  {
+    const ui = await start('')
+    const { page, keys, type, cell, at, undo } = ui
+    const links = (id) =>
+      page.evaluate(
+        (id) =>
+          window.atlasApp.work.model.links
+            .filter((l) => l.to === id || l.from === id)
+            .map((l) => l.from + ' > ' + l.to + (l.delay === undefined ? '' : ' ' + l.delay)),
+        id,
+      )
+    const before = await links('market-research')
+    await cell('Market research', 'l:needs').click()
+    // The names come from the model. A name that it does not have stays in the cell.
+    await keys('Enter')
+    await type('product str')
+    await page.getByRole('option', { name: 'Product strategy' }).click()
+    await type(' (2 h); Bookng')
+    await keys('Enter')
+    assert.equal(await page.locator('.ed-why').textContent(), 'No capability has the name “Bookng”')
+    await keys('Control+a')
+    await type('Product strategy (2 h)')
+    await keys('Escape', 'Enter')
+    await type('Product strategy (2 h)')
+    await keys('Enter')
+    assert.equal(await at(), 'Competitor intelligence|l:needs')
+    assert.equal(await cell('Market research', 'l:needs').textContent(), 'Product strategy (2 h)')
+    assert.match(await cell('Product strategy', 'l:feeds').textContent(), /Market research \(2 h\)/)
+    assert.deepEqual(await links('market-research'), [...before, 'product-strategy > market-research 2'])
+    await undo(/^Set Needs of Market research to Product strategy \(2 h\)$/)
+    assert.equal(await at(), 'Market research|l:needs')
+    assert.deepEqual(await links('market-research'), before)
+    // The bar gives it to some rows. The one with this name does not need itself.
+    await keys('Shift+ArrowDown', 'Shift+ArrowDown', 'Tab', 'Tab', 'Tab')
+    await type('Market research')
+    await keys('Escape', 'Tab', 'Tab', 'Tab', 'Tab', 'Enter')
+    assert.equal(await ui.toast(), 'Needs of 2 capabilities changed. A capability cannot need itself')
+    await undo(/^Add Market research to Needs of 2 capabilities$/)
+    await ui.close()
+
+    // A model without links has the columns when a person wants them, also after a new start.
+    const small = await start('?model=small-city')
+    const heads = () => small.page.getByRole('columnheader').allInnerTexts()
+    assert.deepEqual(await heads(), ['Capability'])
+    await small.page.click('#ed-columns')
+    await small.page.getByRole('menuitemcheckbox', { name: 'Needs' }).click()
+    await small.keys('Escape')
+    assert.deepEqual(await heads(), ['Capability', 'Needs'])
+    await small.cell('Elder Care', 'l:needs').click()
+    await small.type('housing support')
+    await small.keys('Enter')
+    assert.equal(await small.cell('Elder Care', 'l:needs').textContent(), 'Housing Support')
+    assert.deepEqual(await small.page.evaluate(() => window.atlasApp.work.model.links), [
+      { from: '1.4', to: '1.3' },
+    ])
+    await small.close()
   }
 
   // Unusual models ------------------------------------------------------------------------------------
@@ -566,7 +872,7 @@ try {
     const roots = Array.from({ length: 300 }, (_, i) => ({ name: 'Item ' + (i + 1) }))
     const ui = await start('', { model: { name: 'List', roots } })
     const { page, keys } = ui
-    assert.equal(await ui.status(), '300 capabilities on 1 level')
+    assert.equal(await ui.status(), '300 capabilities')
     assert.ok(!(await page.locator('.ed-levels').isVisible()))
     await keys('ArrowRight')
     assert.equal(await ui.at(), 'Item 1|name')
@@ -589,7 +895,7 @@ try {
     ]
     const ui = await start('', { model: { name: 'One', roots: [{ name: long, children }] } })
     const { page, keys, cell, clip } = ui
-    assert.equal(await ui.status(), '5 capabilities on 3 levels, 3 at the lowest level')
+    assert.equal(await ui.status(), '3 capabilities in 2 domains')
     assert.equal(await cell(long).getAttribute('title'), long)
     assert.ok(
       await page.evaluate(() => {
@@ -696,9 +1002,22 @@ try {
     await page.keyboard.press('Enter')
     assert.equal(await value('Market research', 'maturity'), 4)
     assert.equal(await wide(), 0)
+    // A wrong value says so in the sheet, because the sheet is in front of the page.
+    await page.locator('.ed-sheet').getByLabel('Maturity').fill('15')
+    await page.keyboard.press('Enter')
+    assert.equal(
+      await page.locator('.ed-note.bad').textContent(),
+      'Maturity goes from 1 to 5. The old value stays',
+    )
+    assert.equal(await value('Market research', 'maturity'), 4)
     await page.getByRole('button', { name: 'Add below' }).tap()
     await page.locator('.ed-sheet input').fill('From the phone')
     await page.locator('.ed-sheet .solid').tap()
+    assert.equal(await value('From the phone', 'parent'), 'Market insight')
+    // The message has an undo, because the one of the page is far above the list.
+    await page.locator('.ed-sheet').getByRole('button', { name: 'Remove' }).tap()
+    assert.equal(await value('From the phone', 'parent'), null)
+    await page.locator('#toast button').tap()
     assert.equal(await value('From the phone', 'parent'), 'Market insight')
     await ui.close()
   }
