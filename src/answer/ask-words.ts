@@ -135,7 +135,7 @@ const ideas = {
   time: `when time month quarter year week season timeline date deadline late soon long day hour future schedule scheduled calendar tomorrow weekend duration`,
   late: `late delay delayed overdue slip slipping missed`,
   slow: `slow slowly bureaucracy faster speed lengthy turnaround`,
-  busy: `busy busiest load capacity peak overloaded overload workload quiet pressure stretched seasonal bandwidth strained stress stressed overworked understaffed burnout occupied occupancy utilisation spare exhausted`,
+  busy: `=unfair =unfairly unevenly =juggle =juggles busy busiest load capacity peak overloaded overload workload quiet pressure stretched seasonal bandwidth strained stress stressed overworked understaffed burnout occupied occupancy utilisation spare exhausted`,
   release: `release deploy deployment migration migrate rollout launch cutover window freeze upgrade install switchover maintenance`,
   plan: `plan planned planning roadmap path route way schedule milestone`,
   same: `same duplicate duplicated duplication overlap overlapping double twice redundant redundancy similar shared
@@ -166,6 +166,8 @@ const ideas = {
   retire: `retire retired retirement obsolete unsupported deprecated sunset replace replacement modernise`,
   finish: `finish finished complete completed deliver delivered delivery`,
   size: `sized`,
+  holes: `hole holes blank blanks =empty incomplete completeness unscored unassessed unrated =complete collect gather`,
+  focus: `attention urgent urgently urgency shortlist deserve focus hotspot hotspots ranking =rank worst`,
   most: `most largest biggest highest top few half concentrated concentration main major`,
   made: `made consist contain composed built ingredients use uses used component recipe element`,
 } as const
@@ -220,6 +222,13 @@ const signs: Readonly<Record<string, string>> = {
     'goal time 6, goal plan 5, project goal 1, late 2, late improve 3, time far 3, plan 2, finish 2, finish time 4, project finish 3',
   table: 'meet 2, project meet 4, project who 4',
   ascent: 'order improve 5, order goal 3, order 1.5, goal plan 4, plan 1.5',
+  tenants: 'system 2, system same 5, system busy 6, system nobody 5, system made 2, system need 1, system most 1',
+  jugglers: 'who busy 6, who most 3, who nobody 5, who weak 3, who 1.5, busy 1',
+  stadium: 'focus 6, weak matter 3, weak most 2, weak 1, order 1.5, order improve 2',
+  jigsaw: 'holes 6, holes old 2, weak nobody 1',
+  chains: 'goal trouble 6, goal weak 4, goal need 5, goal fail 4, goal 1.5',
+  freight: 'need 3, need everything 3, need show 2, need who 3, need split 2',
+  regatta: 'goal plan 6, goal time 4, goal project 4, goal order 3, goal change 4, plan 1.5, project time 1',
 }
 
 /** Words that say nothing about the view. A question that has only these and unknown words gets no answer. */
@@ -245,6 +254,21 @@ const together: readonly (readonly [RegExp, string])[] = [
   [/\b(?:in|during|this|next|by|until) (?:the )?(?:autumn|spring|summer|winter)\b/gi, ' next season '],
   [/\btoo many (?:people|hands|teams|steps|departments|persons)\b/gi, ' handover '],
   [/\b(?:too (?:little|much)|not enough|enough) (?=money|budget|funding|investment)/gi, ' unbalanced '],
+  // A person with a full plate has too much work.
+  [
+    /\b(?:too much|a lot|enough) on (?:their|his|her|our|my|the) (?:plate|hands|desk)\b/gi,
+    ' overloaded owner ',
+  ],
+  [/\blooks? after\b/gi, ' owns '],
+  [/\b(?:the )?(?:blanks|gaps|holes) in (?:the|our) (?:data|model|numbers)\b/gi, ' missing data '],
+  // `How many capabilities have no maturity?` asks about the data, and not about good or bad work.
+  [
+    /\b(?:no|without(?: an?)?|missing(?: an?)?) (?=(?:maturity|target|importance|cost|date|score|value|rating|assessment)s?\b)/gi,
+    ' incomplete ',
+  ],
+  [/\bwhere (?:do|should|must|can) (?:i|we) (?:start|begin|look first)\b/gi, ' need attention first '],
+  [/\b(?:awake|sleep) at night\b|\blose sleep\b/gi, ' attention trouble '],
+  [/\bcloser look\b|\blook at first\b/gi, ' attention '],
   [/\btoo (?:much|many)\b/gi, ' overload '],
   [/\bso long\b|\btoo long\b|\bslow\w* down\b|\b(?:los\w+|wast\w+) time\b/gi, ' slow '],
   [/\b(?:start|beginning|end) to (?:end|finish)\b/gi, ' end to end process '],

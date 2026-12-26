@@ -28,6 +28,14 @@ export const words: Readonly<Record<string, { find: string; not?: string }>> = {
     find: 'overlap|overlap between units|duplicate systems|duplicate applications|duplicate work|double work|same work twice|redundant applications|application rationalisation|consolidate applications|compare units|compare systems|compare products|compare two teams|similar|alike|what do they have in common|shared service|shared services centre|synergy',
     not: 'If the double work is bad. Two units can have the same capability for different customers, and a line does not show how much work it is.',
   },
+  tenants: {
+    find: 'application portfolio|application rationalisation|application map|application landscape|application to capability matrix|which systems support|which applications support|overlapping systems|duplicate applications|redundant applications|too many systems|capability without a system|no system|consolidate systems|retire an application|TIME model',
+    not: 'That an overlap is bad. Two systems can serve two countries, or one can be a planned replacement.',
+  },
+  jugglers: {
+    find: 'too much work|overloaded|workload|work per owner|capabilities per owner|capabilities of one person|capability owner|without an owner|no owner|nobody owns|orphan|orphan capabilities|span of control|who has the most',
+    not: 'How many hours a capability needs. One difficult ball can be more work than five easy ones.',
+  },
   iris: {
     find: 'gap analysis|maturity gap|maturity assessment|target|goal|ambition|as-is and to-be|current state and target state|CMMI|radar chart|spider chart|weak capabilities|behind plan',
     not: 'The cost, the time or the risk of the work. The largest gap is not always the first one to close.',
@@ -51,6 +59,14 @@ export const words: Readonly<Record<string, { find: string; not?: string }>> = {
   circuit: {
     find: 'AI|artificial intelligence|automation|automate|generative AI|GenAI|machine learning|agents|robot|RPA|AI use cases|AI strategy|AI readiness|ready for AI|where to start with AI|digital transformation|which jobs can a machine do',
     not: 'What AI costs, what it saves, or if the law permits it. The percentages are estimates, so write down who made them.',
+  },
+  stadium: {
+    find: 'ranking|rank|top 10|top ten|top 20|short list|priority list|prioritise|most important first|hot spots|where to look first|need attention|critical few|worst first',
+    not: 'Which work gives the most for its cost. A capability can need you first, and still be expensive to improve.',
+  },
+  jigsaw: {
+    find: 'missing data|missing values|missing information|empty cells|data quality|completeness|complete|incomplete|holes in the data|blank|not assessed|without a score|what do we not know|model quality',
+    not: 'If a value is correct. It finds an empty cell, but not a wrong number.',
   },
   territory: {
     find: 'cost|money|budget|spend|IT money|IT cost|IT budget|IT spend|expensive|OPEX|CAPEX|TCO|total cost of ownership|run cost|finance|treemap|FTE|number of people|where does the money go|cost per capability|cost allocation',
@@ -87,6 +103,10 @@ export const words: Readonly<Record<string, { find: string; not?: string }>> = {
   balance: {
     find: '80/20|Pareto|Pareto analysis|ABC analysis|half of the money|half of the budget|largest costs|biggest costs|most expensive|top ten costs|cost drivers|concentration|spend analysis|long tail|few capabilities|where to look first|budget|IT spend',
     not: 'If the money is well spent. The most expensive capability can also be the one that earns the most.',
+  },
+  chains: {
+    find: 'strategic goals|strategic objectives|objective|OKR|goals at risk|strategy to capability|strategy execution|which capabilities support the strategy|weakest link|bottleneck|what stops us|what holds back the strategy|critical path to the goal|balanced scorecard',
+    not: 'The chance that a goal succeeds. A strong chain can still fail for a reason that is not in the model.',
   },
   transit: {
     find: 'value stream|customer journey|process|process flow|end to end|order to cash|steps|bottleneck|weak link in the chain|shared by many journeys|single point of failure|critical processes|metro map|subway map|customer experience',
@@ -127,6 +147,10 @@ export const words: Readonly<Record<string, { find: string; not?: string }>> = {
     find: 'handover|handovers|handoff|hand-off|handover between teams|handovers between teams|change of hands|how many teams touch this|passed from team to team|back and forth|ping pong|too many steps|too many people involved|waste in a process|lean|process improvement|process efficiency|journey between departments|silo',
     not: 'Time. A change of hands can take a minute or a week, and the model does not know which. A change can also be necessary, for example when a second person must approve a payment.',
   },
+  freight: {
+    find: 'dependency list|all dependencies|dependencies by name|list of dependencies|dependency matrix|who depends on whom|who needs whom|needs the most others|most needed|upstream and downstream|interfaces between capabilities',
+    not: 'How strong a dependency is, or how fast a failure goes through it.',
+  },
   pulse: {
     find: 'capacity|capacity planning|enough people|workload|load|busy|peak|high season|seasonal|calendar|best time to go live|go-live date|release window|release planning|change freeze|when can we change|bottleneck|resource planning|overloaded|too much work|week by week',
     not: 'The load of one person, the holidays, or the weeks when no change is permitted.',
@@ -166,5 +190,9 @@ export const words: Readonly<Record<string, { find: string; not?: string }>> = {
   ascent: {
     find: 'what comes first|what to improve first|what to do first|what must we improve first|where to start|what can start now|order of the work|sequence|sequencing|prerequisite|prerequisites|foundation|critical path|longest chain|transformation plan|transformation roadmap|transition architecture|long-term plan|plan for some years|step by step',
     not: 'Time or money. A camp is a step in the order, not a month. In your company, two steps of one chain can often go on together.',
+  },
+  regatta: {
+    find: 'progress|transition states|transition architecture|plateau|state in 2027|state in 2028|from as-is to to-be|step by step|gap without a project|no project|are the projects sufficient|maturity over time|improvement plan|transformation progress',
+    not: 'A forecast. The model does not know how much a project improves a capability, so each project of a capability closes an equal part of its gap.',
   },
 }

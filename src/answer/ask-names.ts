@@ -69,6 +69,7 @@ const kinds: Readonly<Record<string, string>> = {
   product: 'products',
   journey: 'journeys',
   project: 'programmes',
+  goal: 'goals',
 }
 // A word for one of these ideas can also be a name: `What happens if finance stops?`
 const light = new Set(['customer', 'staff', 'trouble', 'money', 'rival'])

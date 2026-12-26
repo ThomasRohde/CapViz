@@ -43,6 +43,7 @@ const more: Readonly<Record<string, readonly string[]>> = {
   products: ['product'],
   journeys: ['journey'],
   programmes: ['project'],
+  goals: ['goal'],
 }
 const rolesOf = (ideas: ReadonlySet<string>, table: typeof parts) =>
   Object.entries(table).flatMap(([role, list]) => (list.some((i) => ideas.has(i)) ? [role] : []))
@@ -65,16 +66,18 @@ const ideaOf: Readonly<Record<string, string>> = {
   products: 'product',
   journeys: 'journey',
   programmes: 'project',
+  goals: 'goal',
 }
 /** The views for a name alone, such as `Payment hub`, the best one first. */
 const alone: Readonly<Record<string, readonly ViewId[]>> = {
   part: ['map', 'iris', 'territory'],
   capability: ['compass', 'shockwave', 'outage'],
-  systems: ['outage', 'bedrock'],
+  systems: ['outage', 'bedrock', 'tenants'],
   products: ['periodic', 'receipt'],
   journeys: ['transit', 'score', 'pinball'],
   programmes: ['table', 'loom'],
-  units: ['patchwork', 'spectrum'],
+  units: ['patchwork', 'jugglers', 'spectrum'],
+  goals: ['chains'],
 }
 const nameOf = ({ is }: Match) => (is.kind === 'item' ? is.item.name : is.node.name)
 const kindOf = ({ is }: Match) => (is.kind === 'item' ? (is.set.role ?? '') : is.kind)
