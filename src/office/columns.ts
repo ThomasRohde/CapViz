@@ -748,7 +748,6 @@ export class Reader {
     // The list of the choices has all steps, also one that nobody uses this month.
     const listedToo = [...choices()].flatMap((w) => rankOf(w) ?? [])
     const all = new Set([...own, ...(listedToo.some((v) => own.has(v)) ? listedToo : [])])
-    if (all.size < 3) return undefined
     const lowest = all.has(-1) ? -1 : 0
     const value = (rank: number) => rank - lowest + 1
     const names = new Map<number, string>()
@@ -763,10 +762,13 @@ export class Reader {
         id: this.id(key, 'order'),
         ...this.about(x),
         weight: 'tell',
-        text: `${cut(key)} has words with an order: ${listed(
-          steps.map(([, w]) => w),
-          6,
-        )}`,
+        text:
+          steps.length === 1
+            ? `${cut(key)} has one word, ${steps[0][1]}, and CapViz reads it as a step in an order`
+            : `${cut(key)} has words with an order: ${listed(
+                steps.map(([, w]) => w),
+                6,
+              )}`,
         examples: steps.map(([v, w]) => ({ from: w, to: String(v) })),
         count: known.length,
         choices: [

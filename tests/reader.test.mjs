@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { createAtlas, fromWorkbook, openFile, planOf, toWorkbookBytes } from '../dist/capviz.js'
 
 const file = async (name) => new Uint8Array(await readFile(new URL('./files/' + name, import.meta.url)))
@@ -1319,4 +1319,67 @@ test('a title above the headings is no part of the list, and all other rows abov
   assert.equal(more.asked['rows:notes'].count, 2)
   assert.match(more.asked['rows:notes'].text, /^2 rows are above or below the list/)
   assert.equal(more.asked['rows:notes'].examples[0].from, 'Finance, Tax, 5')
+})
+
+test('a model that goes to Excel and back is the same model', async () => {
+  /** The attributes as a view gets them, and all the rest as it is in the model. */
+  const facts = (model) => {
+    const { roots, capabilities, tree, issues, $schema, baseline, measures, sets = {}, ...rest } = model
+    const all = createAtlas(model).measures
+    // A capability without an ID has its place as the ID, and the workbook writes it.
+    const placed = (list, above) =>
+      list.map((n, i) => {
+        const id = n.id ?? above + (i + 1)
+        return { ...n, id, ...(n.children ? { children: placed(n.children, id + '.') } : {}) }
+      })
+    return {
+      ...rest,
+      roots: placed(roots ?? capabilities ?? [tree], ''),
+      measures: [...all.values()].map(({ coverage, declared, ...m }) => m),
+      links: (rest.links ?? []).map((l) => JSON.stringify(Object.entries(l).sort())).sort(),
+      sets: Object.fromEntries(
+        Object.entries(sets).map(([id, s]) => [
+          id,
+          {
+            label: id,
+            ...s,
+            items: s.items
+              // A sheet has no place for the stages of a journey, and the program says so.
+              .map(({ stages, mood, ...i }) => ({
+                ...i,
+                capabilities: s.role === 'journeys' ? i.capabilities : [...(i.capabilities ?? [])].sort(),
+              }))
+              .sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1)),
+          },
+        ]),
+      ),
+    }
+  }
+  const folder = new URL('../models/', import.meta.url)
+  const samples = (await readdir(folder)).filter((f) => f.endsWith('.json'))
+  assert.ok(samples.length > 8)
+  const models = [
+    ...(await Promise.all(
+      samples.map(async (f) => [f, JSON.parse(await readFile(new URL(f, folder), 'utf8'))]),
+    )),
+    ['November', november.model],
+    ['December', december.model],
+    ['harbour', (await openFile(await file('harbour.xlsx'))).model],
+  ]
+  for (const [name, model] of models) {
+    const before = createAtlas(model).input
+    const back = await openFile(await toWorkbookBytes(model))
+    assert.deepEqual(facts(back.model), facts(before), name)
+    assert.deepEqual(back.reading.questions, [], name)
+  }
+  // The two maturities keep their names, and an application keeps its vendor and its cost.
+  const back = (await openFile(await toWorkbookBytes(november.model))).model
+  assert.deepEqual(
+    Object.values(back.measures)
+      .map((m) => m.label)
+      .filter((l) => l.startsWith('Maturity')),
+    ['Maturity', 'Maturity (to-be)'],
+  )
+  const [app] = back.sets.applications.items
+  assert.equal(typeof app.Vendor + ' ' + typeof app['Yearly cost (EUR m)'], 'string number')
 })

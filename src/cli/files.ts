@@ -205,6 +205,8 @@ export function measureOf(atlas: Atlas, word: string): Measure | undefined {
   return (
     atlas.measures.get(word) ??
     all.find((m) => plain(m.id) === p || plain(m.label) === p) ??
+    // The column `Cost EUR` has the name `Cost` and the unit `EUR` now. Its name in the file still finds it.
+    all.find((m) => m.unit && [m.id, m.label].some((n) => plain(n + m.unit) === plain(word))) ??
     all.find((m) => m.role && m.role === roleWord(word))
   )
 }
