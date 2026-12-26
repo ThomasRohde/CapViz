@@ -1,9 +1,10 @@
-import { groupCount, groupShare, groupWords, levelEnd } from '../model/count.js'
+import { eachOf, groupCount, groupShare, groupWords, levelEnd } from '../model/count.js'
 import { circle, line, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { mean } from '../scene/geometry.js'
 import type { Node } from '../model/types.js'
 import { insideOf } from './inside.js'
+import { shareLacking } from './unknown.js'
 import { known, lower, ticks } from './parts.js'
 import { decimal, defineView, list } from './view.js'
 import type { Bound, Context } from './view.js'
@@ -95,7 +96,7 @@ export const spread = defineView({
         if (far && !deep) wide.push({ group, range: hi - lo })
         if (first) {
           const same = rows.filter((q) => q.domain === group.domain).length
-          c.add(rect(x, y + 2, 6, same * pitch - 4, { rx: 2, fill: hue }))
+          c.add(rect(x, y + 2, 6, same * pitch - 4, { rx: 2, fill: hue, stroke: c.rim(hue) }))
         }
         const part = !values.length
           ? undefined
@@ -155,7 +156,11 @@ export const spread = defineView({
                   l,
                   { x: cx - dot, y: dy - dot, width: 2 * dot, height: 2 * dot },
                   {},
-                  circle(cx, dy, dot, { fill: hue, stroke: c.ground, 'stroke-width': many > 1 ? 1 : 2 }),
+                  circle(cx, dy, dot, {
+                    fill: hue,
+                    stroke: c.rim(hue) ?? c.ground,
+                    'stroke-width': many > 1 || c.rim(hue) ? 1 : 2,
+                  }),
                 ),
               )
             })
@@ -204,7 +209,8 @@ export const spread = defineView({
           : []),
       ],
     })
-    if (deep) deep.tell(span)
+    const none = (deep?.leaves ?? c.atlas.leaves).filter((l) => (deep?.value ?? m).of(l) === undefined)
+    if (deep) deep.tell(span, none.length > 0)
     else if (wide.length) {
       wide.sort((a, b) => b.range - a.range)
       const widest = wide.filter((w) => w.range === wide[0].range)
@@ -218,25 +224,33 @@ export const spread = defineView({
           ' between the lowest and the highest.',
         wide.map((w) => w.group),
       )
-    } else safe(c, m)
+    } else safe(c, m, none.length > 0)
+    if (none.length)
+      c.find(
+        shareLacking(deep?.atlas ?? c.atlas, none.length, lower(m.label), ', so the means are not certain'),
+        deep ? [] : none,
+      )
     c.description =
       'A dot plot of ' +
       lower(m.label) +
-      '. One row for each of ' +
-      groupCount(c.atlas) +
+      '. One row for ' +
+      eachOf(groupCount(c.atlas)) +
       ', and one dot for each capability' +
       levelEnd(c.atlas) +
       '.'
   },
 })
 
-const safe = (c: Context, m: Bound) =>
+/** A missing value can be a very low or a very high one, so then nobody knows that the means are safe. */
+const safe = (c: Context, m: Bound, open: boolean) =>
   c.find(
-    'No ' +
-      groupWords(c.atlas)[0] +
-      ' hides a wide spread. The means of ' +
-      lower(m.label) +
-      ' are safe to use.',
+    open
+      ? `No ${groupWords(c.atlas)[0]} is known to hide a wide spread.`
+      : 'No ' +
+          groupWords(c.atlas)[0] +
+          ' hides a wide spread. The means of ' +
+          lower(m.label) +
+          ' are safe to use.',
   )
 
 /** A dot can be a mean too. This gives the lowest and the highest value of all that a group has inside. */
@@ -256,12 +270,15 @@ function deepRange(c: Context) {
   const text = (v: number, node: Node) => `${m.text(v)} in ${node.short}`
   return {
     level: inside.level,
+    atlas: inside.atlas,
+    leaves: inside.leaves,
+    value: m,
     of: (group: Node) => ranges.get(group.id),
-    tell(span: number) {
+    tell(span: number, open: boolean) {
       const wide = [...ranges.values()]
         .filter((r) => r.high - r.low >= span)
         .sort((a, b) => b.high - b.low - (a.high - a.low))
-      if (!wide.length) return safe(c, m)
+      if (!wide.length) return safe(c, m, open)
       const [r] = wide
       c.find(
         `The mean hides a wide spread in ${groupShare(c.atlas, wide.length)}. In ${r.group.short}, it goes from ${text(r.low, r.first)} to ${text(r.high, r.last)}.`,

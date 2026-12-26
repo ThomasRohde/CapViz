@@ -50,6 +50,13 @@ export const gapOf = (data: Data) => {
   }
 }
 
+/** The capabilities of the open part for which nobody knows the gap. They are not on the mountain. */
+export const unknownGaps = (data: Data): Node[] => {
+  const now = data.measure('maturity'),
+    goal = data.measure('target')
+  return [...climbersOf(data).mine].filter((l) => now.of(l) === undefined || goal.of(l) === undefined)
+}
+
 /** Who supplies whom, between the tents. A customer of a group waits for each part of it. */
 function pairsOf(data: Data, tents: ReadonlySet<Node>) {
   const { needs, unitsOf } = chainOf(data.atlas)

@@ -1,7 +1,9 @@
+import { groupWords, levelName, shareOf, shownCount } from '../model/count.js'
+import type { Atlas } from '../model/atlas.js'
 import type { Node } from '../model/types.js'
 import { sum } from '../scene/geometry.js'
-import { groupsOf } from './jugglers-load.js'
-import type { Ball, Load, Loads } from './jugglers-load.js'
+import { adds, countOf, groupsOf, isWhole } from './jugglers-load.js'
+import type { Ball, Load, Loads, Part } from './jugglers-load.js'
 import { loadOf } from './jugglers-plan.js'
 import { lower } from './parts.js'
 import { count, decimal, list } from './view.js'
@@ -18,20 +20,23 @@ export function wordOf(c: Context): string {
 const many = (word: string) => count(2, word).replace(/^2 /, '')
 export const an = (word: string) => (/^[aeio]/.test(word) ? 'an ' : 'a ') + word
 
-/** What a ball is: the visible capabilities can be the lowest ones, or those of a higher level. */
-export function levelOf(c: Context): string {
-  const { atlas } = c
-  const cut = atlas.leaves.filter((l) => atlas.below(l) > 0)
-  if (cut.length)
-    return ' at level ' + (Math.max(...cut.map((l) => atlas.path(l).length)) + atlas.trail.length)
-  return atlas.total > 200 ? ' at the lowest level' : ''
-}
+/** All capabilities of the model or of its opened part, in words: "both capabilities", "all 87 capabilities". */
+const allOf = (atlas: Atlas) =>
+  atlas.leaves.length === 1
+    ? 'the only capability'
+    : atlas.leaves.length === 2
+      ? ['both capabilities', levelName(atlas)].filter(Boolean).join(' ')
+      : 'all ' + shownCount(atlas)
 
-const nodes = (balls: readonly Ball[]): Node[] => balls.map((b) => b.node)
+/** The place of a count in an opened part: " in Payments". */
+const inPart = (atlas: Atlas) => (atlas.options.focus === undefined ? '' : ' in ' + atlas.name)
+
+const nodes = (balls: readonly Ball[]): Node[] => [...new Set(balls.map((b) => b.node))]
+/** The visible capabilities that have these parts. */
+const seen = (c: Context, parts: readonly Part[]): Node[] => [
+  ...new Set(parts.map((p) => c.atlas.visible(p.node.id)!)),
+]
 const have = (k: number) => (k === 1 ? ' has ' : ' have ')
-
-/** The measure can be added up only when a group gets its value from a sum. */
-export const adds = (m: Bound | undefined) => m?.measure.aggregate === 'sum'
 
 /** A sum in words. Without a unit, the reader must know what the number is. */
 export const amount = (m: Bound, v: number) => m.text(v) + (m.unit ? '' : ' (' + lower(m.label) + ')')
@@ -53,28 +58,29 @@ export function report(
 ) {
   const { m, sized } = o
   const word = wordOf(c)
-  const level = levelOf(c)
-  const every = c.atlas.leaves.length
+  const every = q.parts.length
+  const here = inPart(q.atlas)
+  const [single, plural] = groupWords(c.atlas)
   const found: [string, Node[]][] = []
   const list1 = [...q.all].sort((a, b) => loadOf(b, sized) - loadOf(a, sized))
   const all = sum(q.all.map((l) => loadOf(l, sized)))
   const mean = all / q.all.length
-  const whole = sized ? sum(c.atlas.leaves.map((l) => Math.max(0, m!.of(l) ?? 0))) : every
+  const money = m && adds(m) ? sum(q.parts.map((p) => p.money ?? 0)) : 0
   const part = (l: Load) =>
-    sized
-      ? decimal(l.size) + ' of ' + amount(m!, whole)
-      : l.balls.length < every
-        ? decimal(l.balls.length) + ' of ' + count(every, 'capability') + level
-        : every === 1
-          ? 'the only capability'
-          : 'all ' + count(every, 'capability') + level
+    (sized
+      ? decimal(l.size) + ' of ' + amount(m!, money)
+      : l.count < every
+        ? shareOf(q.atlas, l.count)
+        : allOf(q.atlas)) + here
   /** Where these capabilities are: all of the groups when there are three or fewer, or the largest ones. */
   const places = (balls: readonly Ball[], by: boolean) => {
     const groups = groupsOf(balls, by)
     // A capability without a group is its own group.
-    if (balls.length < 2 && groups[0].group.short === balls[0].node.short) return ''
-    if (!by && groups.length > 3 && groups[0].load < 2) return ' They are in ' + groups.length + ' groups.'
-    const start = balls.length === 1 ? 'It is in ' : 'They are in '
+    const single = countOf(balls) === 1
+    if (single && groups[0].group.short === balls[0].parts[0].node.short) return ''
+    if (!by && groups.length > 3 && groups[0].load < 2)
+      return ' They are in ' + groups.length + ' ' + plural + '.'
+    const start = single ? 'It is in ' : 'They are in '
     return groups.length === 1
       ? ' ' + start + groups[0].group.short + '.'
       : ' ' +
@@ -83,6 +89,7 @@ export function report(
           '.'
   }
   const against = (v: number) => {
+    if (!mean) return ''
     const k = Math.round((v / mean) * 10) / 10
     return k === 1 ? ', near the mean load' : ', ' + decimal(k) + ' times the mean load'
   }
@@ -124,31 +131,44 @@ export function report(
       nodes(top.flatMap((l) => l.balls)),
     ])
 
-  const shared = [...new Set(q.all.flatMap((l) => l.balls))].filter((b) => b.owners > 1)
-  const nobody = word === 'owner' ? 'Nobody owns ' : 'No ' + word + ' has '
+  const shared = q.parts.filter((p) => p.owners > 1)
+  const sharedNodes = seen(c, shared)
+  /** How one with two owners counts. The money of all owners together must not be more than all of the money. */
+  const twice =
+    (shared.length === 1 ? ' It counts' : ' They count') +
+    ' for each ' +
+    word +
+    (money ? ', with an equal part of the ' + thing(m!) : '') +
+    '.'
   if (q.free.length) {
     const groups = groupsOf(q.free)
-    const money = m && adds(m) ? sum(q.free.map((b) => b.size)) : 0
+    const free = q.parts.filter((p) => !p.owners)
+    const lost = sum(free.map((p) => p.money ?? 0))
     // A group without any owner is a larger hole than some capabilities here and there.
-    const empty = groups.filter((x) => x.balls.length === x.group.leaves.length && x.balls.length > 1)
+    const empty = groups.filter((x) => x.load > 1 && isWhole(c.atlas, x))
     const where =
-      q.free.length < 4
+      free.length < 4
         ? ''
         : empty.length === groups.length
           ? groups.length === 1
             ? ' This is all of ' + groups[0].group.short + '.'
             : ' These are ' +
               groups.length +
-              ' whole groups: ' +
+              ' whole ' +
+              plural +
+              ': ' +
               list([...new Set(groups.map((x) => x.group.short))], 4) +
               '.'
           : places(q.free, false)
+    const which =
+      free.length < 4 ? list(free.map((p) => p.node.short)) : shownCount(q.atlas, free.length) + here
     found.push([
-      nobody +
-        (q.free.length < 4
-          ? list(q.free.map((b) => b.node.short))
-          : count(q.free.length, 'capability') + level) +
-        (money ? ', with ' + amount(m!, money) : '') +
+      (word === 'owner'
+        ? 'Nobody owns ' + which
+        : which + (free.length === 1 ? ' has' : ' have') + ' no ' + word) +
+        (lost
+          ? (free.some((p) => p.money === undefined) ? ', with at least ' : ', with ') + amount(m!, lost)
+          : '') +
         '.' +
         where,
       nodes(q.free),
@@ -162,17 +182,13 @@ export function report(
           ? ' ' +
             (shared.length === every
               ? every === 1
-                ? 'It'
-                : 'All of them'
-              : decimal(shared.length) + ' of ' + count(every, 'capability')) +
-            (shared.length === every && every > 1 ? ' have ' : have(shared.length)) +
-            'more than one, and ' +
-            (shared.length === 1 ? 'counts' : 'count') +
-            ' for each ' +
-            word +
-            '.'
+                ? 'It has'
+                : (every === 2 ? 'Both' : 'All') + ' of them have'
+              : shareOf(q.atlas, shared.length) + (shared.length === 1 ? ' has' : ' have')) +
+            ' more than one.' +
+            twice
           : ''),
-      nodes(shared),
+      sharedNodes,
     ])
 
   if (o.others.length) {
@@ -192,22 +208,16 @@ export function report(
     ])
   }
 
-  if (m && adds(m) && q.all.length > 3) {
-    // A capability with two owners counts one time here, so this is a true part of the money.
-    const money = sum(c.atlas.leaves.map((l) => Math.max(0, m.of(l) ?? 0)))
-    const seen = new Set<Ball>()
+  if (money > 0 && q.all.length > 3) {
+    // The numbers below the jugglers add up to this part of the money.
     const few: Load[] = []
     let got = 0
     for (const l of [...q.all].sort((a, b) => b.size - a.size)) {
       if (got >= money / 2) break
       few.push(l)
-      for (const b of l.balls)
-        if (!seen.has(b)) {
-          seen.add(b)
-          got += b.size
-        }
+      got += l.size
     }
-    if (money > 0 && got >= money / 2 && few.length <= q.all.length / 2)
+    if (got >= money / 2 && few.length <= q.all.length / 2)
       found.push([
         (few.length === 1 ? 'One' : decimal(few.length)) +
           ' of ' +
@@ -215,28 +225,29 @@ export function report(
           have(few.length) +
           Math.round((100 * got) / money) +
           '% of the ' +
-          (c.atlas.leaves.every((l) => m.of(l) !== undefined) ? '' : 'known ') +
-          thing(m) +
+          (q.parts.every((p) => p.money !== undefined) ? '' : 'known ') +
+          thing(m!) +
+          here +
           ': ' +
           list(
             few.map((l) => l.item.name),
             4,
           ) +
           '.',
-        nodes([...seen]),
+        nodes(few.flatMap((l) => l.balls)),
       ])
   }
 
   if (q.rule && q.all.length > 1) {
     // Only the capabilities with known values count, because a hole in the data is not a small gap.
-    const partOf = (balls: readonly Ball[]) => {
-      const known = balls.filter((b) => b.weak !== undefined)
+    const partOf = (parts: readonly Part[]) => {
+      const known = parts.filter((b) => b.weak !== undefined)
       const weak = known.filter((b) => b.weak)
       return { known, weak, share: known.length ? weak.length / known.length : 0 }
     }
-    const usual = partOf([...new Set([...q.all.flatMap((l) => l.balls), ...q.free])])
+    const usual = partOf(q.parts)
     const [worst] = q.all
-      .map((l) => ({ l, ...partOf(l.balls) }))
+      .map((l) => ({ l, ...partOf(l.balls.flatMap((b) => b.parts)) }))
       .filter((x) => x.known.length > 4)
       .sort((a, b) => b.share - a.share)
     const percent = (v: number) => Math.round(100 * v) + '%'
@@ -246,33 +257,33 @@ export function report(
         percent(worst.share) +
           ' of the capabilities of ' +
           worst.l.item.name +
+          (levelName(q.atlas) && ' ' + levelName(q.atlas)) +
           ' have a ' +
           (one === more ? text : one) +
           ' (' +
           worst.weak.length +
           ' of ' +
           decimal(worst.known.length) +
-          (worst.known.length < worst.l.balls.length ? ' with known values' : '') +
+          (worst.known.length < worst.l.count ? ' with known values' : '') +
           '). No other ' +
           word +
-          ' has a larger part. For all capabilities, it is ' +
+          ' has a larger part. For all capabilities' +
+          here +
+          ', it is ' +
           percent(usual.share) +
           '.',
-        nodes(worst.weak),
+        seen(c, worst.weak),
       ])
   }
   if (q.free.length && shared.length)
     found.push([
-      (shared.length === 1 ? 'One capability' : count(shared.length, 'capability')) +
+      (shared.length === 1 ? 'One capability' : shownCount(q.atlas, shared.length)) +
         have(shared.length) +
         'more than one ' +
         word +
-        '. ' +
-        (shared.length === 1 ? 'It counts' : 'They count') +
-        ' for each ' +
-        word +
-        '.',
-      nodes(shared),
+        '.' +
+        twice,
+      sharedNodes,
     ])
   for (const [text, about] of found.slice(0, 4)) c.find(text, about)
 }

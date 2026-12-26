@@ -4,7 +4,7 @@ import { choose, filterFrom, testsOf } from '../answer/filter-read.js'
 import type { Test } from '../answer/filter-read.js'
 import { tieText, urgent, wordsToFilter } from '../answer/filter.js'
 import { ModelError, overview } from '../capviz.js'
-import { insideText, isDeep, levelName, modelCount, shareOf, shownCount } from '../model/count.js'
+import { insideText, isDeep, levelName, modelCount, sentence, shareOf, shownCount } from '../model/count.js'
 import type { Atlas, CapabilityNode, Measure } from '../capviz.js'
 import type { Input } from './args.js'
 import { capability, measureOf, nearest, open } from './files.js'
@@ -364,12 +364,10 @@ export async function show(input: Input): Promise<Result> {
       ? []
       : [{ id: m.id, label: m.label, role: m.role || undefined, value: v, unit: m.unit }]
   })
-  const ends = (from: 'from' | 'to', to: 'from' | 'to') =>
-    atlas.links
-      .filter((l) => inside.has(l[to]) && !inside.has(l[from]))
-      .map((l) => ({ node: l[from], hours: l.delay }))
-  const needs = ends('from', 'to')
-  const feeds = ends('to', 'from')
+  const partners = atlas.partners(node)
+  const ends = (side: 'needs' | 'neededBy') => [...partners[side]].map(([node, hours]) => ({ node, hours }))
+  const needs = ends('needs')
+  const feeds = ends('neededBy')
   const sets = [...atlas.sets.values()].flatMap((s) => {
     const items = s.items.filter((i) => i.nodes.some((n) => inside.has(n)))
     return items.length ? [{ id: s.id, label: s.label, items: items.map((i) => i.name) }] : []
@@ -431,7 +429,7 @@ export async function show(input: Input): Promise<Result> {
           ]
         : []),
       ...(feeds.length ? [run('simulate', ...insertOption(words, '--fail', node.id), '--hours', '8')] : []),
-      ...(atlas.links.length && !inner
+      ...(atlas.written.length && !inner
         ? [run('draw', ...words, '--view', 'compass', '--set', `capability=${node.leaves[0].id}`)]
         : []),
     ],
@@ -588,7 +586,7 @@ export async function query(input: Input): Promise<Result> {
   })
   return {
     text: [
-      shareOf(atlas, found.length) +
+      sentence(shareOf(atlas, found.length)) +
         levelOption(atlas) +
         (by ? `, in ${many(rows.length, 'group')}` : '') +
         '.',

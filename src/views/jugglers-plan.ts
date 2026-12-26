@@ -50,7 +50,7 @@ export interface Wish {
 }
 
 /** The load that gives the height of a storm. */
-export const loadOf = (l: Load, sized: boolean) => (sized ? l.size : l.balls.length)
+export const loadOf = (l: Load, sized: boolean) => (sized ? l.size : l.count)
 
 /** The part of a storm or a heap that is balls, and not air. */
 const dense = 0.66

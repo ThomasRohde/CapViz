@@ -122,7 +122,7 @@ const has = (atlas: Atlas, { roles = [], label, list }: Thing) => {
   const fits = (c: Measure | ItemSet) => roles.includes(c.role ?? '') || !!label?.test(c.label)
   const words = (m: Measure) => m.type === 'category' || m.type === 'text'
   return (
-    (roles.includes('links') && atlas.full.links.length > 0) ||
+    (roles.includes('links') && atlas.full.written.length > 0) ||
     [...atlas.full.measures.values()].some((m) => m.coverage > 0 && (!list || words(m)) && fits(m)) ||
     [...atlas.full.sets.values()].some(
       (s) =>
@@ -147,7 +147,7 @@ export function lacksIn(topic: string, ideas: ReadonlySet<string>, atlas: Atlas)
   const lost = things.flatMap((t) => {
     const found = t.asked.exec(topic)
     if (!found || has(atlas, t)) return []
-    if (t.name === 'risks' && ideas.has('fail') && atlas.full.links.length) return []
+    if (t.name === 'risks' && ideas.has('fail') && atlas.full.written.length) return []
     return [t.name ?? plural(found[1])]
   })
   if (!lost.length) return undefined

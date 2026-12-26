@@ -2,7 +2,7 @@
 
 ## `map`: Capability map
 
-**Where does each capability live?** Each box is a capability. Boxes sit in a group, and groups sit in a domain. The reading order is the order of the model. Colour can show any measure.
+**Where does each capability live?** Each box is a capability. Boxes sit in a group, and groups sit in a domain. The reading order is the order of the model. Colour can show any measure. Signs show the pain points, risks and projects of a capability.
 
 - **For whom.** For an architect who needs one picture that all people share. Show it at the start of a planning meeting, then talk about the boxes.
 - **Needs.** Only names.
@@ -12,7 +12,7 @@
 - **`deep` is better** when you have more capabilities than one page can show, or more than three levels.
 - **`spread` is better** when you show only the mean of each group, and you want to know what it hides.
 - **`territory` is better** when you ask about money. Here a large cost and a small cost have the same size.
-- **People say.** heat map, heatmap, capability map, business capability model, BCM, overview of the company, show the board what the company does, structure of the company, all capabilities in one picture, red amber green, RAG status, risk heat map, maturity heat map, level 1, level 2 and level 3, what do we do, weak capabilities, strong capabilities, reference model.
+- **People say.** heat map, heatmap, capability map, business capability model, BCM, overview of the company, show the board what the company does, structure of the company, all capabilities in one picture, red amber green, RAG status, risk heat map, maturity heat map, level 1, level 2 and level 3, pain points on the map, problems and issues on the map, risks and policies on the map, projects on the map, strategic objectives on the map, what do we do, weak capabilities, strong capabilities, reference model.
 
 ## `deep`: Deep map
 
@@ -55,7 +55,7 @@
 
 ## `patchwork`: Patchwork
 
-**Who does this work, and how many times?** Each patch is a capability. Each colour is a unit that does the work. A plain patch has one owner. A patch with many triangles shows the same work in many units.
+**Who does this work, and how many times?** Each patch is a capability. Each colour is a unit that does the work. A plain patch has one owner. A patch with many triangles has many units.
 
 - **For whom.** For the people who design an operating model. Use it in the meeting that decides which unit does what.
 - **Needs.** Units: a set of `units`, `systems` or `products`.

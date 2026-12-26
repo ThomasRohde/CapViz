@@ -141,13 +141,13 @@ A link tells that one capability needs another one. In a sheet, write the suppli
 { "links": [{ "from": "crew", "to": "boarding", "delay": 2 }] }
 ```
 
-`crew` and `boarding` are the ids of two capabilities. A link can also start or end at a group. Then it stands for all capabilities below that group. In [a simulation](library.md#simulate-a-failure) it stays one link: the group stops its customers when all of it is down.
+`crew` and `boarding` are the ids of two capabilities. A link can also start or end at a group. Then it stands for all capabilities below that group. The model does not say which part of the group it is about, so a view of links stops at the level where your model has them, and says so. In [a simulation](library.md#simulate-a-failure) it stays one link: the group stops its customers when all of it is down.
 
 The [contact map](views.md#contact-map), the [shock wave](views.md#shock-wave) and the [outage](views.md#outage) are three of the views that use links.
 
 ## Sets
 
-A set is a list of things that use or change capabilities. CapViz knows six roles: `products`, `journeys`, `systems`, `programmes`, `units` and `goals`. A unit is a part of the organisation, such as an owner or a team. A goal is a strategic goal, with the capabilities that it needs. You can also add sets of your own, and use them in [a view of your own](custom-views.md).
+A set is a list of things that use or change capabilities. CapViz knows nine roles: `products`, `journeys`, `systems`, `programmes`, `units`, `goals`, `issues`, `risks` and `policies`. A unit is a part of the organisation, such as an owner or a team. When you give owners at more than one level, the nearest one counts: the owner of a group is the owner of a part only when the part has none. A goal is a strategic goal, with the capabilities that it needs. An issue is a pain point. The [map](views.md#capability-map) shows the last three as signs on the boxes. You can also add sets of your own, and use them in [a view of your own](custom-views.md).
 
 ```json
 {
@@ -229,7 +229,8 @@ A sheet has one row for each capability. You can paste the rows in [Atlas](https
 
 **The other columns.**
 
-- Owner, Systems (or Tools), Products, Journeys, Projects and Goals become sets. Put a semicolon between two names. For a journey, a number gives the position: `Book a flight (2)`.
+- Owner, Systems (or Tools), Products, Journeys, Projects, Goals, Pain points, Risks and Policies become sets. Put a semicolon between two names: `Late data; High cost`. For a journey, a number gives the position: `Book a flight (2)`.
+- A different column also becomes a set, when a cell has more than one name and a name comes back in another cell: `Denmark; Sweden`. A column such as Comment stays a text.
 - Needs becomes links. `Aircraft Assignment (6 h)` has a delay of 6 hours. You can also write `2 d` for days. Between two capabilities, a comma also works.
 - When two domains have a capability with the same name, write the domain before it: `Engineering / Planning`. An ID also works. Without them, CapViz takes the nearest one, and tells you.
 - All other columns become attributes. The name of a column can have the unit or the scale: `Cost (million euro)`, `Maturity (1-5)`. An amount of money such as `Yearly run (kDKK)` is the cost, when it is the only one. `How good are we?` is the maturity.
@@ -381,6 +382,9 @@ const model = await fromArchimate(readFileSync('architecture.xml'))
 | Application component or service, system software, node | Systems, in layers |
 | Business actor, business role | Units |
 | Product, work package | Products, programmes |
+| Goal, outcome | Goals |
+| Assessment | Issues, which are the pain points |
+| Principle, requirement, constraint | Policies |
 | Value stream with its stages | A journey |
 | Property | An attribute, in the same way as a column of a sheet |
 
@@ -511,11 +515,13 @@ These are in `issues`, and do not stop a drawing:
 | The list `bands` of the measure … | `invalid-bands` | The message tells what is wrong. The limits must be numbers that go up |
 | CapViz does not know the colour … | `invalid-color` | Write the colour of the domain as `#0A3D62` |
 | The set … has no items | `invalid-set` | A set needs a list with the name `items` |
+| … ends at …, before its start at … | `invalid-dates` | Correct the `start` or the `end` of the item or of the step. CapViz uses neither of them |
 | The links must be a list | `invalid-links` | Write `"links": [ … ]` |
 | Two rows have the ID … | `duplicate-id` | CapViz gives the second row a new id. Correct the column with the ids |
 | … capabilities have the name … | `ambiguous-name` | A column such as Needs or Parent has a name that more than one capability has. The message tells which one CapViz uses. Write the ID. In Needs, you can also write the domain before the name: `Risk / Reporting` |
 | … is in more than one row | `repeated-row` | Two rows have the same names, so they are one capability. If they are two, give them different names or an ID |
 | Systems: CapViz reads "SAP, Visa" as one name | `comma-in-name` | Put a semicolon between two names. If it is one name, all is correct |
+| Pain points: CapViz reads "late data" as "Late data" | `same-name` | Only the capitals or the spaces are different, so it is one thing. If they are two, give one of them another name |
 | Cost: 1,200 is read as 1200 | `sheet-value` | Only for a workbook: how CapViz read a value, or why it left it out. Look if it is correct |
 | 48 names in Owner look like 12 names in other forms. CapViz chose: … | `reading` | A [question of the reading](#the-reading-and-its-questions) without an answer. Look if the choice is correct, or give the answer in a plan |
 | … formulas have no result in the file | `no-result` | Open the workbook in Excel and save it again |

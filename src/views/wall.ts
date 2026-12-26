@@ -6,6 +6,7 @@ import type { Piece } from './wall-cards.js'
 import { WallPlan } from './wall-plan.js'
 import type { Wall } from './wall-plan.js'
 import type { Context } from './view.js'
+import type { Marks } from './marks.js'
 
 /** What a box says about its capability. */
 export interface Paint {
@@ -17,18 +18,33 @@ export interface Paint {
 /** The size of a value, for a name with the size 1, and the least gap between the two. */
 const digits = { size: 0.88, gap: 0.5 }
 
-/** The room that a value needs beside its name. Very long numbers get no room of their own. */
-function tailOf(c: Context, paint: (node: Node) => Paint) {
+/** The room that the marks of a capability can take beside its name. More kinds than this become signs without a count. */
+const markRoom = 4.2
+const markSize = 0.72
+
+/** The room that a value and the marks need beside a name. Very long numbers get no room of their own. */
+function tailOf(c: Context, paint: (node: Node) => Paint, marks: Marks): (node: Node) => number {
   const wide = c.atlas.leaves.map((l) => c.text.width(paint(l).value ?? '', 100, 700) / 100)
   const most = Math.max(...wide) * digits.size
-  return most && most < 3 ? Math.round((most + digits.gap) * 100) / 100 : 0
+  const value = most && most < 3 ? Math.round((most + digits.gap) * 100) / 100 : 0
+  return (node) => {
+    const own = marks.width(node, 100 * markSize, 100 * markRoom) / 100
+    return value + (own ? Math.min(own, markRoom) + digits.gap : 0)
+  }
 }
 
 /** The heights of the names are good for each size of the drawing, so they stay with the model. */
-const cardsOf = (c: Context, tail: number) =>
+const cardsOf = (c: Context, paint: (node: Node) => Paint, marks: Marks) =>
   c.atlas.memo(
-    ['wall', c.text.face.family, c.names(c.atlas.domains[0]).length, tail].join('|'),
-    () => new Cards(c.text, (n) => c.names(n)[0], tail),
+    [
+      'wall',
+      c.text.face.family,
+      c.names(c.atlas.domains[0]).length,
+      c.encoding.color,
+      c.param('marks'),
+      c.param('shows'),
+    ].join('|'),
+    () => new Cards(c.text, (n) => c.names(n)[0], tailOf(c, paint, marks)),
   )
 
 /**
@@ -42,15 +58,15 @@ export function isWall(c: Context) {
 }
 
 /** A map for a wall: each capability with its full name, in lists. */
-export function drawWall(c: Context, paint: (node: Node) => Paint): Wall {
-  const wall = c.keep('wall', () =>
-    new WallPlan(cardsOf(c, tailOf(c, paint)), c.atlas.domains, c.width, c.height).solve(),
+export function drawWall(c: Context, paint: (node: Node) => Paint, marks: Marks): Wall {
+  const wall = c.keep(['wall', c.param('marks'), c.param('shows')].join(' '), () =>
+    new WallPlan(cardsOf(c, paint, marks), c.atlas.domains, c.width, c.height).solve(),
   )
-  for (const p of wall.pieces) c.add(piece(c, wall, p, paint))
+  for (const p of wall.pieces) c.add(piece(c, wall, p, paint, marks))
   return wall
 }
 
-function piece(c: Context, wall: Wall, p: Piece, paint: (node: Node) => Paint): Mark {
+function piece(c: Context, wall: Wall, p: Piece, paint: (node: Node) => Paint, marks: Marks): Mark {
   const { size } = wall
   const { node, x, y, width: w, height: h, lines } = p
   const box = { x, y, width: w, height: h }
@@ -82,25 +98,27 @@ function piece(c: Context, wall: Wall, p: Piece, paint: (node: Node) => Paint): 
     const wide = value ? c.text.width(value, small, 700) : 0
     const side = em.side * size
     const base = y + (h + (lines.length - 1) * size * em.line) / 2 + size * 0.35
+    const shown = !!value && last + wide + size * digits.gap <= w - 2 * side + 0.01
+    const right = x + w - side - (shown ? wide + size * digits.gap : 0)
     return c.cap(
       node,
       box,
       {},
       rect(x, y, w, h, { rx: size * 0.22, fill, stroke: c.tint(hue, 0.55), 'stroke-width': size * 0.06 }),
       write(x + side, y, h, size, em.line, ink, weights.leaf),
-      !!value &&
-        last + wide + size * digits.gap <= w - 2 * side + 0.01 &&
-        c.label(x + w - side, base, value, small, { 'text-anchor': 'end', 'font-weight': 700, fill: ink }),
+      shown &&
+        c.label(x + w - side, base, value!, small, { 'text-anchor': 'end', 'font-weight': 700, fill: ink }),
+      marks.row(node, right, base - size * 0.32, size * markSize, size * markRoom, true),
     )
   }
   if (p.kind === 'domain') {
-    const bar = c.plate(c.shade(hue, c.theme.dark ? 0 : 0.25))
+    const bar = c.bar(node)
     const r = size * 0.5
     return c.cap(
       node,
       box,
       { 'data-group': 1 },
-      rect(x, y, w, h, { rx: r, fill: panel }),
+      rect(x, y, w, h, { rx: r, fill: panel, stroke: c.rim(hue), 'stroke-width': size * 0.1 }),
       path(
         'M' +
           [x, y + p.head].map(f).join(' ') +
@@ -133,7 +151,7 @@ function piece(c: Context, wall: Wall, p: Piece, paint: (node: Node) => Paint): 
       node,
       box,
       { 'data-group': 1 },
-      rect(x, y, w, size * 0.14, { fill: hue }),
+      rect(x, y, w, size * 0.14, { fill: c.thin(hue, panel) }),
       write(x, y + size * 0.2, p.head - size * 0.5, p.size, em.far, c.tone(hue, panel), weights.group),
     )
   if (p.kind === 'card')

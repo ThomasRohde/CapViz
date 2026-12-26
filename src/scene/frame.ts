@@ -3,7 +3,7 @@ import { levelsOf, shownCount } from '../model/count.js'
 import { ModelError } from '../model/types.js'
 import { Context, Data, support } from '../views/view.js'
 import type { Bands, Encoding, Finding, Legend, Param, ParamValues, Support, View } from '../views/view.js'
-import { detailed } from './detail.js'
+import { detailed, stoppedAt } from './detail.js'
 import type { Detail } from './detail.js'
 import type { Box } from './geometry.js'
 import { circle, g, h, line, markup, n, rect } from './node.js'
@@ -95,12 +95,16 @@ export interface Scene {
   bands?: Bands
 }
 
+/** What a view says when it cannot draw: the model needs more data, or its data is about other parts. */
+export const lacks = ({ missing }: Support) =>
+  missing.every((m) => m.elsewhere) ? ' has nothing to show here' : ' needs more data'
+
 export class MissingDataError extends ModelError {
   constructor(
     public support: Support,
     title: string,
   ) {
-    super('missing-data', title + ' needs more data. ' + support.missing.map((m) => m.hint).join(' '))
+    super('missing-data', title + lacks(support) + '. ' + support.missing.map((m) => m.hint).join(' '))
     this.name = 'MissingDataError'
   }
 }
@@ -179,8 +183,10 @@ function legendRow(c: Context, legends: readonly Legend[], x0: number, y0: numbe
       for (const it of l.items) {
         room(18 + c.text.width(it.label, size))
         const s = it.shape ?? 'square'
-        if (s === 'square') marks.push(rect(x, y + 5.5, 12, 12, { rx: 2.5, fill: it.color }))
-        else if (s === 'dot') marks.push(circle(x + 6, y + 11.5, 5.5, { fill: it.color }))
+        if (s === 'square')
+          marks.push(rect(x, y + 5.5, 12, 12, { rx: 2.5, fill: it.color, stroke: c.rim(it.color) }))
+        else if (s === 'dot')
+          marks.push(circle(x + 6, y + 11.5, 5.5, { fill: it.color, stroke: c.rim(it.color) }))
         else if (s === 'ring')
           marks.push(circle(x + 6, y + 11.5, 4.6, { fill: 'none', stroke: it.color, 'stroke-width': 2 }))
         else
@@ -232,6 +238,7 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
     throw new RangeError('The size must be from 200 by 150 to 20000 by 20000')
   const part = options.focus ? model.with({ focus: options.focus }) : model
   const atlas = detailed(part, view, width, height, options.detail, options.encode)
+  const stopped = stoppedAt(part, atlas, view, options.detail)
   const s = support(atlas, view, options.encode)
   if (!s.ready) throw new MissingDataError(s, view.title)
   for (const [id, bands] of Object.entries(options.bands ?? {}))
@@ -302,6 +309,7 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
       view.draw(c)
     }
     if (view.inner) c.findCrossing()
+    if (view.channels.some((ch) => ch.kind === 'links' && !ch.optional)) c.findBroad(stopped)
     return { c, scale, height: high }
   }
   // The legend depends on the drawing, so the first pass assumes one row.

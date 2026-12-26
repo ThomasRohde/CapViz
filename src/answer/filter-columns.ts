@@ -116,26 +116,16 @@ const facts: Readonly<Record<string, (atlas: Atlas) => Omit<Column, 'key' | 'uni
     title: 'Needs',
     one: 'number of suppliers',
     kind: 'number',
-    of: (n) => ends(atlas).to.get(n) ?? 0,
+    of: (n) => atlas.degree(n).in,
   }),
   supplies: (atlas) => ({
     title: 'Supplies',
     one: 'number of receivers',
     kind: 'number',
-    of: (n) => ends(atlas).from.get(n) ?? 0,
+    of: (n) => atlas.degree(n).out,
   }),
 }
 export const factNames = Object.keys(facts)
-
-const ends = (atlas: Atlas) =>
-  atlas.memo('filter ends', () => {
-    const [from, to] = [new Map<Node, number>(), new Map<Node, number>()]
-    for (const l of atlas.links) {
-      from.set(l.from, (from.get(l.from) ?? 0) + 1)
-      to.set(l.to, (to.get(l.to) ?? 0) + 1)
-    }
-    return { from, to }
-  })
 
 /** Keep what a column gives for a capability. A filter asks for the same values many times. */
 function kept(atlas: Atlas, name: string, of: Column['of']): Column['of'] {

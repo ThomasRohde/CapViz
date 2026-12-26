@@ -397,7 +397,7 @@ export const checks = {
     // The attribute of a channel
     await ready(moving, base + 'views/map/')
     const before = await moving.locator('#found').textContent()
-    await moving.locator('#live select').selectOption('spend')
+    await moving.getByLabel(/^Colour(?! shows)/).selectOption('spend')
     assert.notEqual(await moving.locator('#found').textContent(), before)
     await moving.waitForURL(/by-color=spend/)
     await moving.close()

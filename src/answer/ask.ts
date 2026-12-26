@@ -245,7 +245,7 @@ function settingOf(view: View, u: Understood, atlas: Atlas): Setting {
       is.kind === 'item' && is.set.id === set?.id ? [is.item] : [],
     )[0]
     if (view.id === 'outage' && item) params.system = `${set!.id}/${item.id}`
-    const timed = atlas.links.some((l) => l.delay !== undefined)
+    const timed = atlas.written.some((l) => l.delay !== undefined)
     if (u.hours && view.id === 'outage') range('hours', u.hours.hours, 1, 48)
     else if (u.hours && timed) range('hours', u.hours.hours, 0, 168)
     if (view.id === 'outage' && u.clock !== undefined && u.ideas.has('fail')) params.start = String(u.clock)

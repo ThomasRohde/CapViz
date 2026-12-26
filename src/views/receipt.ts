@@ -1,4 +1,4 @@
-import { levelEnd, shownCount } from '../model/count.js'
+import { allOf, levelEnd, shownCount } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
@@ -204,6 +204,7 @@ export const receipt = defineView({
           rect(x, y + p / 2 - 4 * k, 8 * k, 8 * k, {
             rx: 1.6 * k,
             fill: c.color(l.node),
+            stroke: c.rim(c.color(l.node), '#FFFFFF'),
             'data-mark': 1,
           }),
         c.label(x + 13 * k, base, c.text.cut(l.name, letters, room), letters, {
@@ -267,7 +268,8 @@ export const receipt = defineView({
         }),
         sorted.map((l) => {
           const w = paid(l) * unit
-          const bar = rect(at, y + 54 * k, w, 40 * k, { fill: l.node ? c.color(l.node) : quiet })
+          const hue = l.node ? c.color(l.node) : quiet
+          const bar = rect(at, y + 54 * k, w, 40 * k, { fill: hue, stroke: c.rim(hue, '#FFFFFF') })
           at += w + gap
           return bar
         }),
@@ -558,7 +560,7 @@ function findings(
       ': ' +
       cost.text(first.total) +
       ', ' +
-      share(first.total) +
+      (slips.length === 1 && !loose.lines.length ? 'all' : share(first.total)) +
       ' of the ' +
       what +
       '.',
@@ -586,9 +588,8 @@ function findings(
       list(top.map((l) => l.short)) +
         (top.length === 1 ? ' is' : ' are') +
         ' on ' +
-        (often === slips.length ? 'all ' : '') +
-        often +
-        ' receipts. ' +
+        (often === slips.length ? allOf(often, 'receipt', 'receipts') : often + ' receipts') +
+        '. ' +
         (some
           ? 'Each receipt pays for the part that it uses.'
           : 'Each receipt pays 1/' + often + ' of the cost.'),

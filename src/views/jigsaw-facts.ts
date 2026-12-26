@@ -29,7 +29,6 @@ export type Icon =
   | 'assessed'
   | 'systems'
   | 'links'
-  | 'words'
   | 'time'
   | 'risk'
   | 'other'
@@ -70,11 +69,21 @@ export const lowest = (data: Data, node: Node): readonly Node[] => {
 export const allLowest = (data: Data): readonly Node[] =>
   data.atlas.memo(cache + 'lowest', () => data.atlas.leaves.flatMap((l) => lowest(data, l)))
 
+/** Columns in which people write what they want. An empty cell in one of them is not a missing fact. */
+const remarks =
+  /comment|remark|description|definition|kommentar|bem(æ|ae)rkning|beskrivelse|bemerkung|anmerkung|beschreibung|\bnot(e|es|er|iz|izen)\b/i
+const isRemark = (m: Measure) => (m.type === 'text' || m.type === 'category') && remarks.test(m.label)
+
 function ofMeasure(data: Data, measure: Measure, icon: Icon): Fact {
   const { full } = data.atlas
   const number = measure.type === 'number' || measure.type === 'date'
   const known = data.atlas.memo(cache + measure.id, () => {
-    const has = (l: Node) => (number ? full.number(measure, l) : full.value(measure, l)) !== undefined
+    const has = (l: Node) => {
+      if (number) return full.number(measure, l) !== undefined
+      // A text of a group is about the group. All other values of a group count for its parts too.
+      const v = measure.type === 'text' ? l.data[measure.id] : full.value(measure, l)
+      return v !== undefined && v !== null && v !== ''
+    }
     return new Set(allLowest(data).filter(has))
   })
   const text = (node: Node) => {
@@ -102,26 +111,19 @@ function ofSet(data: Data, set: ItemSet, label: string, noun: string, icon: Icon
   return { id: 'set-' + set.id, label, noun, icon, known, text }
 }
 
+/** A link of a group counts for its parts, also when the group is too large for a line to each of them. */
 function ofLinks(data: Data): Fact {
-  const known = data.atlas.memo(cache + 'links', () => {
-    const inside = new Set(allLowest(data))
-    return new Set(data.atlas.full.links.flatMap((l) => [l.from, l.to]).filter((l) => inside.has(l)))
-  })
+  const { full } = data.atlas
+  const linksOf = (l: Node) => {
+    const { in: into, out } = full.degree(l)
+    return into + out
+  }
+  const known = data.atlas.memo(cache + 'links', () => new Set(allLowest(data).filter(linksOf)))
   const text = (node: Node) => {
-    const { in: into, out } = data.atlas.degree(node)
-    return into + out ? into + out + (into + out === 1 ? ' link' : ' links') : undefined
+    const all = linksOf(full.find(node.id) ?? node)
+    return all ? all + (all === 1 ? ' link' : ' links') : undefined
   }
   return { id: 'links', label: 'Links', noun: 'link', icon: 'links', known, text }
-}
-
-function ofWords(data: Data): Fact | undefined {
-  const known = data.atlas.memo(
-    cache + 'words',
-    () => new Set(allLowest(data).filter((l) => l.description?.trim())),
-  )
-  if (!known.size) return undefined
-  const text = (node: Node) => (node.description?.trim() ? 'Yes' : undefined)
-  return { id: 'description', label: 'Description', noun: 'description', icon: 'words', known, text }
 }
 
 /** A model with names only has no kinds of its own. These are the ones that other views need most. */
@@ -138,8 +140,10 @@ export interface Kinds {
   facts: Fact[]
   /** The number of kinds that have no place in the puzzle. */
   others: number
-  /** True when the model has names and nothing else. */
+  /** True when the model has names and nothing else, or only texts about them. */
   bare: boolean
+  /** True when it has a description or a comment, which is not a fact that each capability needs. */
+  texts: boolean
   /** The kinds that most views need, and that no capability has. */
   absent: string[]
 }
@@ -154,7 +158,7 @@ export const canBeRight = (f: Fact) => f.icon === 'links' || f.icon === 'systems
  * which links. A free place goes to a measure with another role.
  */
 export function kindsOf(data: Data): Kinds {
-  const { measures } = data.atlas
+  const measures = [...data.atlas.measures.values()].filter((m) => !isRemark(m))
   const used = new Set<string>()
   const list: Fact[] = []
   const units = data.set('units')
@@ -168,27 +172,27 @@ export function kindsOf(data: Data): Kinds {
   const systems = data.set('systems')
   if (systems) list.push(ofSet(data, systems, systems.label, one(systems.label), 'systems'))
   if (data.has('links')) list.push(ofLinks(data))
-  const words = ofWords(data)
-  if (words) list.push(words)
   const rank = (m: Measure) => {
     const i = later.indexOf(m.role ?? '')
     return i < 0 ? later.length : i
   }
-  const rest = [...measures.values()]
+  const rest = measures
     .filter((m) => !used.has(m.id) && (m.declared || m.coverage > 0))
     .sort((a, b) => rank(a) - rank(b))
   const free = Math.max(0, mostFacts - list.length)
   for (const m of rest.slice(0, free)) list.push(ofMeasure(data, m, icons[m.role ?? ''] ?? 'other'))
-  const labels = [...measures.values()].map((m) => m.label.toLowerCase())
+  const labels = measures.map((m) => m.label.toLowerCase())
   const absent = wish
     .map(([icon, label]) => ({ icon, noun: one(label) }))
     .filter((w) => !list.some((f) => f.icon === w.icon) && !labels.some((l) => l.includes(w.noun)))
     .map((w) => w.noun)
   const others = Math.max(0, list.length - mostFacts) + Math.max(0, rest.length - free)
-  if (list.length) return { facts: list.slice(0, mostFacts), others, bare: false, absent }
+  const texts =
+    measures.length < data.atlas.measures.size || allLowest(data).some((l) => l.description?.trim())
+  if (list.length) return { facts: list.slice(0, mostFacts), others, bare: false, texts, absent }
   const nothing = { known: new Set<Node>(), text: () => undefined }
   const facts = wish.map(([icon, label]) => ({ id: icon, label, noun: one(label), icon, ...nothing }))
-  return { facts, others: 0, bare: true, absent: [] }
+  return { facts, others: 0, bare: true, texts, absent: [] }
 }
 
 /** The capabilities of the lowest level that miss a fact. */

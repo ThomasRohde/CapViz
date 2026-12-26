@@ -1,4 +1,4 @@
-import { levelEnd, shareOf, shownCount } from '../model/count.js'
+import { levelEnd, shownCount } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { clamp, sum } from '../scene/geometry.js'
@@ -13,6 +13,7 @@ import { beam, hanger, hookOf, stand, tones, turnOf } from './balance-scale.js'
 import type { Rig, Tones } from './balance-scale.js'
 import { At, insideOf } from './inside.js'
 import { known, lower } from './parts.js'
+import { insideLacking, shareKnown } from './unknown.js'
 import { count, decimal, defineView } from './view.js'
 import type { Bound, Context, Data } from './view.js'
 
@@ -214,17 +215,20 @@ export const balance = defineView({
       c.note(x.node, 'Place by size', i + 1 + ' of ' + list.length)
       c.note(x.node, 'Part of the ' + wordOf(m), tenth((100 * x.value) / all) + '%')
     })
-    numbers(c, r, [left, right], all, wordOf(m), m)
+    const holes = c.atlas.leaves.some((l) => m.of(l) === undefined)
+    numbers(c, r, [left, right], all, (holes ? 'known ' : '') + wordOf(m), m)
     c.domainLegend()
     report(c, m, list, left, right)
     c.description =
-      'A balance with two pans. The left pan has the ' +
-      shownCount(c.atlas, left.length) +
-      ' with the most ' +
-      wordOf(m) +
-      ', and the right pan has the other ' +
-      decimal(right.length) +
-      '.'
+      list.length === 1
+        ? `A balance with two pans. Only the left pan has a weight: ${list[0].node.short}.`
+        : 'A balance with two pans. The left pan has the ' +
+          shownCount(c.atlas, left.length) +
+          ' with the most ' +
+          wordOf(m) +
+          ', and the right pan has the other ' +
+          decimal(right.length) +
+          '.'
   },
 })
 
@@ -434,18 +438,24 @@ function report(
   const word = wordOf(m)
   const names = (x: readonly Weight[]) => x.map((q) => q.node)
   const level = levelAt(list)
-  c.find(
-    shareOf(c.atlas, left.length, list.length) +
-      (left.length === 1 ? ' takes ' : ' take ') +
-      percent(totalOf(left) / all) +
-      ' of the ' +
-      word +
-      '.' +
-      (left.length === level
-        ? ''
-        : ' The beam is nearest to level with ' + decimal(level) + ' on the left.'),
-    names(left),
-  )
+  const lost = c.atlas.leaves.filter((l) => m.of(l) === undefined)
+  // A weight of 0 is known. It has no place on a pan either.
+  const free = c.atlas.leaves.filter((l) => m.of(l) !== undefined && !list.some((x) => x.node === l))
+  if (list.length === 1 && c.atlas.leaves.length > 1)
+    c.find(`Only ${list[0].node.short} has a weight: ${m.text(list[0].value)}.`, names(list))
+  else
+    c.find(
+      shareKnown(c.atlas, left.length, list.length + free.length) +
+        (left.length === 1 ? ' takes ' : ' take ') +
+        percent(totalOf(left) / all) +
+        (lost.length ? ' of the known ' : ' of the ') +
+        word +
+        '.' +
+        (left.length === level
+          ? ''
+          : ' The beam is nearest to level with ' + decimal(level) + ' on the left.'),
+      names(left),
+    )
   tellInside(c, word)
   const domains = c.atlas.domains.map((d) => ({ d, mine: left.filter((x) => x.node.domain === d) }))
   const [first] = [...domains].sort((a, b) => b.mine.length - a.mine.length)
@@ -477,16 +487,23 @@ function report(
       list[0].node.short + ' takes more than the ' + decimal(n) + ' smallest capabilities together.',
       names([list[0], ...back.slice(0, n)]),
     )
-  const lost = c.atlas.leaves.filter((l) => !list.some((x) => x.node === l))
   if (lost.length)
     c.find(
       count(lost.length, 'capability') +
+        levelEnd(c.atlas) +
         (lost.length === 1 ? ' has' : ' have') +
         ' no ' +
         lower(m.label) +
         ', so the pans do not have ' +
         (lost.length === 1 ? 'it.' : 'them.'),
       lost,
+    )
+  const hidden = insideLacking(c, 'size')
+  if (hidden) c.find(hidden)
+  if (free.length)
+    c.find(
+      `The ${lower(m.label)} of ${count(free.length, 'capability')}${levelEnd(c.atlas)} is ${m.text(0)}, so the pans do not have ${free.length === 1 ? 'it' : 'them'}.`,
+      free,
     )
 }
 
@@ -499,7 +516,7 @@ function tellInside(c: Context, word: string) {
   if (all.length < 3) return
   const half = levelAt(all)
   c.find(
-    `${At(inside)}, ${decimal(half)} of ${decimal(all.length)} capabilities (${percent(half / all.length)}) take half of the ${word}. ` +
+    `${At(inside)}, ${decimal(half)} of ${decimal(all.length)} capabilities${all.length < inside.leaves.length ? ' with a weight' : ''} (${percent(half / all.length)}) take half of the ${word}. ` +
       `The largest is ${inside.name(all[0].node)}, with ${m.text(all[0].value)}.`,
     all.slice(0, half).map((x) => inside.holder(x.node)),
   )

@@ -246,15 +246,9 @@ function values(atlas: Atlas, view: View, node: CapabilityNode): [string, string
     const items = s.items.filter((i) => i.nodes.some((n) => leaves.has(n)))
     if (items.length) rows.push([s.label, some(items.map((i) => i.name))])
   }
-  const side = (a: 'from' | 'to', b: 'from' | 'to') => [
-    ...new Set(atlas.links.filter((l) => leaves.has(l[a]) && !leaves.has(l[b])).map((l) => l[b].name)),
-  ]
-  if (atlas.links.length) {
-    const needs = side('to', 'from')
-    const helps = side('from', 'to')
-    if (needs.length) rows.push(['Needs', some(needs)])
-    if (helps.length) rows.push(['Is needed by', some(helps)])
-  }
+  const { needs, neededBy } = atlas.partners(node)
+  if (needs.size) rows.push(['Needs', some([...needs.keys()].map((n) => n.name))])
+  if (neededBy.size) rows.push(['Is needed by', some([...neededBy.keys()].map((n) => n.name))])
   return rows
 }
 

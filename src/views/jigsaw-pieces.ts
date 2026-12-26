@@ -1,5 +1,5 @@
 import type { Node } from '../model/types.js'
-import { mix } from '../scene/color.js'
+import { contrast, mix } from '../scene/color.js'
 import { clamp } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import { path } from '../scene/node.js'
@@ -29,7 +29,8 @@ export interface Tones {
   paper: (color: string) => string
   cut: (fill: string) => string
   sign: (color: string) => string
-  head: (color: string) => string
+  /** The piece with the name of a domain. It is deeper than the others, but an own colour is exact. */
+  head: (node: Node) => string
 }
 
 export function tonesOf(c: Context): Tones {
@@ -39,6 +40,7 @@ export function tonesOf(c: Context): Tones {
   const table = paper ? '#5F5650' : c.ground
   const light = paper ? '#FFFFFF' : c.ink
   const deep = '#0C1C24'
+  const paperOf = (color: string) => (dark ? mix(color, deep, 0.42) : mix(color, '#FFFFFF', 0.62))
   return {
     table,
     shade: mix(table, '#000000', 0.42),
@@ -49,10 +51,19 @@ export function tonesOf(c: Context): Tones {
     gone: mix(light, table, 0.25),
     print: mix(table, light, 0.42),
     hue: (node) => c.color(node),
-    paper: (color) => (dark ? mix(color, deep, 0.42) : mix(color, '#FFFFFF', 0.62)),
-    cut: (fill) => mix(fill, dark ? '#000000' : deep, dark ? 0.45 : 0.32),
-    sign: (color) => (dark ? mix(color, '#FFFFFF', 0.25) : color),
-    head: (color) => mix(color, deep, dark ? 0.2 : 0.3),
+    paper: paperOf,
+    cut: (fill) => {
+      const line = mix(fill, dark ? '#000000' : deep, dark ? 0.45 : 0.32)
+      // On a piece that is almost black, only a pale line shows the cut.
+      return contrast(line, fill) < 1.12 ? mix(fill, '#FFFFFF', 0.3) : line
+    },
+    sign: (color) => {
+      const sign = dark ? mix(color, '#FFFFFF', 0.25) : color
+      // The sign of a very pale or a very dark own colour does not show on paper of the same colour.
+      const weak = c.given(color) && contrast(sign, paperOf(color)) < 1.9
+      return weak ? c.thin(color, paperOf(color)) : sign
+    },
+    head: (node) => (node.domain.color ? c.color(node) : mix(c.color(node), deep, dark ? 0.2 : 0.3)),
   }
 }
 
@@ -118,7 +129,7 @@ const line = 0.8
 
 /** A piece with the name of a domain and how much of it is complete. */
 export function drawHead(c: Context, node: Node, piece: Piece, part: string, t: Tones): Mark {
-  const fill = c.plate(t.head(t.hue(node)))
+  const fill = c.plate(t.head(node))
   const box = inside(piece)
   const name = c.name(node, {
     width: box.width,

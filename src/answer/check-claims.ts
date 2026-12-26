@@ -981,22 +981,16 @@ export class Judge {
         }
         return map
       })
-      let links = 0
-      const direct = new Set<Node>()
-      for (const l of own)
-        for (const o of next.get(l) ?? [])
-          if (!own.has(o)) {
-            links++
-            direct.add(o)
-          }
-      const far = new Set(direct)
+      // The same rule as the panel of a capability: a link that stands at a group counts one time.
+      const direct = new Set(p.atlas.partners(node)[side === 'in' ? 'needs' : 'neededBy'].keys())
+      const far = new Set([...direct].flatMap((n) => n.leaves))
       for (const n of far) for (const o of next.get(n) ?? []) if (!own.has(o)) far.add(o)
-      return { links, direct, far }
+      return { direct, far }
     })
   }
   /** `Payment processing needs 4 others`, `11 capabilities need it`. */
   needs(t: Thing, label: string, side: 'in' | 'out', amount: Amount, written: string): Judged | undefined {
-    if (!this.world.full.links.length) return unsure('The data has no links between capabilities.')
+    if (!this.world.full.written.length) return unsure('The data has no links between capabilities.')
     if (t.item) return undefined
     return this.across((p) => {
       const l = this.linked(p, t, side)
@@ -1032,7 +1026,7 @@ export class Judge {
   }
   /** `Payments needs Core data`. */
   needsOne(a: Thing, b: Thing, negative = false): Judged | undefined {
-    if (!this.world.full.links.length) return unsure('The data has no links between capabilities.')
+    if (!this.world.full.written.length) return unsure('The data has no links between capabilities.')
     if (a.item || b.item) return undefined
     return this.across((p) => {
       const l = this.linked(p, a, 'in')
@@ -1085,10 +1079,10 @@ export class Judge {
   /** `The model has 164 links`. */
   links(q: Quantity, written: string): Judged {
     const { full } = this.world
-    if (!full.links.length) return unsure('The data has no links between capabilities.')
+    if (!full.written.length) return unsure('The data has no links between capabilities.')
     // A link of a domain goes to each capability in it, so a reader can count the rows of the file or the arrows.
     const rows = full.input.links?.length ?? 0
-    const n = rows && !agrees(q, full.links.length, true) ? rows : full.links.length
+    const n = rows && !agrees(q, full.written.length, true) ? rows : full.written.length
     return say(
       agrees(q, n, true),
       'The model has ' + number(n) + (n === 1 ? ' link.' : ' links.'),

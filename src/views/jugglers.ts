@@ -2,12 +2,14 @@ import { circle, g, line, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { clamp, sum } from '../scene/geometry.js'
 import { nice } from '../model/atlas.js'
+import { levelEnd, shownCount } from '../model/count.js'
 import { groundOf } from '../scene/theme.js'
 import { namesOf, painter } from './jugglers-balls.js'
 import {
   bandOf,
   caption,
   groupRow,
+  groupText,
   holdings,
   rulerBox,
   Taken,
@@ -16,11 +18,11 @@ import {
   wireName,
 } from './jugglers-labels.js'
 import type { Band, Ruler } from './jugglers-labels.js'
-import { groupsOf, loadsOf } from './jugglers-load.js'
+import { adds, countOf, groupsOf, loadsOf } from './jugglers-load.js'
 import type { Ball, Loads, Rule } from './jugglers-load.js'
 import { loadOf, planOf } from './jugglers-plan.js'
 import type { Plan } from './jugglers-plan.js'
-import { adds, an, levelOf, report, wordOf } from './jugglers-report.js'
+import { an, report, wordOf } from './jugglers-report.js'
 import { juggler, lamps, light, tent, tonesOf, wire } from './jugglers-stage.js'
 import type { Tones } from './jugglers-stage.js'
 import { radiusOf } from './jugglers-storm.js'
@@ -232,14 +234,10 @@ export const jugglers = defineView({
       count(p.places.length, 'juggler') +
       '. The balls above each one are the capabilities of that ' +
       wordOf(c) +
+      levelEnd(c.atlas) +
       '. ' +
       (q.free.length
-        ? 'On the floor lie ' +
-          count(q.free.length, 'capability') +
-          levelOf(c) +
-          ' without ' +
-          an(wordOf(c)) +
-          '.'
+        ? 'On the floor lie ' + shownCount(q.atlas, countOf(q.free)) + ' without ' + an(wordOf(c)) + '.'
         : 'No ball lies on the floor.')
   },
 })
@@ -275,14 +273,26 @@ function linesOf(
   sized: boolean,
 ) {
   const lines: string[] = []
+  const parts = balls.flatMap((b) => b.parts)
   if (band.other && m && adds(m))
     lines.push(
       sized
-        ? count(balls.length, 'capability')
-        : (m.unit ? '' : m.label + ' ') + m.text(sum(balls.map((b) => b.size))),
+        ? count(parts.length, 'capability')
+        : parts.every((p) => p.money === undefined)
+          ? m.label + ' not known'
+          : (m.unit ? '' : m.label + ' ') + m.text(sum(balls.map((b) => b.size))),
     )
-  const weak = balls.filter((b) => b.weak).length
-  if (band.weak && rule) lines.push(decimal(weak) + ' ' + (weak === 1 ? rule.one : rule.many))
+  const weak = parts.filter((p) => p.weak).length
+  // A hole in the data is not a small gap.
+  const known = parts.filter((p) => p.weak !== undefined).length
+  if (band.weak && rule)
+    lines.push(
+      known
+        ? decimal(weak) +
+            (!weak && known < parts.length ? ' known ' : ' ') +
+            (weak === 1 ? rule.one : rule.many)
+        : rule.unknown,
+    )
   return lines
 }
 
@@ -292,7 +302,8 @@ function crowd(c: Context, t: Tones, p: Plan, band: Band, sized: boolean, m: Bou
   const loads = p.others.map((l) => loadOf(l, sized))
   const [a, b] = [Math.min(...loads), Math.max(...loads)]
   const each = (a === b ? decimal(a) : decimal(a) + ' to ' + decimal(b)) + ' each'
-  const balls = [...new Set(p.others.flatMap((l) => l.balls))]
+  const balls = p.others.flatMap((l) => l.balls)
+  const all = new Set(balls.flatMap((b) => b.parts)).size
   return [
     ...[-1, 1, 0].flatMap((k) =>
       juggler(
@@ -311,7 +322,7 @@ function crowd(c: Context, t: Tones, p: Plan, band: Band, sized: boolean, m: Bou
       name: decimal(p.others.length) + ' others',
       lines: [
         band.other || band.weak ? each : '',
-        band.other && band.weak ? (sized && m ? m.unit : count(balls.length, 'capability')) : '',
+        band.other && band.weak ? (sized && m ? m.unit : count(all, 'capability')) : '',
       ].filter(Boolean),
       balls,
       groups: 0,
@@ -336,15 +347,16 @@ function nobody(
   const word = wordOf(c)
   const mid = { 'text-anchor': 'middle' }
   // Some capabilities have their own names here. With more of them, their groups are a shorter list.
-  const own = q.free.length <= 8
+  const free = q.free.flatMap((b) => b.parts)
+  const own = free.length <= 8
   // The number has the same unit as the numbers above the jugglers, when the data has it.
   const money = sum(q.free.map((b) => b.size))
   const sized = wish && money > 0
-  const load = sized ? money : q.free.length
+  const load = sized ? money : free.length
   const what = 'without ' + an(word)
   const unit = sized ? m!.unit.trim() : ''
   const rows = own
-    ? q.free.map((b) => ({ name: b.node.short, number: '', part: undefined }))
+    ? free.map((b) => ({ name: b.node.short, number: '', part: undefined }))
     : groupsOf(q.free, sized).map((x) => ({ name: x.group.short, number: ' ' + decimal(x.load), part: x }))
   const big = clamp(e.width * 0.24, 26, 56)
   /** The width of the light at a height. */
@@ -385,10 +397,16 @@ function nobody(
   const rest = rows.length - k
   if (k && rest)
     marks.push(
-      c.label(e.x, y + step, 'and ' + (own ? decimal(rest) + ' more' : count(rest, 'other group')), size, {
-        ...mid,
-        fill: c.quiet,
-      }),
+      c.label(
+        e.x,
+        y + step,
+        'and ' + (own ? decimal(rest) + ' more' : groupText(c, rest, 'other ')),
+        size,
+        {
+          ...mid,
+          fill: c.quiet,
+        },
+      ),
     )
   marks.push(
     ...caption(c, t, band, {
@@ -409,16 +427,26 @@ function legend(c: Context, q: Loads, m: Bound | undefined, scale: number) {
   const ink = c.shade(c.quiet, 0.1)
   const art = (label: string, ...marks: Mark[]) =>
     c.legends.push({ type: 'art', label, width: 16, height: 24, marks })
+  const balls = [...q.free, ...q.all.flatMap((l) => l.balls)]
+  const higher = balls.some((b) => b.parts.length > 1)
   if (q.rule) {
-    const { many, text, not } = q.rule
-    art(many[0].toUpperCase() + many.slice(1) + ': ' + text, circle(8, 11.5, 6, { fill: ink }))
-    art(not, circle(8, 11.5, 5, { fill: c.tint(ink, 0.7), stroke: ink, 'stroke-width': 2 }))
-    if ([...q.free, ...q.all.flatMap((l) => l.balls)].some((b) => b.weak === undefined))
+    const { many, text, not, most } = q.rule
+    const solid = higher ? most : many[0].toUpperCase() + many.slice(1)
+    const all = q.parts.every((p) => p.weak !== undefined)
+    art(
+      (all ? solid : solid.replace('parts', 'known parts')) + ': ' + text,
+      circle(8, 11.5, 6, { fill: ink }),
+    )
+    art(
+      higher ? 'Half or fewer' : not,
+      circle(8, 11.5, 5, { fill: c.tint(ink, 0.7), stroke: ink, 'stroke-width': 2 }),
+    )
+    if (balls.some((b) => b.weak === undefined))
       art('Not known', circle(8, 11.5, 6, { fill: c.tint(ink, 0.55) }))
   }
-  if (q.all.some((l) => l.balls.some((b) => b.owners > 1)))
+  if (balls.some((b) => b.owners > 1))
     art(
-      'More than one ' + wordOf(c),
+      'More than one ' + wordOf(c) + (higher || adds(m) ? ': each has a part' : ''),
       circle(8, 11.5, 6, { fill: ink }),
       line(2.5, 15, 13.5, 15, { stroke: c.ground, 'stroke-width': 1.4 }),
     )
@@ -435,5 +463,5 @@ function legend(c: Context, q: Loads, m: Bound | undefined, scale: number) {
       height: 24,
       marks: [circle(r, 12, r, { fill: ink })],
     })
-  }
+  } else if (higher) art('Area: number of capabilities', circle(8, 11.5, 6, { fill: ink }))
 }

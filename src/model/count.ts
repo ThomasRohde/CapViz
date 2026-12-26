@@ -92,12 +92,28 @@ export function shownCount(atlas: Atlas, value = atlas.leaves.length): string {
   return [some(value, 'capability'), levelName(atlas)].filter(Boolean).join(' ')
 }
 
+/** All of them: "the only capability", "both capabilities" or "all 5 capabilities". */
+export const allOf = (value: number, one: string, more: string): string =>
+  value === 1 ? 'the only ' + one : value === 2 ? 'both ' + more : `all ${number(value)} ${more}`
+
+/** "a row for 1 domain", but "a row for each of 5 domains". The text starts with its number. */
+export const eachOf = (counted: string): string => (/^1 /.test(counted) ? counted : 'each of ' + counted)
+
+/** The first letter of a sentence: "Both capabilities have an owner." */
+export const sentence = (text: string): string => text && text[0].toUpperCase() + text.slice(1)
+
 /**
  * A part of what the picture shows: "36 of 87 capabilities" or "36 of the 90 capabilities at level 2". The total can
- * be a smaller number, such as the capabilities with a value.
+ * be a smaller number, the capabilities with a value: "3 of the 7 capabilities with a value". When the part is all of
+ * them, it is "all 87 capabilities", "both capabilities" or "the only capability". `Context.find` starts a sentence
+ * with a capital letter, and other texts can use `sentence`.
  */
 export function shareOf(atlas: Atlas, value: number, all = atlas.leaves.length): string {
-  return `${number(value)} of ${levelName(atlas) ? 'the ' : ''}${shownCount(atlas, all)}`
+  const valued = all < atlas.leaves.length ? 'with a value' : ''
+  if (value > 0 && value === all)
+    return [allOf(all, 'capability', 'capabilities'), levelName(atlas), valued].filter(Boolean).join(' ')
+  const the = levelName(atlas) || valued ? 'the ' : ''
+  return [`${number(value)} of ${the}${shownCount(atlas, all)}`, valued].filter(Boolean).join(' ')
 }
 
 /** All capabilities of the model, or of its opened part. The level of the picture does not matter. */
@@ -143,8 +159,10 @@ export function groupCount(atlas: Atlas, value = atlas.groups.length): string {
   return `${number(value)} ${value === 1 ? one : more}${groupLevel(atlas)}`
 }
 
-/** A part of the groups: "5 of 24 groups" or "4 of the 90 groups at level 2". */
+/** A part of the groups: "5 of 24 groups" or "4 of the 90 groups at level 2". All of them can be "both domains". */
 export function groupShare(atlas: Atlas, value: number): string {
+  if (value > 0 && value === atlas.groups.length)
+    return allOf(value, ...groupWords(atlas)) + groupLevel(atlas)
   return `${number(value)} of ${groupLevel(atlas) ? 'the ' : ''}${groupCount(atlas)}`
 }
 

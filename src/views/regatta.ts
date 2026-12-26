@@ -60,6 +60,7 @@ export const regatta = defineView({
       kind: 'set',
       roles: ['programmes'],
       optional: true,
+      whole: true,
       hint: 'Add a set of projects with the role "programmes". Give each one an end and the capabilities that it changes.',
     },
     {

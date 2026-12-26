@@ -11,12 +11,12 @@ import { climb, ropeWay, routeWay, waitText } from './ascent-climb.js'
 import type { Climb, Field, Stop, Tent } from './ascent-climb.js'
 import { firs, mountain, shelf, snowField, snowOf } from './ascent-mountain.js'
 import type { Snow } from './ascent-mountain.js'
-import { climbersOf, gapOf, planFor, startOf } from './ascent-parts.js'
+import { climbersOf, gapOf, planFor, startOf, unknownGaps } from './ascent-parts.js'
 import type { Climbers } from './ascent-parts.js'
 import { isLarge } from './ascent-plan.js'
 import type { Plan, Team } from './ascent-plan.js'
 import { halo, panel } from './parts.js'
-import { count, defineView, list } from './view.js'
+import { count, decimal, defineView, list } from './view.js'
 import type { Context } from './view.js'
 
 export const ascent = defineView({
@@ -251,12 +251,19 @@ export const ascent = defineView({
       }),
     )
     c.add(q.fields.map((f) => sign(c, f)))
+    const open = unknownGaps(c)
     if (!p.camps.length)
       c.add(
-        c.label(c.width / 2, q.base + 26, 'No capability has a gap to its target', 15, {
-          'text-anchor': 'middle',
-          'font-weight': 700,
-        }),
+        c.label(
+          c.width / 2,
+          q.base + 26,
+          open.length ? 'No gap is known' : 'No capability has a gap to its target',
+          15,
+          {
+            'text-anchor': 'middle',
+            'font-weight': 700,
+          },
+        ),
       )
     else c.add(story(c, p, climbers, least, heights[heights.length - 1].y - 14, other, mine))
     const largest = [...q.fields].sort((a, b) => b.team.members.length - a.team.members.length)[0]
@@ -300,6 +307,17 @@ export const ascent = defineView({
         height: 24,
         marks: tent({ x: 13, y: 20, width: 22, height: 16 }, c.empty, t),
       })
+    if (open.length)
+      c.legends.push({
+        type: 'items',
+        items: [
+          {
+            label: 'Not on the mountain: gap not known (' + open.length + ')',
+            color: c.quiet,
+            shape: 'dash',
+          },
+        ],
+      })
     if (hidden) partNotes(c, p, climbers)
     else
       for (const [node, team] of p.team) {
@@ -308,7 +326,7 @@ export const ascent = defineView({
         c.note(node, 'Waits for', count(p.before.get(node)!.size, 'other'))
         c.note(node, 'Wait for it', count(p.after.get(node)!.size, 'other'))
       }
-    report(c, p, climbers, least)
+    report(c, p, climbers, least, open)
   },
 })
 
@@ -429,7 +447,13 @@ function story(
     after = tents.length ? around(p.after) : undefined
   const long =
     before === undefined || after === undefined
-      ? [(gapOf(c)(chosen) ? 'Its gap is smaller' : 'It has no gap') + ', so it is not on the mountain.']
+      ? [
+          (gapOf(c)(chosen)
+            ? 'Its gap is smaller'
+            : [c.measure('maturity'), c.measure('target')].some((m) => m.of(chosen) === undefined)
+              ? 'Its gap is not known'
+              : 'It has no gap') + ', so it is not on the mountain.',
+        ]
       : [
           before ? 'It waits for ' + others(before) + '.' : 'It can start now.',
           after
@@ -437,7 +461,7 @@ function story(
             : 'No other capability waits for it.',
         ]
   const short =
-    before === undefined ? ['No gap of this size'] : ['Waits for ' + before + ', ' + after + ' wait for it']
+    before === undefined ? ['Not on the mountain'] : ['Waits for ' + before + ', ' + after + ' wait for it']
   // A low picture has space for the capability only.
   const first = 14 + about.length * 17 + 16
   const low = first + 20 + (wrap(long).length - 1) * 17 > room
@@ -512,16 +536,39 @@ function first(
   return out
 }
 
-function report(c: Context, p: Plan, { mine, home, hidden, level }: Climbers, least: number) {
+function report(
+  c: Context,
+  p: Plan,
+  { mine, home, hidden, level }: Climbers,
+  least: number,
+  /** The capabilities for which nobody knows the gap. */
+  open: readonly Node[],
+) {
   const all = [...p.team.keys()]
   const nodes = all.filter((x) => mine.has(x))
-  if (!nodes.length) {
-    c.find('No capability has a gap of ' + sizeText(c, least) + ' or more to its target.')
-    c.description = 'A mountain without camps, because no capability has a gap to its target.'
-    return
-  }
   /** The visible capabilities for a finding, each one once. */
   const seen = (list: readonly Node[]) => [...new Set(list.flatMap((x) => home(x) ?? []))]
+  /** A capability without a value can have a gap too, and then others can wait for it. */
+  const tellOpen = () => {
+    if (open.length)
+      c.find(
+        `For ${open.length === mine.size ? 'each capability' : decimal(open.length) + ' of ' + (level ? 'the ' : '') + count(mine.size, 'capability')}${level}, the gap is not known, so ${open.length === 1 || open.length === mine.size ? 'it is' : 'they are'} not on the mountain.`,
+        seen(open),
+      )
+  }
+  /** Without all gaps, a tent can wait for a capability that is not on the mountain. */
+  const now = (text: string) =>
+    open.length ? 'With the known gaps, ' + text : text[0].toUpperCase() + text.slice(1)
+  if (!nodes.length) {
+    c.find(
+      `No capability ${open.length ? 'has a known gap' : 'has a gap'} of ${sizeText(c, least)} or more to its target.`,
+    )
+    tellOpen()
+    c.description = open.length
+      ? 'A mountain without camps, because no gap to a target is known.'
+      : 'A mountain without camps, because no capability has a gap to its target.'
+    return
+  }
   const nameOf = (x: Node) => {
     const own = home(x)
     return x.short + (!own ? ' outside ' + c.atlas.name : hidden && own !== x ? ' in ' + own.short : '')
@@ -545,16 +592,18 @@ function report(c: Context, p: Plan, { mine, home, hidden, level }: Climbers, le
       seen(p.route),
     )
     const key = first.reduce((x, y) => (p.after.get(y)!.size > p.after.get(x)!.size ? y : x))
+    const keys = first.filter((x) => p.after.get(x)!.size === p.after.get(key)!.size)
     c.find(
       (first.length === 1
-        ? 'Only ' + nameOf(key) + ' can start now: '
-        : (own.length ? some(own.length) : 'No capability in ' + c.atlas.name) +
+        ? now('only ' + nameOf(key) + ' can start now: ')
+        : now(own.length ? some(own.length) : 'no capability in ' + c.atlas.name) +
           ' can start now. ' +
-          nameOf(key) +
-          ' matters most: ') +
+          (keys.length > 3
+            ? 'For each of ' + keys.length + ' of them, '
+            : list(keys.map(nameOf)) + (keys.length > 1 ? ' matter most: ' : ' matters most: '))) +
         others(p.after.get(key)!.size) +
         (p.after.get(key)!.size === 1 ? ' waits' : ' wait') +
-        ' for it.',
+        (keys.length > 3 ? '. That is the most.' : keys.length > 1 ? ' for each.' : ' for it.'),
       seen([key, ...first.filter((l) => l !== key)]),
     )
     outsideOf(c, p, nodes, mine)
@@ -566,7 +615,9 @@ function report(c: Context, p: Plan, { mine, home, hidden, level }: Climbers, le
       if (top.length > 2 && free.length <= top.length / 2)
         c.find(
           top.length +
-            ' capabilities on this mountain have the highest importance. ' +
+            ' capabilities on this mountain have the highest ' +
+            (nodes.some((l) => importance.of(l) === undefined) ? 'known ' : '') +
+            'importance. ' +
             (free.length > 1
               ? 'Only ' + free.length + ' of them can start now.'
               : free.length
@@ -578,10 +629,20 @@ function report(c: Context, p: Plan, { mine, home, hidden, level }: Climbers, le
   } else
     c.find(
       nodes.length === 1
-        ? 'Only ' + nameOf(nodes[0]) + ' has a gap of ' + sizeText(c, least) + ' or more.'
-        : 'No capability waits for another one. All ' + nodes.length + level + ' can start now.',
+        ? 'Only ' +
+            nameOf(nodes[0]) +
+            (open.length ? ' has a known gap of ' : ' has a gap of ') +
+            sizeText(c, least) +
+            ' or more.'
+        : (open.length
+            ? 'No capability is known to wait for another one. '
+            : 'No capability waits for another one. ') +
+            now(
+              (nodes.length === 2 && !level ? 'both' : 'all ' + nodes.length + level) + ' can start now.',
+            ),
       seen(nodes),
     )
+  tellOpen()
   const loop = p.camps
     .flat()
     .filter((t) => t.members.length > 1)
@@ -609,7 +670,15 @@ function report(c: Context, p: Plan, { mine, home, hidden, level }: Climbers, le
     mine.size +
     ' capabilities' +
     level +
-    ' have a gap to their target. Each one stands one camp above the ones that it needs.'
+    (nodes.length === 1 ? ' has a ' : ' have a ') +
+    (open.length ? 'known ' : '') +
+    'gap ' +
+    ([...mine].some((x) => !p.team.has(x) && gapOf(c)(x) > 0)
+      ? 'of ' + sizeText(c, least) + ' or more '
+      : '') +
+    'to ' +
+    (nodes.length === 1 ? 'its' : 'their') +
+    ' target. Each one stands one camp above the ones that it needs.'
 }
 
 /** The capabilities outside the open part for which something in it waits. */

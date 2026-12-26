@@ -140,7 +140,7 @@ async function ask(input: Input, question: string): Promise<Result> {
       ? orders.gap
       : (['cost', 'maturity'] as const).filter((r) => roles.includes(r) && has(r)).map((r) => orders[r])[0]
   const query = (what: string, ...more: string[]) => ({ command: run('query', ...words, ...more), what })
-  const links = !source || source.atlas.links.length > 0
+  const links = !source || source.atlas.written.length > 0
   const named = asked.about.find((x) => x.kind === 'capability' || x.kind === 'part' || x.kind === 'item')
   const commands = [
     ...numbers

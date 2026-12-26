@@ -47,10 +47,10 @@ export function doubts(atlas: Atlas, view: View, { encoding }: Pick<Support, 'en
       else if (!shared && shares.includes(view.id)) out.push(`no capability is in two of ${set.label}`)
     }
     if (c.kind === 'links' && times.includes(view.id)) {
-      const untimed = atlas.links.filter((l) => l.delay === undefined).length
+      const untimed = atlas.written.filter((l) => l.delay === undefined).length
       if (untimed)
         out.push(
-          `${number(untimed)} of ${many(atlas.links.length, 'link')} have no delay, so the hours are a guess`,
+          `${number(untimed)} of ${many(atlas.written.length, 'link')} have no delay, so the hours are a guess`,
         )
     }
   }

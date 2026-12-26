@@ -299,7 +299,8 @@ export function mould(
       ...place(bodyRight, xb, y, wb, h),
     ]
     const looseAt = (h: number, y: number) => place(block, xl, y, wl, h)
-    const ht = (tip * scale) / area(tipAt(1, 0))
+    // An opened part can have nothing above the water.
+    const ht = tip ? (tip * scale) / area(tipAt(1, 0)) : 0
     const hb = under ? (under * scale) / area(bodyAt(1, 0)) : 0
     const hl = loose ? (loose * scale) / area(looseAt(1, 0)) : 0
     const deep = hb + (hl ? gap + hl : 0)

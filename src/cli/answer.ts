@@ -186,7 +186,7 @@ const lacks = (question: string, atlas: Atlas) => {
   const has = new Set<string | undefined>([
     ...[...atlas.measures.values()].filter((m) => m.coverage > 0).map((m) => m.role),
     ...[...atlas.sets.values()].map((s) => s.role),
-    ...(atlas.links.length ? ['links'] : []),
+    ...(atlas.written.length ? ['links'] : []),
   ])
   return topicsOf(question, atlas).roles.some((role) => !has.has(role))
 }

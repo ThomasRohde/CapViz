@@ -111,9 +111,9 @@ function ahead(c: Context, season: Season, last: number) {
 function without(c: Context, season: Season) {
   const { what, now, goal } = means(c, season)
   const { text, nodes } = longest(season.boats, (b) => b.goal)
-  const why = season.planned
-    ? 'No project is on the way to a target.'
-    : 'No project is known, so this shows only the gaps.'
+  const why = !season.planned
+    ? 'No project is known, so this shows only the gaps.'
+    : season.idle || 'No project is on the way to a target.'
   c.find(`${why} T${what.slice(1)} is ${now}, and the mean target is ${goal}.${text}`, nodes)
 }
 
@@ -156,7 +156,9 @@ function later({ c, season, step, time }: Stage) {
 function alone(c: Context, season: Season, gaps: readonly Part[]) {
   const own = gaps.filter((p) => !p.legs.length)
   const nodes = holders(season, own)
-  if (!own.length) c.find('Each capability with a gap has a project that moves it.')
+  const unknown = season.parts.some((p) => p.gap === undefined)
+  if (!own.length)
+    c.find(`Each capability with a ${unknown ? 'known ' : ''}gap has a project that moves it.`)
   else if (own.length === 1)
     c.find(`No project moves ${own[0].node.short}, which has a gap. It is the only one.`, nodes)
   else {

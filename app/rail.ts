@@ -172,7 +172,13 @@ export class Rail {
       el('strong', {}, view.title),
       large && el('span', { class: 'say' }, view.question),
       !s.ready &&
-        el('span', { class: 'lack' }, 'Needs: ' + s.missing.map((m) => m.label.toLowerCase()).join(', ')),
+        el(
+          'span',
+          { class: 'lack' },
+          s.missing.every((m) => m.elsewhere)
+            ? s.missing.map((m) => m.hint).join(' ')
+            : 'Needs: ' + s.missing.map((m) => m.label.toLowerCase()).join(', '),
+        ),
     )
   }
 

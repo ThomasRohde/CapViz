@@ -281,6 +281,7 @@ function areaMark(c: Context, a: Area, title: number, size: number, all: readonl
   // A part of a name says less than the colour, which is in the legend then.
   const name = room === a.node.short ? room : ''
   const long = c.text.width(name, size, 600)
+  const hue = c.color(a.node)
   const from = x0 + cut0 + 10,
     to = from + 16 + long + 7
   const go = (...q: Point[]) => q.map((v) => n(v[0]) + ' ' + n(v[1])).join('L')
@@ -307,7 +308,8 @@ function areaMark(c: Context, a: Area, title: number, size: number, all: readonl
     }),
     rect(from, out - 5, 10, 10, {
       rx: 2,
-      fill: mix(c.color(a.node), '#FFFFFF', c.theme.dark ? 0.1 : 0.25),
+      fill: c.given(hue) ? hue : mix(hue, '#FFFFFF', c.theme.dark ? 0.1 : 0.25),
+      stroke: c.rim(hue, field),
     }),
     c.label(from + 16, out + size * 0.35, name, size, { 'font-weight': 600, fill: silk }),
   )
@@ -808,6 +810,7 @@ function tell(
   wait: readonly Node[],
 ) {
   const all = top.length + wait.length
+  const known = c.atlas.leaves.filter((l) => work.of(l) !== undefined).length
   if (!all) {
     c.find('No capability has a value for the work that AI can do.')
     return
@@ -818,12 +821,17 @@ function tell(
         ? 'It is ready.'
         : 'It is not ready.'
       : top.length === all
-        ? 'All are ready.'
+        ? (all === 2 ? 'Both' : 'All') + ' are ready.'
         : top.length
           ? top.length + ' of them ' + (top.length === 1 ? 'is' : 'are') + ' ready.'
-          : 'None of them is ready.'
+          : (all === 2 ? 'Neither' : 'None') + ' of them is ready.'
   c.find(
-    'AI can do ' + share100(work, high) + ' or more of the work in ' + shareOf(c.atlas, all) + '. ' + state,
+    'AI can do ' +
+      share100(work, high) +
+      ' or more of the work in ' +
+      shareOf(c.atlas, all, known) +
+      '. ' +
+      state,
     [...top, ...wait],
   )
   if (top.length) {

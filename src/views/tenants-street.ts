@@ -29,11 +29,17 @@ function nameIn(c: Context, p: Plan, names: Names, name: string, room: number, w
   return { lines: [line], size, leading: size, width: c.text.width(line, size, weight), height: size }
 }
 
-/** The colour of a wall. Two houses next to each other have two tones. At night, the walls are dark. */
+/** The colour of a street and of its houses. At night, a colour of the theme is dark, and an own colour stays. */
+const signOf = (c: Context, node: Node) => {
+  const hue = c.color(node)
+  return c.theme.dark && !c.given(hue) ? c.tint(hue, 0.46) : hue
+}
+
+/** The colour of a wall. Two houses next to each other have two tones, but not when the model gives the colour. */
 function wallOf(c: Context, node: Node, odd: boolean, quiet: boolean) {
-  const own = c.theme.dark ? c.tint(c.color(node), 0.46) : c.color(node)
+  const own = signOf(c, node)
   if (quiet) return c.tint(own, 0.74)
-  return odd ? mix(own, c.theme.dark ? c.ground : c.ink, 0.14) : own
+  return odd && !c.given(own) ? mix(own, c.theme.dark ? c.ground : c.ink, 0.14) : own
 }
 
 /** What all houses have in common. */
@@ -69,7 +75,7 @@ export function drawHouse(town: Town, plot: Plot, rooms: Rooms, ground: number, 
   const bold = { 'text-anchor': 'middle', 'font-weight': 700, fill: quiet ? c.quiet : c.on(wall) }
   const middle = x + width / 2
   const marks: Child[] = [
-    path(lines.house, { fill: wall, 'data-mark': 1 }),
+    path(lines.house, { fill: wall, stroke: c.rim(wall), 'data-mark': 1 }),
     !quiet &&
       path(lines.trim, { fill: 'none', stroke: light, 'stroke-width': 1.4, 'stroke-linejoin': 'round' }),
     c.label(middle, eaves - p.roof * 0.26, String(house.floors), Math.min(p.roof * 0.62, 22), bold),
@@ -255,10 +261,10 @@ export function drawStreet(c: Context, p: Plan, block: Block, y: number): Child 
   const { x, domain } = block
   const width = block.width - 1
   if (!domain) return rect(x, y, width, p.street, { fill: c.tint(c.quiet, 0.55) })
-  const fill = c.plate(c.theme.dark ? c.tint(c.color(domain), 0.46) : c.color(domain))
+  const fill = c.plate(signOf(c, domain))
   const box = { x, y, width, height: p.street }
   const marks = [
-    rect(x, y, width, p.street, { fill, 'data-mark': 1 }),
+    rect(x, y, width, p.street, { fill, stroke: c.rim(fill), 'data-mark': 1 }),
     c.label(x + 7, y + p.street / 2 + p.sign * 0.35, c.title(domain, p.sign, width - 12, 700), p.sign, {
       'font-weight': 700,
       fill: c.on(fill),

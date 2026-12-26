@@ -156,7 +156,7 @@ const setup = (input: Input): Omit<SimulateOptions, 'fail'> => ({
 
 /** What the model does not say, so that nobody takes a guess for a fact. */
 function guesses(atlas: Atlas, input: Input): string[] {
-  const links = atlas.full.links
+  const links = atlas.full.written
   const untimed = links.filter((l) => l.delay === undefined).length
   // A time from the user is not a guess of CapViz.
   const has = (role: string) =>
@@ -186,7 +186,7 @@ export async function simulate(input: Input): Promise<Result> {
       run('rank', ...words),
       run('find', ...words, 'WORDS'),
     ])
-  if (!atlas.full.links.length) throw noLinks(source)
+  if (!atlas.full.written.length) throw noLinks(source)
   const hours = input.number('hours')
   const start = timeOfDay(input)
   /** A moment, as a time of day or as hours after the start. */
@@ -217,7 +217,8 @@ export async function simulate(input: Input): Promise<Result> {
       .filter((f) => f.capabilities.length > 1)
       .map((f) => {
         const names = f.capabilities.map((id) => line(atlas.find(id)?.name ?? id))
-        return `- ${many(names.length, 'capability uses it and stops', 'capabilities use it and stop')} at once: ${some(names, Math.max(8, input.number('limit') ?? 0))}.`
+        const most = Math.max(names.length > 8 ? 5 : 8, input.number('limit') ?? 0)
+        return `- ${many(names.length, 'capability uses it and stops', 'capabilities use it and stop')} at once: ${some(names, most)}.`
       }),
     ...result.findings.map((f) => '- ' + line(start === undefined ? f.text : withClock(f.text, start))),
     ...(guess.length ? [`- Doubt: ${guess.join('; ')}.`] : []),
@@ -355,7 +356,7 @@ async function picture(
 export async function rank(input: Input): Promise<Result> {
   const source = await open(input)
   const { atlas, words } = source
-  if (!atlas.full.links.length) throw noLinks(source)
+  if (!atlas.full.written.length) throw noLinks(source)
   const of = input.text('of')
   const set = of === undefined || of === 'capabilities' ? undefined : setOf(atlas, of)
   if (of !== undefined && of !== 'capabilities' && !set)
@@ -374,7 +375,7 @@ export async function rank(input: Input): Promise<Result> {
   const above = set ? 0 : all.length - atlas.leaves.length
   const what = set
     ? `${number(all.length)} ${set.label.toLowerCase()}`
-    : shownCount(atlas) + (above > 0 ? ` and of ${number(above)} above them that supply others` : '')
+    : shownCount(atlas) + (above > 0 ? ` and ${number(above)} groups that supply others` : '')
   const stuck = shown.some((r) => r.deadlock)
   const cold = coldStart(input)
   const guess = guesses(atlas, input)
@@ -401,8 +402,8 @@ export async function rank(input: Input): Promise<Result> {
   const loops = failures.some((f) => f.deadlocks.length)
   return {
     text: [
-      `Each of ${what} stops for ${h(hours)}. The worst by ${by === 'loss' ? 'loss (hours down times the importance)' : by === 'others' ? 'the number that stops too' : 'the number that is down too long'}:`,
-      `id | name | others that stop | down too long | hours down, all together${stuck ? ' | a loop that cannot start' : ''}`,
+      `Each of ${what} stops for ${h(hours)}. The worst by ${by === 'loss' ? 'loss (hours down times importance)' : by === 'others' ? 'the number that stops too' : 'the number that is down too long'}:`,
+      `id | name | others that stop | down too long | hours down in all${stuck ? ' | in a loop' : ''}`,
       ...shown.map((r) =>
         [
           r.id,

@@ -1990,19 +1990,7 @@ const linksOf = (_judge: Judge, side: 'in' | 'out'): Metric => ({
   sum: true,
   unit: { text: '', scale: 1, scaled: false },
   of: (a, node) => {
-    const map = a.memo('answer degree ' + side, () => {
-      const m = new Map<Node, Set<Node>>()
-      for (const l of a.links) {
-        const [x, y] = side === 'in' ? [l.to, l.from] : [l.from, l.to]
-        if (!m.has(x)) m.set(x, new Set())
-        m.get(x)!.add(y)
-      }
-      return m
-    })
-    const own = new Set(node.leaves)
-    const others = new Set<Node>()
-    for (const l of node.leaves) for (const o of map.get(l) ?? []) if (!own.has(o)) others.add(o)
-    return others.size
+    return a.partners(node)[side === 'in' ? 'needs' : 'neededBy'].size
   },
 })
 

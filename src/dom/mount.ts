@@ -3,7 +3,7 @@ import { insideCount } from '../model/count.js'
 import type { AtlasInput, Node as Capability } from '../model/types.js'
 import { bandOf } from '../model/bands.js'
 import { ModelError } from '../model/types.js'
-import { MissingDataError, drawView, sceneMark, toSvg } from '../scene/frame.js'
+import { MissingDataError, drawView, lacks, sceneMark, toSvg } from '../scene/frame.js'
 import type { DrawOptions, Scene, SvgOptions } from '../scene/frame.js'
 import { detailed, reach } from '../scene/detail.js'
 import type { Detail } from '../scene/detail.js'
@@ -601,12 +601,12 @@ export class Mounted {
     const box = document.createElement('div')
     box.className = 'cv-empty'
     const title = document.createElement('strong')
-    title.textContent = this.view.title + ' needs more data'
+    title.textContent = this.view.title + lacks(this.state)
     box.append(
       title,
       ...this.state.missing.map((m) => {
         const p = document.createElement('p')
-        p.textContent = m.label + ': ' + m.hint
+        p.textContent = m.elsewhere ? m.hint : m.label + ': ' + m.hint
         return p
       }),
     )
@@ -1207,10 +1207,8 @@ function values(
           items.length > 2 ? String(items.length) : items.map((i) => i.name).join(', '),
         ])
     } else if (ch.kind === 'links') {
-      const own = new Set(node.leaves)
-      const sides = (a: 'from' | 'to', b: 'from' | 'to') =>
-        new Set(atlas.links.filter((l) => own.has(l[a]) && !own.has(l[b])).map((l) => l[b])).size
-      rows.push(['Needs', String(sides('to', 'from'))], ['Is needed by', String(sides('from', 'to'))])
+      const { needs, neededBy } = atlas.partners(node)
+      rows.push(['Needs', String(needs.size)], ['Is needed by', String(neededBy.size)])
     }
   }
   return rows

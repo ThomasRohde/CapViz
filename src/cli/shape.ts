@@ -72,13 +72,13 @@ export function contents(atlas: Atlas): Column[] {
         depth({ set: s.id }),
     })
   }
-  if (atlas.links.length) {
-    const timed = atlas.links.filter((l) => l.delay !== undefined).length
+  if (atlas.written.length) {
+    const timed = atlas.written.filter((l) => l.delay !== undefined).length
     out.push({
       id: 'links',
       label: 'Links',
       kind: 'links',
-      text: `Links: ${number(atlas.links.length)}, ${number(timed)} with a delay${depth({ links: true })}`,
+      text: `Links: ${number(atlas.written.length)}, ${number(timed)} with a delay${depth({ links: true })}`,
     })
   }
   if (atlas.input.baseline)
@@ -119,7 +119,7 @@ export function readAs({ atlas, kind, sheet, notes, words, beside }: Source): st
         return named(m.role!, m.id) + (extra.length ? ` (${extra.join(', ')})` : '')
       }),
     ...sets.filter((s) => s.role).map((s) => named(roleName(s.role!), s.label)),
-    ...(atlas.links.length ? [`needs = ${many(atlas.links.length, 'link')}`] : []),
+    ...(atlas.written.length ? [`needs = ${many(atlas.written.length, 'link')}`] : []),
   ]
   const free = [...measures, ...sets].filter((c) => !c.role).map((c) => c.label)
   const gaps = measures
@@ -168,7 +168,8 @@ export const uses = (atlas: Atlas, encoding: Support['encoding']): [string, stri
 
 /** The data that a view waits for, by its role. */
 function needs(atlas: Atlas, view: View, missing: Support['missing']): string[] {
-  return missing.map(({ channel }) => {
+  return missing.map(({ channel, elsewhere, hint }) => {
+    if (elsewhere) return hint.replace(/\.$/, '')
     const c = view.channels.find((x) => x.key === channel)!
     if (c.kind === 'baseline') return 'an earlier version'
     if (c.kind === 'links') return 'links'
