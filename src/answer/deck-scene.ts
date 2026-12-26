@@ -9,7 +9,7 @@ import type { ThemeInput } from '../scene/theme.js'
 import { viewOf } from '../views/index.js'
 import { support } from '../views/view.js'
 import type { Support, View } from '../views/view.js'
-import { filterOf, find, marksOf } from './filter.js'
+import { filterOf, find, marksFor, marksOf } from './filter.js'
 import { headlines } from './headline.js'
 import { many, number } from './say.js'
 import type { Found, Headline, Look } from './types.js'
@@ -122,9 +122,9 @@ function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
   const { full } = atlas
   const pictures = kept.get(full) ?? new Map<string, Drawn>()
   kept.set(full, pictures)
-  const { view, params, encode, focus, detail, where } = look
+  const { view, params, encode, focus, detail, where, finding } = look
   const { width, height, theme } = paper
-  const key = JSON.stringify([view, params, encode, focus, detail, where, width, height, theme])
+  const key = JSON.stringify([view, params, encode, focus, detail, where, finding, width, height, theme])
   let drawn = pictures.get(key)
   if (!drawn) {
     const part = partOf(full, look)
@@ -138,7 +138,7 @@ function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
       detail,
       // Two slides with one view can be in one page, so each picture has its own names for its parts.
       uid: 'd' + Math.floor(random(key)() * 2 ** 32).toString(36),
-      ...(found && { over: marksOf(found.ids, part) }),
+      over: finding ? marksFor(look, part) : found && marksOf(found.ids, part),
     })
     drawn = {
       scene,

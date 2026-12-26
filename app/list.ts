@@ -2,7 +2,7 @@ import type { Atlas } from '@trohde/capviz'
 import type { Condition, Found } from '@trohde/capviz/answers'
 import { el, plural } from './dom.js'
 import { foundBy, rows, sourceOf } from './proof.js'
-import { answers } from './stage.js'
+import { answers, answersNow } from './stage.js'
 import type { Stage } from './stage.js'
 
 type Library = Awaited<ReturnType<typeof answers>>
@@ -132,7 +132,10 @@ const textOf = (c: Condition) => c.column + c.sign + c.value
 
 /** The conditions above the picture, the menu to change them, and the list of what they find. */
 class Filtering {
-  private library!: Library
+  /** It is there when the picture has a filter. */
+  private get library(): Library {
+    return answersNow()!
+  }
   private readonly bar = el('div', {
     class: 'filter',
     id: 'filter',
@@ -170,18 +173,14 @@ class Filtering {
     document.addEventListener('pointerdown', (e) => {
       if (this.menu && !this.menu.contains(e.target as Node)) this.shut()
     })
+    stage.marked(() => this.look())
     stage.on(() => this.look())
-    void answers().then((library) => {
-      this.library = library
-      this.look()
-    })
+    this.look()
   }
 
-  /** Show the marks of a filter, and its list. */
-  open(where: string) {
+  /** The next picture has a filter, and a person wants its list too. */
+  expect() {
     this.wanted = true
-    if (this.stage.look.where === where) this.look()
-    else this.stage.mark(where)
   }
 
   /** The button in the bar: begin a filter, or take it away. */
@@ -192,14 +191,17 @@ class Filtering {
       return
     }
     if (this.menu) return this.shut()
-    this.edit()
+    void answers().then(() => this.edit())
   }
 
   /** The picture changed. The filter can be another one, or the data can. */
   private look() {
-    if (!this.library) return
     const { atlas, look } = this.stage
     const where = look.where ?? ''
+    if (!answersNow()) {
+      if (where) void answers().then(() => this.look())
+      return
+    }
     if (this.seen?.atlas === atlas && this.seen.where === where) {
       if (this.found) this.lost()
       if (!this.wanted) return
@@ -248,7 +250,7 @@ class Filtering {
       return
     }
     bar.hidden = false
-    const open = this.rows.kind === 'list'
+    const open = this.wanted || this.rows.kind === 'list'
     const texts = found?.filter.conditions.map(textOf) ?? []
     const parts = [
       el(
@@ -288,7 +290,7 @@ class Filtering {
         ? [
             el(
               'p',
-              { class: 'count', role: 'status' },
+              { class: 'count' + (open ? ' again' : ''), role: 'status' },
               el(
                 'b',
                 {},
@@ -454,7 +456,8 @@ class Filtering {
           if (e.key !== 'Escape') return
           e.stopPropagation()
           this.shut()
-          this.bar.querySelectorAll<HTMLElement>('.chip > :first-child')[index ?? -1]?.focus()
+          const chip = this.bar.querySelectorAll<HTMLElement>('.chip > :first-child')[index ?? -1]
+          ;(chip ?? this.bar.querySelector<HTMLElement>('.add') ?? this.button).focus()
         },
       },
       el('div', { class: 'fields' }, column, sign, slot),

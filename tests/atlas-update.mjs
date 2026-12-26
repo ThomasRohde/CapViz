@@ -360,7 +360,8 @@ try {
   await phone.click('.up-swap')
   assert.equal(await phone.locator('.up-map').isVisible(), true)
   await phone.click('.up-close')
-  assert.equal(await phone.evaluate(() => window.answer), false)
+  // The browser tells that a dialog closed a moment after the click.
+  await phone.waitForFunction(() => window.answer === false)
   await merge()
   await review(phone)
   await phone.click('#up-take')

@@ -101,7 +101,8 @@ async function chooseTemplate(problem = '') {
       const file = input.files?.[0]
       if (!file) return
       void take(file).then(
-        () => chooseTemplate(),
+        // A person can close the dialog while Atlas reads the file.
+        () => (dialog.open ? chooseTemplate() : toast(`Each slide has the layouts of ${file.name} now`)),
         (error: unknown) => chooseTemplate(`Atlas cannot use ${file.name}. ${whole(error)}`),
       )
     },

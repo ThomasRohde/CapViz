@@ -191,9 +191,10 @@ export class Work {
 
   /** True when there is a model with this id. The id `own` is the last model of the user. */
   async find(id: string): Promise<string | null> {
-    await takeOld((m) => total(m))
+    const handed = await takeOld((m) => total(m))
     if (samples.some((s) => s.id === id)) return id
-    if (id === 'own') return (await cards())[0]?.id ?? null
+    // The home page hands over a model with this name. In a link of another person, it is not a model of this user.
+    if (id === 'own') return handed ?? null
     const card = await store.get<Card>('cards', id)
     return card && !card.gone ? id : null
   }

@@ -338,11 +338,11 @@ export async function makeRoom() {
 }
 
 /** Atlas before version 1.6 kept one model, in another place. Take it over one time. */
-export async function takeOld(count: (m: ModelInput) => number) {
+export async function takeOld(count: (m: ModelInput) => number): Promise<string | undefined> {
   const key = 'capviz-atlas-model'
   try {
     const text = localStorage.getItem(key)
-    if (!text) return
+    if (!text) return undefined
     const model = JSON.parse(text) as ModelInput
     const now = Date.now()
     const card: Card = {
@@ -358,7 +358,9 @@ export async function takeOld(count: (m: ModelInput) => number) {
       ['models', card.id, model],
     ])
     if (store.lasting) localStorage.removeItem(key)
+    return card.id
   } catch {
     // The old text is not a model, or the browser refuses. Then there is nothing to take over.
+    return undefined
   }
 }

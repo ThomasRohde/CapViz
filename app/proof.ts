@@ -45,9 +45,17 @@ export class Rows {
     document.querySelector('.plate')!.after(this.box)
     this.scroll.addEventListener('scroll', () => this.draw(), { passive: true })
     new ResizeObserver(() => this.draw()).observe(this.scroll)
+    stage.entered((room) => room !== 'view' && this.close(false))
+    // Escape closes the panel from each place, but first the thing that is above it.
+    addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || !this.sheet) return
+      const above = 'dialog[open], [popover]:popover-open, .condition, .writer, .wall:not([hidden])'
+      if ((e.target as HTMLElement).closest('input, select, textarea') || document.querySelector(above))
+        return
+      this.close()
+    })
     this.box.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') this.close()
-      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') this.step(e)
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') this.step(e)
     })
   }
 
@@ -67,24 +75,27 @@ export class Rows {
     this.sheet = sheet
     this.list = allRows(sheet.proof)
     const top = same ? this.scroll.scrollTop : 0
+    const inside = this.box.contains(document.activeElement)
     this.fill(sheet)
     this.box.hidden = false
     document.body.classList.add('with-rows')
     this.first = -1
     this.scroll.scrollTop = top
     this.draw()
-    if (same) return
+    // The new parts of the panel take the place of the element that had the focus.
+    if (same && (!inside || this.box.contains(document.activeElement))) return
     // On a phone, the panel is below the picture, so the page goes there.
-    if (matchMedia('(max-width: 860px)').matches) this.box.scrollIntoView({ block: 'start' })
+    if (!same && matchMedia('(max-width: 860px)').matches) this.box.scrollIntoView({ block: 'start' })
     this.box.querySelector<HTMLElement>('h2')!.focus({ preventScroll: true })
   }
 
-  close() {
+  close(focus = true) {
     if (!this.sheet) return
     this.sheet = null
     this.box.hidden = true
     document.body.classList.remove('with-rows')
     for (const f of this.after) f()
+    if (!focus) return
     const back = this.from?.isConnected ? this.from : document.getElementById('list-open')
     back?.focus({ preventScroll: true })
   }

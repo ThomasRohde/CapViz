@@ -6,7 +6,7 @@ import { deckFile, sendPage, sending, templateLine } from './send.js'
 import { show } from './show.js'
 import { painted, quiet, slideNow, Slides } from './slides.js'
 import type { Shown } from './slides.js'
-import { answers } from './stage.js'
+import { answers, orders } from './stage.js'
 import type { Stage } from './stage.js'
 
 const icon = (d: string) => {
@@ -28,6 +28,7 @@ export function decks(stage: Stage) {
   const beside = document.getElementById('headline-change') ?? get('title')
   beside.after(add)
   barButton(slides, panel)
+  orders.deck = (about) => panel.order(about)
   sending(stage)
 }
 
@@ -198,16 +199,7 @@ class Panel {
     stage.on(() => {
       if (this.shown && this.dark !== stage.dark) this.sync(true)
     })
-    // Another tool of the bar needs the picture, so the deck goes away first.
-    document.querySelector('.bar')!.addEventListener(
-      'click',
-      (e) => {
-        const id = (e.target as HTMLElement).closest('button')?.id ?? ''
-        if (this.shown && ['find-open', 'table-open', 'compare', 'undo', 'redo'].includes(id)) this.close()
-      },
-      { capture: true },
-    )
-    get('tour-open').addEventListener('click', () => this.close(), { capture: true })
+    stage.entered((room) => room !== 'deck' && this.close(false))
     addEventListener('keydown', (e) => this.key(e), { capture: true })
   }
 
@@ -219,6 +211,7 @@ class Panel {
   open(id?: string) {
     if (id) this.at = id
     if (!this.shown) {
+      this.stage.enter('deck')
       this.box.hidden = false
       document.body.classList.add('decking')
       this.taken = null
@@ -228,7 +221,12 @@ class Panel {
     this.changed()
     if (!this.plan) this.box.querySelector<HTMLElement>('[aria-current], .deck-story')?.focus()
   }
-  close() {
+  /** Open the page, and make a new deck about these words. The undo brings the last one back. */
+  order(about: string) {
+    this.open()
+    void this.planFor(about)
+  }
+  close(back = true) {
     if (!this.shown) return
     this.planned++
     this.plan = null
@@ -237,7 +235,7 @@ class Panel {
     this.view?.destroy()
     this.view = null
     this.changed()
-    get('deck-open').focus({ preventScroll: true })
+    if (back) get('deck-open').focus({ preventScroll: true })
   }
 
   private key(e: KeyboardEvent) {

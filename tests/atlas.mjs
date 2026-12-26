@@ -112,16 +112,23 @@ try {
   await page.unroute('**/models/*.json')
   await page.keyboard.press('/')
   await page.keyboard.type('sanctions')
+  await page.waitForSelector('.ask-row[data-find=sanctions][aria-selected=true]')
   await page.keyboard.press('Enter')
   assert.match(await text('#notes h2.name'), /Sanctions/)
   assert.equal(at('select'), 'sanctions')
 
   // Two views share the selection.
+  await page.click('#more-open')
   await page.click('#compare')
   await page.waitForSelector('#stage-b svg')
+  // Both views have the same half of the page.
+  const halves = await page.evaluate(() =>
+    ['#stage-a', '#stage-b', '.plate'].map((q) => document.querySelector(q).getBoundingClientRect().width),
+  )
+  assert.ok(Math.abs(halves[0] - halves[1]) < 2 && halves[0] > 0.42 * halves[2], halves.join())
   await page.click('#stage-b [data-cap="pricing"]')
   assert.equal(at('select'), 'pricing')
-  await page.click('#compare')
+  await page.click('.second-pick button')
   assert.equal(at('with'), null)
 
   // A change in the table changes the picture.
