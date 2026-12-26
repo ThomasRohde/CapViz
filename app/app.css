@@ -90,6 +90,10 @@ button:disabled {
   outline: 3px solid #3d8fd9;
   outline-offset: 2px;
 }
+::placeholder {
+  color: var(--hush);
+  opacity: 1;
+}
 .skip {
   position: fixed;
   z-index: 20;
@@ -915,6 +919,8 @@ body.away {
   z-index: 30;
   left: 50%;
   bottom: 28px;
+  width: max-content;
+  max-width: min(620px, 100vw - 32px);
   padding: 10px 18px;
   border-radius: 8px;
   background: var(--page-ink);

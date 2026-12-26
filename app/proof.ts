@@ -83,7 +83,10 @@ export class Rows {
   async show(sheet: Sheet) {
     const { allRows } = await answers()
     const same = this.sheet?.kind === sheet.kind
-    if (!this.sheet) this.from = activeButton()
+    if (!this.sheet) {
+      this.from = activeButton()
+      this.height = scrollY
+    }
     const { asked } = this
     this.asked = false
     this.sheet = sheet
@@ -103,12 +106,16 @@ export class Rows {
     this.box.querySelector<HTMLElement>('h2')!.focus({ preventScroll: true })
   }
 
+  /** Where the page was before the panel opened. */
+  private height = 0
   close(focus = true) {
     if (!this.sheet) return
     this.sheet = null
     this.box.hidden = true
     document.body.classList.remove('with-rows')
     for (const f of this.after) f()
+    // The page went down to the panel. Without the panel, the answer is the thing to see.
+    if (matchMedia('(max-width: 860px)').matches) scrollTo(0, this.height)
     const { from, back: other } = this
     this.from = this.back = null
     if (!focus) return

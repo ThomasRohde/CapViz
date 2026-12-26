@@ -393,7 +393,13 @@ function start() {
 }
 
 /** The user opened a capability, or went back up. The other parts of the page follow. */
+/** The picture before the editor led the view into another part. When the editor closes, it comes back. */
+let led: { focus: string | null; select: string | null; asked: string | null } | null = null
+let leading = false
+
 function opened(id: string | null) {
+  // The person opened this part, so it stays.
+  if (!leading) led = null
   // A zoom over the deep map passes many capabilities. They are not steps for the Back button.
   const step = !first.view.sheet
   state.focus = id
@@ -424,6 +430,7 @@ function go(view: string, params: Record<string, string | number> = {}, push = t
   // The sentence and the fact belong to the last picture.
   finding = null
   asked = null
+  if (led) led.asked = null
   over = marks()
   first.update({
     ...look(view, !!second),
@@ -443,10 +450,16 @@ const around = () =>
   sketch ? atlas.with({ level: Math.min(state.level ?? 2, atlas.levels.length) }) : first.atlas
 
 function select(id: string | null, fromView = false) {
+  const was = state.select
   // A capability can be in a part that is not visible now. The page follows on the way to it, so it must know the new one.
   state.select = id
-  if (!fromView && id) first.reveal(id)
-  else if (!fromView) first.select(null)
+  if (!fromView && id) {
+    const before = { focus: state.focus, select: was, asked }
+    leading = table.open
+    first.reveal(id)
+    leading = false
+    if (table.open && state.focus !== before.focus) led ??= before
+  } else if (!fromView) first.select(null)
   // The way to it also takes away the old selection.
   state.select = id
   second?.select(id)
@@ -475,7 +488,18 @@ function editor(on: boolean) {
   table.toggle(on, state.select)
   first.update({ motion: on ? pace() : undefined })
   side.refresh()
-  if (was && !on) pictures(100)
+  if (was && !on) {
+    const back = led
+    led = null
+    if (back) {
+      select(back.select)
+      if (state.focus !== back.focus) opened(back.focus)
+      asked = back.asked
+      void mark()
+      address()
+    }
+    pictures(100)
+  }
 }
 
 new Versions(work, side, line, {

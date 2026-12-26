@@ -31,6 +31,27 @@ export function decks(stage: Stage) {
   barButton(slides, panel)
   orders.deck = (about) => panel.order(about)
   sending(stage)
+  // A reload in the deck comes back to the same slide.
+  const [model, id] = remembered()
+  if (model === stage.work.id && slides.slides.some((s) => s.id === id)) panel.open(id)
+}
+
+/** The open deck of this tab: its model and its slide. */
+const place = 'capviz-atlas-deck'
+const remembered = (): (string | undefined)[] => {
+  try {
+    return JSON.parse(sessionStorage.getItem(place) ?? '[]') as string[]
+  } catch {
+    return []
+  }
+}
+function remember(model?: string, id?: string | null) {
+  try {
+    if (model && id) sessionStorage.setItem(place, JSON.stringify([model, id]))
+    else sessionStorage.removeItem(place)
+  } catch {
+    // Without the store of the browser, a reload shows the map.
+  }
 }
 
 /** Pictures of the slides as an address, one for each drawing. Only the last ones stay in the memory. */
@@ -71,7 +92,9 @@ export function addButton(stage: Stage, slides: Slides, panel: Panel): HTMLButto
   stage.on(renew)
   slides.on(renew)
   renew()
-  button.addEventListener('click', () => {
+  button.addEventListener('click', (e) => {
+    // The second click of a fast double click is not a wish to go to the deck.
+    if (e.detail > 1) return
     if (at >= 0) return panel.open(slides.slides[at].id)
     button.disabled = true
     void slideNow(stage)
@@ -204,9 +227,9 @@ class Panel {
   ) {
     get('stages').closest('main')!.after(this.box)
     // The slide gets another size with the window, and when a line above it comes or goes.
-    const { headline, texts, notes } = this.parts
+    const { headline, texts, notes, title, subtitle } = this.parts
     new ResizeObserver(() => {
-      ;[headline, notes].forEach(fit)
+      ;[headline, notes, title, subtitle].forEach(fit)
       fitTexts(texts)
     }).observe(this.parts.sheet)
     slides.on((content) => {
@@ -250,6 +273,7 @@ class Panel {
     this.planned++
     this.plan = null
     this.box.hidden = true
+    remember()
     document.body.classList.remove('decking')
     this.view?.destroy()
     this.view = null
@@ -284,18 +308,29 @@ class Panel {
 
   // The parts of the page. Each one stays, so a person can write while the data changes.
   private make() {
-    const title = el('input', {
-      class: 'deck-title',
-      'aria-label': 'Title of the deck',
-      placeholder: 'Title of the deck',
-      oninput: () => this.words({ title: title.value }),
-    })
-    const subtitle = el('input', {
-      class: 'deck-sub',
-      'aria-label': 'Line below the title',
-      placeholder: 'A line below the title',
-      oninput: () => this.words({ subtitle: subtitle.value || undefined }),
-    })
+    // A long title takes a second line, and Enter ends it.
+    const line = (kind: string, label: string, placeholder: string, write: (text: string) => void) => {
+      const field: HTMLTextAreaElement = el('textarea', {
+        class: kind,
+        rows: 1,
+        'aria-label': label,
+        placeholder,
+        oninput: () => {
+          fit(field)
+          write(field.value.replace(/\s*\n\s*/g, ' '))
+        },
+        onkeydown: (e: KeyboardEvent) => {
+          if (e.key === 'Enter') (e.preventDefault(), field.blur())
+        },
+      })
+      return field
+    }
+    const title = line('deck-title', 'Title of the deck', 'Title of the deck', (title) =>
+      this.words({ title }),
+    )
+    const subtitle = line('deck-sub', 'Line below the title', 'A line below the title', (text) =>
+      this.words({ subtitle: text || undefined }),
+    )
     const list = el('ol', { class: 'deck-list' })
     const headline = el('textarea', {
       class: 'paper-head',
@@ -397,6 +432,7 @@ class Panel {
     if (kind !== 'deck') return
     const all = this.slides.slides
     if (!all.some((s) => s.id === this.at)) this.at = all[0].id
+    remember(this.stage.work.id, this.at)
     if (!this.view) content = true
     fill(this.parts.title, this.slides.deck!.title)
     fill(this.parts.subtitle, this.slides.deck!.subtitle ?? '')
@@ -971,6 +1007,10 @@ class Panel {
       el('button', { type: 'button', class: kind, onclick: f }, text)
     // The review comes some moments after the last letter.
     const old = review && review.state !== 'gone' && review.checked.text !== slide.headline
+    // A click on a button in here takes the focus from the headline, and a new button would lose that click.
+    const known = JSON.stringify([slide, review, old, this.slides.isFresh(slide.id)])
+    if (known === check.dataset.about) return
+    check.dataset.about = known
     if (!review || old || !this.slides.isFresh(slide.id)) {
       check.className = 'deck-check'
       put(check, el('p', { class: 'hush-text' }, 'Atlas compares the headline with the data.'))

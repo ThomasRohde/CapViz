@@ -106,9 +106,12 @@ class Heading {
       this.choices[stage.work.id] = { ...this.choices[this.model] }
       this.model = stage.work.id
     })
-    this.why.addEventListener('click', () =>
-      this.rows.kind === 'proof' ? this.rows.close() : void answers().then(() => this.prove()),
-    )
+    this.why.addEventListener('click', (e) => {
+      // The second click of a fast double click would close what the first one opened.
+      if (e.detail > 1) return
+      if (this.rows.kind === 'proof') this.rows.close()
+      else void answers().then(() => this.prove())
+    })
     const write = () => void answers().then(() => this.write())
     this.change.addEventListener('click', write)
     this.text.addEventListener('click', () => getSelection()?.isCollapsed !== false && write())
