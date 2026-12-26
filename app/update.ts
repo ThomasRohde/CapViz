@@ -507,6 +507,9 @@ export class Update {
         }
     if (more) this.think()
   }
+  private columnOf(file: string) {
+    return this.plan.columns.find((c) => c.kind === 'attribute' && c.file === file)
+  }
   /** The column of the file that goes to an attribute of the model. */
   private fileOf(column: string) {
     return this.plan.columns.find((c) => c.kind === 'attribute' && c.mine === column)!.file
@@ -676,7 +679,7 @@ export class Update {
   /** Go to the next decision. */
   private next() {
     const open = this.dialog.querySelector<HTMLElement>(
-      '.up-ask:not(.done) :is(.up-rate input:placeholder-shown, button)',
+      '.up-ask:not(.done) :is(.up-rate input:required:placeholder-shown, button)',
     )
     ;(open ?? this.dialog.querySelector<HTMLElement>('#up-take'))?.focus({ preventScroll: !open })
     open?.closest('.up-ask')?.scrollIntoView({ block: 'nearest' })
@@ -826,6 +829,7 @@ export class Update {
       inputmode: 'decimal',
       autocomplete: 'off',
       placeholder: ' ',
+      required: !q.same,
       value: session.rates[file] ?? (rate?.guess === undefined ? '' : String(rate.guess)),
       oninput: () => {
         session.rates[file] = input.value
@@ -1245,7 +1249,7 @@ export class Update {
   private row(c: PlannedChange, g: Group, short = false) {
     const real = this.rank.has(c.id) || c.kind === 'added'
     const label = g.key === 'yours' && c.label ? c.name + ', ' + c.label : c.name
-    const about = c.path.length ? c.path.join(' / ') : null
+    const about = (c.kind === 'attribute' ? c.says?.join('. ') : c.path.join(' / ')) || null
     const what = short ? null : this.what(c, g)
     return el(
       'li',
@@ -1322,10 +1326,9 @@ export class Update {
           const { domain, ...rest } = (v ?? {}) as { domain?: number[] }
           return { ...(domain && { scale: domain.join(' to ') }), ...rest }
         }
-        const text = c.says?.join('. ')
         return c.from === undefined
           ? el('span', { class: 'up-step' }, 'New: ' + word(ends(c.to)))
-          : el('span', {}, step(shown(ends(c.from)), shown(ends(c.to))), text && el('small', {}, text))
+          : step(shown(ends(c.from)), shown(ends(c.to)))
       }
       default:
         return step(shown(c.from, c.to), shown(c.to, c.from))
@@ -1660,8 +1663,8 @@ export class Update {
         el(
           'li',
           {},
-          el('b', {}, this.plan.columns.find((c) => c.kind === 'attribute' && c.file === k)?.label ?? k),
-          typeof a === 'object' && settledAs(a) + (units[k] ? '. ' : ', as for ' + this.base?.name + '. '),
+          el('b', {}, this.columnOf(k)?.label ?? k),
+          this.settled(k, a),
           change(() => (units[k] = null)),
         ),
       ),
@@ -1677,6 +1680,17 @@ export class Update {
         ),
       ),
     )
+  }
+
+  /** What the user decided about a column in another unit. The tick of the unit can still take it back. */
+  private settled(file: string, a: UnitAnswer | number) {
+    if (typeof a === 'number') return null
+    const unit = this.turned.find((c) => c.id === this.columnOf(file)?.mine)
+    const text = settledAs(a) + (this.session!.units[file] ? '. ' : ', as for ' + this.base?.name + '. ')
+    const out = el('span', {}, text)
+    if (unit)
+      this.follow.push(() => (out.textContent = this.taken.has(unit.key) ? text : ' stays as it is. '))
+    return out
   }
 
   private decisions() {
@@ -1889,10 +1903,26 @@ export class Update {
     this.dialog.querySelector('.up-swap')?.setAttribute('aria-pressed', 'true')
   }
 
+  /** The attributes that get another unit. A unit for numbers that had none, and that stay the same, is not one. */
+  private get turned() {
+    return this.plan.changes.filter(
+      (c) =>
+        c.kind === 'attribute' &&
+        c.key.endsWith('\nunit') &&
+        this.taken.has(c.key) &&
+        (c.says || unitIn(c.from)),
+    )
+  }
+  /** The model of now, to compare with. In a new unit, 3 of 5 is 6 of 10, and that is not a change. */
+  private earlier() {
+    const keys = this.turned.filter((c) => !c.needs.length).map((c) => c.key)
+    return keys.length ? applyPlan(this.work.model, this.plan, keys) : this.work.model
+  }
+
   /** Make the model that the choice gives, and show it on the map with its totals. */
   private result(stage?: HTMLElement) {
     const next = applyPlan(this.work.model, this.plan, this.taken)
-    const model: ModelInput = { ...next, baseline: bare(this.work.model) }
+    const model: ModelInput = { ...next, baseline: bare(this.earlier()) }
     this.signs()
     const atlas = createAtlas(model, this.work.atlas.options.root ? { root: true } : {})
     this.sums(atlas, next)
@@ -1946,13 +1976,7 @@ export class Update {
   private sums(atlas: Atlas, next: ModelInput) {
     if (this.before?.atlas !== this.mine)
       this.before = { atlas: this.mine, totals: new Map(this.totals(this.mine).map((t) => [t.key, t])) }
-    const turned = new Map(
-      this.plan.changes
-        .filter((c) => c.kind === 'attribute' && c.key.endsWith('\nunit') && this.taken.has(c.key))
-        // A unit for numbers that had none, and that stay the same, is no other unit.
-        .filter((c) => c.says || unitIn(c.from))
-        .map((c) => [c.id, [c.from, c.to].map(unitIn)]),
-    )
+    const turned = new Map(this.turned.map((c) => [c.id, [c.from, c.to].map(unitIn)]))
     this.now = this.totals(atlas).map((t) => {
       const [was, unit] = turned.get(t.key) ?? []
       const before = this.before!.totals.get(t.key)?.after
@@ -2056,7 +2080,7 @@ export class Update {
     clearTimeout(this.timer)
     await painted()
     try {
-      const { baseline: _, ...before } = mine
+      const { baseline: _, ...before } = this.earlier()
       const { asOf } = session
       const as = (model: ModelInput) => (origin.base ? model : dated(model, asOf))
       const next = as(applyPlan(mine, plan, taken))
@@ -2089,7 +2113,10 @@ export class Update {
         const columns = { ...this.base?.columns, ...session.columns }
         const sets = { ...this.base?.sets, ...session.sets }
         const units = { ...this.base?.units, ...plan.units }
-        for (const [k, a] of Object.entries(session.units)) if (!a && !plan.units[k]) delete units[k]
+        for (const [k, a] of Object.entries(units))
+          // When the model took the unit of the file, the two agree, and the next file has nothing to ask.
+          if ((typeof a === 'object' && a.do === 'take') || (session.units[k] === null && !plan.units[k]))
+            delete units[k]
         mark = {
           version: v.id,
           name: origin.origin,

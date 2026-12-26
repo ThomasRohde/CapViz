@@ -562,13 +562,41 @@ These options of `planUpdate` are the answers of a person, or facts about the fi
 |---|---|
 | `pairs` | Which capability of the file is which one of the model |
 | `columns`, `sets` | The attribute or the list of the model for a column of the file, or `null` to leave it out |
-| `units` | For a column in another unit, the number that divides its values, such as `1000` |
+| `units` | What happens with a column in [another unit or on another scale](#a-column-in-another-unit) |
 | `rows` | The file is a table, so the place of a group is the place of its first row |
 | `unread` | The number of rows that you could not read. Then CapViz does not take away what is not in the file |
 
 A conflict without a decision stays as it was in `nextBase`, so the next plan asks again. `nextBase(november, plan, 'all')` gives the file as it came, with the ids of the model.
 
 For two copies of one model, such as those of two people, use `mergeModels(base, mine, theirs)`. All three must be full models with the same ids. It gives the `model` with the changes of both, and the `conflicts`. Where both changed the same thing, the model has the state of `mine`.
+
+### A column in another unit
+
+The model has a cost in EUR m, and the new file has it in DKK m. Or a maturity goes from 1 to 10, and not from 1 to 5. Then the plan has a question of the kind `scale`, also when the numbers are almost the same. It also asks when the file says nothing, but almost all numbers are the same number of times larger, or many are above the scale of the model. Two spellings of one unit, such as `EUR m` and `million euro`, are no question.
+
+**Before the answer, no value of the column comes in.** A new capability comes without it. The answer goes to `units`, under the column of the file:
+
+```js
+const [ask] = plan.questions.filter((q) => q.kind === 'scale')
+// ask.mine 'EUR m', ask.theirs 'DKK m', ask.rate { mine: 'EUR', theirs: 'DKK', size: 1, guess: 7.46 }
+const { file } = plan.columns.find((c) => c.kind === 'attribute' && c.mine === ask.column)
+const { mine, theirs } = ask
+const units = { [file]: { do: 'convert', by: 7.46 * ask.rate.size, mine, theirs } }
+const done = planUpdate(model, december, { base: november, units })
+// next month: planUpdate(next, january, { base, units: done.units })
+```
+
+| `do` | What it does |
+|---|---|
+| `convert` | The values of the file change to the unit of the model |
+| `take` | The values come in as they are, and the model gets the unit of the file. Its other values, and the limits for the colours, change too |
+| `leave` | The values stay out |
+
+`by` divides a value of the file, and `plus` is then added. For a size or a scale, `ask.way` has both. For two currencies, only a person knows the rate. `ask.rate.guess` is what the numbers tell, when most of them agree. For `take` without `by`, the file must have all values of the model.
+
+A scale changes by its highest value: 8 of 10, or 80%, is 4 of 5. When no highest value is a whole number of times the other, or when the numbers of the two files fit better in that way, the two ends of the scales go together: 0 to 4 becomes 1 to 5. A value below the scale of the model gets its lowest value.
+
+`mine` and `theirs` tell which two units the answer is about. A file with other ones asks again. A number in place of the answer, such as `{ cost: 1000 }`, always divides. A value that is only different because the file has fewer decimals is no change.
 
 ## Pictures
 
