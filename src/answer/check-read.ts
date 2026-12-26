@@ -881,7 +881,12 @@ export class Reader {
         only
           ? this.text.slice(span[0], said[0].from) + name + this.text.slice(said[0].to, span[1])
           : undefined
-      let j = judge.top(list, metrics, z.direction!, f, replace)
+      // `The largest domain, with 28% of the spend` says itself what it compares.
+      const { quantity: with_ } = m.one('q') ?? {}
+      const money =
+        with_ && (with_.kind === 'percent' || !!with_.currency || with_.scale > 1 || m.has('tm'))
+      const compared = metrics.filter((q) => !with_ || q.id.startsWith('~size') !== money)
+      let j = judge.top(list, compared.length ? compared : metrics, z.direction!, f, replace)
       // `The best is Payments`: the best of what?
       if (
         j?.verdict === 'false' &&

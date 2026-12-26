@@ -1,5 +1,6 @@
 import type { Scene } from '../scene/frame.js'
 import { Judge } from './check-claims.js'
+import { filterClaims } from './check-filter.js'
 import { symbolsOf, vocabularyOf } from './check-grammar.js'
 import type { Vocabulary } from './check-grammar.js'
 import { Reader } from './check-read.js'
@@ -62,6 +63,8 @@ function read(text: string, tokens: readonly Token[], { judge, words }: Desk): C
 function claimsOf(text: string, desk: Desk): Claim[] {
   const tokens = tokensOf(text)
   if (!tokens.length || tokens[tokens.length - 1].low === '?') return []
+  const filter = filterClaims(text, desk.judge.world.atlas)
+  if (filter) return filter
   const parts = sentences(tokens)
   const written = (s: readonly Token[] | undefined) => s && text.slice(s[0].from, s[s.length - 1].to)
   const told = parts.map((s, i) => sameWords(desk.told, text, s, written(parts[i - 1])))

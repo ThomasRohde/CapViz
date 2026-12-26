@@ -176,6 +176,12 @@ export class World {
       this.metrics.push(metric)
       if (used.has(m.id)) this.shown.push(metric)
     }
+    // `Maturity (as-is)` and `Maturity (to-be)` are one word without their brackets.
+    for (const m of this.metrics) {
+      const same = this.metrics.find((o) => o !== m && o.noun === m.noun)
+      if (same && m.role === 'target') m.noun = 'target'
+      else if (same && same.role !== 'target') m.noun = small(m.measure!.label)
+    }
     const now = this.role('maturity'),
       target = this.role('target')
     if (now && target) {
@@ -226,7 +232,11 @@ export class World {
   /** The value of the complete level: a sum for an amount, and a mean for all else. */
   total(p: Place, m: Metric): number | undefined {
     return p.atlas.memo('answer total ' + m.id, () => {
-      const mean = this.mean(p.atlas, p.atlas.leaves, (l) => m.of(p.atlas, l))
+      // The model has one mean. It is the same at each level, because it counts each capability at the lowest level.
+      const mean =
+        m.measure && !m.sum
+          ? p.atlas.overall(m.measure.id)
+          : this.mean(p.atlas, p.atlas.leaves, (l) => m.of(p.atlas, l))
       if (mean === undefined || !m.sum) return { v: mean }
       return { v: this.sum(p, m, p.atlas.leaves) }
     }).v

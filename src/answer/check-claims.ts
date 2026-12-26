@@ -628,7 +628,19 @@ export class Judge {
         },
         (where.klass === 'Kc' && where.level === undefined) || m.id === '~size',
       )
-    return decide(metrics.map(one))
+    const all = metrics.flatMap((m) => {
+      const j = one(m)
+      return j ? [{ j, size: m.id.startsWith('~size') }] : []
+    })
+    // `The largest domain` can be the one with the most money or with the most capabilities. A reader without the
+    // picture does not know which one, so it is only true when both are.
+    const good = all.find(({ j }) => j.verdict === 'true')
+    const other = good && all.filter((x) => x.size !== good.size)
+    if (other?.length && other.every(({ j }) => j.verdict === 'false'))
+      return unsure(
+        `That depends on what you compare. ${good!.j.because} But ${other[0].j.because} Write what makes it the ${direction > 0 ? 'largest' : 'smallest'}.`,
+      )
+    return decide(all.map(({ j }) => j))
   }
   isLeaf(p: Place, t: Thing) {
     return !this.world.node(p, t)?.children.length
@@ -658,7 +670,8 @@ export class Judge {
       ' ' +
       noun +
       ': ' +
-      text(list[0]) +
+      // `The highest number of capabilities: 13`
+      (m.id.startsWith('~size') ? number(list[0].v) : text(list[0])) +
       '.'
     const own = (r: Row) => r.node.short + ' has ' + text(r) + '.'
     if (where.some) {
@@ -851,7 +864,15 @@ export class Judge {
       const text = `The capabilities that ${c.says[1]} have ${textOf(m, v, q.decimals)} of ${m.noun} together.`
       const r = compare(m, q, v, unit)
       if (r === 'yes') return yes(text)
-      return r === 'no' && !tests.includes(undefined) ? no(text, rewrite(m, q, v, written)) : unsure(text)
+      const most =
+        v +
+        w.sum(
+          p,
+          m,
+          p.atlas.leaves.filter((_, i) => tests[i] === undefined),
+        )
+      const open = compare(m, q, most, unit) !== 'no' || between(m, q, v, most)
+      return r === 'no' && !open ? no(text, rewrite(m, q, v, written)) : unsure(text)
     }, true)
   }
   private partOf(m: Metric, q: Quantity, c: Condition, scope?: Thing) {
@@ -877,7 +898,14 @@ export class Judge {
         m.noun +
         '.'
       if (agrees(q, v)) return yes(text)
-      return tests.includes(undefined) ? unsure(text) : no(text, percentText(v, q.decimals))
+      // The ones without a value can belong to it too, so the true number is between these two.
+      const dark = whole.filter((_, i) => tests[i] === undefined)
+      const most = v + (w.share(p, m, dark, whole) ?? 0)
+      const open = q.value > v && (q.value < most || agrees(q, most))
+      const more = dark.length
+        ? ` ${number(dark.length)} have no value for this, so it can be ${percentText(most)}.`
+        : ''
+      return open ? unsure(text + more) : no(text, percentText(v, q.decimals))
     }, true)
   }
 
@@ -1115,6 +1143,11 @@ export class Judge {
 interface Row {
   node: Node
   v: number
+}
+/** Is the number of a sentence more than one amount and less than another one? */
+const between = (m: Metric, q: Quantity, low: number, high: number) => {
+  const value = q.scale > 1 ? q.value / (m.unit.scale || 1) : q.value
+  return low < value && value < high
 }
 /** A count in the style of the sentence. */
 function styled(q: Quantity, n: number, written: string) {

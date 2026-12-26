@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Atlas, draw, views } from '../dist/capviz.js'
-import { checkHeadline, headlines } from '../dist/answers.js'
+import { checkHeadline, filterOf, find, foundLine, headlines } from '../dist/answers.js'
 import { namesOf, otherName, otherNumber, random } from './answer-check-changes.mjs'
 import { made } from './answer-check-made.mjs'
 import { later, modelOf, sentences, small } from './answer-check-sentences.mjs'
@@ -219,4 +219,149 @@ test('a sentence in a large model takes a few milliseconds', (t) => {
     `half of them in ${at(0.5).toFixed(1)} ms, 95% in ${at(0.95).toFixed(1)} ms, all in ${at(1).toFixed(1)} ms`,
   )
   assert.ok(at(0.95) < 15)
+})
+
+/** The capabilities of a plain model, without CapViz. */
+const plainOf = (name) => {
+  const all = (n) => (n.children?.length ? n.children.flatMap(all) : [n])
+  return modelOf(name).roots.flatMap(all)
+}
+
+test('the mistakes that started this work are false on each view, with the true number', () => {
+  const list = plainOf('retail-bank')
+  const sum = (of, from = list) => from.reduce((a, n) => a + (of(n) ?? 0), 0)
+  const weak = list.filter((n) => n.maturity < 3)
+  const below = list.filter((n) => n.maturity < n.target).length
+  const gap = sum((n) => n.target - n.maturity) / list.length
+  const spend = sum((n) => n.spend)
+  const wrong = [
+    ['Our maturity is 2.5 points below the target', gap.toFixed(1)],
+    [
+      '40% of our run cost is in weak capabilities',
+      Math.round((100 * sum((n) => n.spend, weak)) / spend) + '%',
+    ],
+    [`11 of ${list.length} capabilities are weak`, String(weak.length)],
+    ['50% of the capabilities are below their target of 4', Math.round((100 * below) / list.length) + '%'],
+    ['Maturity is 9 in Pricing', undefined],
+    ['Maturity is 9 in a place that nobody knows', undefined],
+  ]
+  for (const view of views) {
+    const scene = picture('retail-bank', view.id)
+    if (!scene) continue
+    for (const [text, instead] of wrong) {
+      const { verdict, claims } = checkHeadline(text, scene)
+      assert.equal(verdict, 'false', `${text} (${view.id})`)
+      const bad = claims.find((c) => c.verdict === 'false')
+      if (instead) assert.equal(bad.instead, instead, `${text} (${view.id})`)
+      else assert.match(bad.because, /from 1 to 5/)
+    }
+    const good = checkHeadline(`${weak.length} of ${list.length} capabilities are weak`, scene)
+    assert.equal(good.verdict, 'true', view.id)
+    assert.match(good.claims[0].because, /maturity below 3 \(“weak” in CapViz\)/)
+  }
+})
+
+test('weak and important have the limits of the filter, or those of the person', () => {
+  const list = plainOf('retail-bank')
+  const say = (text, model = modelOf('retail-bank')) =>
+    checkHeadline(text, draw(new Atlas(model), 'map')).verdict
+  const important = list.filter((n) => n.importance >= 4)
+  const both = important.filter((n) => n.maturity < 3).length
+  const cost = list.filter((n) => n.maturity < 3).reduce((a, n) => a + n.spend, 0)
+  for (const [text, right] of [
+    [`We have ${important.length} important capabilities`, true],
+    [`We have ${important.length + 1} important capabilities`, false],
+    [`${both} of the ${important.length} important capabilities are weak`, true],
+    [`${both + 2} of the ${important.length} important capabilities are weak`, false],
+    [`${both} important capabilities are weak`, true],
+    ['All important capabilities are weak', false],
+    ['No important capability is weak', false],
+    [`Weak capabilities cost ${Math.round(cost)} million euro`, true],
+    [`Weak capabilities cost ${Math.round(cost * 2)} million euro`, false],
+    ['Most capabilities have a low maturity', list.filter((n) => n.maturity < 3).length * 2 > list.length],
+  ])
+    assert.equal(say(text), String(right), text)
+  // Nobody knows from which amount on a capability is expensive.
+  assert.equal(say('12 capabilities are expensive'), 'unknown')
+  const own = structuredClone(modelOf('retail-bank'))
+  own.measures.maturity.bands = [2, 3.5]
+  assert.equal(say(`${list.filter((n) => n.maturity < 2).length} capabilities are weak`, own), 'true')
+  assert.equal(say(`${list.filter((n) => n.maturity < 3).length} capabilities are weak`, own), 'false')
+  assert.equal(say(`${list.filter((n) => n.maturity >= 3.5).length} capabilities are strong`, own), 'true')
+})
+
+test('the largest domain needs a word for what it compares', () => {
+  const all = (n) => (n.children?.length ? n.children.flatMap(all) : [n])
+  const rows = modelOf('retail-bank').roots.map((r) => ({
+    name: r.name,
+    count: all(r).length,
+    spend: all(r).reduce((a, n) => a + n.spend, 0),
+  }))
+  const top = (key) => rows.toSorted((a, b) => b[key] - a[key])[0]
+  assert.notEqual(top('count').name, top('spend').name)
+  const scene = picture('retail-bank', 'iris')
+  const { verdict, claims } = checkHeadline(`${top('spend').name} is the largest domain`, scene)
+  assert.equal(verdict, 'unknown')
+  assert.match(claims[0].because, /highest yearly spend.*highest number of capabilities/)
+  assert.ok(claims[0].because.includes(top('count').name))
+  assert.equal(
+    checkHeadline(`${top('spend').name} is the largest domain by yearly spend`, scene).verdict,
+    'true',
+  )
+  assert.equal(
+    checkHeadline(`${top('count').name} is the largest domain by yearly spend`, scene).verdict,
+    'false',
+  )
+  const third = rows.find((r) => r.name !== top('count').name && r.name !== top('spend').name)
+  assert.equal(checkHeadline(`${third.name} is the largest domain`, scene).verdict, 'false')
+})
+
+test('the words for a level choose the capabilities that a sentence counts', () => {
+  const scene = picture('universal-bank', 'map')
+  const list = plainOf('universal-bank')
+  const weak = list.filter((n) => n.maturity < 3).length
+  const n = (v) => v.toLocaleString('en-GB')
+  for (const [text, right] of [
+    [`${n(list.length)} capabilities are at the lowest level`, true],
+    [`${n(list.length + 7)} capabilities are at the lowest level`, false],
+    [`${n(weak)} of the ${n(list.length)} capabilities at the lowest level are weak`, true],
+    [`${n(weak - 5)} of the ${n(list.length)} capabilities at the lowest level are weak`, false],
+    [`${n(weak)} of the 90 capabilities at level 2 are weak`, false],
+  ])
+    assert.equal(checkHeadline(text, scene).verdict, String(right), text)
+})
+
+test('the line of a filter can be read, and one capability more is false', () => {
+  for (const [name, filters] of [
+    [
+      'retail-bank',
+      [
+        'maturity<3 and importance>=4',
+        'spend>=5.7 million euro',
+        'units=Group risk and maturity=2 or 3',
+        'spend=highest 10',
+        'gap>=2 and domain!=Technology and data',
+        'in=Payments',
+        'programmes=',
+        'assessed<2025',
+        'spend>average',
+      ],
+    ],
+    ['universal-bank', ['maturity<3 and importance>=4', 'spend=highest 5%']],
+  ]) {
+    const atlas = atlasOf(name)
+    const scene = picture(name, 'map')
+    for (const text of filters) {
+      const found = find(filterOf(text, atlas), atlas)
+      const line = foundLine(found, atlas).text
+      assert.equal(checkHeadline(line, scene).verdict, 'true', line)
+      const other = line.replace(/^(None|[\d,]+)/, (found.ids.length + 1).toLocaleString('en-GB'))
+      const checked = checkHeadline(other, scene)
+      assert.equal(checked.verdict, 'false', other)
+      assert.equal(
+        checked.claims[0].instead,
+        found.ids.length ? found.ids.length.toLocaleString('en-GB') : '0',
+      )
+    }
+  }
 })
