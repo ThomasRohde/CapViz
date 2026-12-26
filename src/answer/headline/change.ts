@@ -1216,7 +1216,10 @@ function gapsOf(t: Telling, s: Data, [value, target]: readonly [string, string])
     ...{ atlas, now, goal, importance, items, who, gaps, known, heavy, noun, things, combined, missing },
     dark: heavy(gaps.filter((w) => !w.own.length)),
     /** `below their target`. A value of many capabilities is a mean, and the sentence says so. */
-    below: (n: number) => `${combined ? 'with a mean ' : ''}below ${one(n, 'its', 'their')} target`,
+    below: (n: number) =>
+      `${combined ? 'with a mean ' : ''}${missing ? 'known to be ' : ''}below ${one(n, 'its', 'their')} target`,
+    /** A gap can be there also when one of its values is missing. */
+    sure: missing ? 'known ' : '',
     rule:
       ` A gap is ${lower(goal.label)} minus ${lower(now.label)}, when it is above 0.${lost}` +
       (atlas === t.atlas ? valueNote(t, now, goal) : countedBelow(t, noun)),
@@ -1266,14 +1269,10 @@ const eyes: Teller = (t) => {
     return say(
       !dark.length
         ? n === 1
-          ? text(
-              `a ${word} works on the only ${x.noun[0]} below its target: ${nameOf(x.atlas, gaps[0].node)}`,
-            )
+          ? text(`a ${word} works on the only ${x.noun[0]} ${below(1)}: ${nameOf(x.atlas, gaps[0].node)}`)
           : text(`a ${word} works on ${n === 2 ? 'both' : `each of the ${n}`} ${x.noun[1]} ${below(2)}`)
         : n === 1
-          ? text(
-              `no ${word} works on the only ${x.noun[0]} below its target: ${nameOf(x.atlas, dark[0].node)}`,
-            )
+          ? text(`no ${word} works on the only ${x.noun[0]} ${below(1)}: ${nameOf(x.atlas, dark[0].node)}`)
           : dark.length === n
             ? text(
                 n === 2
@@ -1332,7 +1331,9 @@ const eyes: Teller = (t) => {
   out.push(main(g))
   if (dark.length > 1) {
     const top = tops(dark, (w) => w.need)
-    const kind = importance ? 'most important' : 'largest'
+    // One without a value can be more important.
+    const unsure = g.missing || dark.some((w) => importance && importance.of(w.node) === undefined)
+    const kind = (importance ? 'most important ' : 'largest ') + (unsure ? 'known ' : '')
     const [w] = top.all
     const from = `from ${now.text(now.of(w.node))} to ${goal.text(goal.of(w.node))}`
     if (top.all.length < 4 && top.most > 0)
@@ -1340,10 +1341,10 @@ const eyes: Teller = (t) => {
         say(
           top.all.length === 1
             ? fit(
-                text(`the ${kind} gap without a ${word} is ${nameOf(atlas, w.node)}: ${from}`),
-                text(`the ${kind} gap without a ${word} is ${nameOf(atlas, w.node)}`),
+                text(`the ${kind}gap without a ${word} is ${nameOf(atlas, w.node)}: ${from}`),
+                text(`the ${kind}gap without a ${word} is ${nameOf(atlas, w.node)}`),
               )
-            : text(`the ${kind} gaps without a ${word} are ${listed(namesOf(atlas, nodes(top.all)))}`),
+            : text(`the ${kind}gaps without a ${word} are ${listed(namesOf(atlas, nodes(top.all)))}`),
           nodes(top.all),
           `The rows are in the order of the gap${importance ? `, multiplied by the ${lower(importance.label)}` : ''}.${g.rule}`,
           g.columns,
@@ -1359,7 +1360,7 @@ const eyes: Teller = (t) => {
           text(
             dark.length
               ? `${things(done.length)} at or above target ${one(done.length, 'has', 'have')} a ${word}, and ${decimal(dark.length)} below it ${one(dark.length, 'has', 'have')} none`
-              : `${things(done.length)} at or above target ${one(done.length, 'has', 'have')} a ${word}, and so has each one below it`,
+              : `${things(done.length)} at or above target ${one(done.length, 'has', 'have')} a ${word}, and so has each one ${g.missing ? 'known to be ' : ''}below it`,
             true,
           ),
           text(
@@ -1383,15 +1384,15 @@ const eyes: Teller = (t) => {
         own.length < dark.length
           ? fit(
               text(
-                `${own.length} of the ${dark.length} gaps without a ${word} are in ${nameOf(atlas, d)}, the most of all`,
+                `${own.length} of the ${dark.length} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}, the most of all`,
                 true,
               ),
               text(
-                `${own.length} of the ${dark.length} gaps without a ${word} are in ${nameOf(atlas, d)}`,
+                `${own.length} of the ${dark.length} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}`,
                 true,
               ),
             )
-          : text(`all ${dark.length} gaps without a ${word} are in ${nameOf(atlas, d)}`),
+          : text(`all ${dark.length} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}`),
         nodes(own),
         `Each row is a ${top[0]}, with the number of its ${noun[1]} that have a gap and no ${word}.${g.rule}`,
         ['Gaps'],
@@ -1691,8 +1692,8 @@ const arrivals: Teller = (t) => {
     const all = x.combined
       ? `the ${n === 1 ? 'only ' + x.noun[0] : x.things(n)} ${x.below(n)}`
       : n === 1
-        ? 'the only gap to the target'
-        : `the ${decimal(n)} gaps ${/ at the lowest level$/.exec(x.noun[1])?.[0].trim() ?? 'to the target'}`
+        ? `the only ${x.sure}gap to the target`
+        : `the ${decimal(n)} ${x.sure}gaps ${/ at the lowest level$/.exec(x.noun[1])?.[0].trim() ?? 'to the target'}`
     const ends = closes.flatMap((r) => (r.end === undefined ? [] : [r.end]))
     const by = ends.length === closes.length && ends.length ? ` by ${momentOf(set, Math.max(...ends))}` : ''
     const what =
@@ -1726,7 +1727,7 @@ const arrivals: Teller = (t) => {
         : late.length
           ? text(
               n === 1
-                ? `the only gap to the target is still open, and its last ${word} has ended`
+                ? `the only ${x.sure}gap to the target is still open, and its last ${word} has ended`
                 : `the plan closes none of ${all}: ${join(rest)}`,
             )
           : text(`no ${word} works on ${n === 1 ? '' : 'any of '}${all}`),
