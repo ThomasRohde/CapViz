@@ -69,6 +69,14 @@ export interface Look {
   asked?: string
 }
 
+/**
+ * The number, the name or the ranking that a question asks for. `look` is the picture that shows it, and it has the
+ * question in it. So `{ id, headline: fact.text, ...fact.look }` is a complete slide.
+ */
+export interface Fact extends Headline {
+  look: Look
+}
+
 /** One view that can answer a question. */
 export interface Answer extends Look {
   /** The question of the view. */
