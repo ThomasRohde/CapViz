@@ -49,14 +49,26 @@ export function bestSheet(sheets: readonly Sheet[]): { name: string; score: numb
   }
   return best
 }
-/** True for an overview with one row for each of the other sheets, such as `Sales`, `Service` and `Logistics`. */
-function isIndex(table: Table, sheets: readonly Sheet[]): boolean {
-  const names = new Set(sheets.flatMap((s) => (s === table.sheet ? [] : plain(s.name))))
-  return table.names.some((_, x) => {
+/**
+ * The best other sheet, when this one is an overview with one row for each of them, such as `Sales`, `Service` and
+ * `Logistics`. That sheet then has more capabilities, and not the applications of `Sales`.
+ */
+function belowIndex(table: Table, sheets: readonly Sheet[]): string | undefined {
+  const others = sheets.filter((s) => s !== table.sheet)
+  const names = new Set(others.map((s) => plain(s.name)))
+  const index = table.names.some((_, x) => {
     const { count, all } = namesOn(table, x)
     const here = [...all].filter((n) => names.has(n)).length
     return here > 1 && here >= count * 0.6 && all.size === count
   })
+  const next = index ? findSheet(others) : undefined
+  const list = others.find((s) => s.name === next)
+  const below = list && tableOf(list)
+  return below?.names.some(
+    (n, x) => columnKind(n) === 'level' && ![...namesOn(below, x).all].some((own) => names.has(own)),
+  )
+    ? next
+    : undefined
 }
 
 /**
@@ -67,10 +79,8 @@ export function findSheet(sheets: readonly Sheet[]): string | undefined {
   const best = bestSheet(sheets)?.name
   const found = sheets.find((s) => s.name === best)
   const matrix = found && tableOf(found)
-  if (matrix && sheets.length > 2 && isIndex(matrix, sheets)) {
-    const others = sheets.filter((s) => s !== found)
-    return findSheet(others) ?? best
-  }
+  const list = matrix && belowIndex(matrix, sheets)
+  if (list !== undefined) return list
   if (!matrix || !matrixOf(matrix).length) return best
   const lists = sheets.filter((s) => {
     const other = s === found ? undefined : tableOf(s)
