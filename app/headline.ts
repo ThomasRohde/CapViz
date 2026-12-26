@@ -31,6 +31,14 @@ export const showRows = () => prove?.()
 /** How many other headlines a person can take. */
 const others = 4
 const store = 'capviz-headlines'
+function kept(): Record<string, Record<string, Choice>> {
+  try {
+    return JSON.parse(sessionStorage.getItem(store) ?? '{}') as Record<string, Record<string, Choice>>
+  } catch {
+    // The browser refuses its store. Then the choices stay in this page only.
+    return {}
+  }
+}
 /** On a phone, the page scrolls and a headline can be as high as it needs. */
 const narrow = matchMedia('(max-width: 860px)')
 /** The sizes of a headline, the largest one first. The first one that fits its place is good. */
@@ -85,9 +93,7 @@ class Heading {
   private list: readonly Headline[] = []
   private key = ''
   /** The choices of a person in this session, for each model and each picture. */
-  private readonly choices: Record<string, Record<string, Choice>> = JSON.parse(
-    sessionStorage.getItem(store) ?? '{}',
-  )
+  private readonly choices = kept()
   private model = ''
   private cost = 0
   private timer = 0
@@ -202,13 +208,14 @@ class Heading {
     this.key = key
     this.list = scene ? this.told(scene) : []
     this.cost = performance.now() - start
-    if (promised && scene) {
-      const { text, own } = promised
+    const { text, own } = promised ?? {}
+    // Words that wait for a picture without data belong to no other picture.
+    promised = null
+    if (text !== undefined && scene) {
       const nth = this.list.findIndex((h) => h.text === text)
       if (own) this.choose({ own: text })
       // The own words of a person stay.
       else if (nth >= 0 && this.choice.own === undefined) this.choose(nth ? { nth } : null)
-      promised = null
     }
     this.draw()
     this.writer?.look()

@@ -1,5 +1,5 @@
 import { embedFonts, templateLook, toPng } from '@trohde/capviz'
-import type { Care, DeckSlide, Page, PageKit, SavedDeck } from '@trohde/capviz/answers'
+import type { Care, DeckSlide, Page, PageKit, SavedDeck, SlideReview } from '@trohde/capviz/answers'
 import { el, get, hush, light, plural, put, save, toast } from './dom.js'
 import { actions, fileScene } from './share.js'
 import type { Shared } from './share.js'
@@ -353,6 +353,7 @@ export async function sendPage(stage: Stage, deck: SavedDeck | null) {
   const screen = deck ? null : await screenDeck(stage)
   const content: SavedDeck = deck ?? { ...screen!.deck, title: atlas.name }
   const made = new Map<string, Promise<Page>>()
+  let reviews: SlideReview[] | undefined
   let share: 'shown' | 'all' = 'shown'
   let turn = 0
 
@@ -362,9 +363,12 @@ export async function sendPage(stage: Stage, deck: SavedDeck | null) {
     let page = made.get(kind)
     if (!page) {
       page = (async () => {
-        const [{ deckPage }, parts] = await Promise.all([answers(), pageKit()])
+        const [{ deckPage, refreshDeck, reviewDeck }, parts] = await Promise.all([answers(), pageKit()])
         await painted()
-        return deckPage(parts, atlas, content, { share: kind, theme: stage.dark ? 'dark' : 'light' })
+        // The deck can be from before a change of the data. The page has the headlines of now, as PowerPoint does.
+        reviews ??= deck ? reviewDeck(deck, atlas) : []
+        const now = deck ? refreshDeck(deck, atlas, reviews) : content
+        return deckPage(parts, atlas, now, { share: kind, theme: stage.dark ? 'dark' : 'light' })
       })()
       page.catch(() => made.delete(kind))
       made.set(kind, page)
@@ -378,6 +382,7 @@ export async function sendPage(stage: Stage, deck: SavedDeck | null) {
     try {
       const { html, holds, left } = await pageOf(share)
       if (mine !== turn) return
+      const own = (reviews ?? []).filter((r) => r.state === 'false' || r.state === 'look')
       go.disabled = false
       go.textContent = `Save the page, ${size(new Blob([html]).size)}`
       put(
@@ -387,6 +392,12 @@ export async function sendPage(stage: Stage, deck: SavedDeck | null) {
           el('p', { class: 'send-hush' }, 'Not in the file: ' + names(holds.left) + '.'),
         share === 'all' &&
           el('p', { class: 'send-care' }, 'Each person who has the file can read all of it.'),
+        own.length > 0 &&
+          el(
+            'p',
+            { class: 'send-care' },
+            `${plural(own.length, 'slide')} with your own headline ${own.length === 1 ? 'needs' : 'need'} a look, because the data is not the same as before. Look at the marks in the deck before you send the page.`,
+          ),
         left.length > 0 &&
           el(
             'p',

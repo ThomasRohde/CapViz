@@ -1,4 +1,4 @@
-import { slideSize } from '@trohde/capviz'
+import { slideSize, viewOf } from '@trohde/capviz'
 import type { Atlas, DrawOptions, Scene } from '@trohde/capviz'
 import type { Care, DeckSlide, Look, Paper, SavedDeck, SlideReview } from '@trohde/capviz/answers'
 import { current } from './headline.js'
@@ -35,8 +35,26 @@ interface Step {
   key?: string
 }
 
-const isDeck = (d: unknown): d is SavedDeck =>
-  !!d && typeof d === 'object' && Array.isArray((d as SavedDeck).slides)
+const text = (v: unknown) => (typeof v === 'string' ? v : undefined)
+/** The deck of a file, which another program can have changed. What is no slide goes away, and the rest stays. */
+function deckIn(value: unknown): SavedDeck | null {
+  const deck = value as SavedDeck | undefined
+  if (!deck || typeof deck !== 'object' || !Array.isArray(deck.slides)) return null
+  const ids = new Set<string>()
+  const slides = deck.slides.flatMap((s: DeckSlide | null, i) => {
+    if (!s || typeof s !== 'object' || !text(s.view)) return []
+    let id = text(s.id) || s.view
+    if (ids.has(id)) id += '-' + i
+    ids.add(id)
+    const { texts, ...rest } = s
+    const said = Array.isArray(texts) ? texts.filter((t) => text(t)) : undefined
+    const headline = text(s.headline) ?? viewOf(s.view)?.question ?? ''
+    // A slide that is correct stays the same object, so its drawing and its review stay too.
+    const good = id === s.id && headline === s.headline && said?.length === texts?.length
+    return [good ? s : { ...rest, id, headline, ...(said && { texts: said }) }]
+  })
+  return slides.length ? { ...deck, title: text(deck.title) ?? '', slides } : null
+}
 
 /** The parts of a look in one order, so that two equal pictures give one text. The last level is all levels. */
 const lookText = (
@@ -66,6 +84,8 @@ export class Slides {
   /** The model that each review is about. After a change, a review is old until its turn comes. */
   private readonly models = new Map<string, Atlas>()
   private past: Step[] = []
+  /** The deck as the model has it. */
+  private stored: unknown
   private readonly hearers = new Set<(content: boolean) => void>()
   private turn = 0
   private timer = 0
@@ -81,6 +101,11 @@ export class Slides {
         if (this.deck) this.tell(true)
       }
     })
+    // Another tab or the file of the model can bring a new deck. The next change here must not write the old one over it.
+    stage.work.watch(() => {
+      const saved = stage.work.extra.get<unknown>('deck')
+      if (saved !== this.stored && JSON.stringify(saved) !== JSON.stringify(this.stored)) this.load()
+    })
   }
 
   /** Hear about a new deck, new slides and new reviews. `content` is false when only the reviews are new. */
@@ -92,8 +117,8 @@ export class Slides {
   }
 
   private load() {
-    const saved = this.stage.work.extra.get<unknown>('deck')
-    this.deck = isDeck(saved) && saved.slides.length ? saved : null
+    this.stored = this.stage.work.extra.get<unknown>('deck')
+    this.deck = deckIn(this.stored)
     this.past = []
     this.reviews.clear()
     this.look(600)
@@ -120,11 +145,26 @@ export class Slides {
   }
   private put(deck: SavedDeck | null) {
     this.deck = deck
-    this.stage.work.extra.set('deck', deck ?? undefined)
+    this.stored = deck ?? undefined
+    this.stage.work.extra.set('deck', this.stored)
     const ids = new Set(this.slides.map((s) => s.id))
     for (const id of this.reviews.keys()) if (!ids.has(id)) this.reviews.delete(id)
     this.look(500)
     this.tell(true)
+  }
+  /** A new deck in place of this one. The old one stays with the model, so that it can come back after a reload too. */
+  replace(deck: SavedDeck, label: string) {
+    if (this.deck) this.stage.work.extra.set('deck-before', this.deck)
+    this.set(deck, label)
+  }
+  /** The deck that a new one replaced. */
+  get before(): SavedDeck | null {
+    return deckIn(this.stage.work.extra.get('deck-before'))
+  }
+  /** Take that deck back. The one of now takes its place. */
+  back() {
+    const { before } = this
+    if (before) this.replace(before, 'Take the last deck back')
   }
   get undoes() {
     return this.past.at(-1)?.label ?? null
@@ -241,13 +281,15 @@ export class Slides {
     }, wait)
   }
 
+  private keyOf({ id: _, ...slide }: DeckSlide) {
+    return JSON.stringify([slide, this.theme])
+  }
   /** The picture and the texts of one slide. The same slide and model give the same drawing again. */
   shown(slide: DeckSlide): Promise<Shown> {
     const { atlas } = this.stage
     const all = this.drawings.get(atlas) ?? new Map<string, Promise<Shown>>()
     this.drawings.set(atlas, all)
-    const { id: _, ...rest } = slide
-    const key = JSON.stringify([rest, this.theme])
+    const key = this.keyOf(slide)
     let made = all.get(key)
     if (!made) {
       made = this.draw(slide, atlas)
@@ -267,8 +309,7 @@ export class Slides {
    */
   soon(slide: DeckSlide): Promise<Shown | null> {
     const { atlas } = this.stage
-    const { id: _, ...rest } = slide
-    if (this.drawings.get(atlas)?.has(JSON.stringify([rest, this.theme]))) return this.shown(slide)
+    if (this.drawings.get(atlas)?.has(this.keyOf(slide))) return this.shown(slide)
     const turn = this.line
       .then(() => new Promise<void>((done) => idle(done)))
       .then(() => (this.stage.atlas === atlas ? this.shown(slide) : null))
@@ -307,8 +348,9 @@ export async function slideNow(
 ): Promise<{ slide: DeckSlide; care?: Care } | null> {
   const { scene, look, atlas } = stage
   if (!scene) return null
-  const { careOf, pictureOf, refreshDeck } = await answers()
+  // The person can open another picture while the library loads, so the headline comes first.
   const { headline, own } = current()
+  const { careOf, pictureOf, refreshDeck } = await answers()
   const slide: DeckSlide = {
     id: look.view,
     ...look,

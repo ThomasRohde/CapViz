@@ -97,9 +97,11 @@ export function addButton(stage: Stage, slides: Slides, panel: Panel): HTMLButto
     if (e.detail > 1) return
     if (at >= 0) return panel.open(slides.slides[at].id)
     button.disabled = true
+    const { atlas } = stage
     void slideNow(stage)
       .then((made) => {
-        if (!made) return
+        // Another model is open now, and this slide does not belong to its deck.
+        if (!made || stage.atlas !== atlas) return
         const { scene } = stage
         slides.add(made.slide, stage.atlas.name)
         if (scene) fly(scene)
@@ -258,6 +260,7 @@ class Panel {
       document.body.classList.add('decking')
       this.taken = null
       this.word = ''
+      this.replaced = null
     }
     this.sync(true)
     this.changed()
@@ -299,6 +302,7 @@ class Panel {
     const label = this.slides.undoes
     if (!label) return
     this.taken = null
+    this.replaced = null
     this.slides.undo()
     this.tell('Undone: ' + label)
   }
@@ -456,7 +460,7 @@ class Panel {
     })
     const grid = el('div', { class: 'deck-stories' })
     const word = el('p', { class: 'deck-word', role: 'status' }, this.word)
-    const back = this.slides.undoes
+    const back = this.slides.undoes || this.slides.before
     this.box.replaceChildren(
       el(
         'div',
@@ -499,7 +503,11 @@ class Panel {
         back &&
           el(
             'button',
-            { type: 'button', class: 'plain', onclick: () => this.undo() },
+            {
+              type: 'button',
+              class: 'plain',
+              onclick: () => (this.slides.undoes ? this.undo() : this.slides.back()),
+            },
             'Take the last deck back',
           ),
         this.parts.live,
@@ -528,6 +536,7 @@ class Panel {
   private async planFor(about: string, focus?: string, title = about) {
     const turn = ++this.planned
     const [{ ask, planDeckSteps }, paper] = await Promise.all([answers(), templatePaper()])
+    if (turn !== this.planned) return
     this.word = ''
     try {
       const { atlas } = this.stage
@@ -554,7 +563,8 @@ class Panel {
       if (lack) this.word = 'The model cannot answer this question yet. ' + lack
       this.plan = null
       this.at = step.value.slides[0].id
-      this.slides.set({ ...step.value, subtitle }, 'Make a deck')
+      this.replaced = this.slides.deck
+      this.slides.replace({ ...step.value, subtitle }, 'Make a deck')
       this.box.querySelector<HTMLElement>('[aria-current]')?.focus()
     } catch (error) {
       if (turn !== this.planned) return
@@ -571,6 +581,8 @@ class Panel {
     }
   }
   private title = ''
+  /** The deck that the new one replaced, until the person closes the message or changes the new one. */
+  private replaced: SavedDeck | null = null
 
   private progress() {
     const { slides, of, next } = this.plan!
@@ -937,7 +949,8 @@ class Panel {
     const count = (state: SlideReview['state']) => this.slides.news.filter((r) => r.state === state).length
     const [fresh, looks] = [count('changed'), count('look')]
     const { news } = this.parts
-    news.hidden = !fresh && !looks && !this.word
+    const { replaced } = this
+    news.hidden = !fresh && !looks && !this.word && !replaced
     put(
       news,
       fresh + looks > 0 &&
@@ -962,8 +975,27 @@ class Panel {
           { type: 'button', class: 'solid', onclick: () => void this.takeAll() },
           fresh === 1 ? 'Take the new headline' : 'Take all new headlines',
         ),
+      replaced &&
+        el(
+          'span',
+          {},
+          `This deck is in place of “${replaced.title}” with ${plural(replaced.slides.length, 'slide')}.`,
+        ),
+      replaced &&
+        el(
+          'button',
+          {
+            type: 'button',
+            class: 'solid',
+            onclick: () => {
+              this.replaced = null
+              this.slides.back()
+            },
+          },
+          'Take the last deck back',
+        ),
       this.word && el('span', {}, this.word),
-      this.word &&
+      (this.word || replaced) &&
         el(
           'button',
           {
@@ -971,6 +1003,7 @@ class Panel {
             class: 'plain',
             onclick: () => {
               this.word = ''
+              this.replaced = null
               this.news()
             },
           },

@@ -455,8 +455,10 @@ class Asking {
         !deck &&
         !lacks &&
         el('p', {}, 'About ', ...words.flatMap((w, i) => [i > 0 && ', ', el('b', {}, w)])),
+      // The words of an order, such as `make a deck`, are no words about the data.
       !!unknown?.length &&
         !named &&
+        !deck &&
         el(
           'p',
           {},

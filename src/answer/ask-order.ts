@@ -16,7 +16,7 @@ const order = new RegExp(
 export function questionIn(text: string): string {
   const all = text.replace(/\s+/g, ' ').trim()
   const rest = all.replace(order, '')
-  if (rest === all || rest.length < 5) return all
+  if (rest === all || rest.length < 2) return all
   // `Where we should invest` is a part of a sentence, and `Where should we invest?` is a question.
   const turned = rest.replace(
     /^((?:where|what|which|when|who|how)(?: \w+)??) (we|you|they|it|i) (should|can|could|must|will|do|are|have) (.+?)[.?!]*$/i,
