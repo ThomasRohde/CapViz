@@ -1905,6 +1905,129 @@ test('a sheet, a column, an ID or a name can be a word of the programming langua
   assert.deepEqual(after, before)
 })
 
+test('a second sheet gives the same links as the main sheet, with the delay of each one', async () => {
+  const names = ['Alpha', 'Beta', 'Cards, wallets', 'Gamma', 'Reporting', 'Delta', 'Omega']
+  const map = [
+    ['Domain', 'Capability'],
+    ...names.map((n) => ['Sales', n]),
+    ['Risk', 'Reporting'],
+    ...[...'abcdefghijkl'].map((x) => ['Other', 'Part ' + x]),
+  ]
+  const needs = [
+    ['Alpha', 'Beta (4 h)'],
+    ['Beta', 'Cards, wallets (1,5 h); Alpha'],
+    ['Cards, wallets', 'Alpha, Beta (2 d)'],
+    ['Gamma', 'Beta'],
+    ['Risk / Reporting', 'Reporting'],
+  ]
+  const want = [
+    'beta alpha 4',
+    'cards-wallets beta 1.5',
+    'alpha beta',
+    'alpha cards-wallets',
+    'beta cards-wallets 48',
+    'beta gamma',
+    'reporting risk-reporting',
+  ]
+  const links = (model) => model.links.map((l) => [l.from, l.to, l.delay].filter((x) => x !== undefined))
+  for (const [heading, turned] of [
+    ['Needs', false],
+    ['Depends on', false],
+    ['Supplies', true],
+  ])
+    for (const more of [[], ['Cost'], ['Cost', 'Maturity']]) {
+      const side = [
+        ['Capability', ...more, heading],
+        ...needs.map(([a, b], i) => [a, ...more.map((_, k) => i + 1 + k), b]),
+      ]
+      const { model, asked } = await read([sheet('Map', map), sheet('Facts', side)])
+      const what = [heading, ...more].join(' ')
+      assert.deepEqual(
+        links(model).map(([a, b, d]) => [...(turned ? [b, a] : [a, b]), d ?? []].flat().join(' ')),
+        want,
+        what,
+      )
+      // The cost is about the capability, and not about the link.
+      assert.equal(flat(model).find((n) => n.name === 'Gamma').Cost, more.length ? 4 : undefined, what)
+      assert.deepEqual(
+        Object.values(asked)
+          .filter((q) => q.weight === 'ask')
+          .map((q) => q.id),
+        [],
+        what,
+      )
+    }
+  // A person tells that a column with a free heading has the capabilities that a row needs.
+  const free = [
+    ['Capability', 'Cost', 'Waits for'],
+    ['Alpha', 1, 'Beta (4 h)'],
+    ['Beta', 2, 'Gamma (1 d)'],
+  ]
+  const plan = { columns: { Facts: { 'Waits for': { use: 'needs' } } } }
+  assert.deepEqual(links((await read([sheet('Map', map), sheet('Facts', free)], { plan })).model), [
+    ['beta', 'alpha', 4],
+    ['gamma', 'beta', 24],
+  ])
+  // A name that the map does not have gives a question.
+  const side = [
+    ['Capability', 'Cost', 'Needs'],
+    ['Alpha', 1, 'Beta (4 h)'],
+    ['Beta', 2, 'Gamma; Nobody (3 h)'],
+  ]
+  const { model, asked } = await read([sheet('Map', map), sheet('Facts', side)])
+  assert.deepEqual(links(model), [
+    ['beta', 'alpha', 4],
+    ['gamma', 'beta'],
+  ])
+  assert.equal(asked['facts.needs.names:unknown'].text, '1 name on Facts is not in the map: Nobody')
+  // A sheet with a row for each link has its delay in a column, and the capabilities come more than once.
+  const pairs = [
+    ['Capability', 'Needs', 'Delay (h)', 'Kind'],
+    ['Alpha', 'Beta', 4, 'data'],
+    ['Alpha', 'Gamma', 8, 'orders'],
+    ['Beta', 'Gamma', 2, 'data'],
+  ]
+  const listed = await read([sheet('Map', map), sheet('Flows', pairs)])
+  assert.deepEqual(listed.model.links, [
+    { from: 'beta', to: 'alpha', delay: 4, kind: 'data' },
+    { from: 'gamma', to: 'alpha', delay: 8, kind: 'orders' },
+    { from: 'gamma', to: 'beta', delay: 2, kind: 'data' },
+  ])
+})
+
+test('the sheet with the levels is the map, also when a sheet with facts has more columns', async () => {
+  const names = [...'abcdefghijklmnopqrst'].map((x) => 'Work ' + x)
+  const facts = (n) => [
+    ['Capability', 'Cost', 'Maturity', 'Owner'],
+    ...names.slice(0, n).map((x, i) => [x, i + 1, (i % 5) + 1, ['Bo', 'Ann'][i % 2]]),
+  ]
+  const levels = names.map((x, i) => [['Sales', 'Risk', 'People'][i % 3], x])
+  // Facts for all capabilities, for some, and for few.
+  for (const n of [20, 12, 6])
+    for (const map of [
+      [['Domain', 'Capability'], ...levels],
+      [['Level 1', 'Level 2'], ...levels],
+    ]) {
+      const { model, reading } = await read([sheet('Map', map), sheet('Facts', facts(n))])
+      assert.equal(reading.sheets.map((s) => s.name + ' ' + s.use).join(), 'Map capabilities,Facts values')
+      assert.deepEqual([model.roots.length, leaves(model).length], [3, 20])
+      assert.equal(sum(leaves(model), 'Cost'), (n * (n + 1)) / 2)
+      assert.deepEqual(
+        Object.values(model.sets).map((s) => [s.role, s.items.length]),
+        [['units', 2]],
+      )
+    }
+  // Without levels, the longer list is the map. A list of the systems is not.
+  const flatMap = [['Capability'], ...names.map((x) => [x])]
+  const more = await read([sheet('All', flatMap), sheet('Facts', facts(6))])
+  assert.equal(leaves(more.model).length, 20)
+  assert.equal(sum(leaves(more.model), 'Cost'), 21)
+  // Facts with levels of their own are the map.
+  const own = facts(20).map((r, i) => [i ? levels[i - 1][0] : 'Domain', ...r])
+  const both = await read([sheet('Map', [['Domain', 'Capability'], ...levels]), sheet('Facts', own)])
+  assert.equal(both.reading.sheets.find((s) => s.use === 'capabilities').name, 'Facts')
+})
+
 test('the number of a row on a second sheet is no item', async () => {
   const main = [
     ['Domain', 'Capability', 'Maturity'],

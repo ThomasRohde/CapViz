@@ -1032,7 +1032,7 @@ interface Entry {
   hours?: number
 }
 /** One entry of a cell, such as `Core banking` or `Payment initiation (4 h)`. */
-function entry(text: string): Entry {
+export function entry(text: string): Entry {
   const m = /^(.*?)\s*\((\d+(?:[.,]\d+)?)\s*([a-z]*)\)$/i.exec(text)
   if (!m) return { name: text }
   const unit = m[3].toLowerCase()
