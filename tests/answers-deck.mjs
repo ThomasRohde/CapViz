@@ -76,6 +76,19 @@ try {
     return path
   }
 
+  // A person can be faster than the first headline of the page. The slide has the headline too, and not the question.
+  const fast = await open()
+  await fast.route('**/lib/answer/headline.js', async (route) => {
+    await new Promise((r) => setTimeout(r, 2500))
+    await route.continue()
+  })
+  await fast.goto(base + 'atlas/?view=iris&theme=light')
+  await fast.click('#deck-add')
+  await fast.waitForFunction(() => window.atlasApp.work.extra.get('deck')?.slides.length === 1)
+  const early = await fast.evaluate(() => window.atlasApp.work.extra.get('deck').slides[0].headline)
+  assert.match(early, new RegExp(`^${below} of ${bank.length} capabilities are below`))
+  await fast.context().close()
+
   // One picture goes into the deck with its headline, and the headline has the number of the plain file.
   await page.goto(base + 'atlas/?view=iris&theme=light')
   await page.click('#deck-add')

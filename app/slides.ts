@@ -352,15 +352,18 @@ export async function slideNow(
   const { scene, look, atlas } = stage
   if (!scene) return null
   // The person can open another picture while the library loads, so the headline comes first.
-  const { headline, own } = current()
+  let { headline, own } = current()
   const { careOf, pictureOf, refreshDeck } = await answers()
+  const place = { ...paper, theme: stage.dark ? ('dark' as const) : undefined }
+  // A fast person is here before the first headline of the page. A question is no title for a slide.
+  if (!headline && stage.scene === scene) ({ headline, own } = current())
+  headline ||= pictureOf(atlas, look, place).headlines[0]?.text ?? ''
   const slide: DeckSlide = {
     id: look.view,
     ...look,
     headline: headline || scene.view.question,
     ...(own && headline && { own: true }),
   }
-  const place = { ...paper, theme: stage.dark ? ('dark' as const) : undefined }
   // With new data, the number of the sentence helps CapViz to find the same one again.
   const { headlines } = pictureOf(atlas, slide, place)
   const nth = own ? 0 : headlines.findIndex((h) => h.text === headline)
