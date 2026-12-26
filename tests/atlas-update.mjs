@@ -125,7 +125,7 @@ try {
     '39 renamed',
     '25 moved',
     '199 changed values',
-    'Changes below',
+    'Changes inside',
   ])
   const groups = await page.locator('.up-group .up-open').allTextContents()
   assert.deepEqual(groups, ['New30', 'Gone14', 'Renamed39', 'Moved25', 'Maturity199', 'Your own changes2'])
@@ -140,7 +140,7 @@ try {
   )
   assert.match(
     asks.find((t) => t.startsWith('Automated')),
-    /In the last file: 3[\s\S]*Your change\s*1[\s\S]*3\.5/,
+    /Before: 3[\s\S]*Your change\s*1[\s\S]*3\.5/,
   )
   const order = await page
     .locator('.up-ask')
@@ -312,6 +312,150 @@ try {
   assert.match(await text(small, '.up-choose'), /Bank is as it was/)
   await small.keyboard.press('Escape')
   await small.close()
+
+  // Month after month with a small model. The version of the file has the rows of the file, and not the open decisions.
+  const months = await open()
+  const shop = (values, less = []) => ({
+    name: 'Shop',
+    measures: { x: { label: 'Cost' } },
+    roots: ['Sales', 'Risk'].map((name, i) => ({
+      id: 'r' + i,
+      name,
+      children: ['Quotes', 'Orders', 'Limits', 'Audit']
+        .map((n, k) => ({
+          id: 'c' + i + k,
+          name: name + ' ' + n.toLowerCase(),
+          x: values['c' + i + k] ?? 1,
+        }))
+        .filter((c) => !less.includes(c.id)),
+    })),
+  })
+  const update = async (f) => {
+    await file(months, f)
+    await months.click('.up-way.first')
+    await review(months)
+  }
+  const counts = () =>
+    months.evaluate(async () => (await window.atlasApp.work.versions()).map((v) => v.name + ': ' + v.count))
+  await create(months, shop({}))
+  await edit(months, [
+    { do: 'set', id: 'c00', values: { x: 7 } },
+    { do: 'set', id: 'c13', values: { x: 7 } },
+  ])
+  const second = shop({ c00: 2, c01: 3 }, ['c13'])
+  await update(json('second.json', second))
+  assert.equal(await text(months, '.up-lead'), '1 changed value and 2 decisions for you in second.json')
+  await months.click('#up-take')
+  await months.waitForSelector('#update pre')
+  await months.keyboard.press('Escape')
+  assert.deepEqual((await counts()).slice(0, 2), ['second.json: 10', 'second.json, as it came: 9'])
+  await update(json('second.json', second))
+  assert.equal(await text(months, '.up-lead'), '2 decisions for you in second.json')
+
+  // Only "Your change" is also an answer. The next file does not ask the same again.
+  const mine = months.locator('.up-pick', { hasText: /Your change|Keep/ })
+  assert.equal(await text(months, '#up-take'), 'Nothing to take')
+  for (const i of [0, 1]) await mine.nth(i).click()
+  assert.equal(await text(months, '#up-take'), 'Keep my choices')
+  await months.click('#up-take')
+  await months.waitForFunction(() =>
+    /kept your choices/.test(document.querySelector('#update h2').textContent),
+  )
+  await months.keyboard.press('Escape')
+  assert.deepEqual((await counts()).slice(0, 2), ['second.json, as it came: 9', 'second.json: 10'])
+  await update(json('third.json', shop({ c00: 2, c01: 4 }, ['c13'])))
+  assert.equal(await text(months, '.up-lead'), '1 changed value in third.json')
+
+  // Escape closes the review, and not the decisions. The same file goes on with them, and another file does not.
+  const focus = () => months.evaluate(() => document.activeElement.id)
+  const fourth = shop({ c00: 3, c01: 5, c02: 6 }, ['c13'])
+  await months.click('.up-close')
+  await update(json('fourth.json', fourth))
+  assert.equal(await text(months, '.up-lead'), '2 changed values and 1 decision for you in fourth.json')
+  await months.locator('.up-pick', { hasText: 'The file' }).click()
+  await months.click('[data-group="value:x"] .up-open')
+  await months.locator('[data-group="value:x"] li input').first().click()
+  assert.equal(await text(months, '#up-take'), 'Take 2 changes')
+  await months.keyboard.press('Escape')
+  await months.waitForSelector('#update:not([open])', { state: 'attached' })
+  assert.match(await months.locator('#toast').textContent(), /Atlas keeps your decisions/)
+  assert.equal(await focus(), 'own-open')
+  await file(months, json('fourth (1).json', fourth))
+  assert.equal(await months.locator('.up-way.first').getAttribute('data-way'), 'go-on')
+  await months.click('.up-way.first')
+  await review(months)
+  assert.equal(await text(months, '#up-take'), 'Take 2 changes')
+  await months.keyboard.press('Escape')
+  await file(months, json('fifth.json', shop({ c00: 4 }, ['c13'])))
+  assert.equal(await months.locator('.up-way.first').getAttribute('data-way'), 'file')
+  await months.keyboard.press('Escape')
+
+  // When two files come at almost the same time, the last one is the one that the user sees.
+  const rows = 'Capability,Cost\nSales quotes,4\nSales orders,4\n'
+  await months.evaluate(
+    ([large, rows]) => {
+      for (const [name, content] of [
+        ['old.json', large],
+        ['new.csv', rows],
+      ]) {
+        const dataTransfer = new DataTransfer()
+        dataTransfer.items.add(new File([content], name))
+        document.body.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true }))
+      }
+    },
+    [JSON.stringify(december), rows],
+  )
+  await months.waitForSelector('#update .up-way.first')
+  await months.waitForTimeout(2500)
+  assert.equal(await text(months, 'h2'), 'new.csv')
+  await months.keyboard.press('Escape')
+
+  // A table in another unit is one question, and the answer stays for the next month. The user can read a column in
+  // another way, and nothing goes by itself when a row has no name.
+  const table = (times, first, audit) =>
+    [
+      ['ID', 'Name', 'Parent ID', 'Cost', 'Remark'],
+      ...shop({}).roots.flatMap((r, i) => [
+        [r.id, r.name, '', '', ''],
+        ...r.children.map((c, k) => [
+          ...[c.id, c.id === 'c13' ? audit : c.name, r.id],
+          ...[(i + k ? k + 2 : first) * times, 'R' + k],
+        ]),
+      ]),
+    ].join('\n')
+  const csv = (name, text) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) })
+  const costs = { c00: 2, c01: 3, c02: 4, c03: 5, c10: 2, c11: 3, c12: 4, c13: 5 }
+  await create(months, shop(costs))
+  await update(csv('january.csv', table(1000, 2, 'Risk audit')))
+  assert.match(await text(months, '.up-ask'), /Cost/)
+  await months.locator('.up-pick', { hasText: 'Divide by 1,000' }).click()
+  await months.click('.up-reading summary')
+  assert.equal(await months.locator('.up-fields select').count(), 5)
+  await months.locator('.up-fields label', { hasText: 'Remark' }).locator('select').selectOption('skip')
+  await months.waitForFunction(() => !/Remark, a new/.test(document.querySelector('.up-list').textContent))
+  assert.match(await text(months, '.up-answers'), /Cost is divided by 1,000/)
+  // No change comes in, and the next month still knows the unit and the column.
+  assert.equal(await text(months, '#up-take'), 'Keep my choices')
+  await months.click('#up-take')
+  await months.waitForFunction(() =>
+    /kept your choices/.test(document.querySelector('#update h2').textContent),
+  )
+  await months.keyboard.press('Escape')
+  const cost = () => months.evaluate(() => window.atlasApp.work.atlas.full.find('c03').data.x)
+  assert.equal(await cost(), 5)
+  await update(csv('february.csv', table(1000, 9, '')))
+  assert.equal(await text(months, '.up-lead'), '1 changed value in february.csv')
+  assert.match(await text(months, '.up-answers'), /Cost is divided by 1,000, as for january\.csv/)
+  await months.keyboard.press('Escape')
+
+  // A model that never had a file does not talk about one.
+  await months.evaluate(
+    (m) => window.atlasApp.work.create(m, { origin: { kind: 'empty', at: 1 } }),
+    shop({}),
+  )
+  await update(json('second.json', second))
+  assert.match(await text(months, '.up-list'), /with the model and with its first version of \d+ \w+ \d+\./)
+  await months.close()
 
   // The copy of another person. What it does not have is gone, and the answer tells if the user took it.
   const phone = await open({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })

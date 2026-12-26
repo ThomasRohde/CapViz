@@ -1,6 +1,17 @@
-import { applyPlan, createAtlas, mount, nextBase, planUpdate, sameNames, withNeeds } from '@trohde/capviz'
+import {
+  applyEdits,
+  applyPlan,
+  createAtlas,
+  mount,
+  nextBase,
+  planEdits,
+  planUpdate,
+  sameNames,
+  withNeeds,
+} from '@trohde/capviz'
 import type {
   Atlas,
+  Edit,
   ModelInput,
   Mounted,
   PairAnswer,
@@ -8,12 +19,15 @@ import type {
   PlanQuestion,
   Question,
   ReadingPlan,
+  SheetUse,
   UpdatePlan,
 } from '@trohde/capviz'
 import { ask, checks, swap } from './asks.js'
 import { copy, el, get, painted, plural, toast } from './dom.js'
+import { optionsFor, sheetUses, valueOf } from './meaning.js'
 import { samples } from './samples.js'
 import { Source, pasted, topQuestion, why } from './source.js'
+import { same as equal } from './store.js'
 import type { Work } from './work.js'
 
 /** Where a newer state of the model comes from. */
@@ -38,14 +52,21 @@ interface LastFile {
   version: string
   name: string
   at: number
+  /**
+   * What takes the file back to the state before it, only for the decisions that stayed open. So the next update asks
+   * them again, and the version still has each row of the file.
+   */
+  open?: Edit[]
   /** The ids of the file that are not the same as those of the model. */
   codes?: Record<string, string>
+  /** What the user decided about the columns of the file, so that the next file does not ask again. */
+  columns?: Session['columns']
+  sets?: Session['sets']
+  units?: Session['units']
 }
-interface Base {
+interface Base extends Partial<Omit<LastFile, 'version'>> {
   model: ModelInput
   name: string
-  at?: number
-  codes?: Record<string, string>
 }
 
 const button = (label: string, onclick: () => void, props: Record<string, unknown> = {}) =>
@@ -73,13 +94,22 @@ function word(v: unknown, other?: unknown): string {
   if (Array.isArray(v)) return v.map((x) => word(x)).join(', ')
   if (v && typeof v === 'object')
     return Object.entries(v)
-      .map(([k, x]) => k + ' ' + word(x))
+      .map(([k, x]) => k + ' ' + (none(x) ? 'empty' : word(x)))
       .join(', ')
   return String(v)
 }
 const none = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)
 const shown = (v: unknown, other?: unknown) =>
   none(v) ? el('i', { class: 'none' }, 'empty') : el('span', {}, word(v, other))
+/** The facts of a thing, such as `Name: CRM. Layer: Front`. */
+const facts = (v: unknown) =>
+  Object.entries((v ?? {}) as Record<string, unknown>)
+    .map(([k, x]) =>
+      k === 'capabilities'
+        ? 'On ' + caps((x as unknown[]).length)
+        : k.replace(/^./, (c) => c.toUpperCase()) + ': ' + (none(x) ? 'empty' : word(x)),
+    )
+    .join('. ')
 const path = (names: unknown) => (names as string[]).join(' / ') || 'The top level'
 
 /** The changes of one kind, or of one column. */
@@ -125,11 +155,15 @@ interface Total {
 /** A review that the user closed. It can go on later. */
 interface Session {
   model: string
+  /** What CapViz read first. The same file has the same model, so it opens the same review. */
+  first: ModelInput
   theirs: ModelInput
   origin: Origin
   answers: PairAnswer[]
   touched: Map<string, boolean>
   columns: Record<string, string | null>
+  /** The same for the lists, such as the owners. */
+  sets: Record<string, string | null>
   /** For a column of the file in another unit, the number that Atlas divides it by. */
   units: Record<string, number>
   done: (taken: boolean) => void
@@ -142,6 +176,8 @@ export class Update {
   private readonly dialog = get<HTMLDialogElement>('update')
   private session: Session | null = null
   private base: Base | null = null
+  /** The number of changes of the user since the last file, also in a part that the new file does not have. */
+  private own = 0
   private plan!: UpdatePlan
   private mine!: Atlas
   /** The keys of the changes that come in. */
@@ -153,6 +189,8 @@ export class Update {
   private view: Mounted | null = null
   private timer = 0
   private busy = false
+  /** The number of the last file. The answer for an earlier one comes too late. */
+  private turn = 0
   /** The map goes to a capability of the list, and it does not filter the list. */
   private finding = false
   /** The controls that follow a tick, without a new drawing of the list. */
@@ -173,10 +211,14 @@ export class Update {
   ) {
     this.dialog.tabIndex = -1
     this.dialog.addEventListener('close', () => this.clear())
+    this.dialog.addEventListener('cancel', () => this.leave())
     this.dialog.addEventListener('keydown', (e) => this.key(e))
   }
 
   private clear() {
+    // A new file can open the dialog again before this event comes.
+    if (this.dialog.open) return
+    this.turn++
     this.session?.done(false)
     clearTimeout(this.timer)
     this.view?.destroy()
@@ -230,13 +272,13 @@ export class Update {
         way(
           'go-on',
           'Go on with ' + last.origin.origin,
-          'You closed this review before the end. Your decisions are still here.',
+          'You closed this review before the end.' + (this.made ? ' Your decisions are still here.' : ''),
           () => void this.start(last),
         ),
       way(
         'file',
         'Open a newer file of this model',
-        'Atlas shows what changed since the last file. You choose what comes in, and your own changes stay.',
+        'Atlas shows each change. You choose what comes in, and your own changes stay.',
         () => pick.click(),
       ),
       way(
@@ -265,8 +307,9 @@ export class Update {
       try {
         if (!area.value.trim())
           throw new Error('There are no rows yet. Copy them in Excel, and paste them here')
+        const turn = ++this.turn
         const source = await Source.open(area.value)
-        void this.review(source.model, { origin: source.file, source })
+        if (turn === this.turn) void this.review(source.model, { origin: source.file, source })
       } catch (error) {
         fault.textContent = why(error)
         area.focus()
@@ -308,6 +351,7 @@ export class Update {
   async take(file: File) {
     if (this.busy) return
     const { work } = this
+    const turn = ++this.turn
     this.small('Atlas reads ' + file.name)
     await painted()
     let source: Source
@@ -315,20 +359,31 @@ export class Update {
       // The user already decided how to read the last file.
       source = await Source.open(file, work.card?.plan)
     } catch (error) {
-      if (this.dialog.open) this.fail(file.name, error)
+      if (turn === this.turn) this.fail(file.name, error)
       return
     }
-    // The user closed the dialog while the file was open.
-    if (!this.dialog.open) return
+    // The user closed the dialog, or another file came, while Atlas read this one.
+    if (turn !== this.turn) return
     const { model } = source
     const origin = { origin: source.file, source }
     const { same, of } = sameNames(work.model, model)
     const near = same >= of * 0.3
     const list = work.atlas.full.levels.length > 1 && !model.roots?.some((r) => r.children?.length)
+    const last = this.session
+    const again =
+      last?.model === work.id &&
+      !last.origin.base &&
+      this.made &&
+      equal(last.first, model) &&
+      way('go-on', 'Go on with this file', 'Your decisions from before are still here.', () => {
+        void this.start(last)
+      })
     const update = way(
       'file',
       list && near ? 'Take its values into ' + work.name : 'Update ' + work.name + ' with this file',
-      'You see each change before anything happens.',
+      again
+        ? 'Start again, without your decisions from before.'
+        : 'You see each change before anything happens.',
       () => void this.review(model, origin),
     )
     const other = way(
@@ -341,7 +396,7 @@ export class Update {
         this.go.own(file, near ? work.card?.plan : undefined)
       },
     )
-    const ways = near ? [update, other] : [other, update]
+    const ways = [...(again ? [again] : []), ...(near ? [update, other] : [other, update])]
     ways[0].classList.add('first')
     const looks = near
       ? (list ? 'a list of capabilities of ' : 'a newer version of ') + work.name
@@ -368,11 +423,13 @@ export class Update {
     return new Promise((done) => {
       void this.start({
         model: this.work.id,
+        first: theirs,
         theirs,
         origin,
         answers: [],
         touched: new Map(),
         columns: {},
+        sets: {},
         units: {},
         done,
       })
@@ -384,13 +441,52 @@ export class Update {
     this.session = session
     const { base } = session.origin
     this.base = base ? { model: base, name: 'the last state that both had' } : await this.lastFile()
+    this.own = this.base
+      ? planUpdate(this.base.model, this.work.model, { exact: true, whole: true }).changes.length
+      : 0
     this.mine = createAtlas(this.work.model, this.work.atlas.options)
     this.rank = new Map(this.mine.full.nodes.map((n, i) => [n.id, i]))
     this.opened.clear()
     this.more.clear()
     this.within = null
     this.think()
+    this.again()
     this.draw()
+  }
+
+  /** What the user decided about the columns of the last file also counts for this one. */
+  private again() {
+    const { session, base } = this
+    if (!session || !base) return
+    let more = false
+    for (const [part, kind, has] of [
+      ['columns', 'attribute', this.mine.measures],
+      ['sets', 'set', this.mine.sets],
+    ] as const)
+      for (const [k, to] of Object.entries(base[part] ?? {}))
+        if (
+          !Object.hasOwn(session[part], k) &&
+          (to === null || has.has(to)) &&
+          this.plan.columns.some((c) => c.kind === kind && c.file === k)
+        ) {
+          session[part][k] = to
+          more = true
+        }
+    if (more) this.think()
+    // The file can have the unit of the model now. So Atlas looks at the numbers, and not only at the last answer.
+    const units = this.plan.questions.flatMap((q) => {
+      if (q.kind !== 'scale') return []
+      const k = this.fileOf(q.column)
+      const by = base.units?.[k]
+      return by && unitOf(q.factor) === by ? [[k, by] as const] : []
+    })
+    if (!units.length) return
+    Object.assign(session.units, Object.fromEntries(units))
+    this.think()
+  }
+  /** The column of the file that goes to an attribute of the model. */
+  private fileOf(column: string) {
+    return this.plan.columns.find((c) => c.kind === 'attribute' && c.mine === column)!.file
   }
 
   /** The last file of the model, as it was at its import. */
@@ -400,12 +496,14 @@ export class Update {
       const mark = work.model.lastFile as LastFile | undefined
       if (mark?.version) {
         const model = await work.body(mark.version)
-        return model ? { model, name: mark.name, at: mark.at, codes: mark.codes } : null
+        return model ? { ...mark, model: applyEdits(model, mark.open ?? []) } : null
       }
       // Before the first update, the last file is the one that made the model.
       const first = (await work.versions()).filter((v) => v.why === 'import').at(-1)
       const model = first && (await work.body(first.id))
-      if (model) return { model, name: work.card?.origin?.file ?? 'the first file', at: first.at }
+      const { file, kind } = work.card?.origin ?? {}
+      // After an undo, the name of the update is still there, but the model is from before it.
+      if (model) return { model, name: (kind !== 'update' && file) || 'its first version', at: first.at }
       const sample = samples.find((s) => s.name === work.card?.origin?.sample)
       if (!sample) return null
       const r = await fetch(new URL(sample.file, document.baseURI))
@@ -417,11 +515,15 @@ export class Update {
 
   /** Make the plan again, for example after an answer. The ticks of the user stay. */
   private think() {
-    const { theirs, answers, touched, columns, units } = this.session!
-    this.plan = planUpdate(this.work.model, inUnits(theirs, units), {
+    const { theirs, answers, touched, columns, sets, units } = this.session!
+    this.plan = planUpdate(this.work.model, theirs, {
       ...(this.base && { base: this.base.model, codes: this.base.codes }),
       pairs: answers,
       columns,
+      sets,
+      units,
+      unread: unread(this.session!.origin.source),
+      rows: !!this.session!.origin.source?.reading,
       ...(this.session!.origin.base && { exact: true, whole: true }),
     })
     const start = this.plan.changes.filter((c) => touched.get(c.key) ?? c.take).map((c) => c.key)
@@ -493,6 +595,35 @@ export class Update {
   }
   private get open_() {
     return [...this.plan.questions, ...this.conflicts].filter((q) => !this.decided(q)).length
+  }
+
+  /** Only a file is a base for the next file. A list has only some values, and a copy is from a person. */
+  private get isBase() {
+    return this.plan.scope.kind !== 'list' && !this.session!.origin.base
+  }
+  /** The user decided something in this review. */
+  private get made() {
+    const { session, base, plan } = this
+    if (!session) return false
+    const { touched, answers } = session
+    const more = (part: 'columns' | 'sets' | 'units') =>
+      Object.entries(session[part]).some(([k, v]) => base?.[part]?.[k] !== v)
+    return (
+      answers.length > 0 ||
+      plan.changes.some((c) => touched.has(c.key)) ||
+      more('columns') ||
+      more('sets') ||
+      more('units')
+    )
+  }
+
+  /** The next update must know the choices, also when no change comes in. */
+  private get chose() {
+    return this.isBase && this.made
+  }
+  /** The user closes the review, perhaps by mistake. */
+  private leave() {
+    if (this.view && this.made) toast('Atlas keeps your decisions. Select Update to go on.')
   }
 
   private answer(given: PairAnswer[]) {
@@ -636,11 +767,10 @@ export class Update {
         this.pick(2, 'Remove it', caps(q.count) + ' go', on, choose(true)),
       )
     const large = q.factor > 1
-    const file = this.plan.columns.find((c) => c.kind === 'attribute' && c.mine === q.column)!.file
-    // 1,000 and 1,000,000 are units. 137 is not.
-    const unit = 10 ** Math.round(Math.log10(q.factor))
-    const isUnit = Math.abs(q.factor / unit - 1) < 0.05
-    const n = q.changes.length
+    const file = this.fileOf(q.column)
+    const unit = unitOf(q.factor)
+    const part = this.plan.scope.kind !== 'all'
+    const n = changes.filter((c) => c.kind === 'value').length
     const times = number(large ? q.factor : 1 / q.factor, 0)
     const one = changes.find((c) => !none(c.from)) ?? changes[0]
     return this.asking(
@@ -651,18 +781,20 @@ export class Update {
         el('b', {}, q.label),
         ' is about ' + times + ' times ' + (large ? 'larger' : 'smaller') + ' in the file.',
       ),
-      'Perhaps the file has another unit. Example: ' +
+      (q.mine
+        ? 'The unit is ' + q.mine + ' in the model and ' + q.theirs + ' in the file. Example: '
+        : 'Perhaps the file has another unit. Example: ') +
         one.name +
         ', ' +
         word(one.from) +
         ' and ' +
         word(one.to),
-      ...(isUnit
+      ...(unit
         ? [
             this.pick(
               1,
               (large ? 'Divide by ' : 'Multiply by ') + times,
-              'Then Atlas compares the values again',
+              q.mine ? 'Then the values are in ' + q.mine : 'Then Atlas compares the values again',
               () => false,
               () => {
                 this.session!.units[file] = unit
@@ -672,19 +804,26 @@ export class Update {
           ]
         : []),
       this.pick(
-        isUnit ? 2 : 1,
+        unit ? 2 : 1,
         'Leave the values out',
         caps(n) + (n === 1 ? ' stays as it is' : ' stay as they are'),
         off,
         choose(false),
       ),
-      this.pick(
-        isUnit ? 3 : 2,
-        'Take them as they are',
-        plural(n, 'value') + (n === 1 ? ' comes in' : ' come in'),
-        on,
-        choose(true),
-      ),
+      // In a part of the model, the values of the file cannot have a unit of their own.
+      ...(part && q.mine
+        ? []
+        : [
+            this.pick(
+              unit ? 3 : 2,
+              'Take them as they are',
+              plural(n, 'value') +
+                (n === 1 ? ' comes in' : ' come in') +
+                (q.theirs ? ', and the unit is ' + q.theirs : ''),
+              on,
+              choose(true),
+            ),
+          ]),
     )
   }
 
@@ -694,7 +833,7 @@ export class Update {
     const was =
       c.was === undefined
         ? null
-        : 'In the last file: ' + (c.kind === 'moved' ? path(c.was) : none(c.was) ? 'empty' : word(c.was))
+        : 'Before: ' + (c.kind === 'moved' ? path(c.was) : none(c.was) ? 'empty' : word(c.was))
     const about = c.label ?? (c.kind === 'moved' ? 'its place' : c.kind === 'renamed' ? 'its name' : '')
     const on = () => this.taken.has(c.key)
     const choose = (take: boolean) => () => {
@@ -725,8 +864,17 @@ export class Update {
         return [says('You changed it', c), 'It is gone']
       case 'moved':
         return [path(c.from), path(c.to)]
+      case 'set':
       case 'item':
-        return ['As it is now', (c.says ?? []).join('. ')]
+        // The person removed a thing that the file changed, or the other way round.
+        if (typeof c.from === 'number' || c.kind === 'set')
+          return typeof c.to === 'object' ? [facts(c.from), facts(c.to)] : ['As it is now', 'It is gone']
+        if (typeof c.to === 'number') return ['You removed it', says('It changed', c)]
+        return [facts(c.from), facts(c.to)]
+      case 'attribute':
+        return c.to === undefined
+          ? ['The column, with your changes', 'It is gone']
+          : [facts(c.from), facts(c.to)]
       case 'link':
         return [
           none(c.from) ? 'No link' : word(c.from) || 'A link',
@@ -819,7 +967,7 @@ export class Update {
       list.filter((c) => c.by === 'you'),
       {
         about:
-          'Here your model is different from the last file, and the file did not change. So your model stays as it is. Tick the box to go back to the file.',
+          'You changed these, and the file did not. So your model stays as it is. Tick the box to go back to the file.',
       },
     )
     return out
@@ -1031,7 +1179,7 @@ export class Update {
             (c.to as string[]).slice(0, 3).join(', '),
         )
       case 'item':
-        return el('span', { class: 'up-step' }, (c.says ?? []).join('. '))
+        return el('span', { class: 'up-step' }, (yours ? 'In the file: ' : '') + (c.says ?? []).join('. '))
       case 'set':
         return el(
           'span',
@@ -1075,7 +1223,7 @@ export class Update {
   private intro() {
     const { plan, base } = this
     const { scope } = plan
-    const yours = plan.changes.filter((c) => c.by === 'you').length
+    const { own } = this
     const empty = plan.changes.filter((c) => c.hold === 'empty' && c.by !== 'you').length
     const lines: string[] = []
     if (scope.kind !== 'list')
@@ -1085,8 +1233,12 @@ export class Update {
               base.name +
               (base.at ? ' of ' + day(base.at) : '') +
               '. ' +
-              (yours
-                ? plural(yours, 'change') + ' of your own ' + (yours === 1 ? 'stays.' : 'stay.')
+              (own
+                ? 'Since then, you have ' +
+                  plural(own, 'change') +
+                  ' of your own. ' +
+                  (own === 1 ? 'It stays' : 'They stay') +
+                  (this.conflicts.length ? ', and you decide where the file changed the same.' : '.')
                 : 'You have no changes of your own since then.')
           : 'Atlas does not have the last file of this model. So it cannot tell your own changes from those of the file. Compare the values before you take them.',
       )
@@ -1112,6 +1264,22 @@ export class Update {
           (empty === 1 ? 'is' : 'are') +
           ' empty where the model has a value. Those values stay.',
       )
+    const gone = plan.changes.filter((c) => c.kind === 'removed' && c.hold === 'unread').length
+    if (gone) {
+      const n = unread(this.session!.origin.source)
+      lines.push(
+        plural(n, 'row') +
+          ' of the file ' +
+          (n === 1 ? 'has' : 'have') +
+          ' no name, and Atlas did not read ' +
+          (n === 1 ? 'it' : 'them') +
+          '. ' +
+          (gone === 1
+            ? 'One capability of the model is not in the file, and it can be in such a row. So it stays. Tick Gone to remove it.'
+            : number(gone) +
+              ' capabilities of the model are not in the file, and they can be in such rows. So they stay. Tick Gone to remove them.'),
+      )
+    }
     lines.push(...plan.notes.map((s) => s + '.'))
     return lines
   }
@@ -1122,40 +1290,50 @@ export class Update {
     const { origin, columns } = this.session!
     const list = plan.scope.kind === 'list'
     const parts: Node[] = []
-    const own = [...this.mine.measures.values()]
-    const pairs = plan.columns.filter((q) => q.kind === 'attribute')
-    const left = Object.entries(columns).filter(([, v]) => v === null)
-    // In a full file, only the columns with another name in the model are interesting.
-    const other = pairs.filter((q) => list || q.new || q.file !== q.mine)
-    if (other.length || left.length)
-      parts.push(
-        el(
-          'div',
-          { class: 'up-columns' },
-          ...[
-            ...other.map((q) => [q.file, q.new ? '' : q.mine] as const),
-            ...left.map(([k]) => [k, null] as const),
-          ].map(([file, to]) => {
-            const pick = el(
-              'select',
-              {
-                onchange: () => {
-                  columns[file] =
-                    pick.value === '-' ? null : pick.value === '+' ? file : pick.value.slice(1)
-                  this.redo()
-                },
-              },
-              el('option', { value: '+' }, 'a new column'),
-              ...own.map((m) => el('option', { value: '=' + m.id }, m.label)),
-              el('option', { value: '-' }, 'nothing, leave it out'),
-            )
-            pick.value = to === null ? '-' : to ? '=' + to : '+'
-            return el('label', {}, el('b', {}, file), ' in the file goes to ', pick)
-          }),
-        ),
+    const { theirs, sets } = this.session!
+    /** Where a column or a list of the file goes. The user can choose another one. */
+    const goes = (
+      file: string,
+      heading: string,
+      to: string | null,
+      isNew: boolean,
+      own: Iterable<{ id: string; label: string }>,
+      [answers, word]: [Record<string, string | null>, string],
+    ) => {
+      const pick = el(
+        'select',
+        {
+          onchange: () => {
+            answers[file] = pick.value === '-' ? null : pick.value === '+' ? file : pick.value.slice(1)
+            this.redo()
+          },
+        },
+        el('option', { value: '+' }, 'a new ' + word),
+        ...[...own].map((m) => el('option', { value: '=' + m.id }, m.label)),
+        el('option', { value: '-' }, 'nothing, leave it out'),
       )
+      pick.value = to === null ? '-' : isNew ? '+' : '=' + to
+      return el('label', {}, el('b', {}, heading), ' in the file goes to ', pick)
+    }
+    const measures = [...this.mine.measures.values()],
+      lists = [...this.mine.sets.values()]
+    // In a full file, only the columns with another name in the model are interesting.
+    const rows = plan.columns.flatMap((q) => {
+      if (q.kind === 'set')
+        return (q.new ? lists.length : q.heading !== q.label)
+          ? [goes(q.file, q.heading!, q.mine, q.new, lists, [sets, 'list'])]
+          : []
+      return list || q.new || q.file !== q.mine
+        ? [goes(q.file, q.file, q.mine, q.new, measures, [columns, 'column'])]
+        : []
+    })
+    for (const [k, to] of Object.entries(columns))
+      if (to === null) rows.push(goes(k, k, null, false, measures, [columns, 'column']))
+    for (const [k, to] of Object.entries(sets))
+      if (to === null) rows.push(goes(k, theirs.sets?.[k]?.label ?? k, null, false, lists, [sets, 'list']))
+    if (rows.length) parts.push(el('div', { class: 'up-columns' }, ...rows))
     const { source } = origin
-    const choose = (q: Question, choice: string) => void this.reread(q, choice)
+    const choose = (q: Question, choice: string) => void this.reread((s) => s.answer(q, choice))
     // The user already decided if the capability at the top is a domain.
     const asks = source?.asks.filter((q) => q.id !== topQuestion) ?? []
     if (source && asks.length)
@@ -1188,16 +1366,81 @@ export class Update {
           notes.length > 0 && el('ul', {}, ...notes.map((n) => el('li', {}, n.replace(/\.?$/, '.')))),
         ),
       )
+    if (source?.reading?.columns.length) parts.push(this.reading(source))
     return parts
   }
 
+  /** What each sheet and column of the file is. A wrong one makes many changes that are not true. */
+  private reading(source: Source) {
+    const { sheets, columns } = source.reading!
+    const select = (
+      name: string,
+      now: string,
+      options: (HTMLOptionElement | HTMLOptGroupElement)[],
+      does: (value: string) => Promise<void>,
+    ) => {
+      const pick = el(
+        'select',
+        { 'data-key': name, onchange: () => void this.reread(() => does(pick.value)) },
+        ...options,
+      )
+      pick.value = now
+      return pick
+    }
+    const option = ([value, label]: readonly [string, string]) => el('option', { value }, label)
+    const box = el(
+      'details',
+      { class: 'up-reading up-sheets', open: this.opened.has('reading') },
+      el('summary', {}, 'How Atlas reads the ' + (sheets.length > 1 ? 'sheets and columns' : 'columns')),
+      el('p', {}, 'Is something wrong? Choose what it really is. Atlas reads the file and compares again.'),
+      ...sheets.map((s) =>
+        el(
+          'div',
+          { class: 'up-fields' },
+          s.name &&
+            el(
+              'label',
+              {},
+              el('b', {}, s.name),
+              ' ',
+              select('sheet ' + s.name, s.use, sheetUses.map(option), (v) =>
+                source.sheet(s.name, v as SheetUse),
+              ),
+            ),
+          ...columns
+            .filter((c) => c.sheet === s.name)
+            .map((c) =>
+              el(
+                'label',
+                {},
+                el('span', {}, c.name || 'Column without a heading'),
+                ' ',
+                select(
+                  'column ' + c.sheet + ' ' + c.name,
+                  valueOf(source.reading!, c),
+                  optionsFor(source.reading!, c).flatMap(({ group, options }) =>
+                    group
+                      ? [el('optgroup', { label: group }, ...options.map(option))]
+                      : options.map(option),
+                  ),
+                  (v) => source.column(c, v),
+                ),
+              ),
+            ),
+        ),
+      ),
+    )
+    box.addEventListener('toggle', () => this.opened[box.open ? 'add' : 'delete']('reading'))
+    return box
+  }
+
   /** Read the file again with another answer, and compare again. The ticks and the decisions of the user stay. */
-  private async reread(q: Question, choice: string) {
+  private async reread(does: (source: Source) => Promise<void>) {
     const { session } = this
     this.list.setAttribute('aria-busy', 'true')
     await painted()
     try {
-      await session!.origin.source!.answer(q, choice)
+      await does(session!.origin.source!)
     } catch (error) {
       toast('Atlas cannot read the file in this way. ' + why(error))
     }
@@ -1283,7 +1526,7 @@ export class Update {
           {},
           el('b', {}, this.plan.columns.find((c) => c.file === k)?.label ?? k),
           by > 1 ? ' is divided by ' + number(by) : ' is multiplied by ' + number(1 / by),
-          '. ',
+          this.base?.units?.[k] === by ? ', as for ' + this.base.name + '. ' : '. ',
           change(() => delete units[k]),
         ),
       ),
@@ -1378,8 +1621,9 @@ export class Update {
     const wait = el('p', { class: 'up-wait' })
     const count = () => {
       const n = this.taken.size
-      take.textContent = n ? 'Take ' + plural(n, 'change') : 'Nothing to take'
-      take.disabled = !n || this.busy
+      const chose = !n && this.chose
+      take.textContent = n ? 'Take ' + plural(n, 'change') : chose ? 'Keep my choices' : 'Nothing to take'
+      take.disabled = (!n && !chose) || this.busy
       const open = this.open_
       wait.textContent = open
         ? open === 1
@@ -1440,7 +1684,7 @@ export class Update {
           el('h2', { id: 'update-title' }, 'Update ' + this.work.name),
           swap,
           el('div', { class: 'up-do' }, wait, take),
-          button('Close', () => this.dialog.close(), { class: 'up-close' }),
+          button('Close', () => (this.leave(), this.dialog.close()), { class: 'up-close' }),
         ),
         el('div', { class: 'up-body' }, this.list, map),
       )
@@ -1457,16 +1701,23 @@ export class Update {
     const inside = this.within === null ? null : this.under(this.within)
     const list = this.plan.changes.filter((c) => this.taken.has(c.key) && (inside?.has(c.id) ?? true))
     const n = (...kinds: string[]) => number(list.filter((c) => kinds.includes(c.kind)).length)
-    this.dialog.querySelector('.up-key')?.replaceChildren(
-      ...[
-        ['added', n('added') + ' new'],
-        ['removed', n('removed') + ' gone'],
-        ['renamed', n('renamed') + ' renamed'],
-        ['moved', n('moved') + ' moved'],
-        ['value', n('value', 'list') + ' changed values'],
-        ['inside', 'Changes below'],
-      ].map(([kind, text]) => el('li', { 'data-sign': kind }, text)),
-    )
+    // The map compares the columns that both have. A new column is new for each capability.
+    const fresh = new Set(this.plan.columns.filter((q) => q.new).map((q) => q.mine))
+    const values = list.filter((c) => (c.kind === 'value' || c.kind === 'list') && !fresh.has(c.column!))
+    const columns = new Set(list.filter((c) => fresh.has(c.column!)).map((c) => c.column))
+    this.dialog
+      .querySelector('.up-key')
+      ?.replaceChildren(
+        ...[
+          ['added', n('added') + ' new'],
+          ['removed', n('removed') + ' gone'],
+          ['renamed', n('renamed') + ' renamed'],
+          ['moved', n('moved') + ' moved'],
+          ['value', plural(values.length, 'changed value')],
+          ['inside', 'Changes inside'],
+          ...(columns.size ? [['column', plural(columns.size, 'new column')]] : []),
+        ].map(([kind, text]) => el('li', { 'data-sign': kind }, text)),
+      )
   }
 
   /** The user opened a part of the map. The list shows only the changes in it. */
@@ -1625,7 +1876,8 @@ export class Update {
   private async accept() {
     if (this.busy) return
     const { work, plan } = this
-    const { origin } = this.session!
+    const session = this.session!
+    const { origin } = session
     const mine = work.model
     const taken = this.taken
     const now = Date.now()
@@ -1635,35 +1887,52 @@ export class Update {
     try {
       const { baseline: _, ...before } = mine
       const next = applyPlan(mine, plan, taken)
-      // Only a file is a base for the next file. A list has only some values, and a copy is from a person.
-      const list = plan.scope.kind === 'list' || !!this.session!.origin.base
+      const list = !this.isBase
       const short = new Date(now).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
-      await work.keep('Before the update of ' + short, 'update', mine)
+      if (taken.size) await work.keep('Before the update of ' + short, 'update', mine)
       let mark = mine.lastFile as LastFile | undefined
       let kept = false
       if (!list) {
         // The file itself, without the changes of the user, is the base for the next update.
-        const base = nextBase(this.base?.model ?? mine, plan, this.session!.touched)
-        const file = bare(base)
+        const old = this.base?.model ?? mine
+        const file = bare(nextBase(old, plan, 'all'))
+        const asked = bare(nextBase(old, plan, session.touched))
+        const open = planEdits(file, planUpdate(file, asked, { exact: true, whole: true }), 'all')
         const own = JSON.stringify(file) !== JSON.stringify(bare(next))
         const v = await work.keep(
           own ? origin.origin + ', as it came' : origin.origin,
           'import',
           file,
-          own ? 'The file without your own changes. The next update compares with it.' : undefined,
+          own
+            ? 'The file without your own changes' +
+                (plan.scope.kind === 'part'
+                  ? ', and the other parts of the model as they were before'
+                  : '') +
+                '. The next update compares with it.'
+            : undefined,
         )
         kept = !own
+        // An answer about a column that this file does not have counts for a later one.
+        const columns = { ...this.base?.columns, ...session.columns }
+        const sets = { ...this.base?.sets, ...session.sets }
+        const units = { ...this.base?.units, ...session.units }
         mark = {
           version: v.id,
           name: origin.origin,
           at: now,
+          ...(open.length && { open }),
           ...(Object.keys(plan.codes).length && { codes: { ...this.base?.codes, ...plan.codes } }),
+          ...(Object.keys(columns).length && { columns }),
+          ...(Object.keys(sets).length && { sets }),
+          ...(Object.keys(units).length && { units }),
         }
       }
       const text = this.summary(taken, now)
+      // Without a change, the comparison with the state before the last update is still the useful one.
+      const state = taken.size ? { ...next, baseline: before } : mine
       work.set(
-        { ...next, baseline: before, ...(mark && { lastFile: mark }) },
-        'Update from ' + origin.origin,
+        { ...state, ...(mark && { lastFile: mark }) },
+        (taken.size ? 'Update from ' : 'Choices for ') + origin.origin,
         'update',
       )
       if (!list)
@@ -1671,8 +1940,8 @@ export class Update {
           origin: { file: origin.origin, kind: 'update', at: now },
           ...(origin.source?.about.plan && { plan: origin.source.about.plan }),
         })
-      if (!kept) await work.keep(origin.origin, 'update', work.model, text.split('\n')[2])
-      const { done } = this.session!
+      if (!kept && taken.size) await work.keep(origin.origin, 'update', work.model, text.split('\n')[2])
+      const { done } = session
       this.session = null
       this.done(text, taken.size)
       done(true)
@@ -1757,6 +2026,16 @@ export class Update {
   }
 
   private done(text: string, n: number) {
+    if (!n)
+      return this.small(
+        'Atlas kept your choices',
+        el('p', {}, 'The model is as it was. The next update does not ask the same again.'),
+        el(
+          'div',
+          { class: 'up-row' },
+          button('Close', () => this.dialog.close(), { class: 'solid' }),
+        ),
+      )
     this.small(
       plural(n, 'change') + (n === 1 ? ' is' : ' are') + ' in the model',
       el(
@@ -1781,20 +2060,18 @@ export class Update {
   }
 }
 
+/** The rows with a capability that CapViz did not read, because they have no name. */
+const unread = (source?: Source) =>
+  (source?.reading?.questions ?? [])
+    .filter((q) => /(^|\.)rows:nameless$/.test(q.id))
+    .filter((q) => source!.reading!.sheets.find((s) => s.name === q.sheet)?.use !== 'items')
+    .reduce((n, q) => n + q.count, 0)
 const sizeOf = (nodes: NonNullable<ModelInput['roots']>): number =>
   nodes.reduce((n, x) => n + 1 + sizeOf(x.children ?? []), 0)
-/** The file, with some columns in the unit of the model. */
-function inUnits(model: ModelInput, units: Record<string, number>): ModelInput {
-  const all = Object.entries(units)
-  if (!all.length) return model
-  type Node = NonNullable<ModelInput['roots']>[number]
-  const change = (n: Node): Node => {
-    const next: Record<string, unknown> = { ...n }
-    for (const [k, by] of all) if (typeof n[k] === 'number') next[k] = n[k] / by
-    if (n.children) next.children = n.children.map(change)
-    return next as unknown as Node
-  }
-  return { ...model, roots: (model.roots ?? []).map(change) }
+/** 1,000 and 1,000,000 are units. 137 is not, and gives nothing. */
+function unitOf(factor: number) {
+  const unit = 10 ** Math.round(Math.log10(factor))
+  return Math.abs(factor / unit - 1) < 0.05 ? unit : undefined
 }
 /** The model without what Atlas keeps in it. */
 const bare = ({ baseline: _, lastFile: __, ...model }: ModelInput): ModelInput => model

@@ -166,25 +166,31 @@ const update = new Update(work, {
   show: () => go('redline'),
 })
 
+/** The number of files until now. */
+let came = 0
 /**
  * The one way for each file: a drop, "Choose a file" and the list of models. A file of Atlas opens itself. With a model
  * of the user, another file is probably the next version of it. All others make a new model.
  */
-async function take(file: File, handle: Handle | null = null) {
+async function take(file: File, handle: Handle | null | Promise<Handle | null> = null) {
+  const turn = ++came
   const place = () => (work.card && !own.open ? update : own)
   try {
-    if (await live.take(file, handle)) {
+    if (await live.take(file, await handle)) {
       // The model of the file is open now, and no dialog must hide it.
       own.close()
       update.close()
       return
     }
   } catch (error) {
+    if (turn !== came) return
     // The sentence stands where the user is.
     if (shelf.shown) shelf.say(why(error))
     else place().fail(file.name, error)
     return
   }
+  // Another file came while Atlas looked at this one.
+  if (turn !== came) return
   shelf.close()
   await place().take(file)
 }
@@ -196,7 +202,7 @@ for (const type of ['dragover', 'drop'] as const)
     const file = data.files[0]
     if (type === 'dragover' || !file) return
     if (data.files.length > 1) toast('Atlas opens one file at a time. This is ' + file.name)
-    void live.wayTo(data.items[0], file.name).then((handle) => take(file, handle))
+    void take(file, live.wayTo(data.items[0], file.name))
   })
 
 const tour = new Tour({

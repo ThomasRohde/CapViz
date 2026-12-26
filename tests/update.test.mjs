@@ -4,14 +4,20 @@ import { readFileSync, readdirSync } from 'node:fs'
 import {
   applyEdits,
   applyPlan,
+  compareValues,
   createAtlas,
+  draw,
   fromTable,
   matchModels,
   mergeModels,
   nextBase,
+  planEdits,
+  openFile,
   parseTable,
   planUpdate,
   sameNames,
+  toSvg,
+  toWorkbookBytes,
   withIds,
   withNeeds,
 } from '../dist/capviz.js'
@@ -672,6 +678,43 @@ test('the next update asks what was open, and does not call an empty cell a chan
   assert.deepEqual(done.changes.find((c) => c.column === 'x').hold, 'yours')
 })
 
+test('the file as it came has each row of the file, also when a decision is open', () => {
+  const [[gone], [rated]] = [december.removed[0], december.rated[0]]
+  const changed = applyEdits(bank, [
+    { do: 'set', id: gone, values: { maturity: 5 } },
+    { do: 'set', id: rated, values: { maturity: 1 } },
+  ])
+  const group = (name, ...children) => ({ name, children: children.map((c) => ({ name: c })) })
+  const small = withIds({
+    roots: [group('Sales', 'Reporting', 'Price list'), group('Risk', 'Reporting', 'Credit check')],
+  })
+  const other = {
+    roots: [
+      group('Sales', 'Reporting'),
+      group('Risk', 'Credit check'),
+      group('Tax', 'Reporting', 'Prices'),
+    ],
+  }
+  for (const [base, mine, file] of [
+    [bank, changed, bankLater],
+    [small, small, other],
+  ]) {
+    const plan = planUpdate(mine, file, { base })
+    assert.ok(plan.changes.some((c) => c.hold === 'conflict' || c.hold === 'question'))
+    const came = nextBase(base, plan, 'all')
+    assert.deepEqual(names(came).sort(), names(file).sort())
+    // The app keeps this state, and what takes it back to the base with the open decisions.
+    const open = nextBase(base, plan)
+    const back = planEdits(came, planUpdate(came, open, { exact: true, whole: true }), 'all')
+    const next = applyPlan(mine, plan)
+    const again = (base) =>
+      planUpdate(next, file, { base, codes: plan.codes }).changes.map((c) => [c.key, c.hold, c.from, c.to])
+    assert.ok(back.length > 0 && back.length < 10, back.length + ' edits')
+    assert.ok(again(open).some(([, hold]) => hold === 'conflict' || hold === 'question'))
+    assert.deepEqual(again(applyEdits(came, back)), again(open))
+  }
+})
+
 test('a column in another unit is one question, and no new capability brings a wrong number', () => {
   const euro = ({ spend, children, ...n }) => ({
     ...n,
@@ -814,4 +857,568 @@ test('a place, a name, what is inside, and who owns it each tell which capabilit
   )
   const { pairs } = matchModels(twins, moved)
   assert.equal(pairs.find((p) => p.theirs === '6').mine, 'b1')
+})
+
+/** Each fact of a model on its own: a name, a place, a value, a capability of a system, a link. */
+const loose = (model) => {
+  const out = new Map()
+  const put = (key, value) => value !== undefined && out.set(key, JSON.stringify(value))
+  walk(model, (n, parent) => {
+    put('place ' + n.id, parent?.id ?? '')
+    for (const [k, v] of Object.entries(n))
+      if (k !== 'id' && k !== 'children') put('value ' + n.id + ' ' + k, v)
+  })
+  for (const [id, m] of Object.entries(model.measures ?? {}))
+    for (const [k, v] of Object.entries(m)) put('measure ' + id + ' ' + k, v)
+  for (const l of model.links ?? []) {
+    put('link ' + l.from + ' ' + l.to, 1)
+    put('delay ' + l.from + ' ' + l.to, l.delay)
+  }
+  for (const [id, s] of Object.entries(model.sets ?? {}))
+    for (const { capabilities, ...item } of s.items) {
+      for (const [k, v] of Object.entries(item)) put('item ' + id + ' ' + item.id + ' ' + k, v)
+      for (const c of capabilities ?? []) put('on ' + id + ' ' + item.id + ' ' + c, 1)
+    }
+  return out
+}
+
+test('no change of a list, a link or a column goes without a word when two people change one model', () => {
+  const base = freeze({
+    measures: { cost: { unit: 'kEUR', label: 'Cost' }, risk: { label: 'Risk' } },
+    sets: {
+      owners: {
+        label: 'Owners',
+        role: 'units',
+        items: [
+          { id: 'anna', name: 'Anna Berg', capabilities: ['c1', 'c2'] },
+          { id: 'bo', name: 'Bo Lund', capabilities: ['c3', 'c4'] },
+        ],
+      },
+      systems: {
+        label: 'Systems',
+        role: 'systems',
+        items: [
+          { id: 'crm', name: 'CRM', layer: 'Front', capabilities: ['c1', 'c2', 'c3'] },
+          { id: 'sap', name: 'SAP', layer: 'Core', capabilities: ['c4'] },
+          { id: 'kyriba', name: 'Kyriba', capabilities: ['c5', 'c6'] },
+        ],
+      },
+    },
+    links: [
+      { from: 'c1', to: 'c4', delay: 4 },
+      { from: 'c2', to: 'c5', delay: 8 },
+    ],
+    roots: ['a', 'b'].map((id, i) => ({
+      id,
+      name: 'Group ' + id,
+      children: [1, 2, 3].map((n) => ({
+        id: 'c' + (i * 3 + n),
+        name: 'Part ' + (i * 3 + n),
+        cost: n,
+        risk: 2,
+      })),
+    })),
+  })
+  /** One change. What one person can do in Atlas. */
+  const edit = (d, who) => {
+    const cap = () => 'c' + (1 + d.under(6))
+    const system = () => d.pick(['crm', 'sap', 'kyriba'])
+    return d.pick([
+      () => [{ do: 'item', set: 'systems', item: system(), values: { name: 'New ' + who } }],
+      () => [{ do: 'item', set: 'systems', item: system(), values: { layer: who } }],
+      () => [{ do: 'item', set: 'systems', item: system(), values: null }],
+      () => [{ do: 'list', set: 'systems', id: cap(), names: ['CRM', 'ERP'] }],
+      () => [{ do: 'list', set: 'systems', id: cap(), names: [] }],
+      () => [{ do: 'list', set: 'owners', id: cap(), names: ['Anna Berg', who] }],
+      () => [{ do: 'item', set: 'owners', item: d.pick(['anna', 'bo']), values: { name: who } }],
+      () => [{ do: 'define', set: 'systems', values: null }],
+      () => [{ do: 'link', from: 'c1', to: 'c4', values: { delay: d.under(3) + 9 } }],
+      () => [{ do: 'link', from: 'c2', to: 'c' + (3 + d.under(4)) }],
+      () => [{ do: 'unlink', from: 'c1', to: 'c4' }],
+      () => [{ do: 'measure', id: 'cost', values: { unit: who } }],
+      () => [{ do: 'measure', id: 'cost', values: null }],
+      () => [
+        { do: 'measure', id: 'cost', values: null },
+        { do: 'measure', id: 'cost', values: { label: 'Cost ' + who } },
+        { do: 'set', id: cap(), values: { cost: 3 } },
+      ],
+      () => [{ do: 'set', id: cap(), values: { cost: 50 + d.under(9) } }],
+      () => [{ do: 'remove', id: cap() }],
+    ])()
+  }
+  let merges = 0
+  for (let seed = 1; seed <= 1500; seed++) {
+    const d = dice(seed)
+    const [a, b] = ['Mine', 'Theirs'].map((who) => freeze(applyEdits(base, edit(d, who))))
+    const { model, conflicts } = mergeModels(base, a, b)
+    const [was, mine, theirs, now] = [base, a, b, model].map(loose)
+    createAtlas(model)
+    merges++
+    // A side without a change takes all of the other one.
+    assert.deepEqual(loose(mergeModels(base, base, b).model), theirs, 'only theirs, seed ' + seed)
+    assert.deepEqual(mergeModels(base, a, base).model, a, 'only mine, seed ' + seed)
+    for (const k of new Set([...was.keys(), ...mine.keys(), ...theirs.keys()])) {
+      const [o, m, t, n] = [was, mine, theirs, now].map((x) => x.get(k))
+      const about = 'seed ' + seed + ', ' + k + ': ' + [o, m, t, n].join(' | ')
+      if (m !== o && m !== t && n !== m) assert.ok(conflicts.length, 'my change is gone, ' + about)
+      if (t !== o && m !== t && n !== t) assert.ok(conflicts.length, 'their change is gone, ' + about)
+    }
+  }
+  assert.equal(merges, 1500)
+})
+
+test('the own systems, owners and links of the person stay when the file changes others', () => {
+  const rows = (tax, contracts, extra = '') =>
+    'ID,Capability,Parent ID,Owner,Systems' +
+    (extra && ',Cost') +
+    '\na,Sales,,,\nb,Finance,,,\n' +
+    'a1,Pricing,a,Anna Berg,SAP ERP; CRM\na2,Offers,a,Anna Berg,Sales force\na3,Contracts,a,Anna Berg,' +
+    contracts +
+    '\nb1,Ledger,b,Bo Lund,SAP ERP\nb2,Tax,b,Bo Lund,' +
+    tax +
+    '\n'
+  const read = (text) => withIds(fromTable(parseTable(text)))
+  const base = freeze(read(rows('Salesforce', 'DocuSign')))
+  const on = (model, set) =>
+    Object.fromEntries(
+      model.sets[set].items.map((i) => [i.name, [...(i.capabilities ?? [])].sort().join(' ')]),
+    )
+  const [systems] = Object.keys(base.sets).filter((k) => base.sets[k].items.some((i) => i.name === 'CRM'))
+  const crm = base.sets[systems].items.find((i) => i.name === 'CRM').id
+  // The person makes one name of two, gives a new system, a new name and a link.
+  const force = base.sets[systems].items.find((i) => i.name === 'Sales force').id
+  const mine = freeze(
+    applyEdits(base, [
+      { do: 'list', set: systems, id: 'b2', names: ['Salesforce', 'Workday'] },
+      { do: 'item', set: systems, item: force, values: { name: 'Salesforce' } },
+      { do: 'item', set: systems, item: crm, values: { name: 'Customer hub' } },
+      { do: 'link', from: 'a1', to: 'b1', values: { delay: 4 } },
+    ]),
+  )
+  const file = freeze(read(rows('Salesforce', 'DocuSign; Workday; Sales force; CRM')))
+  const plan = planUpdate(mine, file, { base })
+  const next = applyPlan(mine, plan)
+  assert.deepEqual(on(next, systems), {
+    'SAP ERP': 'a1 b1',
+    'Customer hub': 'a1 a3',
+    Salesforce: 'a2 a3 b2',
+    DocuSign: 'a3',
+    Workday: 'a3 b2',
+  })
+  assert.deepEqual(next.links, mine.links)
+  assert.equal(plan.changes.filter((c) => c.by === 'both').length, 0)
+  // What the person did is there to see, and the person can go back to the file.
+  const own = plan.changes.filter((c) => c.by === 'you')
+  assert.deepEqual(own.map((c) => c.name + ': ' + c.says.join('. ')).sort(), [
+    'Customer hub: Name: Customer hub to CRM',
+    'Workday: Not on Tax any more',
+  ])
+  assert.match(plan.notes.join(), /Salesforce for Sales force. Your name stays/)
+  // The next file has nothing new, and the person still has the own changes.
+  const again = planUpdate(next, file, { base: nextBase(base, plan) })
+  assert.deepEqual([...new Set(again.changes.map((c) => c.by))], ['you'])
+})
+
+test('a list that both sides made is one list, and two new capabilities with one id are two', () => {
+  const base = {
+    roots: [
+      { id: 'a', name: 'A' },
+      { id: 'b', name: 'B' },
+    ],
+  }
+  const list = (who, id, set = 'owners') => [{ do: 'list', set, id, names: [who] }]
+  const mine = applyEdits(base, list('Anna Berg', 'a'))
+  const { model, conflicts } = mergeModels(base, mine, applyEdits(base, list('Bo Lund', 'b')))
+  assert.deepEqual(conflicts, [])
+  assert.deepEqual(
+    model.sets.owners.items.map((i) => i.name + ' ' + i.capabilities),
+    ['Anna Berg a', 'Bo Lund b'],
+  )
+  assert.equal(mergeModels(base, mine, applyEdits(base, list('Bo Lund', 'a'))).conflicts.length, 1)
+  const add = (name, parent) =>
+    applyEdits(base, [{ do: 'add', capability: { id: 'new-capability', name }, parent }])
+  const both = mergeModels(base, add('Fraud detection', 'a'), add('Lending', 'b'))
+  assert.deepEqual(both.conflicts, [])
+  assert.deepEqual(names(both.model), ['A', 'A / Fraud detection', 'B', 'B / Lending'])
+})
+
+test('the values and the unit of a column come together, or they stay together', () => {
+  const model = (cost, f, n = 40, domains = 4) =>
+    withIds(
+      fromTable(
+        parseTable(
+          'Domain,Capability,' +
+            cost +
+            '\n' +
+            Array.from(
+              { length: n },
+              (_, i) => 'Domain ' + (i % domains) + ',Part ' + i + ',' + f(((i % 7) + 1) / 10),
+            ).join('\n'),
+        ),
+      ),
+    )
+  const facts = (m) => {
+    const [[id, cost]] = Object.entries(m.measures)
+    const total = all(m).reduce((a, { n }) => a + (n[id] ?? 0), 0)
+    return (Math.round(total * 100) / 100).toLocaleString('en-US') + ' ' + cost.unit
+  }
+  const million = freeze(model('Cost (EUR m)', (x) => x))
+  assert.equal(facts(million), '15.5 EUR m')
+  // Three capabilities are enough to see it, when the file says that the unit is another one.
+  for (const n of [40, 3]) {
+    const mine = freeze(model('Cost (EUR m)', (x) => x, n))
+    const euro = freeze(model('Cost (EUR)', (x) => x * 1e6, n))
+    const plan = planUpdate(mine, euro, { base: mine })
+    const [ask, ...more] = plan.questions
+    assert.deepEqual([ask.kind, ask.mine, ask.theirs, more.length], ['scale', 'EUR m', 'EUR', 0])
+    // An open question leaves the values and the unit.
+    assert.deepEqual(applyPlan(mine, plan), mine)
+    // The values as they are, with their unit.
+    assert.equal(facts(applyPlan(mine, plan, ask.changes)), facts(euro))
+    // Divided, the values are those of the model, and so is the unit.
+    const units = { [plan.columns.find((c) => c.kind === 'attribute').file]: 1e6 }
+    const divided = planUpdate(mine, euro, { base: mine, units })
+    assert.deepEqual(divided.changes, [])
+    assert.deepEqual(divided.questions, [])
+  }
+  // A file with one domain does not change the unit of the others.
+  const one = { ...model('Cost (EUR)', (x) => x * 1e6) }
+  const part = planUpdate(million, { ...one, roots: one.roots.slice(0, 1) }, { base: million })
+  assert.equal(part.scope.kind, 'part')
+  assert.equal(
+    facts(applyPlan(million, part, 'all'))
+      .split(' ')
+      .slice(1)
+      .join(' '),
+    'EUR m',
+  )
+  assert.match(part.notes.join(), /unit EUR in the file and the unit EUR m in the model/)
+  // Another unit with the same numbers is a change of the unit.
+  const dollar = planUpdate(
+    million,
+    model('Cost (USD m)', (x) => x),
+    { base: million },
+  )
+  assert.equal(facts(applyPlan(million, dollar)), '15.5 USD m')
+})
+
+test('nothing goes by itself when the reader left out rows of the file', () => {
+  const base = freeze(read('retail-bank.json'))
+  const [gone] = all(base).filter(({ n }) => !n.children?.length)
+  const file = freeze(applyEdits(base, [{ do: 'remove', id: gone.n.id }]))
+  const plan = planUpdate(base, file, { base, unread: 3 })
+  assert.deepEqual(
+    plan.changes.filter((c) => c.kind === 'removed').map((c) => [c.id, c.take, c.hold]),
+    [[gone.n.id, false, 'unread']],
+  )
+  assert.ok(find(applyPlan(base, plan), gone.n.id))
+  // The next file asks again, until the person decides.
+  const again = (choices) => planUpdate(base, file, { base: nextBase(base, plan, choices), unread: 3 })
+  assert.equal(again().changes.find((c) => c.kind === 'removed').hold, 'unread')
+  const kept = new Map([['removed\n' + gone.n.id, false]])
+  assert.equal(again(kept).changes.find((c) => c.kind === 'removed').hold, 'yours')
+  assert.ok(!find(applyPlan(base, plan, ['removed\n' + gone.n.id]), gone.n.id))
+})
+
+test('a table that comes back from Excel has only the changes of the person in it', async () => {
+  const mine = freeze({
+    name: 'Bank',
+    measures: {
+      Maturity: { domain: [1, 5] },
+      'Maturity (to-be)': { label: 'Maturity (to-be)', role: 'target' },
+    },
+    roots: ['Sales', 'Payments', 'Risk'].map((name, d) => ({
+      id: String(d + 1),
+      name,
+      children: ['Plan ', 'Run ', 'Check '].map((v, g) => ({
+        id: d + 1 + '.' + (g + 1),
+        name: v + name,
+        children: [1, 2, 3].map((n) => ({
+          id: d + 1 + '.' + (g + 1) + '.' + n,
+          name: v + name + ' ' + n,
+          Maturity: n,
+          'Maturity (to-be)': 4,
+          cost: n / 4,
+        })),
+      })),
+    })),
+  })
+  const file = await openFile(await toWorkbookBytes(mine))
+  assert.ok(file.reading)
+  const plan = (model) => planUpdate(mine, model, { base: mine, rows: true })
+  // The export writes out the type, the role and the sum of each column. Nobody changed them.
+  assert.deepEqual(plan(file.model).changes, [])
+  // A row that went to another group stands before the other rows of its new domain, and does not move the domain.
+  const rows = [
+    ['1', 'Sales', 'Plan Sales', 'Plan Sales 1'],
+    ['3.2.2', 'Risk', 'Run Risk', 'Run Risk 2'],
+    ['1.1.2', 'Risk', 'Run Risk', 'Plan Sales 2'],
+    ['2.1.1', 'Payments', 'Plan Payments', 'Plan Payments 1'],
+    ['2.1.3', 'Payments', 'Plan Payments', 'Plan Payments 3'],
+    ['2.1.2', 'Payments', 'Plan Payments', 'Plan Payments 2'],
+    ['3.1.1', 'Risk', 'Plan Risk', 'Plan Risk 1'],
+  ]
+  const tree = (rows) => ({
+    roots: [...new Set(rows.map((r) => r[1]))].map((domain) => ({
+      id: { Sales: '1', Payments: '2', Risk: '3' }[domain],
+      name: domain,
+      children: [...new Set(rows.filter((r) => r[1] === domain).map((r) => r[2]))].map((g) => ({
+        id: { S: '1', P: '2', R: '3' }[domain[0]] + '.' + { P: 1, R: 2, C: 3 }[g[0]],
+        name: g,
+        children: rows.filter((r) => r[2] === g).map(([id, , , name]) => ({ id, name })),
+      })),
+    })),
+  })
+  const [first, , , ...others] = rows
+  const before = freeze(
+    tree([
+      ['1.1.1', ...first.slice(1)],
+      ['1.1.2', 'Sales', 'Plan Sales', 'Plan Sales 2'],
+      rows[3],
+      rows[5],
+      rows[4],
+      rows[6],
+      rows[1],
+    ]),
+  )
+  const after = tree([['1.1.1', ...first.slice(1)], rows[2], ...others, rows[1]])
+  const moves = planUpdate(before, after, { base: before, rows: true })
+  assert.deepEqual(
+    moves.changes.map((c) => c.kind + ' ' + c.name),
+    ['moved Plan Sales 2', 'order Plan Payments'],
+  )
+  assert.deepEqual(
+    applyPlan(before, moves).roots.map((r) => r.name),
+    ['Sales', 'Payments', 'Risk'],
+  )
+  // In JSON, each order is there on purpose.
+  assert.ok(
+    planUpdate(before, after, { base: before }).changes.some((c) => c.id === '' && c.kind === 'order'),
+  )
+})
+
+test('a key of a file can be any word, also one that each object of JavaScript has', () => {
+  const words = ['toString', 'valueOf', 'constructor', '__proto__', 'hasOwnProperty']
+  const plainWords = ['kaa', 'kbb', 'kcc', 'kdd', 'kee']
+  const model = ([a, b, c, d, e], step) =>
+    JSON.parse(
+      JSON.stringify({
+        name: 'Shop',
+        measures: 'M',
+        sets: 'S',
+        roots: [
+          {
+            id: a,
+            name: 'Sales',
+            children: [{ id: b, name: 'Quotes' }, step > 0 && { id: 'new', name: 'Returns' }],
+          },
+          {
+            id: 'risk',
+            name: 'Risk',
+            children: [
+              step < 1 && { id: 'old', name: 'Audit' },
+              { id: d, name: step > 0 ? 'Limits' : 'Limit' },
+            ],
+          },
+        ].map((r) => ({ ...r, children: r.children.filter(Boolean) })),
+      })
+        .replace(`"id":"${b}"`, `"id":"${b}","${c}":${step < 0 ? 5 : 3 + step},"${e}":"x${step}"`)
+        .replace('"measures":"M"', `"measures":{"${c}":{"label":"Cost"}}`)
+        .replace(
+          '"sets":"S"',
+          `"sets":{"${d}":{"label":"Owner","role":"units","items":[{"id":"${a}","name":"Ann","capabilities":["${step > 0 ? d : b}"]}]}` +
+            (step > 0 ? `,"${c}":{"items":[{"id":"${b}","name":"CRM","capabilities":["${b}"]}]}` : '') +
+            '}',
+        ),
+    )
+  const run = (names) => {
+    const [base, mine, theirs] = [0, -1, 1].map((step) => model(names, step))
+    const plan = planUpdate(mine, theirs, { base })
+    const whole = mergeModels(base, mine, theirs)
+    const all = {
+      ...{ plan, merged: whole.model, says: whole.conflicts },
+      ...{ next: applyPlan(mine, plan, 'all'), base: nextBase(base, plan) },
+      // Without ids and with another unit, other steps look for the columns.
+      loose: planUpdate(mine, JSON.parse(JSON.stringify(theirs).replace(/"id":"[^"]*",/g, '')), { base })
+        .changes.length,
+      units: applyPlan(
+        mine,
+        planUpdate(mine, theirs, { base, units: Object.fromEntries([[names[2], 1000]]) }),
+        'all',
+      ),
+    }
+    let text = JSON.stringify(all)
+    // A label has a space before each capital letter.
+    names.forEach(
+      (n, i) => (text = text.replaceAll(new RegExp(n.replace(/([A-Z])/g, ' ?$1'), 'gi'), plainWords[i])),
+    )
+    return text
+  }
+  const [got, want] = [run(words), run(plainWords)]
+  assert.ok(want.includes('Returns') && want.includes('CRM'))
+  assert.equal(got, want)
+})
+
+test('a row with an ID and no name does not take the name away', () => {
+  const model = (audit) => ({
+    roots: [
+      {
+        id: 'r1',
+        name: 'Risk',
+        children: [
+          { id: 'c1', name: 'Limits' },
+          { id: 'c2', name: audit, cost: 2 },
+        ],
+      },
+      { id: 'r2', name: 'Sales', children: [{ id: 'c3', name: 'Quotes' }] },
+    ],
+  })
+  const plan = (mine) => planUpdate(mine, model('c2'), { base: model('Audit'), rows: true })
+  assert.deepEqual(plan(model('Audit')).changes, [])
+  assert.deepEqual(
+    plan(model('My audit')).changes.map((c) => [c.kind, c.by, c.to]),
+    [['renamed', 'you', 'Audit']],
+  )
+  assert.equal(find(nextBase(model('Audit'), plan(model('My audit'))), 'c2').name, 'Audit')
+  // In a model, the name is what somebody wrote.
+  assert.equal(planUpdate(model('Audit'), model('c2')).changes.length, 1)
+})
+
+test('a list with another heading is the same list when most of its names are the same', () => {
+  const people = ['Lucas Meyer', 'Anna Berg', 'Bo Lund']
+  const model = (owners, change = (n) => n) => ({
+    roots: [
+      {
+        id: 'a',
+        name: 'Sales',
+        children: Array.from({ length: 9 }, (_, i) => ({ id: 'a' + i, name: 'Part ' + i })),
+      },
+    ],
+    sets: {
+      [owners]: {
+        label: owners.replace('-', ' '),
+        role: 'units',
+        items: people.map((name, p) => ({
+          name: change(name),
+          capabilities: Array.from({ length: 9 }, (_, i) => 'a' + i).filter((_, i) => i % 3 === p),
+        })),
+      },
+    },
+  })
+  const mine = freeze(model('Capability-owner'))
+  const other = model('Accountable', (n) => n.split(' ').reverse().join(', ').toUpperCase())
+  other.sets.Accountable.items[0].capabilities = ['a0', 'a3']
+  other.sets.Accountable.items[1].capabilities = ['a1', 'a4', 'a7', 'a6']
+  freeze(other)
+  const plan = planUpdate(mine, other, { base: mine })
+  // The heading is not a change of the file, and also not one of the person.
+  assert.deepEqual(
+    plan.changes.map((c) => [c.kind, c.id, c.from.join(), c.to.join(), c.by]),
+    [['list', 'a6', 'Lucas Meyer', 'Anna Berg', 'file']],
+  )
+  assert.deepEqual(
+    plan.columns.map((c) => [c.file, c.mine, c.heading, c.new]),
+    [['Accountable', 'Capability-owner', 'Accountable', false]],
+  )
+  assert.deepEqual(planUpdate(applyPlan(mine, plan), other, { base: nextBase(mine, plan) }).changes, [])
+  // The person can say that it is another list, or leave it out.
+  const apart = planUpdate(mine, other, { base: mine, sets: { Accountable: 'Accountable' } })
+  assert.deepEqual(
+    apart.changes.map((c) => c.kind + ' ' + c.id),
+    ['set Accountable'],
+  )
+  assert.deepEqual(planUpdate(mine, other, { base: mine, sets: { Accountable: null } }).changes, [])
+})
+
+test('a picture of a high level counts each change inside a box, and calls none of them a fact of the box', () => {
+  const base = freeze({
+    measures: {
+      maturity: { label: 'Maturity', domain: [1, 5] },
+      comment: { label: 'Comment', type: 'text' },
+    },
+    sets: {
+      owners: { label: 'Owner', role: 'units', items: [{ name: 'Anna', capabilities: ['a', 'a1'] }] },
+    },
+    roots: ['a', 'b', 'c'].map((d) => ({
+      id: d,
+      name: 'Domain ' + d,
+      children: [1, 2, 3].map((g) => ({
+        id: d + g,
+        name: 'Group ' + d + g,
+        children: Array.from({ length: 9 }, (_, i) => ({
+          id: d + g + '.' + i,
+          name: 'Part ' + d + g + i,
+          maturity: 1 + (i % 5),
+        })),
+      })),
+    })),
+  })
+  const after = applyEdits(base, [
+    // Far below, so the mean of the box is 2.67 before and after.
+    { do: 'set', id: 'a2.0', values: { maturity: 1.01, comment: 'Ask Bo' } },
+    { do: 'set', id: 'b1.1', values: { maturity: 4 } },
+    { do: 'set', id: 'b1.2', values: { maturity: 4 } },
+    { do: 'add', capability: { id: 'n', name: 'New part' }, parent: 'b1' },
+    { do: 'list', set: 'owners', id: 'a1', names: ['Bo'] },
+    { do: 'list', set: 'owners', id: 'a', names: ['Bo'] },
+  ])
+  const inside = compareValues(createAtlas(base, { level: 2 }), createAtlas(after, { level: 2 }))
+  assert.deepEqual(
+    inside.map((v) => [v.label, v.status, v.steps.map((s) => s.id)]),
+    [['Owner', 'changed', ['a', 'a1']]].concat(
+      inside.filter((v) => v.column !== 'owners').map((v) => [v.label, v.status, []]),
+    ),
+  )
+  const text = (level) => {
+    const scene = draw(createAtlas({ ...after, baseline: base }, { level }), 'redline', {
+      width: 1200,
+      height: 800,
+    })
+    const words = toSvg(scene)
+      .replaceAll(/<style[\s\S]*?<\/style>/g, '')
+      .replaceAll(/<[^>]+>/g, '\n')
+    return {
+      words: words
+        .split('\n')
+        .map((x) => x.trim())
+        .filter(Boolean),
+      says: scene.findings.map((f) => f.text),
+    }
+  }
+  const { words, says } = text(2)
+  const has = (t) => words.filter((x) => x === t).length
+  // Two values in Group a2, two values and a new part in Group b1, and the owner of Group a1 itself.
+  assert.equal(has('2 changed values'), 2)
+  assert.equal(has('New part'), 1)
+  assert.equal(has('Owner Anna to Bo'), 1)
+  assert.ok(!words.some((t) => /Ask Bo|2\.67|Comment/.test(t)), words.join(' | '))
+  assert.ok(
+    says.some((t) => /^5 changes are below level 2: 1 added, 4 changed values\./.test(t)),
+    says.join('\n'),
+  )
+  // The legend has the same numbers: six values, and two capabilities with a new value of their own.
+  assert.equal(has('6 changed values'), 1)
+  assert.equal(has('2 capabilities with a new value'), 1)
+  // One level higher, all of it is inside.
+  assert.ok(text(1).words.includes('3 changed values'))
+})
+
+test('two long flat lists with other names are fast', () => {
+  const words = ['Payment', 'Risk', 'Credit', 'Loan', 'Fraud', 'Card', 'Report', 'Data', 'Market', 'Trade']
+  const list = (id, from) => ({
+    name: 'List',
+    roots: Array.from({ length: 3000 }, (_, i) => ({
+      id: id + i,
+      name:
+        [1, 10, 100].map((d) => words[Math.floor(i / d) % 10]).join(' ') + ' ' + (from + i).toString(36),
+      cost: i % 97,
+    })),
+  })
+  const [mine, file] = [list('a', 5000), list('b', 90000)]
+  const start = process.cpuUsage().user
+  const plan = planUpdate(mine, file)
+  assert.deepEqual(names(applyPlan(mine, plan, 'all')), names(file))
+  const time = (process.cpuUsage().user - start) / 1000
+  // It was 47 seconds, because each new capability looked for its place in the full list.
+  assert.ok(time < 6000, 'It took ' + Math.round(time) + ' ms')
 })

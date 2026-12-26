@@ -536,6 +536,18 @@ const base = nextBase(november, plan) // give it to the next update
 
 `base` is the last file, with the ids of the model. With it, the changes of the person stay, and what both changed is a conflict that CapViz does not take. Without it, CapViz cannot tell who changed a value. The ids of the file can be codes, numbers that change when a row comes in between, or nothing.
 
+These options of `planUpdate` are the answers of a person, or facts about the file:
+
+| Option | What it is |
+|---|---|
+| `pairs` | Which capability of the file is which one of the model |
+| `columns`, `sets` | The attribute or the list of the model for a column of the file, or `null` to leave it out |
+| `units` | For a column in another unit, the number that divides its values, such as `1000` |
+| `rows` | The file is a table, so the place of a group is the place of its first row |
+| `unread` | The number of rows that you could not read. Then CapViz does not take away what is not in the file |
+
+A conflict without a decision stays as it was in `nextBase`, so the next plan asks again. `nextBase(november, plan, 'all')` gives the file as it came, with the ids of the model.
+
 For two copies of one model, such as those of two people, use `mergeModels(base, mine, theirs)`. All three must be full models with the same ids. It gives the `model` with the changes of both, and the `conflicts`. Where both changed the same thing, the model has the state of `mine`.
 
 ## Pictures
