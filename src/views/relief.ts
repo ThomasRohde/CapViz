@@ -101,6 +101,16 @@ export const relief = defineView({
     // The name goes to the right then. In a small drawing it can have no free place, and all blocks
     // become lower.
     while (lift > 16 && !titles.every((t) => free(t, t.left) || free(t, t.right))) lift *= 0.9
+    /** A roof has the name and the numbers of its block, and a high block in front of it hides them. */
+    const seen = (b: (typeof blocks)[number]) => {
+      const h = up(m.of(b.node) ?? 0)
+      return !blocks.some((f) => {
+        const high = up(m.of(f.node) ?? 0)
+        const across = f.x - high * lean < b.x + b.width - h * lean && f.x + f.width > b.x - h * lean
+        return f.y > b.y && across && f.y - high < b.y + b.height - h - 2
+      })
+    }
+    if (!titles.length) while (lift > 16 && !blocks.every(seen)) lift *= 0.9
     // The highest block in the first row must stay below the top edge.
     const peak = Math.max(0, ...blocks.map((b) => up(m.of(b.node) ?? 0) - b.y))
     const s = Math.min(plan.scale, (c.height - 2) / (plan.height + peak))

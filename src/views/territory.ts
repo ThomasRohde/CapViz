@@ -262,13 +262,22 @@ export const territory = defineView({
       }
       if (side > 0) x = Math.min(x, c.width - w)
       if (side < 0) x = Math.max(x, w)
-      for (const s of spots)
-        if (
-          s.side === side &&
-          Math.abs(s.y - top) < tall + 4 &&
-          (side || Math.abs(s.x - x) < (s.w + w) / 2 + 12)
+      const near = (s: (typeof spots)[number], at = x) =>
+        s.side === side &&
+        Math.abs(s.y - top) < tall + 4 &&
+        (side !== 0 || Math.abs(s.x - at) < (s.w + w) / 2 + 14)
+      // Above and below the land, a name moves to the side of the other one. The edge of the picture is too near.
+      const beside = spots
+        .filter((s) => side === 0 && near(s))
+        .flatMap((s) => [-1, 1].map((k) => s.x + k * ((s.w + w) / 2 + 14)))
+        .filter(
+          (at) => at > w / 2 && at < c.width - w / 2 && !spots.some((s) => s.side === 0 && near(s, at)),
         )
-          top = s.y + (top >= s.y ? 1 : -1) * (tall + 4)
+        .sort((a, b) => Math.abs(a - x) - Math.abs(b - x))[0]
+      if (beside !== undefined) {
+        x = beside
+        for (let i = 0; i < 12 && !free(); i++) top += Math.sign(dy) * 3
+      } else for (const s of spots) if (near(s)) top = s.y + (top >= s.y ? 1 : -1) * (tall + 4)
       top = clamp(top, 0, c.height - tall)
       spots.push({ x, y: top, w, side })
       const anchor = side > 0 ? 'start' : side < 0 ? 'end' : 'middle'

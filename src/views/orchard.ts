@@ -4,6 +4,7 @@ import { circle, g, h, line, n, path, rect } from '../scene/node.js'
 import type { Child, Mark } from '../scene/node.js'
 import { clamp, random, range, sum } from '../scene/geometry.js'
 import { mix } from '../scene/color.js'
+import type { Fitted } from '../scene/text.js'
 import { groundOf } from '../scene/theme.js'
 import type { Theme } from '../scene/theme.js'
 import { alive } from './alive.js'
@@ -198,12 +199,13 @@ export const orchard = defineView({
     const title = Math.min(
       ...trees.map((t) => clamp((t.width - 2) / c.text.width(t.domain.short, 1, 700), 9.5, 15)),
     )
+    const signs = signsOf(c, trees, title)
     c.add(
       land(c, plan, look),
       ruler(c, plan, scale, fruits, line, look),
       trees.map((t) => growth(c, t, look)),
       ladders(c, plan, look, line),
-      trees.map((t) => crop(c, t, look, title)),
+      trees.map((t) => crop(c, t, look, title, signs.get(t)!)),
       basket(c, plan, look, picks, fruits),
     )
     key(c, look, trees, fruits.length)
@@ -656,8 +658,50 @@ function growth(c: Context, t: Tree, look: Look): Child[] {
   ]
 }
 
+interface Sign {
+  name: Fitted
+  x: number
+}
+/** The names of the domains under their trees. A long one has two lines, and it moves its neighbours to the side. */
+function signsOf(c: Context, trees: readonly Tree[], size: number): Map<Tree, Sign> {
+  const place = (t: Tree, lines: number, width: number) =>
+    c.text.place(t.domain.short, {
+      width,
+      height: size * 2.2 * lines,
+      max: size,
+      min: Math.min(size, 9.5),
+      weight: 700,
+      lines,
+    })
+  const out = new Map<Tree, Sign>()
+  for (const ground of new Set(trees.map((t) => t.ground))) {
+    const row = trees.filter((t) => t.ground === ground).sort((a, b) => a.x - b.x)
+    const names = row.map((t) => {
+      const one = place(t, 1, t.width * 1.12)
+      if (!one.cut) return one
+      // The narrowest form with all words leaves the most room for the names beside it.
+      const two = [t.width * 0.95, t.width * 1.12, 64, 72, 80].map((w) => place(t, 2, w))
+      return two.find((p) => !p.cut) ?? two.at(-1)!
+    })
+    const at = row.map((t) => t.x)
+    // Two names that meet move apart by the same distance, so no name goes far from its tree.
+    for (let turn = 0; turn < 60; turn++)
+      at.forEach((x, i) => {
+        const half = names[i].width / 2
+        at[i] = clamp(x, half, c.width - half)
+        const next = names[i + 1]
+        const over = next ? half + next.width / 2 + 5 - (at[i + 1] - at[i]) : 0
+        if (over <= 0) return
+        at[i] -= over / 2
+        at[i + 1] += over / 2
+      })
+    row.forEach((t, i) => out.set(t, { name: names[i], x: at[i] }))
+  }
+  return out
+}
+
 /** The fruit, the flowers and all names of a tree. */
-function crop(c: Context, t: Tree, look: Look, size: number): Child[] {
+function crop(c: Context, t: Tree, look: Look, size: number, { name, x }: Sign): Child[] {
   const hue = c.color(t.domain)
   const green = look.crowns[t.domain.tone % 2]
   const word = (f: Fruit | Flower, weight: number, leafy: boolean) => {
@@ -674,15 +718,6 @@ function crop(c: Context, t: Tree, look: Look, size: number): Child[] {
       },
     )
   }
-  const room = t.width * 1.12
-  const name = c.text.place(t.domain.short, {
-    width: room,
-    height: size * 2.2,
-    max: size,
-    min: Math.min(size, 9.5),
-    weight: 700,
-    lines: 1,
-  })
   return [
     t.flowers.map((b) =>
       c.cap(
@@ -707,8 +742,8 @@ function crop(c: Context, t: Tree, look: Look, size: number): Child[] {
       { x: t.x - t.width / 2, y: t.ground, width: t.width, height: size * 1.8 },
       { 'data-group': 1 },
       c.block(
-        Math.min(t.x, c.width - name.width / 2),
-        t.ground + 7 + size * 0.75,
+        x,
+        t.ground + (name.lines.length > 1 ? 2 + name.leading : 7 + size * 0.75),
         { lines: name.lines, size: name.size, leading: name.leading },
         { 'font-weight': 700, fill: c.on(look.grass) },
       ),
