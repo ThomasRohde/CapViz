@@ -319,21 +319,36 @@ const first = {
     else if (out || into) assert.equal(numbers(text).at(-1), out || into)
     assert.equal(size(h), out + into)
   },
-  iceberg(p, s, h) {
+  iceberg(p, s, h, list) {
     const seen = p.measure('visibility')
     if (!seen || s.values.top) return
     const cost = p.measure('cost')
     const [low, high] = seen.domain ?? [0, 100]
-    const dark = p.leaves.filter((l) => (p.value(l, seen.key) ?? -Infinity) < (low + high) / 2)
+    // Nobody knows if the customer sees a capability without a value.
+    const known = p.leaves.filter((l) => p.value(l, seen.key) !== undefined)
+    const open = p.leaves.length - known.length
+    const dark = known.filter((l) => p.value(l, seen.key) < (low + high) / 2)
     // When no capability is half in sight, the picture uses the journeys, and this test does not know that.
-    if (dark.length === p.leaves.length) return
-    const money = (l) => Math.max(0, p.value(l, cost.key) ?? 0)
+    if (dark.length === known.length) return
     // A higher level needs the sum of the money, and that is not the mean that this test knows.
     if (p.leaves.some((l) => l.below.length)) return
-    const part = Math.round((100 * sum(dark.map(money))) / sum(p.leaves.map(money)))
-    says(h.text, `${part}% of the ${lower(cost.label ?? 'cost')}`)
-    if (/capabilities$/.test(h.text)) has(h.text, `${dark.length} of ${p.leaves.length} capabilities`)
+    if (open) {
+      const text = list.find((x) => /not known if/.test(x.text))
+      if (list.length < 4) assert.ok(text, 'nothing about the unknown ones')
+      if (text) assert.equal(size(text), open)
+      for (const x of list) assert.ok(!/ no path to /.test(x.text), 'a path can go through an unknown one')
+    }
+    if (!dark.length) return
     assert.equal(size(h), dark.length)
+    const paid = cost && dark.some((l) => p.value(l, cost.key) !== undefined)
+    const count = open ? `${dark.length} of ${known.length} capabilities with a value` : undefined
+    if (!paid) return count && says(h.text.replace(' of the ', ' of '), count)
+    const money = (l) => Math.max(0, p.value(l, cost.key) ?? 0)
+    const part = Math.round((100 * sum(dark.map(money))) / sum(p.leaves.map(money)))
+    const blank = p.leaves.some((l) => p.value(l, cost.key) === undefined)
+    says(h.text, `${part}% of the ${blank ? 'known ' : ''}${lower(cost.label ?? 'cost')}`)
+    if (open && h.text.length < 80) assert.match(h.text, /[Aa]t least/)
+    if (/capabilities$/.test(h.text)) has(h.text, `${dark.length} of ${p.leaves.length} capabilities`)
   },
   clockwork(p, s, h) {
     if (Number(s.values.cuts)) return
