@@ -16,6 +16,7 @@ import type { Tones } from './table-room.js'
 import { realOf } from './real.js'
 import { count, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
+import { isOver } from './work.js'
 
 /** Someone with a place at the table: a unit, or a domain when the model has no units. */
 interface Party {
@@ -69,7 +70,10 @@ const ownersOf = (data: Data) => {
   return (l: Node) => units?.items.filter((i) => i.nodes.includes(l)) ?? []
 }
 
-/** The programme to show first: units feel it that have no place in it, and after that the most capabilities. */
+/**
+ * The programme to show first: one that has not ended, then units feel it that have no place in it, and after that
+ * the most capabilities.
+ */
 function widest(data: Data): string {
   const owners = ownersOf(data)
   const weight = (item: Item) => {
@@ -78,7 +82,10 @@ function widest(data: Data): string {
     const missing = new Set(out.flatMap(owners).filter((u) => !seated.has(u)))
     return missing.size * 1000 + out.length
   }
-  const items = programmes(data)
+  const all = programmes(data)
+  const set = data.set('programmes')
+  const live = all.filter((i) => !isOver(data.atlas, set!, i))
+  const items = live.length ? live : all
   return items.reduce((a, b) => (weight(b) > weight(a) ? b : a), items[0])?.id ?? ''
 }
 
@@ -780,6 +787,8 @@ function findings(
   const owners = ownersOf(c)
   const units = c.has('units')
   const people = peopleOf(seated)
+  if (isOver(c.atlas, c.set('programmes')!, item))
+    c.find(item.name + ' has ended. The table shows who had to be in the room.', item.nodes)
   if (people)
     c.find(item.name + ' needs ' + count(people, units ? 'unit' : c.top) + ' at the table.', item.nodes)
   const outside = guests.flatMap((q) => q.feels.map((f) => f.node))

@@ -80,8 +80,11 @@ export const pulse = defineView({
     // The mean of a domain is one of many quiet lines. They must stay near to their names.
     const rise = inside === data ? 3.1 : 1.7
     const dots = inside === data ? 0 : 10
-    const pitch = (tall - dots) / (rows.length + rise - 1.2)
-    const top = head + dots + pitch * (rise - 0.7)
+    const pitchOf = (into: number) => (tall - dots) / (rows.length + rise - 0.5 - into)
+    // The highest value of the first line goes into the head. With few lines, that is only 20 pixels, so nothing is cut.
+    const into = Math.min(0.7, 20 / pitchOf(0.7))
+    const pitch = pitchOf(into)
+    const top = head + dots + pitch * (rise - into)
     const amp = (pitch * rise) / (high - low || 1)
     const size = Math.max(8.5, Math.min(14.5, pitch * 0.56))
     labels.forEach((s, i) => {

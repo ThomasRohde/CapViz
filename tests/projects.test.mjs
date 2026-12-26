@@ -369,3 +369,37 @@ test('Eyes: a forest without room for each name still shows the eyes', () => {
   assert.doesNotMatch(svg, />0 shown</)
   assert.match(svg, />Value proposition|>Value</)
 })
+
+test('Loom and Round table tell that a programme has ended', () => {
+  const model = structuredClone(retail)
+  const items = model.sets.programmes.items
+  for (const i of items.slice(0, 3)) [i.start, i.end] = ['2023-01', '2024-06']
+  const ended = items.slice(0, 3).map((i) => i.name)
+  assert.ok(
+    says(model, 'loom').includes(
+      `3 of ${items.length} programmes have ended: ${ended[0]}, ${ended[1]} and ${ended[2]}.`,
+    ),
+  )
+  // The table starts with a programme that has not ended, and an own choice says so.
+  assert.ok(!says(model, 'table').some((t) => / has ended/.test(t)))
+  assert.equal(
+    says(model, 'table', { params: { programme: items[0].id } })[0],
+    `${ended[0]} has ended. The table shows who had to be in the room.`,
+  )
+  assert.ok(!says(retail, 'loom').some((t) => / ended/.test(t)))
+  for (const i of items) [i.start, i.end] = ['2023-01', '2024-06']
+  assert.ok(says(model, 'loom').includes(`All ${items.length} programmes have ended.`))
+  assert.match(says(model, 'table')[0], / has ended\./)
+})
+
+test('Pulse has room for the highest value of the first line, also with two groups', () => {
+  const model = structuredClone(retail)
+  model.roots = model.roots.slice(0, 2).map((r) => ({ ...r, children: r.children.slice(0, 1) }))
+  delete model.links
+  delete model.sets
+  delete model.baseline
+  for (const m of [model, retail])
+    for (const [, d] of toSvg(scene(m, 'pulse')).matchAll(/ d="([^"]+)"/g))
+      for (const [, y] of d.matchAll(/[ML]-?[\d.]+ (-?[\d.]+)/g))
+        assert.ok(+y >= 0, `${y} is above the picture`)
+})

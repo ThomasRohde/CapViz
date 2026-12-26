@@ -42,12 +42,13 @@ There are now 49 views, and all earlier ones are still here. In a large model, t
 - **An owner had the money of the full group.** [Jugglers](docs/views.md#jugglers) adds up the capabilities at the lowest level, and two owners of one capability share its money.
 - **A failure in an opened part counted only that part.** [Outage](docs/views.md#outage) and [Shock wave](docs/views.md#shock-wave) give the numbers of the full model, and how many of them are in the part.
 - **An unknown value counted as a "no".** [Iceberg](docs/views.md#iceberg), [Fog](docs/views.md#fog), [Sea level](docs/views.md#sea-level), `simulate` and 12 more views now say how many values nobody knows.
-- **A project that has ended counted as work.** [Eyes in the dark](docs/views.md#eyes-in-the-dark), [Snakes and ladders](docs/views.md#snakes-and-ladders), [Arrivals](docs/views.md#arrivals) and [Regatta](docs/views.md#regatta) now say that it has ended. A project without an end date is not "on time".
+- **A project that has ended counted as work.** [Eyes in the dark](docs/views.md#eyes-in-the-dark), [Snakes and ladders](docs/views.md#snakes-and-ladders), [Arrivals](docs/views.md#arrivals), [Loom](docs/views.md#loom), [Round table](docs/views.md#round-table) and [Regatta](docs/views.md#regatta) now say that it has ended. A project without an end date is not "on time".
 - A part of the model where no project works says so. Before, it asked you to add projects.
 - When two or more capabilities share the first place, a sentence names all of them, or none.
 - A domain has exactly the colour that you give, on light, dark and print.
 - `ended` and `ending` are known states of a system. An unknown word is no longer the same as supported.
 - [Loom](docs/views.md#loom) does not put a programme without a date in each period.
+- [Pulse](docs/views.md#pulse) cut the top of the first line in a model with two or three groups.
 - One rule for each count: "3,073 capabilities on 5 levels, 2,230 at the lowest level", and "36 of the 90 capabilities at level 2".
 - A PNG from the command line leaves no folder of the browser in the temporary folder of your computer.
 
