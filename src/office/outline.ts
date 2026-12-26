@@ -1,4 +1,4 @@
-import { depthOf } from '../model/table.js'
+import { commas, depthOf, entry } from '../model/table.js'
 import { alike } from '../model/alike.js'
 import type { CapabilityInput } from '../model/types.js'
 import { plain, put } from '../model/words.js'
@@ -35,6 +35,14 @@ export const isAbove = (up: Place, place: Place) => {
 /** `CAP-01` and `cap01` are one code. `1.1`, `1.10` and `11` are three. */
 const codeKey = (text: string) =>
   /^\d+(?:\.\d+)*\.?$/.test(text) ? text.split('.').filter(Boolean).map(Number).join('.') : plain(text)
+
+/** A name in a cell, and all capabilities that it can mean. */
+export interface Token {
+  text: string
+  places: readonly Place[]
+  /** The hours after a name in a list of links. */
+  delay?: number
+}
 
 /** The tree of the main sheet. It finds capabilities by a text, and it adds amounts as a view does. */
 export class Outline {
@@ -129,34 +137,46 @@ export class Outline {
     return []
   }
 
+  /** One name. With `timed`, it can have a delay after it, such as `Payments (4 h)`. */
+  private name(text: string, timed: boolean): Token {
+    const places = this.find(text)
+    if (places.length || !timed) return { text: oneLine(text), places }
+    const { name, number, hours } = entry(oneLine(text))
+    if (number === undefined) return { text: name, places }
+    return { text: name, places: this.find(name), delay: Number((number * hours!).toPrecision(12)) }
+  }
+
   /** The names in one cell, each with what it can mean. A name can have a comma or a slash of its own. */
-  tokens(cell: string): { text: string; places: readonly Place[] }[] {
-    const whole = this.find(cell)
-    if (whole.length) return [{ text: oneLine(cell), places: whole }]
-    const out: { text: string; places: readonly Place[] }[] = []
+  tokens(cell: string, timed = false): Token[] {
+    const whole = this.name(cell, timed)
+    if (whole.places.length) return [whole]
+    const out: Token[] = []
     for (const part of cell.split(/[;\n|•]/)) {
       const text = oneLine(part)
       if (!text) continue
-      const own = this.find(text)
-      if (own.length) {
-        out.push({ text, places: own })
+      const own = this.name(text, timed)
+      if (own.places.length) {
+        out.push(own)
         continue
       }
-      const pieces = text.split(',')
+      // A delay can have a comma too: `Payments (1,5 h)`.
+      const pieces = timed ? commas(text) : text.split(',')
       let found = false
       const here: typeof out = []
       for (let i = 0; i < pieces.length; ) {
-        let end = Math.min(pieces.length, i + this.commas + 1)
-        let next: readonly Place[] = []
         // The longest name first, so that `Cards, wallets` stays one name.
+        let end = Math.min(pieces.length, i + this.commas + 1)
+        let next: Token | undefined
         for (; end > i; end--) {
-          next = this.find(pieces.slice(i, end).join(','))
-          if (next.length) break
+          next = this.name(pieces.slice(i, end).join(','), timed)
+          if (next.places.length) break
         }
-        if (!next.length) end = i + 1
-        const name = oneLine(pieces.slice(i, end).join(','))
-        if (name) here.push({ text: name, places: next })
-        found ||= next.length > 0
+        if (!next?.places.length) {
+          end = i + 1
+          next = this.name(pieces[i], timed)
+        }
+        if (next.text) here.push(next)
+        found ||= next.places.length > 0
         i = end
       }
       if (found) {
@@ -170,8 +190,8 @@ export class Outline {
       if (other) out.push(...other.map((p) => ({ text: p, places: this.find(p) })))
       // Without a known part, a comma can also stand inside one name.
       else if (pieces.length > 1 && !this.commas)
-        out.push(...pieces.flatMap((p) => (oneLine(p) ? [{ text: oneLine(p), places: [] }] : [])))
-      else out.push({ text, places: [] })
+        out.push(...pieces.flatMap((p) => (oneLine(p) ? [this.name(p, timed)] : [])))
+      else out.push(own)
     }
     return out
   }

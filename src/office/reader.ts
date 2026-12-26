@@ -31,6 +31,10 @@ export interface ReadOptions extends TableOptions, TableNotes {
   hidden?: readonly string[]
 }
 
+/** The names of sheets that are about other things than the capabilities. */
+const notMap =
+  /applic|system|project|projekt|depend|afhæng|abhäng|link|vendor|lookup|^lists?$|read ?me|matrix|mapping/i
+
 /** The sheet that looks most like a list of capabilities. */
 export function bestSheet(sheets: readonly Sheet[]): { name: string; score: number } | undefined {
   let best: { name: string; score: number } | undefined
@@ -41,10 +45,7 @@ export function bestSheet(sheets: readonly Sheet[]): { name: string; score: numb
     if (!lines) continue
     const word = /capabilit|kapabilit|fähigkeit|förmåg/i.test(s.name) ? 4 : 0
     // A list of applications also has a column with names.
-    const other =
-      /applic|system|project|projekt|depend|afhæng|abhäng|link|vendor|lookup|^lists?$|read ?me|matrix|mapping/i.test(
-        s.name,
-      )
+    const other = notMap.test(s.name)
     const score = header.score + word - (other ? 6 : 0) + Math.min(4, Math.log2(lines + 1) / 2)
     if (!best || score > best.score) best = { name: s.name, score }
   }
@@ -82,12 +83,45 @@ export function findSheet(sheets: readonly Sheet[]): string | undefined {
   const matrix = found && tableOf(found)
   const list = matrix && belowIndex(matrix, sheets)
   if (list !== undefined) return list
-  if (!matrix || !matrixOf(matrix).length) return best
+  if (!matrix) return best
+  if (!matrixOf(matrix).length) return wholeMap(matrix, sheets) ?? best
   const lists = sheets.filter((s) => {
     const other = s === found ? undefined : tableOf(s)
     return other && !matrixOf(other).length && namesAll(other, matrix)
   })
   return bestSheet(lists)?.name ?? best
+}
+
+/**
+ * The sheet with the whole map, when this one has only facts about its capabilities. It names them too, one time each,
+ * and it has the levels above them, or many more of them. A sheet with more columns is not always the map.
+ */
+function wholeMap(facts: Table, sheets: readonly Sheet[]): string | undefined {
+  const kinds = facts.names.map(columnKind)
+  const x = kinds.indexOf('level')
+  // More levels, a parent or an ID such as 1.2 give the facts a tree of their own.
+  const codes = kinds.flatMap((k, i) =>
+    k === 'id' ? facts.lines.filter((l) => /\d\.\d/.test(l.cells[i])) : [],
+  )
+  if (x < 0 || kinds.lastIndexOf('level') !== x || kinds.includes('parent') || codes.length)
+    return undefined
+  const { all: own } = namesOn(facts, x)
+  let most = own.size * 1.5
+  let found: string | undefined
+  for (const s of sheets) {
+    const map = s === facts.sheet ? undefined : tableOf(s)
+    if (!map || matrixOf(map).length) continue
+    const levels = map.names.flatMap((n, i) => (columnKind(n) === 'level' ? [namesOn(map, i)] : []))
+    const { count, all } = levels.at(-1) ?? { count: 0, all: own }
+    if (all.size < count * 0.8 || [...own].filter((n) => all.has(n)).length < own.size * 0.8) continue
+    // Each level is a longer list of names than the one above it.
+    const higher = levels.length > 1 && levels.every((l, i) => !i || l.all.size > levels[i - 1].all.size)
+    if (!(higher ? all.size >= own.size * 0.8 : all.size >= most && !notMap.test(s.name))) continue
+    if (higher) return s.name
+    most = all.size
+    found = s.name
+  }
+  return found
 }
 
 /** The different names in a column. */

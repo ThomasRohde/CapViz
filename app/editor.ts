@@ -168,7 +168,8 @@ export class Editor {
   private from: string | null = null
   private cell: Cell | null = null
   private cut: { ids: Set<string>; text: string } | null = null
-  private copied: { ids: string[]; text: string } | null = null
+  /** The rows that the user copied, and the model at that moment. */
+  private copied: { ids: string[]; text: string; sheet: Sheet } | null = null
   /** The text that the editor put in the clipboard. */
   private text: string | null = null
   private leave = false
@@ -2354,8 +2355,7 @@ export class Editor {
   }
 
   /** What some capabilities take with them. A selection can have a group and also some of its parts. */
-  private withAll(ids: ReadonlySet<string>) {
-    const sheet = this.sheet!
+  private withAll(ids: ReadonlySet<string>, sheet = this.sheet!) {
     const all = tops(sheet, ids).reduce((a, n) => a + 1 + sheet.inside(n), 0)
     const inside = all - ids.size
     return (
@@ -2668,11 +2668,10 @@ export class Editor {
     e.clipboardData?.setData('text/html', html)
     this.copiedNow(text, cut)
   }
-  private copiedNow(text: string, cut: boolean) {
-    const ids = this.chosen()
+  private copiedNow(text: string, cut: boolean, ids = this.chosen(), sheet = this.sheet!) {
     this.text = text
     const rows = this.span[0] === 0
-    this.copied = rows ? { ids, text } : null
+    this.copied = rows ? { ids, text, sheet } : null
     this.cut = rows && cut ? { ids: new Set(ids), text } : null
     if (cut && !rows) this.clear()
     this.paint()
@@ -2686,6 +2685,7 @@ export class Editor {
   private async copyRows(cut = false) {
     if (this.column.kind === 'name') this.wholeRows()
     const { text, html } = writeCells(this.block())
+    const [ids, sheet] = [this.chosen(), this.sheet!]
     try {
       await navigator.clipboard.write([
         new ClipboardItem({
@@ -2693,7 +2693,7 @@ export class Editor {
           'text/html': new Blob([html], { type: 'text/html' }),
         }),
       ])
-      this.copiedNow(text, cut)
+      this.copiedNow(text, cut, ids, sheet)
     } catch {
       await copyText(text, 'Copied: ' + plural(this.picked.size, 'row'))
     }
@@ -2748,9 +2748,11 @@ export class Editor {
         this.pick(list.map((x) => x.id))
         return this.after()
       }
-      if (this.copied && same(this.copied) && this.copied.ids.every((id) => sheet.order.has(id))) {
-        const made = copies(sheet, this.copied.ids, parent, at)
-        this.change(made.edits, 'Paste ' + this.withAll(new Set(this.copied.ids)))
+      if (this.copied && same(this.copied)) {
+        // The rows come as they were at the copy, and not as they are now.
+        const { ids, sheet: then } = this.copied
+        const made = copies(sheet, ids, parent, at, then)
+        this.change(made.edits, 'Paste ' + this.withAll(new Set(ids), then))
         this.pick(made.ids)
         return this.after()
       }

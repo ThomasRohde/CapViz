@@ -1044,7 +1044,7 @@ interface Entry {
   hours?: number
 }
 /** One entry of a cell, such as `Core banking` or `Payment initiation (4 h)`. */
-function entry(text: string): Entry {
+export function entry(text: string): Entry {
   // Most entries have no number, and the search for one costs time in a long cell.
   const m = text.endsWith(')') && /^(.*?)\s*\((\d+(?:[.,]\d+)?)\s*([a-z]*)\)$/i.exec(text)
   if (!m) return { name: text }

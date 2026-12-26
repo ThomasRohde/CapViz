@@ -9,12 +9,12 @@ import type { Column, Scope } from './columns.js'
 import { cellOf, tableOf } from './grid.js'
 import type { Line, Table } from './grid.js'
 import { isAbove, pathOf } from './outline.js'
-import type { Numbers, Outline, Place } from './outline.js'
+import type { Numbers, Outline, Place, Token } from './outline.js'
 import { sameKey } from './persons.js'
 import { cut, listed, many, number } from './questions.js'
 import type { Questions } from './questions.js'
-import { hint, isMarked, roleOfSheet, Side, yes } from './shape.js'
-import type { Named, Shape } from './shape.js'
+import { delays, hint, isMarked, roleOfSheet, Side, yes } from './shape.js'
+import type { Shape } from './shape.js'
 import { describe, tellEmpty } from './tell.js'
 import { totalOf } from './tree.js'
 import type { Sheet } from './xlsx.js'
@@ -80,7 +80,6 @@ const ready =
   /deadline|\bdue\b|complet|deliver|\bdone\b|\bclosed?\b|\bready\b|roll-?out|færdig|afslut|lever|fertig|abschluss/i
 /** A date of this kind is about the row, and it is never the end. */
 const looked = /review|updat|check|approv|assess|audit|patch|\blast\b|created|godkendt|revider|geprüft/i
-const delays = /delay|hours?|stops?|timer|stunden|minutes|days|lag\b/i
 
 /**
  * Connect the other sheets with the map. The values of a column tell what it is: a column that has the names or the
@@ -174,8 +173,9 @@ export function connect(given: Joining) {
     }
 
     // The capabilities of each row.
-    const from = shape.use === 'links' && shape.from.length ? resolve(side, [shape.from]) : undefined
-    const on = resolve(side, shape.capability)
+    let from = shape.use === 'links' && shape.from.length ? resolve(side, [shape.from]) : undefined
+    let on = resolve(side, shape.capability)
+    if (from) [from, on] = [notItself(from, on), notItself(on, from)]
     if (from) use(shape.from, 'from', 'the capability that supplies')
     use(
       shape.capability.flat(),
@@ -247,13 +247,18 @@ export function connect(given: Joining) {
         tell(c)
         if (c.use === 'skip') continue
         if (c.use === 'needs' || c.use === 'feeds') {
-          table.lines.forEach((line, y) => {
-            for (const other of side.names(line, c.x))
-              if (ids[y] && other.places.length === 1) {
-                const pair = [other.places[0].id, ids[y]!]
-                if (c.use === 'feeds') pair.reverse()
-                links.push({ from: pair[0], to: pair[1] })
-              }
+          const others = notItself(
+            table.lines.map((line, y) => (ids[y] === undefined ? [] : side.names(line, c.x))),
+            on,
+          )
+          settle(given, prefix + slug(c.key) + '.', table, others, (y) => [others[y], on[y]])
+          others.forEach((list, y) => {
+            for (const { places, delay } of list) {
+              if (places.length !== 1) continue
+              const pair = [places[0].id, ids[y]!]
+              if (c.use === 'feeds') pair.reverse()
+              links.push({ from: pair[0], to: pair[1], ...(delay === undefined ? {} : { delay }) })
+            }
           })
           continue
         }
@@ -428,8 +433,13 @@ export function connect(given: Joining) {
       const turned = shape.sure ? false : direction(given, prefix, side, shape, placed, from)
       if (from)
         from.forEach((names, y) => {
-          for (const one of names.flatMap((n) => n.places))
-            for (const two of placed[y]) turned ? add(two, one, y) : add(one, two, y)
+          for (const a of names)
+            for (const b of on[y]) {
+              const delay = a.delay ?? b.delay
+              const more = delay === undefined ? {} : { delay }
+              for (const one of a.places)
+                for (const two of b.places) turned ? add(two, one, y, more) : add(one, two, y, more)
+            }
         })
       else
         table.lines.forEach((line, y) => {
@@ -693,7 +703,7 @@ function takeTotals(table: Table, name: number) {
 }
 
 /** The names of capabilities in each row. The columns of one group name the same capability. */
-function resolve(side: Side, groups: readonly number[][]): Named[][] {
+function resolve(side: Side, groups: readonly number[][]): Token[][] {
   return side.table.lines.map((line) =>
     groups.flatMap((xs) => {
       if (xs.length === 1) return side.names(line, xs[0])
@@ -711,13 +721,22 @@ function resolve(side: Side, groups: readonly number[][]): Named[][] {
   )
 }
 
+/** No link goes from a capability to itself. So of two with one name, a cell means the one that is not in `others`. */
+const notItself = (rows: readonly Token[][], others: readonly Token[][]) =>
+  rows.map((names, y) => {
+    const own = others[y].length === 1 && others[y][0].places.length === 1 && others[y][0].places[0]
+    return names.map((n) =>
+      own && n.places.length > 1 ? { ...n, places: n.places.filter((p) => p !== own) } : n,
+    )
+  })
+
 /** Names that no capability has, and names that more than one capability has. */
 function settle(
   { ask, outline }: Joining,
   prefix: string,
   table: Table,
-  rows: readonly Named[][],
-  pair: false | undefined | ((y: number) => [Named[], Named[]]),
+  rows: readonly Token[][],
+  pair: false | undefined | ((y: number) => [Token[], Token[]]),
 ) {
   const sheet = table.sheet.name
   const all = rows.flat()
@@ -771,7 +790,7 @@ function settle(
       return same.length === 1 ? [[n, same[0]] as const] : []
     }),
   )
-  const texts = (list: readonly Named[]) => [...new Set(list.map((n) => n.text))]
+  const texts = (list: readonly Token[]) => [...new Set(list.map((n) => n.text))]
   const path = (p: Place) => pathOf(p).join(' / ')
   if (level.size) {
     const names = texts([...level.keys()])
@@ -834,7 +853,7 @@ function direction(
   side: Side,
   shape: Shape,
   placed: readonly Place[][],
-  from: Named[][] | undefined,
+  from: Token[][] | undefined,
 ) {
   const { table } = side
   const one = from ? cut(table.names[shape.from[0]]) : 'a column'

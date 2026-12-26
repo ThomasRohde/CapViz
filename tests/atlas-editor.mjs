@@ -353,6 +353,26 @@ try {
     assert.ok((await links()) > before)
     await undo(/^Paste Pricing management/)
     assert.equal(await links(), before)
+    // A change after the copy does not change what comes from the clipboard.
+    const levels = () =>
+      page.evaluate(() =>
+        window.atlasApp.work.atlas.nodes
+          .filter((n) => n.name === 'Pricing management')
+          .map((n) => n.data.maturity),
+      )
+    const [level] = await levels()
+    const other = level === 5 ? 1 : 5
+    await cell('Pricing management').click()
+    await keys('Control+c')
+    await cell('Pricing management', 'm:maturity').click()
+    await keys(String(other), 'Enter')
+    assert.deepEqual(await levels(), [other])
+    await cell('Pricing management').click()
+    await keys('Control+v')
+    assert.deepEqual(await levels(), [other, level])
+    await undo(/^Paste Pricing management/)
+    await keys('Control+z')
+    assert.deepEqual(await levels(), [level])
 
     // All rows go to a spreadsheet and back. One value changed there, and only this one changes here: a calculated
     // value of a group does not become its own value.

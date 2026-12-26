@@ -8,14 +8,8 @@ import { cellOf } from './grid.js'
 import type { Line, Table } from './grid.js'
 import { momentOf } from '../model/moments.js'
 import { isAbove } from './outline.js'
-import type { Outline, Place } from './outline.js'
+import type { Outline, Token } from './outline.js'
 import { totalOf } from './tree.js'
-
-/** A name in a cell, with all capabilities that it can mean. */
-export interface Named {
-  text: string
-  places: readonly Place[]
-}
 
 /** What the rows and the columns of another sheet are. */
 export interface Shape {
@@ -37,6 +31,10 @@ export interface Shape {
 
 /** Words for a column with capabilities. */
 export const hint = /capabilit|kapabilit|fähigkeit|förmåg|forretningsevne|geschäftsfähig/i
+/** Words for the time that a link has before its customer stops. */
+export const delays = /delay|hours?|stops?|timer|stunden|minutes|days|lag\b/i
+/** A column about a link, and not about one of its two capabilities. */
+const ofLink = new RegExp(delays.source + '|^(weight|strength|kind|type|art)$', 'i')
 const code = /(^|[^\p{L}])(ref|id|code|key|nr|no|number|nummer)\.?($|[^\p{L}])/iu
 const supplier =
   /^(from|source|supplier|provider|upstream|predecessor|fra|von|quelle|kilde|lieferant|leverandør)\b|\b(supplier|provider|source)\)?$/i
@@ -96,10 +94,12 @@ export class Side {
   }
 
   /** The capabilities in one cell. */
-  names(line: Line, x: number): Named[] {
+  names(line: Line, x: number): Token[] {
     const { text, typed } = cellOf(line, x)
     if (!text || isEmpty(text)) return []
-    const found = this.outline.tokens(text)
+    const use = this.wish(x)?.use
+    const link = use ? ['needs', 'feeds', 'from', 'to'].includes(use) : !!this.way(x)
+    const found = this.outline.tokens(text, link)
     // Excel makes the number 1.1 of the ID 1.10, so this cell can mean both of them.
     if (!typed && this.outline.tree.coded && /^\d+\.\d+$/.test(text) && found[0]) {
       const ten = this.outline.find(text + '0')
@@ -145,12 +145,16 @@ export class Side {
     return all > 0 && good >= all * 0.8
   }
 
+  /** True for a heading such as `Needs`: the column has other capabilities than the one of the row. */
+  private others(x: number) {
+    const word = plain(this.table.headings[x].base)
+    return needed.includes(word) || feeds.includes(word)
+  }
   /** The side of a link that a heading names. */
   private way(x: number): 'from' | 'to' | undefined {
     const { text, base } = this.table.headings[x]
-    const word = plain(base)
-    if (needed.includes(word) || supplier.test(text)) return 'from'
-    return feeds.includes(word) || customer.test(text) ? 'to' : undefined
+    if (this.others(x)) return needed.includes(plain(base)) ? 'from' : 'to'
+    return supplier.test(text) ? 'from' : customer.test(text) ? 'to' : undefined
   }
 
   /** The column with the names of the items: a word such as `Application`, and different texts. */
@@ -240,6 +244,7 @@ export class Side {
     const best = [...fits].sort(
       ([a, f], [b, g]) =>
         Number(hint.test(table.headings[b].text)) - Number(hint.test(table.headings[a].text)) ||
+        Number(this.others(a)) - Number(this.others(b)) ||
         g.share - f.share ||
         a - b,
     )[0]?.[0]
@@ -272,7 +277,12 @@ export class Side {
         const sides = [mine.map((w) => w.x), theirs.map((w) => w.x)]
         ;[from, to] = told.way === 'from' ? sides : sides.reverse()
         // More columns about the capability itself: the sheet has values, and one of them is what it needs.
-        if (!wish && theirs.every((w) => !w.way) && free.length > 1) [from, to] = [[], []]
+        const about = free.filter((x) => !ofLink.test(table.headings[x].base))
+        const { filled, all: names } = this.texts(other.x)
+        const values = this.others(told.x)
+          ? about.length > 1 || (about.length > 0 && names.length >= filled * 0.95)
+          : free.length > 1
+        if (!wish && theirs.every((w) => !w.way) && values) [from, to] = [[], []]
       } else if (!told && !this.related(both[0], both[1]) && both.length === 2) {
         const single = both.every((x) => fits.get(x)!.single)
         const named = this.nameColumn(free, both[0])
@@ -288,7 +298,7 @@ export class Side {
     const groups: number[][] = given('capability').length ? [] : best === undefined ? [] : [[best]]
     for (const x of given('capability').length ? given('capability') : both) {
       if (x === best && !this.wish(x)) continue
-      const group = groups.find((g) => this.related(g[0], x))
+      const group = this.others(x) && !this.wish(x) ? undefined : groups.find((g) => this.related(g[0], x))
       if (group) group.push(x)
       else if (this.wish(x) || hint.test(table.headings[x].text)) groups.push([x])
       else free.push(x)
