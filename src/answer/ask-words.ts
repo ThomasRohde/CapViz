@@ -118,14 +118,14 @@ const ideas = {
   matter: `important importance strategic strategy strategies strategically matter priority priorities critical key
     essential crucial vital core flagship jewel significant mission`,
   trivial: `unimportant trivial unnecessary useless needless superfluous optional marginal peripheral`,
-  who: `owner own owned ownership responsible responsibility responsibilities accountable team department unit manager
+  who: `boss bosses owner own owned ownership responsible responsibility responsibilities accountable team department unit manager
     leader person ownerless`,
   system: `system application app software tool platform technology technologies database server cloud vendor legacy
     mainframe provider datacentre supplier infrastructure solution stack tooling spreadsheet hardware`,
   base: `foundation stand carry carried support underneath rest underpin beneath underlying`,
   staff: `staff people =employees fte headcount workforce colleagues personnel worker`,
   need: `depend dependent dependency need needed connection connected relation relationship rely reliance link linked
-    upstream downstream interface interfaces supplier require supply interact feed input output traffic`,
+    upstream downstream interface interfaces supplier require supply interact feed input output traffic hinge hinges exchange =lean =leans`,
   rival: `market competitor competition competitive compete rival rivals unique uniqueness differentiate differentiation
     peers industry advantage ahead commodity startup fintech outperform benchmark peer disruptor imitate copy distinctive distinguish overtake outpace envy edge`,
   change: `=changed difference version previous compare compared diff delta added removed add remove earlier deleted delete modified modify edited renamed evolve evolved history`,
@@ -146,7 +146,7 @@ const ideas = {
   spread: `average mean spread vary varies variation distribution hide hiding outlier range uneven consistent consistency inconsistent uniform differ mixed extreme disparity mask surprise fluctuate inside`,
   drop: `cut save saving savings reduce reduction drop dropped eliminate cancel scrap abandon simplify shrink trim slash discontinue cheaper`,
   merge: `merge merger acquisition acquire acquired takeover theirs integrate combine joint`,
-  part: `sell sold divest divestment carve outsource outsourced outsourcing spin separate separation offload standalone demerge detach disentangle spinoff`,
+  part: `sell sold divest divestment carve outsource outsourced outsourcing spin separate separation offload standalone demerge detach disentangle untangle apart spinoff`,
   hands: `handover handoff handoffs handovers`,
   loop: `circular loop cycle deadlock deadlocked wait waiting stuck blocked mutual mutually idle`,
   order: `first order sequence sequencing prerequisite before start begin urgent urgently`,
@@ -157,7 +157,7 @@ const ideas = {
   meet: `invite stakeholder room meeting steering involve involved affected affect approve consult inform sponsor approval convince persuade committee impacted`,
   group: `together cluster belong community communities neighbours pattern grouping`,
   nobody: `nobody ignored ignore forgotten neglected uncovered covered missing none no not without overlooked unattended unaddressed orphan untouched unfunded unowned`,
-  trouble: `trouble problem expect forecast risk risky danger hurt warning worry issue difficult difficulty storm hotspot concern fear threaten looming`,
+  trouble: `exposed exposure vulnerable vulnerability threat trouble problem expect forecast risk risky danger hurt warning worry issue difficult difficulty storm hotspot concern fear threaten looming`,
   show: `map picture overview poster page chart slide diagram draw visualise visual plot display print colour dashboard`,
   learn: `explain introduce introduction newcomer introduce`,
   split: `split border boundary boundaries seam`,
@@ -227,7 +227,8 @@ const signs: Readonly<Record<string, string>> = {
   jugglers: 'who busy 6, who busy weak 4, who most 3, who nobody 5, who weak 3, who 1.5, busy 1',
   stadium: 'focus 6, weak matter 3, weak most 2, weak 1, order 1.5, order improve 2',
   jigsaw: 'holes 6, holes old 2, weak nobody 1',
-  chains: 'goal trouble 6, goal weak 4, goal need 5, goal need weak 4, goal fail 4, goal 1.5',
+  chains:
+    'goal trouble 6, goal trouble most 2, goal weak 4, goal need 5, goal need weak 4, goal fail 4, goal 1.5',
   freight: 'need 3, need everything 3, need show 2, need who 3, need split 2',
   regatta:
     'goal plan 6, goal time 4, goal project 4, goal order 3, goal change 4, plan 1.5, project time 1',
@@ -279,6 +280,13 @@ const together: readonly (readonly [RegExp, string])[] = [
   [/\bwho has (?:the )?(?:longest|biggest|largest|most)\b/gi, ' owner with most '],
   [/\b(?:can|could|may) (?:only|just) (?:fix|do|improve|fund|repair|choose)\b/gi, ' shortlist fix first '],
   [/\bfrom one (?:domain|part|group|area) to (?:an)?other\b/gi, ' across the boundaries '],
+  [
+    /\b(?:poor\w*|worst|bad|patchy|thin\w*|weak\w*|least) (?:data|information|numbers)\b|\b(?:data|information) quality\b/gi,
+    ' incomplete data ',
+  ],
+  [/\bflows? between\b|\bgoes between\b/gi, ' dependencies between '],
+  [/\bfinish(?:ing)? line\b/gi, ' target date '],
+  [/\bmissing (?:from|in) (?:the|our|this) (?=assessment|data|model|file|list)/gi, ' incomplete '],
   [/\bmore than (?:they|he|she) can\b/gi, ' overloaded owner '],
   [/\b(?:talk about|discuss|decide|look at|speak about) first\b/gi, ' attention first '],
   [

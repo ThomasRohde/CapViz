@@ -5,7 +5,7 @@
     "`more`: written after the first tuning, in a more free language, and then used for tuning.",
     "`fresh`: written last, and never used for tuning. This set tells best how well it works for a new question.",
     "`seven`: written for the seven views of December 2026, before the first look at their words. The even ones were used for tuning, and the odd ones are a check.",
-    "`later`: 28 more for the same seven views, written before the tuning with `seven`. Before each change the first answer was correct for 19 of them, and 25 had it in the first three. Then they were used for tuning, so no question of these files is new to the words.",
+    "`later`: 44 more for the same seven views, in other words. At the first look the first answer was correct for 26 of them, and 37 had it in the first three. Then they were used for tuning, so no question of these files is new to the words.",
     "`none`: questions that no view answers. The even ones were used for tuning."
   ],
   "questions": [
@@ -1088,6 +1088,28 @@
     { "ask": "How far will our projects bring us this year?", "views": ["regatta", "arrivals", "iris"] },
     { "ask": "Which domain reaches its target last?", "views": ["regatta", "arrivals"] },
     { "ask": "Are we moving towards the target or away from it?", "views": ["regatta", "redline", "iris"] },
-    { "ask": "Show our progress from last year to next year", "views": ["regatta", "redline"] }
+    { "ask": "Show our progress from last year to next year", "views": ["regatta", "redline"] },
+    { "ask": "Which tools do we use only once?", "views": ["tenants"] },
+    { "ask": "Is our core banking system doing too much?", "views": ["tenants", "bedrock", "outage"] },
+    { "ask": "Which platforms share the most tenants?", "views": ["tenants"] },
+    { "ask": "Are the capabilities divided evenly over the managers?", "views": ["jugglers", "patchwork"] },
+    { "ask": "Who is stretched too thin?", "views": ["jugglers", "pulse"] },
+    { "ask": "Which owner would leave the biggest hole?", "views": ["jugglers", "patchwork"] },
+    {
+      "ask": "Which few things matter and are not good enough?",
+      "views": ["stadium", "iris", "fortress", "mobile"]
+    },
+    { "ask": "Put the most important problems in the middle", "views": ["stadium"] },
+    { "ask": "What is missing from our assessment?", "views": ["jigsaw", "fog"] },
+    { "ask": "Which domain has the poorest data?", "views": ["jigsaw", "fog"] },
+    { "ask": "Which goal is the most exposed?", "views": ["chains"] },
+    { "ask": "What does the digital goal lean on?", "views": ["chains"] },
+    { "ask": "What flows between our domains?", "views": ["freight", "contact"] },
+    {
+      "ask": "Which two domains would be hardest to pull apart?",
+      "views": ["contact", "freight", "division"]
+    },
+    { "ask": "How did we do since last year and what comes next?", "views": ["regatta", "redline"] },
+    { "ask": "Which domain is closest to its finish line?", "views": ["regatta", "arrivals"] }
   ]
 }
