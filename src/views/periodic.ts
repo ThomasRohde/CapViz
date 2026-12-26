@@ -234,8 +234,12 @@ export const periodic = defineView({
     if (item && side) {
       const x = c.width - side
       const pitch = Math.min(74, (c.height - 30) / items.length)
+      const line = c.smallest ? 17 : 19
       c.add(c.label(x, 16, set!.label, 16, { 'font-weight': 700 }))
-      items.slice(0, Math.floor((c.height - 30) / Math.max(46, pitch))).forEach((it, i) => {
+      const shown = items.slice(0, Math.floor((c.height - 30) / Math.max(46, pitch)))
+      if (shown.length < items.length)
+        c.leftOut(`${shown.length} of the ${items.length} ${lower(set!.label)} are here`)
+      shown.forEach((it, i) => {
         const y = 28 + i * Math.max(46, pitch)
         const h = Math.max(46, pitch) - 8
         const on = it === item
@@ -251,11 +255,11 @@ export const periodic = defineView({
           attrs: { 'data-set': 'product=' + it.id },
           children: [
             rect(x, y, side, h, { rx: 6, fill, stroke: on ? c.ink : c.tint(c.quiet, 0.4) }),
-            c.label(x + 12, y + 19, c.text.cut(it.name, 15, side - 24, 700), 15, {
+            c.label(x + 12, y + line, c.text.cut(it.name, 15, side - 24, 700), 15, {
               'font-weight': 700,
               fill: c.on(fill),
             }),
-            c.lines(x + 12, y + 22 + formula.size, formula.lines, formula.size, formula.leading, {
+            c.lines(x + 12, y + line + 3 + formula.size, formula.lines, formula.size, formula.leading, {
               fill: c.on(fill),
               opacity: 0.85,
             }),

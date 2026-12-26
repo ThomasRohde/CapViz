@@ -242,6 +242,7 @@ function grown(scene: Scene, points: number): Scene {
     if (mark.tag !== 'text')
       return mark.children.length ? { ...mark, children: mark.children.map((c) => visit(c, scale)) } : mark
     const text = wordsOf(mark).replace(/\s+/g, ' ')
+    if (!text.trim()) return mark
     const old = sizeOf(mark)
     const more = (known.has(tight(text)) ? leastName : leastTick) / (old * scale * points)
     if (more <= 1) return mark
@@ -311,6 +312,13 @@ function clashesIn(scene: Scene): number {
       if (lines[j].left < a.right - 1 && a.left < lines[j].right - 1) count++
   })
   return count
+}
+
+/** The last small texts become larger, when no text then stands over another one. */
+function enlarged(scene: Scene, points: number): Scene {
+  if (!readingOf(scene, points).small) return scene
+  const large = grown(scene, points)
+  return clashesIn(large) > clashesIn(scene) ? scene : large
 }
 
 /** The levels that a slide can show, the best one first. */
@@ -383,7 +391,7 @@ export function slideScene(
       })
       const points = pointsOf(raw, place)
       const less = trimmed(raw, points, rule.trim ?? 0)
-      const scene = rule.grow ? grown(less, points) : less
+      const scene = rule.grow ? grown(less, points) : enlarged(less, points)
       // A cut name that went away is also a name that the board does not get.
       const { cut } = readingOf(raw, points)
       const fault =

@@ -522,9 +522,18 @@ export const shockwave = defineView({
         c.block(cx, cy, name, { 'font-weight': 700, fill: '#1B120D' }),
       ),
     )
-    const reached = names.filter((q) => q.time <= now).length
-    if (c.smallest && kept.length < reached)
-      c.leftOut(`${decimal(kept.length)} of the ${decimal(reached)} that feel it have their names here`)
+    const reached = names.filter((q) => q.time <= now)
+    const bare = reached.filter((q) => !kept.some((k) => k.name === q))
+    if (c.smallest && bare.length)
+      c.leftOut(
+        bare.length > 12
+          ? `${decimal(kept.length)} of the ${decimal(reached.length)} that feel it have their names here`
+          : (kept.length ? 'Without a name above: ' : 'They feel it: ') +
+              list(
+                bare.map((q) => q.l.short),
+                12,
+              ),
+      )
     // A failure does not stop at the edge of an opened part, so the words are about the full model.
     const ids = new Set(c.atlas.wide.leaves.flatMap((l) => (stopped(l) ? l.id : [])))
     const all = c.atlas.wide.leaves.filter((l) => !ids.has(l.id) && (wave.at(l) ?? Infinity) <= end)
