@@ -5,6 +5,7 @@ import {
   createAtlas,
   draw,
   fromArchimate,
+  drawSlide,
   fromTable,
   fromWorkbook,
   openFile,
@@ -17,6 +18,7 @@ import {
   toPlainSvg,
   toPptx,
   toPptxBytes,
+  toSvg,
   toWorkbookBytes,
   views,
 } from '../dist/capviz.js'
@@ -629,6 +631,28 @@ test('in Node, a deck has shapes and texts that a person can edit', async () => 
         name + ' ' + all(shape, 'cNvPr')[0].attrs.name,
       )
     }
+})
+
+test('a poster, a file and a slide say which part and which level they show', async () => {
+  const atlas = createAtlas(model('universal-bank.json'))
+  const small = createAtlas(model('retail-bank.json'))
+  const said = (scene) => [...toSvg(scene).matchAll(/>([^<]* at (?:level|the)[^<]*)</g)].map((m) => m[1])
+  const poster = draw(atlas, 'map', { frame: 'poster', width: 1000, height: 660 })
+  const { level } = poster.atlas.options
+  const line = `${poster.atlas.leaves.length} capabilities at level ${level} of 5`
+  assert.ok(said(poster).includes(line), said(poster).join('\n'))
+  assert.ok(said(draw(atlas, 'map', { level: true, width: 1000, height: 600 })).includes(line))
+  // On a page, the text around the picture says it, so the picture does not.
+  assert.ok(!said(draw(atlas, 'map', { width: 1000, height: 600 })).includes(line))
+  // The complete model needs no line, and an opened part has its name.
+  const full = { width: 1200, height: 800, level: true }
+  assert.equal(toSvg(draw(small, 'map', full)), toSvg(draw(small, 'map', { ...full, level: false })))
+  assert.match(
+    toSvg(draw(small, 'map', { ...full, focus: 'operations' })),
+    />Banking operations: 12 capabilities</,
+  )
+  const { xml } = await parts(await toPptxBytes(drawSlide(atlas, 'map'), { date: day }))
+  assert.ok(wordsOf(xml.get('ppt/slides/slide1.xml')).includes('Capability map. Level 1 of 5'))
 })
 
 test('each slide of a deck can have the words of the user', async () => {

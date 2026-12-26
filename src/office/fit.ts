@@ -365,7 +365,10 @@ export function slideScene(
         detail,
         width: Math.round(box.width * size),
         height: Math.round(box.height * size),
-        ...(!rule.keep && { minText: ((leastName - near) * size) / point }),
+        ...(!rule.keep && {
+          minText: ((leastName - near) * size) / point,
+          minNumber: ((leastTick - near) * size) / point,
+        }),
       })
       const points = pointsOf(raw, place)
       const less = trimmed(raw, points, rule.trim ?? 0)

@@ -1,4 +1,5 @@
 import type { Atlas } from '../model/atlas.js'
+import { levelsOf, shownCount } from '../model/count.js'
 import { ModelError } from '../model/types.js'
 import { Context, Data, support } from '../views/view.js'
 import type { Bands, Encoding, Finding, Legend, Param, ParamValues, Support, View } from '../views/view.js'
@@ -19,6 +20,12 @@ export interface DrawOptions {
   height?: number
   /** `poster` adds the title, the question, the guide and the source. `figure` gives the view alone. */
   frame?: 'figure' | 'poster'
+  /**
+   * Say below the figure which part and which level of the model it shows, when that is not the complete model:
+   * `90 capabilities at level 2 of 5`. For a file, because nobody sees there what the page around it said. A poster
+   * always says it.
+   */
+  level?: boolean
   /** The title of a poster, in place of the name of the view. */
   title?: string
   legend?: boolean
@@ -47,6 +54,11 @@ export interface DrawOptions {
   window?: Box
   /** The smallest name in pixels. A name with no room at this size is cut or left out. */
   minText?: number
+  /**
+   * The smallest number in the shape of a capability, in pixels. Without it, `minText`. People read a number in a
+   * smaller size than a name, and without the number, an empty badge stays.
+   */
+  minNumber?: number
   /** Your own marks on top of the view. They are part of the drawing, also in a file. */
   over?: (scene: Scene) => readonly Mark[]
   /** A prefix for ids in the SVG. */
@@ -201,6 +213,15 @@ export const stillGuide = (guide: string) =>
     .filter((sentence) => !/^(Select|Point at|Move|Zoom)\b/.test(sentence))
     .join(' ')
 
+/** The part and the level of a picture in words, or nothing for a picture of the complete model. */
+function shownText(atlas: Atlas): string | undefined {
+  const { shown, last } = levelsOf(atlas)
+  const part = atlas.trail.map((n) => n.name).join(' / ')
+  if (!part && shown === last) return undefined
+  const count = shownCount(atlas) + (shown < last ? ` of ${last}` : '')
+  return part ? `${part}: ${count}` : count
+}
+
 /** Draw one view of a model. This is a pure function: it needs no browser. */
 export function drawView(model: Atlas, view: View, options: DrawOptions = {}): Scene {
   const theme: Theme = makeTheme(options.theme, options.fonts)
@@ -266,7 +287,8 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
     )
     top = Math.max(last + q * 1.75 + 14 * page, y + guide.length * 20.5 * page) + 14 * page
   }
-  const foot = poster ? 30 * page : 0
+  const says = poster || options.level ? shownText(atlas) : undefined
+  const foot = poster ? 30 * page : says ? 20 : 0
   const inner = width - 2 * pad
   /** The view, and the size of its picture. In a very small space, the view draws in a larger one. */
   const draw = (h1: number) => {
@@ -354,15 +376,17 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
         ...row.marks,
       ),
     )
-  if (poster && atlas.source)
-    marks.push(
-      probe.label(pad, height - 16 * page, atlas.source, 12 * page, {
-        fill: probe.quiet,
-        'font-family': theme.fonts.body.family,
-      }),
-    )
-  if (options.names === 'none' || options.minText)
-    marks[0] = withoutNames(marks[0], atlas, options.names === 'none' ? Infinity : options.minText!)
+  const quiet = { fill: probe.quiet, 'font-family': theme.fonts.body.family }
+  const [base, size] = poster ? [height - 16 * page, 12 * page] : [height - 10, 12]
+  const wide = says ? probe.body.width(says, size) + 24 * page : 0
+  if (poster && atlas.source) {
+    // The level is a part of each number in the picture, so the source gives way to it.
+    const source = wide ? probe.body.cut(atlas.source, size, inner - wide) : atlas.source
+    marks.push(probe.label(pad, base, source, size, quiet))
+  }
+  if (says) marks.push(probe.label(width - pad, base, says, size, { ...quiet, 'text-anchor': 'end' }))
+  if (options.names === 'none') marks[0] = withoutNames(marks[0], atlas, Infinity)
+  else if (options.minText) marks[0] = withoutNames(marks[0], atlas, options.minText, options.minNumber)
   const places = new Map<string, Box>()
   for (const [id, b] of c.places)
     places.set(id, {

@@ -1,4 +1,5 @@
 import type { Atlas } from '../model/atlas.js'
+import { levelLabel } from '../model/count.js'
 import { ModelError } from '../model/types.js'
 import type { Cover, PptxOptions, SlideInput, TextSlide } from '../office/pptx.js'
 import { slideSize } from '../office/size.js'
@@ -237,11 +238,7 @@ function settingText(p: Param, value: string | number, atlas: Atlas) {
 }
 
 /** The level of a picture that does not show all levels, such as `Level 2 of 5`. */
-function placeOf(atlas: Atlas, name: string) {
-  const { level } = atlas.options
-  const depth = atlas.levels.length
-  return name + (level !== undefined && level < depth ? `. Level ${level} of ${depth}` : '')
-}
+const placeOf = (atlas: Atlas, name: string) => [name, levelLabel(atlas)].filter(Boolean).join('. ')
 
 function coverOf(deck: SavedDeck, atlas: Atlas, paper: Paper): Cover {
   const theme = makeTheme(paper.theme)

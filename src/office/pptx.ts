@@ -1,3 +1,4 @@
+import { levelLabel } from '../model/count.js'
 import { stillGuide } from '../scene/frame.js'
 import type { Scene } from '../scene/frame.js'
 import type { Box } from '../scene/geometry.js'
@@ -307,7 +308,7 @@ async function build(input: readonly (Scene | Slide)[], options: PptxOptions): P
     }
     const page = design.view({
       title: s.title ?? view.question,
-      label: s.label ?? view.title,
+      label: s.label ?? [view.title, levelLabel(scene.atlas)].filter(Boolean).join('. '),
       findings,
       ...(s.source && { source: s.source }),
       number,

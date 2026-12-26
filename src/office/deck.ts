@@ -1,4 +1,5 @@
 import { Atlas, createAtlas } from '../model/atlas.js'
+import { levelLabel } from '../model/count.js'
 import type { AtlasInput, Node } from '../model/types.js'
 import { drawView } from '../scene/frame.js'
 import type { DrawOptions, Scene } from '../scene/frame.js'
@@ -75,14 +76,12 @@ export async function deckSlides(
       ? drawView(a, v, { ...size, theme: given, ...own })
       : slideScene(a, v, size, { theme: given, ...own })
   }
-  const place = (v: View, name: string, level: number) =>
-    v.title + ', ' + name + (level < depth ? '. Level ' + level + ' of ' + depth : '')
+  const place = (a: Atlas) => [atlas.name, levelLabel(a)].filter(Boolean).join('. ')
 
   const slides: SlideInput[] = []
   for (const v of list) {
     await step(v.title)
     const scene = draw(atlas, v)
-    const level = levelOf(scene.atlas)
     const links = parts.flatMap((d): SlideLink[] => {
       const box = scene.places.get(d.id)
       return box ? [{ to: 'part ' + d.id, label: d.name, box }] : []
@@ -95,7 +94,7 @@ export async function deckSlides(
       ...(title && { title }),
       ...(findings && { findings }),
       // The headline of the caller replaces the question, so the name of the view says nothing there.
-      label: title ? place(v, atlas.name, level).slice(v.title.length + 2) : place(v, atlas.name, level),
+      label: title ? place(scene.atlas) : `${v.title}, ${place(scene.atlas)}`,
       source: atlas.source,
       section: families[v.family],
       names,
@@ -115,7 +114,6 @@ export async function deckSlides(
     const own = options.draw?.(partView)
     if (!support(fitted(a, partView, own), partView, own?.encode).ready) continue
     const scene = draw(a, partView)
-    const level = levelOf(scene.atlas)
     const said = scene.findings.map((f) => f.text)
     // The map tells the size of the part itself.
     if (partView !== plan)
@@ -131,7 +129,7 @@ export async function deckSlides(
       scene,
       id: 'part ' + d.id,
       title: 'What is inside ' + d.name + '?',
-      label: place(partView, atlas.name, level + d.depth),
+      label: `${partView.title}, ${place(scene.atlas)}`,
       findings: said,
       source: atlas.source,
       section: 'Domain by domain',
