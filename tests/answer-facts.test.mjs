@@ -291,7 +291,10 @@ test('CapViz calls no fact of its own false', () => {
 })
 
 test('a vendor chooses applications, and one name can stand two times in a list', () => {
-  assert.equal(says('How many applications come from Xeno?'), '2 of the 3 applications have vendor Xeno')
+  assert.equal(
+    says('How many applications come from Xeno?'),
+    '2 of the 3 applications have vendor Xeno: Orbit and Tango',
+  )
   assert.equal(
     says('What do we pay Xeno per year?'),
     'The total yearly cost of the 2 applications with vendor Xeno is 8 EUR m',

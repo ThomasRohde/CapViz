@@ -8,3 +8,11 @@ export const listed = (names: readonly string[], word = 'and') =>
   names.length < 2
     ? (names[0] ?? '')
     : names.slice(0, -1).join(', ') + ` ${word} ` + names[names.length - 1]
+
+/** The part of a total, and never `0%` for something that is not nothing. */
+export const partText = (part: number) =>
+  part > 0 && part < 0.01
+    ? 'less than 1%'
+    : part < 1 && part > 0.99
+      ? 'more than 99%'
+      : Math.round(part * 100) + '%'

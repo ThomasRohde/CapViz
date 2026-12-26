@@ -6,7 +6,7 @@ import { words as said } from './words.js'
 // share, such as a failure or money, because no list can have each sentence.
 
 const small = new Set(
-  `a an and any anything are as at be been being board but by can capability capabilities could did do does doing done
+  `a an and any anything anywhere everywhere somewhere are as at be been being board but by can capability capabilities could did do does doing done
   each else ever for from get gets give had has have how i if in into is it its just let me my now of off on or our ours
   out please should so some something tell than that the their them there these they thing things this those to up us
   very via under over above into through during after against about around per within upon between among was we were what when where whether which while who whose why will with would you your`.split(

@@ -41,6 +41,12 @@ const things: readonly Thing[] = [
     label: /revenue|turnover|sales|income/i,
   },
   {
+    asked:
+      /\b(?:salar(?:y|ies)|wages?|payroll)\b|\bpay(?:ing)? (?:the |our |all )*(?:owners?|managers?|people|staff|employees|teams?|directors?)\b/i,
+    name: 'salaries',
+    label: /salar|wage|payroll|staff cost/i,
+  },
+  {
     asked: /\b(?:profits?|profitab\w+|earnings|ebit\w*|margins?)\b/i,
     name: 'profit',
     label: /profit|earning|ebit|margin/i,
@@ -65,6 +71,13 @@ const things: readonly Thing[] = [
     asked: /\breturns? on (?:our |the )?investments?\b|\broi\b|\bpayback\b/i,
     name: 'the return on an investment',
     label: /return|\broi\b|benefit|payback/i,
+  },
+  {
+    // `Effort` is an estimate from the gap and the cost, and no price.
+    asked:
+      /\b(?:costs?|price|much|expensive)\b.*\bto (?:fix|close|improve|repair|solve|reach|get to|bring)\b|\bcosts? of (?:fixing|closing|improving|reaching)\b/i,
+    name: 'the cost to close a gap',
+    label: /effort|estimate|price to|cost to/i,
   },
   {
     asked: /\b(?:co2|carbon|emissions?|footprint)\b/i,
@@ -138,6 +151,12 @@ const things: readonly Thing[] = [
     roles: ['issues'],
     label: /pain|issue|problem/i,
   },
+  {
+    asked:
+      /\b(?:over|under|above|within|exceed\w*|blow\w*|bust\w*) (?:the |their |its |our )?budgets?\b|\boverspen\w+|\b(?:cost|budget) overruns?\b/i,
+    name: 'what a project really cost',
+    label: /actual|forecast|spent|to date/i,
+  },
   { asked: /\b(?:dependenc\w+|depends?|relies)\b/i, name: 'dependencies', roles: ['links'] },
 ]
 
@@ -182,6 +201,25 @@ const spending = /\b(?:costs?|spend(?:ing)?|spent|expens\w+|budgets?|pa(?:y|id))
 const priced =
   /\b(?:budgets?|costs?|price) (?:of|for)(?: \w+){0,2} (?:projects?|programmes?|initiatives?)\b|\b(?:projects?|programmes?|initiatives?) (?:budgets?|costs?)\b|\b(?:which|what|each|every)(?: of our| of the)? (?:projects?|programmes?|initiatives?)\b.*\b(?:expensive|costs?|budgets?|cheapest|costliest)\b/i
 
+/** `Are we getting better or worse?` compares with an earlier date. */
+const earlier: readonly RegExp[] = [
+  /^\W*(?:are|is|have|has|did|do) (?:we|it|things|our [\p{L} ]+?|the [\p{L} ]+?|-)(?: [\p{L}-]+)* ?\b(?:improv(?:e|ed|ing)|better|worse|stronger|weaker|progress(?:ed)?|more mature|less mature)(?: or (?:better|worse|weaker|stronger|not))?\W*$/iu,
+  /\b(?:improv(?:e|ed|ing|ement)|better|worse|stronger|weaker|matur\w+|develop(?:ed|ment)|more|less|higher|lower|gr(?:ow|ew|own)\w*|increas\w+|decreas\w+|ris(?:e|en|ing)|rose|fell|fall\w*|dropped|went (?:up|down)|gone (?:up|down))\b.*\b(?:since (?:last|20\d\d)|over (?:the )?(?:last|past)|than (?:last|a year|before|in 20\d\d)|(?:compared )?(?:to|with) last|last year|over time|year on year)\b/iu,
+  /\b(?:maturity|cost|spend\w*) trends?\b|\btrend (?:of|in) (?:our |the )?(?:maturity|costs?|spend\w*)\b/iu,
+]
+function beforeIn(topic: string, atlas: Atlas): string | undefined {
+  if (
+    !earlier.some((re) => re.test(topic)) ||
+    /\b(?:targets?|plan\w*|next|review\w*|assess\w*)\b/i.test(topic)
+  )
+    return undefined
+  const { baseline } = atlas.full
+  const role = spending.test(topic) ? 'cost' : 'maturity'
+  const m = [...atlas.full.measures.values()].find((x) => x.role === role && x.coverage > 0)
+  if (!m || baseline?.measures.get(m.id)?.coverage) return undefined
+  return `the ${inside(m.label)} at an earlier date`
+}
+
 /** Systems without a date cannot tell when their support ends, and their state is not a date. */
 const expiry =
   /\b(?:run|runs|running|go|goes) out of support\b|\bend of (?:its |their )?(?:support|life)\b|\bsupport ends?\b|\bexpires?\b/i
@@ -189,7 +227,7 @@ const expiry =
 /** `How many branches do we have?` counts a thing that no part of the data has. */
 function countedIn(topic: string, question: string, atlas: Atlas): string | undefined {
   const [, first, second = ''] =
-    /\b(?:how many|number of)(?: (?:of|our|the|different|other|new|more))* ([\p{L}-]+)(?: ([\p{L}-]+))?/iu.exec(
+    /\b(?:how many|number of)(?: (?:of(?: -)+(?: s)?(?= \p{L})|of|our|the|different|other|new|more))* ([\p{L}-]+)(?: ([\p{L}-]+))?/iu.exec(
       topic,
     ) ?? []
   if (!first) return undefined
@@ -260,7 +298,7 @@ export function lacksIn(
     if (projects && !money && priced.test(topic)) lost.push(`the cost of a ${singularOf(projects.label)}`)
     if (systems && !systems.dated && expiry.test(topic) && /\b20\d\d\b|\bwhen\b/.test(topic))
       lost.push('the date when the support of a system ends')
-    const other = yearIn(question, atlas) ?? countedIn(topic, question, atlas)
+    const other = beforeIn(question, atlas) ?? yearIn(question, atlas) ?? countedIn(topic, question, atlas)
     if (other) lost.push(other)
   }
   if (!lost.length && strange.length === 1) {

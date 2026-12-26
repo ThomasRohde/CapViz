@@ -48,8 +48,8 @@ const wordsOf = (text: string) => tokens(text).map((t) => t.word)
 const set = (text: string) => new Set(text.split(/\s+/))
 /** Words between the conditions. They say nothing about the choice. */
 const quiet = set(
-  'the a an all every each any only just ones one those these them they that which who are is be been being have has ' +
-    'having had with of my our and but also yet still although though capability capabilities everything things ' +
+  'the a an all every each any only just ones one those these them they that which who are is was were be been being have has ' +
+    'having had with of my our and but also yet already still although though capability capabilities everything things ' +
     'something anything show list lists give find get tell highlight mark select filter display see want need please us ' +
     'me i you mine currently really , ;',
 )
@@ -131,6 +131,7 @@ const adjectives: readonly [string, string, 'low' | 'high'][] = [
     'visibility',
     'high',
   ],
+  ['invisible to the customer|invisible to customers', 'visibility', 'low'],
 ]
 const superlatives: readonly [string, string, 'highest' | 'lowest'][] = [
   ['weakest|poorest|worst|least mature|most immature', 'maturity', 'lowest'],
@@ -198,7 +199,7 @@ const place = (names: string) => names.split(' ')
 const looks = {
   in: place('domain in domain? programmes journeys products units systems in? programmes?'),
   of: place(
-    'units domain in programmes journeys products systems units? domain? in? products? journeys? programmes?',
+    'domain units in programmes journeys products systems units? domain? in? products? journeys? programmes?',
   ),
   on: place('systems programmes systems? programmes?'),
   bare: place('domain in units systems programmes products journeys'),
@@ -237,6 +238,9 @@ export function limit(
   }
   const m = column.measure
   if (!m) return undefined
+  // `The customer does not see it` is 0%, and not a small part.
+  if (m.role === 'visibility' && way === 'low' && atlas.leaves.some((n) => atlas.number(m, n) === 0))
+    return part('=', 0)
   // The person has own limits. Then `weak` is what they made red, and `strong` is what they made green.
   if (bands && bands.length > 1) {
     const bad = (way === 'low' ? bands[0] : bands[bands.length - 1]).worst

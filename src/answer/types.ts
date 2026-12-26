@@ -110,7 +110,8 @@ export interface Asked {
   unknown?: readonly string[]
   /**
    * What the question asks for and the data does not have, such as `Your data says nothing about partners or risks, so
-   * it does not answer this question.` Show it first. The answers are then only near to the question, so give them a heading
+   * it does not answer this question.` It also tells which words of the question no number can use, and what the number of
+   * `fact` is when it is not the one that the question names, such as the cost of a system. Show it first. The answers are then only near to the question, so give them a heading
    * such as `Near to your question`, and do not show the headline of the first one as the answer.
    */
   lacks?: string

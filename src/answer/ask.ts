@@ -10,9 +10,14 @@ import { ideasIn, isKnown, isNeutral, isOwn, read, scores, split, stem } from '.
 import type { Word } from './ask-words.js'
 import { countIn, hoursIn, levelIn, monthIn, named, namesOf } from './ask-names.js'
 import type { Match } from './ask-names.js'
+import { everyday, inData } from './ask-everyday.js'
 import { factIn, failureFact } from './ask-facts.js'
-import { tableFact } from './ask-table.js'
+import { chooses, leftOver, unusedText, without } from './ask-guard.js'
 import { lacksIn } from './ask-lacks.js'
+import { ownerFact } from './ask-owner.js'
+import { partFact } from './ask-part.js'
+import { tableFact } from './ask-table.js'
+import { groupsOf, wordsOf } from './ask-things.js'
 import { doubts } from './doubts.js'
 import { filterOf, find, lastLevel, wordsToFilter } from './filter.js'
 import { many } from './say.js'
@@ -417,21 +422,59 @@ function lackOf(question: string, words: readonly Word[], u: Understood, atlas: 
   return lacksIn(text('text'), text('raw'), question, u.ideas, atlas, unknown)
 }
 
-/** The number, the name or the ranking that a question asks for. `sure` is true when each word of the question is in it. */
+/** What CapViz found for a question that wants a number, a name or a ranking. */
+interface Told {
+  fact?: Fact
+  /** Each word of the question is in the fact, and a reader of the complete question made it. */
+  sure?: boolean
+  /** What a person must know before the fact, such as that the data has no cost of a system. */
+  lacks?: string
+  /** The words that are in no fact. There is a number then, but it is about something else. */
+  left?: string[]
+}
+
+/** The number, the name or the ranking that a question asks for. Each fact goes past the same guard. */
 function factFor(
   question: string,
+  said: string,
   words: readonly Word[],
   u: Understood,
   given: Atlas,
-): (Fact & { sure?: boolean }) | undefined {
+): Told {
   const atlas = lastLevel(given)
+  const plain = inData(said, atlas)
+  const full = namesOf(atlas).words
   const raw = u.names.map((n) => n.at.map((i) => words[i].raw))
-  const sure =
-    failureFact(question, u.names, atlas) ?? tableFact(question, u.names, raw, atlas, namesOf(atlas).words)
-  if (sure) return { ...sure, sure: true }
-  return wordsToFilter(question, atlas) || strange(words, u).length
-    ? undefined
-    : factIn(question, u.ideas, u.names, u.columns, given)
+  const readers: (() => (Fact & { taken?: string; lacks?: string }) | undefined)[] = [
+    () => failureFact(plain, u.names, atlas),
+    () => ownerFact(plain, u.names, raw, atlas, full),
+    () => tableFact(plain, u.names, raw, atlas, full),
+    () => partFact(plain, atlas),
+  ]
+  // This one knows a few usual sentences only.
+  if (!wordsToFilter(plain, atlas) && !strange(words, u, atlas).length)
+    readers.push(() => factIn(plain, u.ideas, u.names, u.columns, given))
+  let left: string[] | undefined
+  for (const [i, read] of readers.entries()) {
+    const found = read()
+    if (!found) continue
+    const { taken = '', lacks, text, nodes, proof, look } = found
+    const rest = leftOver(without(plain, taken), u.names, found, atlas, full)
+    if (!rest.length)
+      return { fact: { text, nodes, proof, look: { ...look, asked: question } }, lacks, sure: i < 3 }
+    left ??= rest
+  }
+  return { left }
+}
+
+/** What the data has for a question, and what a person must hear first. */
+function toldFor(question: string, plain: string, words: readonly Word[], u: Understood, atlas: Atlas) {
+  const unknown = strange(words, u, atlas)
+  const told = factFor(question, plain, words, u, atlas)
+  if (told.sure) return { ...told, unknown: [] }
+  const lacks = lackOf(plain, words, u, atlas, unknown)
+  if (lacks) return { lacks, unknown }
+  return { ...told, unknown }
 }
 
 /**
@@ -441,28 +484,28 @@ function factFor(
 export function factOf(question: string, atlas: Atlas): Fact | undefined {
   const { full } = atlas
   return full.memo('fact ' + question, () => {
-    const { words, u } = understand(question, full)
-    const found = lackOf(question, words, u, full, strange(words, u))
-      ? undefined
-      : factFor(question, words, u, full)
-    if (!found) return undefined
-    const { sure: _, ...fact } = found
-    return fact
+    const plain = everyday(question, full)
+    const { words, u } = understand(plain, full)
+    return toldFor(question, plain, words, u, full).fact
   })
 }
 
 /** Find the views that answer a question in the words of a person. Without a model, it looks at the words only. */
 export function ask(question: string, atlas?: Atlas, options: AskOptions = {}): Asked {
   const limit = options.limit ?? 5
-  const { words, topic, u } = understand(question, atlas)
-  const names = new Set(u.names.flatMap((n) => n.at))
-  const unknown = atlas ? strange(words, u) : []
-  const lacks = atlas && lackOf(question, words, u, atlas, unknown)
-  if (!u.names.length) u.missing = unknown.find((x) => about(question, x))
+  const plain = everyday(question, atlas)
+  const { words, topic, u } = understand(plain, atlas)
+  const told = atlas ? toldFor(question, plain, words, u, atlas) : undefined
+  const { fact, sure, unknown = [] } = told ?? {}
+  if (!u.names.length) u.missing = unknown.find((x) => about(plain, x))
+  // The question of a view, word for word, is about this view.
+  const its = views.some((v) => same(question) === same(v.question))
   // The filter tells which capabilities a question like `only the weak ones of Anna` wants.
-  const fact = atlas && !lacks ? factFor(question, words, u, atlas) : undefined
-  const filter = atlas && !u.ideas.has('fail') && !fact?.sure ? wordsToFilter(question, atlas) : undefined
-  const every = ranked(question, topic, u, !!filter, options.family)
+  const filter =
+    atlas && !u.ideas.has('fail') && !sure && !its ? wordsToFilter(inData(plain, atlas), atlas) : undefined
+  const lacks =
+    told?.lacks ?? (atlas && !fact && !filter && !its ? openIn(question, plain, u, told, atlas) : undefined)
+  const every = ranked(plain, topic, u, !!filter, options.family)
   const isReady = (view: View) => !atlas || support(atlas, view).ready
   const together = togetherFor(
     every.filter((x) => isReady(x.view)),
@@ -500,9 +543,29 @@ export function ask(question: string, atlas?: Atlas, options: AskOptions = {}): 
     }
   })
   answers.sort((a, b) => b.score - a.score)
+  // `What is up with Lucas?` The best picture marks what Lucas has, so this list is the answer, as for a filter.
+  const alone =
+    !fact &&
+    mark &&
+    u.names[0].full &&
+    ['units', 'systems'].includes(kindOf(u.names[0])) &&
+    answers.find((a) => a.ready)?.where === mark &&
+    find(filterOf(mark, atlas!), atlas!).ids.length > 1
+  // The list has all that Lucas has, so it is no answer when the question chooses some of it.
+  const ignored = alone
+    ? leftOver(
+        plain,
+        u.names,
+        { text: `${nameOf(u.names[0])} has capabilities`, proof: { how: '', columns: [], rows: [] } },
+        atlas!,
+        namesOf(atlas!).words,
+      ).filter(chooses)
+    : []
+  const open = lacks ?? (ignored.length ? unused(question, plain, ignored) : undefined)
+  const where = filter?.text ?? (alone && !ignored.length ? mark : undefined)
   return {
     question,
-    ...(filter && { where: filter.text }),
+    ...(where && { where }),
     about: aboutOf(
       answers.length ? u : { ...u, names: u.names.filter((n) => n.full) },
       answers,
@@ -511,13 +574,53 @@ export function ask(question: string, atlas?: Atlas, options: AskOptions = {}): 
     ),
     // A fact that has all words of the question knows them all.
     // `lacks` tells it already.
-    ...(unknown.length && !fact?.sure && !lacks && { unknown }),
-    ...(lacks && { lacks }),
-    ...(fact && { fact: { text: fact.text, nodes: fact.nodes, proof: fact.proof, look: fact.look } }),
+    // A filter that has all words of the question knows them too.
+    ...(unknown.length && !sure && !open && !filter && { unknown }),
+    ...(open && { lacks: open }),
+    ...(fact && { fact }),
     answers: answers.slice(0, Math.max(limit, together.length)),
     ...(together.length && { together: together.map((x) => x.view.id) }),
   }
 }
+
+/**
+ * A question for a number that has none, or with a limit that no answer uses. The pictures are then only near to it,
+ * and the number in their headline is an answer to another question.
+ */
+function openIn(
+  question: string,
+  plain: string,
+  u: Understood,
+  told: (Told & { unknown: readonly string[] }) | undefined,
+  atlas: Atlas,
+): string | undefined {
+  // CapViz tells already that it does not know a word.
+  if (told?.unknown.length || u.ideas.has('fail') || u.hours) return undefined
+  if (told?.left)
+    return `CapViz has no number for this question. It cannot use these words with the number: “${unusedText(question, plain, told.left)}”.`
+  const count = new RegExp(
+    `\\bhow many (?:[\\p{L}-]+ ){0,3}?(?:capabilities|${[...atlas.sets.values()].map(wordsOf).join('|')})\\b`,
+    'iu',
+  )
+  const amount =
+    /\b(?:how much|total|average|mean|sum)\b|\bwhat (?:do|does|did|will)\b(?! it\b)(?!.*\bmoney\b).*\b(?:costs?|spend|pay)\b/i.test(
+      plain,
+    ) && u.ideas.has('money')
+  if ((amount || count.test(plain)) && !/\b(?:each|every|per)\b/i.test(plain))
+    return 'CapViz has no number of its own for this question.'
+  const open = leftOver(
+    plain,
+    u.names,
+    { text: '', proof: { how: '', columns: [], rows: [] } },
+    atlas,
+  ).filter((w) => /^\d/.test(w))
+  const used = [u.count, u.level, u.month?.year, u.clock].map(String)
+  const lost = open.filter((w) => !used.includes(w))
+  return lost.length ? unused(question, plain, lost) : undefined
+}
+
+const unused = (question: string, plain: string, words: readonly string[]) =>
+  `No answer uses “${unusedText(question, plain, words)}” of your question.`
 
 const same = (question: string) =>
   question
@@ -559,8 +662,21 @@ const about = (question: string, expression: string) =>
     'iu',
   ).test(question)
 
+/** The words in the columns of the lists, such as the vendor `Litware`. CapViz knows them, and they are no names. */
+const valuesOf = (atlas: Atlas) =>
+  atlas.memo(
+    'words in the lists',
+    () =>
+      new Set(
+        [...atlas.sets.values()]
+          .flatMap((set) => groupsOf(set, atlas))
+          .flatMap((g) => g.things.list.flatMap((t) => split(t.name))),
+      ),
+  )
+
 /** The words that say nothing to CapViz, and are in no name. Words side by side are one expression. */
-function strange(words: readonly Word[], u: Understood): string[] {
+function strange(words: readonly Word[], u: Understood, atlas: Atlas): string[] {
+  const values = valuesOf(atlas)
   const named = new Set(u.names.flatMap((n) => n.at))
   const out: string[] = []
   words.forEach((w, i) => {
@@ -570,6 +686,7 @@ function strange(words: readonly Word[], u: Understood): string[] {
       isNeutral(w.stem) ||
       isOwn(w.stem) ||
       named.has(i) ||
+      values.has(w.text) ||
       /^\d|^.{1,2}$/.test(w.text)
     if (plain || w.text === u.month?.name.toLowerCase()) return
     // The word before it belongs to it, as in `data centre`.

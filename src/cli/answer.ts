@@ -267,8 +267,8 @@ export async function answer(input: Input): Promise<Result> {
   const look = lookOf(best, atlas)
   const drawn = pictureOf(atlas, look, style)
   const { scene, found, headlines } = drawn
-  // A mark for the one capability of the question is no answer, and a filter is one.
-  const one = !fact && asked.where === undefined && found?.ids.length === 1
+  // A mark for what the question names is no answer, and a filter is one. Atlas shows the same sentence first.
+  const one = !fact && asked.where === undefined && found !== undefined
   const first = headlines[one ? 1 : 0] ??
     headlines[0] ?? { text: scene.view.question, nodes: [], proof: { how: '', columns: [], rows: [] } }
   const own = input.text('title')

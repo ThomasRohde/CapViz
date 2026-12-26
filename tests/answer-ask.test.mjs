@@ -160,6 +160,11 @@ test('a question for one number gets this number first, and it is the true one',
   const unit = file.sets.units.items[0]
   if (by(unit).length)
     assert.match(ask(`What does ${unit.name} cost?`, bank).fact.text, new RegExp(`^${unit.name} has `))
+  const old = file.sets.systems.items.filter((s) => s.state === 'ageing').length
+  assert.match(
+    ask('How many old systems do we have?', bank).fact.text,
+    new RegExp(`^${old} of the .* ageing$`),
+  )
   // These want a name, a list, a picture or something that the data does not have.
   for (const question of [
     'How many capabilities are below their target?',
@@ -168,7 +173,6 @@ test('a question for one number gets this number first, and it is the true one',
     'What does Payments need?',
     'Where does the money go?',
     'What is our plan?',
-    'How many old systems do we have?',
     'How many systems must leave?',
     'How many expensive capabilities do we have?',
     'What are we spending all this money on?',

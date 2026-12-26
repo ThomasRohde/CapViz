@@ -133,7 +133,7 @@ function setFact(atlas: Atlas, word: string, words: string): Headline | undefine
 
 /** `How many owners do we have?`, and not `How many old systems must leave?`, because that wants another number. */
 const count =
-  /^(?:.*\b(?:tell me|show me|know|and|so|please|what is the|what's the|the)\s+)?(?:how many|number of|count of) (?:(?:different|business|own|separate) )?[\p{L}-]+(?: (?:do|does|did|are|is|have|has|we|you|there|the|our|my|in|of|on|at|this|model|map|file|bank|company|organisation|total|all|altogether|exist|now|today|currently|got|own|use|work))*\W*$/iu
+  /^(?:.*\b(?:tell me|show me|know|and|so|please|what is the|what's the|the)\s+)?(?:how many|number of|count of) (?:(?:different|business|own|separate) )?[\p{L}-]+(?: (?:do|does|did|are|is|have|has|we|you|there|the|our|my|in|of|on|at|this|model|map|file|bank|company|organisation|total|all|altogether|exist|now|today|currently|got|own|use|work|sell|offer|make|run|support|manage|operate))*\W*$/iu
 const total = /\b(?:total|in total|sum|altogether|how much)\b/i
 const average = /\b(?:average|mean|overall)\b|^\s*how (?:mature|good|strong) (?:are|is) (?:we|our|the)\b/i
 /** `What is our maturity?` wants the mean, because a model has no other one number for it. */
@@ -282,7 +282,11 @@ function numberIn(
     const m = /\b(?:target|to-be)\b/i.test(question)
       ? role('target')
       : (sums.find((x) => x.aggregate === 'mean') ??
-        (/\b(?:maturity|mature|good|strong)\b/i.test(question) ? role('maturity') : undefined))
+        (/\b(?:maturity|mature|good|strong)\b/i.test(question)
+          ? role('maturity')
+          : /\bimportance\b/i.test(question)
+            ? role('importance')
+            : undefined))
     const whole = m && wholeOf(names, atlas)
     if (whole) return valueFact(atlas, m!, whole)
   }
