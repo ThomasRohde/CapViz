@@ -620,6 +620,20 @@ export class Atlas {
         }
         return undefined
       }
+      /** The start and the end of an item or of a step. When the end comes first, nobody knows which one is wrong. */
+      const span = (x: { start?: unknown; end?: unknown }, name: string, id?: string) => {
+        const [start, end] = [time(x.start), time(x.end)]
+        if (start === undefined || end === undefined || end >= start) return { start, end }
+        // A month without a day lasts to its end, so a start in the same month is correct.
+        if (/^\d{4}-\d{2}$/.test(String(x.end)) && Math.floor(start) === end) return { start, end: start }
+        this.issues.push({
+          code: 'invalid-dates',
+          severity: 'warning',
+          id,
+          message: `${name} ends at ${x.end}, before its start at ${x.start}. CapViz does not use these two values`,
+        })
+        return {}
+      }
       const role = s.role ?? guessRole(id, s.label, setRoles)
       const mine = role === 'units' ? this.nearest(s.items) : undefined
       const items: Item[] = s.items.map((it, index) => {
@@ -627,18 +641,20 @@ export class Atlas {
         for (const c of it.capabilities ?? []) {
           const step = typeof c === 'string' ? { capability: c } : c
           if (!known(step.capability, it.name)) continue
+          const { name } = this.raw.get(step.capability)!
+          const { start, end } = span(step, `${name} in ${it.name ?? it.id}`, step.capability)
           for (const node of this.resolve(step.capability))
-            if (!mine || mine(step.capability, node))
-              steps.push({ node, start: time(step.start), end: time(step.end), data: step })
+            if (!mine || mine(step.capability, node)) steps.push({ node, start, end, data: step })
         }
+        const { start, end } = span(it, it.name ?? it.id, it.id)
         return {
           id: it.id ?? String(index + 1),
           name: it.name ?? it.id,
           index,
           steps,
           nodes: [...new Set(steps.map((x) => x.node))].sort((a, b) => a.index - b.index),
-          start: time(it.start),
-          end: time(it.end),
+          start,
+          end,
           layer: it.layer,
           state: it.state,
           color: it.color,

@@ -458,6 +458,7 @@ These are in `issues`, and do not stop a drawing:
 | The list `bands` of the measure … | `invalid-bands` | The message tells what is wrong. The limits must be numbers that go up |
 | CapViz does not know the colour … | `invalid-color` | Write the colour of the domain as `#0A3D62` |
 | The set … has no items | `invalid-set` | A set needs a list with the name `items` |
+| … ends at …, before its start at … | `invalid-dates` | Correct the `start` or the `end` of the item or of the step. CapViz uses neither of them |
 | The links must be a list | `invalid-links` | Write `"links": [ … ]` |
 | Two rows have the ID … | `duplicate-id` | CapViz gives the second row a new id. Correct the column with the ids |
 | … capabilities have the name … | `ambiguous-name` | A column such as Needs or Parent has a name that more than one capability has. The message tells which one CapViz uses. Write the ID. In Needs, you can also write the domain before the name: `Risk / Reporting` |
