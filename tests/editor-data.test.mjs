@@ -495,3 +495,37 @@ test('a group keeps an amount that nobody divided, and a sentence says which par
   assert.equal(said(data.moveTo(sheet, ['x'], 'z')), '')
   assert.equal(said(remove('c')), 'The total of Cost goes from 105 to 5 EUR m')
 })
+
+test('the text of a link leads back to the same capability, also when an id is the name of another one', () => {
+  const sheet = new Sheet(
+    createAtlas({
+      roots: [
+        { id: 'a', name: 'Payments' },
+        { id: 'b', name: 'Payments' },
+        { id: 'c', name: 'a' },
+        { id: 'd', name: 'Sales' },
+        { id: 'g', name: 'Gone', children: [{ id: 'e', name: 'Fees' }] },
+        { id: 'f', name: 'Gone / Fees', children: [{ id: 'h', name: 'Fees' }] },
+      ],
+      links: [
+        { from: 'a', to: 'd', delay: 4 },
+        { from: 'b', to: 'd' },
+        { from: 'e', to: 'd' },
+        // No capability has this id, but one has this name.
+        { from: 'gone', to: 'd' },
+      ],
+    }),
+  )
+  const c = column(sheet, 'l:needs')
+  const text = sheet.plain(c, sheet.node('d'), true)
+  assert.equal(text, '#a (4 h); b; e; #gone')
+  const same = data.read(sheet, c, text, undefined, 'd')
+  assert.deepEqual(data.put(sheet, c, 'd', same.value), [])
+  // One end less is one edit, and it is the right one.
+  const less = data.read(sheet, c, 'b; e; #gone', undefined, 'd')
+  assert.deepEqual(data.put(sheet, c, 'd', less.value), [{ do: 'unlink', from: 'a', to: 'd' }])
+  // The name of a capability is still the name.
+  const other = data.read(sheet, c, 'a', undefined, 'd')
+  assert.deepEqual(other.value, ['a'])
+  assert.equal(data.put(sheet, c, 'd', other.value)[0].from, 'c')
+})
