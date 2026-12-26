@@ -3,8 +3,12 @@ import type { AtlasInput, ModelInput } from './model/types.js'
 import type { ArchimateOptions } from './office/archimate.js'
 import type { WorkbookOutput } from './office/book.js'
 import type { DeckOptions } from './office/deck.js'
+import { slideScene } from './scene/slide.js'
+import { slideSize } from './office/size.js'
+import type { Place } from './scene/slide.js'
 import type { OpenOptions, Opened } from './office/open.js'
-import type { PptxOptions, SlideInput } from './office/pptx.js'
+import type { TemplateLook } from './office/company.js'
+import type { PptxOptions, SlideInput, TextSlide } from './office/pptx.js'
 import type { Sheet, WorkbookOptions } from './office/xlsx.js'
 import type { ZipOptions } from './office/zip.js'
 import { drawView } from './scene/frame.js'
@@ -21,12 +25,46 @@ export * from './index.js'
 export * from './base.js'
 export { defineCapView } from './dom/element.js'
 export { Mounted, mount } from './dom/all.js'
-export { slideSize } from './office/size.js'
+// The tools that change, check and update a model. A page that only shows one does not load them, so they are not in base.
+export { checkKey, checkModel } from './model/check.js'
+export type {
+  CheckCase,
+  CheckCode,
+  CheckFinding,
+  CheckFix,
+  CheckLevel,
+  CheckOptions,
+  CheckPlace,
+  CheckStep,
+} from './model/check.js'
+export { dateIn, isoDay, today } from './model/dates.js'
+export { applyEdits, withIds } from './model/edit.js'
+export type { Edit } from './model/edit.js'
+export { matchModels, sameNames } from './model/match.js'
+export type { MatchOptions, MatchReason, Matches, Pair, PairAnswer } from './model/match.js'
+export { applyPlan, mergeModels, nextBase, planEdits, planUpdate, withNeeds } from './model/update.js'
+export type {
+  ChangeKind,
+  HoldReason,
+  Merged,
+  PlaceName,
+  PlanColumn,
+  PlannedChange,
+  PlanQuestion,
+  PlanScope,
+  ScaleQuestion,
+  UpdateChoice,
+  UpdateOptions,
+  UpdatePlan,
+} from './model/update.js'
+export type { UnitAnswer, UnitWay } from './model/scale.js'
+export { slideSize }
 export type { ArchimateOptions } from './office/archimate.js'
 export type { WorkbookOutput } from './office/book.js'
 export type { DeckOptions } from './office/deck.js'
 export type { OpenOptions, Opened } from './office/open.js'
-export type { Cover, PptxOptions, SlideInput, SlideLink } from './office/pptx.js'
+export type { TemplateLook } from './office/company.js'
+export type { Cover, PptxOptions, SlideInput, SlideLink, TextSlide } from './office/pptx.js'
 export type { Sheet, WorkbookOptions } from './office/xlsx.js'
 export type { ZipOptions } from './office/zip.js'
 export { viewOf, views } from './views/index.js'
@@ -37,6 +75,22 @@ const atlasOf = (model: Atlas | AtlasInput) => (model instanceof Atlas ? model :
 /** Draw one view of a model. It needs no browser, and the same input always gives the same drawing. */
 export function draw(model: Atlas | AtlasInput, view: ViewId | View, options?: DrawOptions): Scene {
   return drawView(atlasOf(model), viewOf(view), options)
+}
+
+/**
+ * Draw one view for a slide: in a smaller space than on a screen, so that the names have 10 points or more. When the
+ * names of a level do not fit, the picture shows a higher level. `place` is the place on the slides of a company, the
+ * `picture` of `templateLook`.
+ */
+export function drawSlide(
+  model: Atlas | AtlasInput,
+  view: ViewId | View,
+  options: Omit<DrawOptions, 'width' | 'height'> & { place?: Place } = {},
+): Scene {
+  // The slide of a drawing has its findings, so the picture never takes their room.
+  const { place = slideSize, ...look } = options
+  const { whole: _, ...room }: Place = place
+  return slideScene(atlasOf(model), viewOf(view), room, look)
 }
 
 /** Which views can show this model, and which data the others need. */
@@ -108,10 +162,10 @@ export async function fromArchimate(
 
 /**
  * Make a PowerPoint file with one slide for each drawing. The title, the findings and the notes are text that a
- * person can change. Draw with `slideSize`, so that the picture fills its place.
+ * person can change. Draw with `drawSlide`, so that the picture fills its place and has names that people can read.
  */
 export async function toPptx(
-  slides: Scene | SlideInput | readonly (Scene | SlideInput)[],
+  slides: Scene | SlideInput | TextSlide | readonly (Scene | SlideInput | TextSlide)[],
   options?: PptxOptions,
 ): Promise<Blob> {
   return (await import('./office/pptx.js')).toPptx(slides, options)
@@ -119,10 +173,18 @@ export async function toPptx(
 
 /** The same as `toPptx`, but the result is bytes. Use it in Node to write a file. */
 export async function toPptxBytes(
-  slides: Scene | SlideInput | readonly (Scene | SlideInput)[],
+  slides: Scene | SlideInput | TextSlide | readonly (Scene | SlideInput | TextSlide)[],
   options?: PptxOptions,
 ): Promise<Uint8Array> {
   return (await import('./office/pptx.js')).toPptxBytes(slides, options)
+}
+
+/**
+ * Read the PowerPoint template of a company (.pptx or .potx), and get the theme and the size for the drawings.
+ * Draw with them, and give the same template to `toPptx`. `toDeck` does this itself.
+ */
+export async function templateLook(template: Uint8Array): Promise<TemplateLook> {
+  return (await import('./office/company.js')).templateLook(template)
 }
 
 /**

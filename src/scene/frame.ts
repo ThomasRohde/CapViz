@@ -1,4 +1,5 @@
 import type { Atlas } from '../model/atlas.js'
+import { levelsOf, shownCount } from '../model/count.js'
 import { ModelError } from '../model/types.js'
 import { Context, Data, support } from '../views/view.js'
 import type { Bands, Encoding, Finding, Legend, Param, ParamValues, Support, View } from '../views/view.js'
@@ -19,6 +20,12 @@ export interface DrawOptions {
   height?: number
   /** `poster` adds the title, the question, the guide and the source. `figure` gives the view alone. */
   frame?: 'figure' | 'poster'
+  /**
+   * Say below the figure which part and which level of the model it shows, when that is not the complete model:
+   * `90 capabilities at level 2 of 5`. For a file, because nobody sees there what the page around it said. A poster
+   * always says it.
+   */
+  level?: boolean
   /** The title of a poster, in place of the name of the view. */
   title?: string
   legend?: boolean
@@ -47,6 +54,11 @@ export interface DrawOptions {
   window?: Box
   /** The smallest name in pixels. A name with no room at this size is cut or left out. */
   minText?: number
+  /**
+   * The smallest number in the shape of a capability, in pixels. Without it, `minText`. People read a number in a
+   * smaller size than a name, and without the number, an empty badge stays.
+   */
+  minNumber?: number
   /** Your own marks on top of the view. They are part of the drawing, also in a file. */
   over?: (scene: Scene) => readonly Mark[]
   /** A prefix for ids in the SVG. */
@@ -75,10 +87,14 @@ export interface Scene {
   notes: ReadonlyMap<string, readonly [string, string][]>
   findings: Finding[]
   description: string
+  /** The question that the picture answers. It is the one of the view, or a better one for this data. */
+  question: string
   support: Support
   params: Param[]
   /** The value of each parameter after defaults and limits. */
   values: Record<string, string | number>
+  /** The own limits for red, amber and green that the host gave for this drawing. */
+  bands?: Bands
 }
 
 /** What a view says when it cannot draw: the model needs more data, or its data is about other parts. */
@@ -205,6 +221,15 @@ export const stillGuide = (guide: string) =>
     .filter((sentence) => !/^(Select|Point at|Move|Zoom)\b/.test(sentence))
     .join(' ')
 
+/** The part and the level of a picture in words, or nothing for a picture of the complete model. */
+function shownText(atlas: Atlas): string | undefined {
+  const { shown, last } = levelsOf(atlas)
+  const part = atlas.trail.map((n) => n.name).join(' / ')
+  if (!part && shown === last) return undefined
+  const count = shownCount(atlas) + (shown < last ? ` of ${last}` : '')
+  return part ? `${part}: ${count}` : count
+}
+
 /** Draw one view of a model. This is a pure function: it needs no browser. */
 export function drawView(model: Atlas, view: View, options: DrawOptions = {}): Scene {
   const theme: Theme = makeTheme(options.theme, options.fonts)
@@ -226,7 +251,8 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
   const v = values(atlas, params, options.params ?? {})
   const ground = view.ground?.(theme) ?? theme.ground
   const uid = options.uid ?? 'c' + Math.floor(random(atlas.id + view.id)() * 1e6).toString(36)
-  const make = (w: number, ht: number) => new Context(data, w, ht, theme, ground, v, uid, options)
+  const make = (w: number, ht: number, scale = 1) =>
+    new Context(data, w, ht, theme, ground, v, uid, options, (options.minText ?? 0) * scale)
 
   // A sheet for a wall has larger titles and a larger legend, and not a very wide margin.
   const page = Math.max(1, Math.sqrt(width * height) / 2200)
@@ -238,22 +264,29 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
     const right = width * 0.36
     const large = Math.round(Math.min(46, width * 0.032 + 4) * page)
     const title = options.title ?? view.title
-    // A long title of the user gets smaller letters before it loses its end.
+    // A headline is long. It gets smaller letters or a second line before it loses its end.
     const room = width - 2 * pad - right - 64 * page
     const wide = probe.body.width(title, large, 700)
-    const big = Math.floor(clamp((large * room) / wide, large * 0.45, large))
+    const alone = (large * room) / wide >= large * 0.72
+    let big = Math.floor(alone ? Math.min(large, (large * room) / wide) : large * 0.72)
+    let lines = alone ? [title] : probe.body.wrap(title, big, room, 700)
+    for (; lines.length > 2 && big > large * 0.45; big--) lines = probe.body.wrap(title, big - 1, room, 700)
+    if (lines.length > 2) lines = [lines[0], lines.slice(1).join(' ')]
     const y = Math.round(Math.min(width * 0.03, 72))
     const q = Math.round(large * 0.44)
+    const last = y + big * 0.8 + (lines.length - 1) * big * 1.14
     const small = 14.5 * page
     // The table with the widths of the letters is a little too narrow for large text.
     const guide = probe.body.wrap(stillGuide(view.guide), small, page > 1 ? right * 0.92 : right, 400)
     header.push(
-      probe.label(pad, y + big * 0.8, probe.body.cut(title, big, room, 700), big, {
-        'font-weight': 700,
-        'letter-spacing': '-0.02em',
-        'font-family': theme.fonts.body.family,
-      }),
-      probe.label(pad, y + big * 0.8 + q * 1.75, view.question, q, {
+      ...lines.map((l, i) =>
+        probe.label(pad, y + big * 0.8 + i * big * 1.14, probe.body.cut(l, big, room, 700), big, {
+          'font-weight': 700,
+          'letter-spacing': '-0.02em',
+          'font-family': theme.fonts.body.family,
+        }),
+      ),
+      probe.label(pad, last + q * 1.75, view.question, q, {
         'font-family': theme.fonts.body.family,
       }),
       probe.lines(width - pad - right, y + 13 * page, guide, small, 20.5 * page, {
@@ -262,19 +295,20 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
         fill: probe.quiet,
       }),
     )
-    top = Math.max(y + big * 0.8 + q * 1.75 + 14 * page, y + guide.length * 20.5 * page) + 14 * page
+    top = Math.max(last + q * 1.75 + 14 * page, y + guide.length * 20.5 * page) + 14 * page
   }
-  const foot = poster ? 30 * page : 0
+  const says = poster || options.level ? shownText(atlas) : undefined
+  const foot = poster ? 30 * page : says ? 20 : 0
   const inner = width - 2 * pad
   /** The view, and the size of its picture. In a very small space, the view draws in a larger one. */
   const draw = (h1: number) => {
     const high = Math.max(120, h1)
     let scale = Math.max(1, (view.least ?? 0) / Math.sqrt(inner * high))
-    let c = make(inner * scale, high * scale)
+    let c = make(inner * scale, high * scale, scale)
     view.draw(c)
     for (let i = 0; i < 3 && c.enlarge > 1.001; i++) {
       scale *= c.enlarge
-      c = make(inner * scale, high * scale)
+      c = make(inner * scale, high * scale, scale)
       view.draw(c)
     }
     if (view.inner) c.findCrossing()
@@ -284,9 +318,11 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
   // The legend depends on the drawing, so the first pass assumes one row.
   const space = height - top - foot - (poster ? 10 : pad)
   const withLegend = options.legend !== false
+  // The legend of a slide is not larger than necessary, because a long one takes the room of the picture.
+  const sized = page === 1 && options.minText ? Math.min(1, (options.minText * 1.04) / 13) : page
   const rowOf = (c: Context) => {
-    const row = legendRow(c, withLegend ? c.legends : [], pad / page, 0, inner / page)
-    return { ...row, height: row.height * page }
+    const row = legendRow(c, withLegend ? c.legends : [], pad / sized, 0, inner / sized)
+    return { ...row, height: row.height * sized }
   }
   const need = (row: Row) => (row.height ? row.height + 10 : 0)
   // Most changes keep the legend, so its last height saves one of the two passes. It is kept only when both
@@ -347,21 +383,23 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
             'translate(0 ' +
             n(top + picture.height + 10) +
             ')' +
-            (page > 1 ? ' scale(' + page.toFixed(4) + ')' : ''),
+            (sized !== 1 ? ' scale(' + sized.toFixed(4) + ')' : ''),
           class: 'cv-legend',
         },
         ...row.marks,
       ),
     )
-  if (poster && atlas.source)
-    marks.push(
-      probe.label(pad, height - 16 * page, atlas.source, 12 * page, {
-        fill: probe.quiet,
-        'font-family': theme.fonts.body.family,
-      }),
-    )
-  if (options.names === 'none' || options.minText)
-    marks[0] = withoutNames(marks[0], atlas, options.names === 'none' ? Infinity : options.minText!)
+  const quiet = { fill: probe.quiet, 'font-family': theme.fonts.body.family }
+  const [base, size] = poster ? [height - 16 * page, 12 * page] : [height - 10, 12]
+  const wide = says ? probe.body.width(says, size) + 24 * page : 0
+  if (poster && atlas.source) {
+    // The level is a part of each number in the picture, so the source gives way to it.
+    const source = wide ? probe.body.cut(atlas.source, size, inner - wide) : atlas.source
+    marks.push(probe.label(pad, base, source, size, quiet))
+  }
+  if (says) marks.push(probe.label(width - pad, base, says, size, { ...quiet, 'text-anchor': 'end' }))
+  if (options.names === 'none') marks[0] = withoutNames(marks[0], atlas, Infinity)
+  else if (options.minText) marks[0] = withoutNames(marks[0], atlas, options.minText, options.minNumber)
   const places = new Map<string, Box>()
   for (const [id, b] of c.places)
     places.set(id, {
@@ -387,9 +425,11 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
     notes: c.notes,
     findings: c.findings,
     description: c.description || view.question,
+    question: c.question || view.question,
     support: s,
     params,
     values: v,
+    ...(options.bands && { bands: options.bands }),
   }
   const over = options.over?.(scene)
   if (over?.length) marks.push(g({ class: 'cv-over', 'pointer-events': 'none' }, ...over))

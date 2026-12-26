@@ -37,7 +37,11 @@ try {
     return page
   }
   const page = await open()
-  const at = (key) => new URL(page.url()).searchParams.get(key)
+  // The address of a sample is after the `?`, and the one of a model of the user after the `#`.
+  const at = (key) => {
+    const { search, hash } = new URL(page.url())
+    return new URLSearchParams(search + '&' + hash.slice(1)).get(key)
+  }
   const text = (q) => page.locator(q).first().textContent()
   const view = async (id) => {
     await page.waitForFunction((id) => window.atlasApp?.view().view.id === id, id)
@@ -112,16 +116,121 @@ try {
   await page.unroute('**/models/*.json')
   await page.keyboard.press('/')
   await page.keyboard.type('sanctions')
+  await page.waitForSelector('.ask-row[data-find=sanctions][aria-selected=true]')
   await page.keyboard.press('Enter')
   assert.match(await text('#notes h2.name'), /Sanctions/)
   assert.equal(at('select'), 'sanctions')
+  // The key that chooses a capability does not press the button that opened the search.
+  await page.focus('#own-open')
+  await page.keyboard.press('/')
+  await page.keyboard.type('pricing')
+  await page.keyboard.press('Enter')
+  // The list closes first, and the capability comes with the next picture of the screen.
+  await page.waitForFunction(() => /pricing/i.test(document.querySelector('#notes h2.name')?.textContent))
+  assert.equal(await page.locator('dialog[open]').count(), 0)
+  assert.ok(
+    await page.evaluate(() => !!document.activeElement.closest('#stage-a')),
+    'the keys work after Find',
+  )
+
+  // The panel at the right: small numbers, the date of a group, and a text that belongs to a capability above.
+  await page.evaluate(() =>
+    window.atlasApp.work.create({
+      name: 'Notes',
+      measures: {
+        cost: { type: 'number', aggregate: 'sum', unit: 'EUR m' },
+        budget: { type: 'number', aggregate: 'sum', unit: 'EUR m' },
+        reviewed: { type: 'date' },
+        comment: { type: 'category' },
+      },
+      roots: [
+        {
+          id: 's',
+          name: 'Sales',
+          comment: 'Talk to Ann first',
+          budget: 9,
+          children: [
+            { id: 'p', name: 'Pricing', cost: 0.06, reviewed: '2026-01-10' },
+            { id: 'q', name: 'Quotes', cost: 12.34, reviewed: '2026-03-10', comment: 'Fine' },
+            { id: 'o', name: 'Orders', cost: 1 },
+          ],
+        },
+        {
+          id: 'l',
+          name: 'Legal',
+          children: [
+            { id: 'c', name: 'Contracts', comment: 'New team' },
+            { id: 'd', name: 'Claims', comment: 'Old tool' },
+          ],
+        },
+      ],
+    }),
+  )
+  const facts = async (id) => {
+    await page.evaluate((id) => window.atlasApp.view().options.onSelect(id), id)
+    return (await page.locator('#notes .facts').innerText()).replace(/\s+/g, ' ')
+  }
+  await page.waitForFunction(() => window.atlasApp.work.name === 'Notes')
+  assert.equal(
+    await facts('p'),
+    'Cost 0.06 EUR m Budget 3 EUR m its part of Sales Reviewed 2026-01-10 Comment Talk to Ann first from Sales',
+  )
+  assert.equal(await facts('s'), 'Cost 13.4 EUR m Budget 9 EUR m Comment Talk to Ann first')
+  assert.match(await text('#notes .capability'), /3 capabilities\. Values are combined/)
+  assert.equal(await facts('l'), 'Comment 2 different values')
+  await page.goto(base + 'atlas/?theme=light')
+  await view('map')
+
+  // An address with a column that is not there shows the usual one. Almost the same name is enough.
+  await page.goto(base + 'atlas/?view=map&by-color=no-such-column&theme=light')
+  await view('map')
+  await page.waitForSelector('text=This model has no column no-such-column')
+  assert.equal(at('by-color'), null)
+  await page.goto(base + 'atlas/?view=map&by-color=strategic-importance&theme=light')
+  await view('map')
+  assert.equal(await page.evaluate(() => window.atlasApp.view().scene.support.encoding.color), 'importance')
+
+  // The panel has the full names of the path, and all names of a long list.
+  const deep = await open()
+  await deep.goto(base + 'atlas/?model=universal-bank&view=map&focus=11&select=11.5&theme=light')
+  await deep.waitForSelector('#stage-a svg')
+  assert.equal(await deep.textContent('#notes .path'), 'Technology and data')
+  await deep.click('#notes .path button')
+  const long = await deep.locator('#notes dd:has(button)').first().elementHandle()
+  const [, rest] = /and (\d+) more$/.exec(await long.textContent())
+  await (await long.$('button')).click()
+  const names = await long.innerText()
+  assert.equal(names.split(', ').length, 3 + Number(rest), names)
+  assert.equal(await deep.locator('#notes .fact', { hasText: 'Last assessment' }).count(), 0)
+  await deep.keyboard.press('/')
+  await deep.keyboard.type('identity and access')
+  await deep.waitForSelector('.ask-row[data-find="11.5.1"][aria-selected=true]')
+  await deep.keyboard.press('Enter')
+  await deep.waitForFunction(() => new URL(location.href).searchParams.get('select') !== '11.5')
+  // The group that was selected is not visible now, and that does not clear the new selection.
+  assert.equal(new URL(deep.url()).searchParams.get('select'), '11.5.1')
+  assert.equal(await deep.textContent('#notes h2.name'), 'Identity and access')
+  // Two quick steps up are two steps, also while the picture moves.
+  await deep.evaluate(() => window.atlasApp.view().open('11.5'))
+  await deep.waitForFunction(() => new URL(location.href).searchParams.get('focus') === '11.5')
+  await deep.keyboard.press('Backspace')
+  assert.equal(new URL(deep.url()).searchParams.get('focus'), '11')
+  await deep.keyboard.press('Backspace')
+  await deep.waitForFunction(() => !new URL(location.href).searchParams.get('focus'))
+  await deep.close()
 
   // Two views share the selection.
+  await page.click('#more-open')
   await page.click('#compare')
   await page.waitForSelector('#stage-b svg')
+  // Both views have the same half of the page.
+  const halves = await page.evaluate(() =>
+    ['#stage-a', '#stage-b', '.plate'].map((q) => document.querySelector(q).getBoundingClientRect().width),
+  )
+  assert.ok(Math.abs(halves[0] - halves[1]) < 2 && halves[0] > 0.42 * halves[2], halves.join())
   await page.click('#stage-b [data-cap="pricing"]')
   assert.equal(at('select'), 'pricing')
-  await page.click('#compare')
+  await page.click('.second-pick button')
   assert.equal(at('with'), null)
 
   // A change in the table changes the picture.
@@ -130,9 +239,9 @@ try {
   const width = () => page.evaluate(() => window.atlasApp.view().scene.places.get('pricing').width)
   const before = await width()
   await page.click('#table-open')
-  const cell = page.locator('#table tr[data-id="pricing"] input[aria-label*="spend" i]').first()
-  await cell.fill('60')
-  await cell.press('Tab')
+  await page.click('.ed-row[data-id="pricing"] [data-col="m:spend"]')
+  await page.keyboard.type('60')
+  await page.keyboard.press('Tab')
   await page.waitForFunction(
     (w) => window.atlasApp.view().scene.places.get('pricing').width > w * 1.5,
     before,
@@ -168,6 +277,7 @@ try {
   assert.ok(slide.has('ppt/media/image1.svg') && !slide.has('ppt/slides/slide2.xml'))
   // A first slide, and one for each view. This takes about 9 seconds on a computer with 4 cores.
   const deck = readZip(await download('deck', 60_000))
+  // On its slide, the map has the names of all 87 capabilities, so no domain needs a slide of its own.
   const last = 1 + (await page.evaluate(() => window.atlasApp.views.length))
   assert.ok(deck.has(`ppt/slides/slide${last}.xml`) && !deck.has(`ppt/slides/slide${last + 1}.xml`))
   assert.ok(deck.has('ppt/media/image23.png') || deck.has('ppt/media/image22.png'))
@@ -182,6 +292,7 @@ try {
   // The code that the app shows is real: run it.
   await page.goto(base + 'atlas/?view=fog&months=6&nothing=1&theme=dark')
   await view('fog')
+  await page.click('#more-open')
   await page.click('#code-open')
   await page.click('#code >> text=In Node')
   const code = await text('#code pre')
@@ -195,8 +306,11 @@ try {
   assert.ok(said.length > 40 && !code.includes('nothing') && code.includes('months: 6'))
   assert.match(readFileSync(folder + 'fog.svg', 'utf8'), /#[0-9A-F]{6}/i)
 
-  // A sheet of the user.
+  // Without a model and a view in the address, the last model of the user opens. This one is the copy of a sample.
   await page.goto(base + 'atlas/?theme=light')
+  await page.waitForFunction(() => window.atlasApp?.work.card)
+  // A sheet of the user.
+  await page.goto(base + 'atlas/?view=map&theme=light')
   await view('map')
   await page.click('#own-open')
   await page.fill('#own textarea', 'nothing')
@@ -218,15 +332,21 @@ try {
       },
       [name, readFileSync('tests/files/' + name, 'base64')],
     )
-  await drop('harbour.xlsx')
-  await page.waitForSelector('#own >> text=5 capabilities in 2 domains')
-  assert.equal(await page.locator('.file-sheet select').inputValue(), 'Capabilities')
-  assert.match(await text('.file-sheet p'), /CapViz read this sheet/)
-  await page.selectOption('.file-sheet select', 'Coded')
-  await page.waitForSelector('#own >> text=3 capabilities in 2 domains')
+  // The page has a model of the user, so a file first says if it is a newer version of that model.
+  const other = async (name) => {
+    await drop(name)
+    await page.click('#update [data-way="new"]')
+  }
+  await other('harbour.xlsx')
+  await page.waitForSelector('#own >> text=10 capabilities on 3 levels, 2 domains')
+  await page.selectOption('[aria-label="What the sheet Coded is for"]', 'capabilities')
+  await page.waitForSelector('#own .count:not(:text("10 capabilities"))')
+  await page.click('text=Undo my changes')
+  await page.waitForSelector('#own >> text=10 capabilities on 3 levels, 2 domains')
+  // With the dialog open, another file takes the place of this one.
   await drop('harbour-exchange.xml')
-  await page.waitForSelector('#own >> text=4 capabilities in 2 domains')
-  assert.match(await text('.file-rows'), /Timetable Planning/)
+  await page.waitForSelector('#own >> text=6 capabilities on 2 levels, 2 domains')
+  assert.match(await text('#own .own-tree'), /Timetable Planning/)
   await page.click('text=Show my map')
   await page.waitForFunction(() => window.atlasApp.view().atlas.name === 'Harbour Ferries')
 

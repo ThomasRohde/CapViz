@@ -13,8 +13,10 @@ export interface XmlNode {
 }
 
 export interface XmlEvents {
-  open?: (name: string, attrs: XmlAttrs) => void
-  close?: (name: string) => void
+  /** `at` is the place of the first letter of the element. */
+  open?: (name: string, attrs: XmlAttrs, at: number) => void
+  /** `end` is the place after the last letter of the element. */
+  close?: (name: string, end: number) => void
   text?: (text: string) => void
 }
 
@@ -112,7 +114,7 @@ export function scanXml(xml: string, on: XmlEvents): void {
       const name = xml.slice(next + 2, end).trim()
       const last = open.pop()
       if (last !== name) fail('The element ' + (last ?? name) + ' does not close correctly')
-      on.close?.(local(name))
+      on.close?.(local(name), end + 1)
       at = end + 1
     } else {
       const end = endOf(xml, next + 1)
@@ -122,8 +124,8 @@ export function scanXml(xml: string, on: XmlEvents): void {
       const name = space < 0 ? body : body.slice(0, space)
       if (!word.test(name)) fail('An element has no correct name')
       if (!open.length && roots++) fail('There is more than one first element')
-      on.open?.(local(name), attributes(space < 0 ? '' : body.slice(space), name))
-      if (single) on.close?.(local(name))
+      on.open?.(local(name), attributes(space < 0 ? '' : body.slice(space), name), next)
+      if (single) on.close?.(local(name), end + 1)
       else if (open.push(name) > deepest) fail('The elements are too deep')
       at = end + 1
     }
@@ -146,6 +148,43 @@ export function parseXml(xml: string): XmlNode {
     text: (text) => void (path[path.length - 1].text += text),
   })
   return top.children[0]
+}
+
+/** A part of an XML text, letter by letter as it was. */
+export interface XmlPiece {
+  name: string
+  attrs: XmlAttrs
+  raw: string
+}
+
+/** Cut an element into its first tag and its children, so that a change of one child keeps all the others. */
+export function piecesOf(xml: string): { open: string; children: XmlPiece[]; close: string } {
+  const children: XmlPiece[] = []
+  let depth = 0,
+    first = 0,
+    start = 0,
+    full = ''
+  let inside: number | undefined
+  let now: { name: string; attrs: XmlAttrs } | undefined
+  scanXml(xml, {
+    open(name, attrs, at) {
+      if (depth === 0) first = at
+      if (depth === 1) {
+        start = at
+        inside ??= at - first
+        now = { name, attrs }
+      }
+      depth++
+    },
+    close(name, at) {
+      depth--
+      if (depth === 1 && now) children.push({ ...now, raw: xml.slice(start, at) })
+      if (depth === 0) full = xml.slice(first, at)
+    },
+  })
+  const tag = /^<([^\s/>]+)/.exec(full)![1]
+  const open = inside ? full.slice(0, inside).trimEnd() : full.replace(/\s*\/?>[^]*$/, '>')
+  return { open, children, close: '</' + tag + '>' }
 }
 
 /** An attribute that must have a prefix, such as `r:id` or `xsi:type`. The prefix itself can differ. */

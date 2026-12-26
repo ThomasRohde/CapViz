@@ -307,7 +307,10 @@ export const arrivals = defineView({
     const flying = rows.filter((r) => r.last).sort(c.param('order') === 'weight' ? byWeight : byTime)
     const grounded = rows.filter((r) => !r.last).sort(byWeight)
     const top = header(c, rows, landed.length, unknown)
-    const p = plan(c, set, [...data.rows, ...data.landed], [flying, grounded, landed], top)
+    // On a slide, a legend of many gates takes the place of the arrivals, and the question is not about gates.
+    const across = c.atlas.domains.reduce((sum, d) => sum + c.text.width(d.short, 13) + 48, 60)
+    const gated = !c.smallest || across < c.width
+    const p = plan(c, set, [...data.rows, ...data.landed], [flying, grounded, landed], top, gated)
     const parts = sections(c, p, flying, grounded, landed, top)
 
     // The empty board: flaps in each line, also where there is nothing to say.
@@ -339,11 +342,12 @@ export const arrivals = defineView({
       if (row === cause?.row) c.note(row.node, 'Wait for it', count(cause.held.length, 'arrival'))
       c.note(row.node, 'Status', statusText(row))
     }
-    c.legends.push({
-      type: 'items',
-      label: 'Gates',
-      items: c.atlas.domains.map((d) => ({ label: letterOf(d) + ' ' + d.short, color: c.color(d) })),
-    })
+    if (gated)
+      c.legends.push({
+        type: 'items',
+        label: 'Gates',
+        items: c.atlas.domains.map((d) => ({ label: letterOf(d) + ' ' + d.short, color: c.color(d) })),
+      })
     tell(c, set, { flying, grounded, landed: landed.length, unknown }, gate)
   },
 })
@@ -360,6 +364,8 @@ function plan(
   rows: readonly Row[],
   lists: readonly (readonly Row[])[],
   top: number,
+  /** The rows have the letter of their gate. */
+  gated: boolean,
 ): Plan {
   type Column = { key: Key; title: string; cells?: number; wide: number }
   const cells = (key: Key, title: string, least: number, names: readonly string[]): Column => {
@@ -407,12 +413,14 @@ function plan(
     gutter = 4
   const total = (list: readonly Column[]) =>
     list.reduce((a, f) => a + f.wide, 0) + (list.length - 1) * between
-  const highest = Math.min(20, c.height / 46)
-  const least = Math.max(9, c.text.floor) / tall
+  // The words on a wide flap are smaller than the letters, and a board must read them too.
+  const least = c.smallest ? c.smallest / small : 9 / tall
+  const highest = Math.max(c.smallest && least, Math.min(20, c.height / 46))
   // A long status gets its room when the letters stay large.
-  const complete = (most: number) => [time, name, now, goal, flight, gate, status(most)]
+  const of = (list: readonly Column[]) => (gated ? [...list] : list.filter((f) => f !== gate))
+  const complete = (most: number) => of([time, name, now, goal, flight, gate, status(most)])
   const full = [38, 30].map(complete).find((l) => c.width / total(l) >= Math.max(least, 11)) ?? complete(21)
-  const side = [gate, name, now, goal]
+  const side = of([gate, name, now, goal])
   const beside = Math.min(highest, c.width / (total(full) + gutter + total(side)))
   // With few lines, one panel holds everything, and its letters are as large as the board permits.
   const some = lists.filter((l) => l.length)
@@ -425,9 +433,9 @@ function plan(
   const left =
     all || both
       ? full
-      : ([full, [time, name, now, goal, gate, brief], [time, name, gate, brief]].find(
+      : ([full, of([time, name, now, goal, gate, brief]), of([time, name, gate, brief])].find(
           (list) => c.width / total(list) >= Math.max(least, 7),
-        ) ?? [time, name, gate])
+        ) ?? of([time, name, gate]))
   const step = all ? alone : both ? beside : Math.min(highest, c.width / total(left))
   const flap = flapOf(step, (s, size) => c.text.width(s, size, 600))
 
@@ -459,7 +467,7 @@ function plan(
     flap,
     word: step * small,
     pitch: flap.height + Math.max(2.5, Math.round(step * 0.32)),
-    title: clamp(step * 1.12, 11, all ? 20 : 17),
+    title: clamp(step * 1.12, Math.max(11, c.smallest), all ? 20 : 17),
     alarm: alarmOf(c),
     left: first,
     right: both ? panel('b', first.width + gap + (gutter - between) * step, side, gap) : undefined,
@@ -624,7 +632,11 @@ function entry(
   const inside = flap.step * 0.5
   /** Words on a wide flap. Long words are a little smaller before they lose their end. */
   const words = (f: Field, text: string, fill: string, room = f.width - 2 * inside) => {
-    const size = clamp((word * room) / c.text.width(text, word, 600), Math.max(11, word * 0.74), word)
+    const size = clamp(
+      (word * room) / c.text.width(text, word, 600),
+      Math.max(11, word * 0.74, c.smallest),
+      word,
+    )
     return c.label(
       f.x + inside,
       y + flap.height / 2 + size * 0.35,
@@ -808,7 +820,7 @@ function header(c: Context, rows: readonly Row[], landed: number, unknown: numbe
   const start = date === undefined ? 0 : 1
   const each = two ? c.width / 3 : (c.width - shift) / blocks.length
   const texts = blocks.map((b) => c.text.wrap(b.about, small, each - digits * size - 16))
-  const explain = texts.every((t) => t.length <= 2)
+  const explain = !(c.smallest && two) && texts.every((t) => t.length <= 2)
   const deep = explain ? Math.max(...texts.map((t) => t.length)) : 0
   const pitch = Math.max(big.height + 14, word * 0.86 + small * (0.4 + 1.1 * deep) + 14)
   const flapsAt = (x: number, y: number, cells: number, text: string, fill: string) => {
@@ -1024,7 +1036,7 @@ function tellInside(
           ? 'Both arrivals are'
           : `All ${flying.length} arrivals are`
       : `${partial.size} of ${count(flying.length, 'arrival')} ${partial.size === 1 ? 'is' : 'are'}`) +
-      ` for a part only. ${At(inside)}, ${decimal(left.length)} of the ${decimal(rows.length)} gaps inside have no programme` +
+      ` for a part only. ${At(inside)}, ${decimal(left.length)} of the ${decimal(rows.length)} gaps inside ${left.length === 1 ? 'has' : 'have'} no programme${left.some((r) => r.last) ? ' that still runs' : ''}` +
       (most.length > 1 && most[0].k > most[1].k
         ? `. ${most[0].node.short} has the most: ${most[0].k}.`
         : `, such as ${inside.name(left[0].node)}.`),

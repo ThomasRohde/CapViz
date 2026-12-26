@@ -273,7 +273,7 @@ interface Choice {
 }
 
 /** The numbers of floors with a name to try for a form: all of them, and fewer when they do not fit. */
-function choicesOf(task: Task, form: Form): Choice[] {
+function choicesOf(task: Task, form: Form, tight: boolean): Choice[] {
   const { homes, height, least } = task
   const { pieces, names, wide, units } = form
   const tall = form.houses.map((hs) => Math.max(...hs.map((h) => h.floors)))
@@ -294,8 +294,14 @@ function choicesOf(task: Task, form: Form): Choice[] {
     const floors = sum(tall.map((t) => Math.max(1, Math.min(cap, t))))
     const over = homes.houses.filter((h) => h.floors > cap)
     // Many thin floors above each other must not take the room of the names.
-    const thin = highest - cap > 14 ? 2.6 : 4
-    const small = sum(tall.map((t) => Math.max(0, t - cap))) * thin
+    const beyond = sum(tall.map((t) => Math.max(0, t - cap)))
+    const usual = highest - cap > 14 ? 2.6 : 4
+    // A low place for very high houses: the floors without a name become lines, and the others stay readable.
+    const thin = tight
+      ? Math.min(usual, (height - fixed - (floors * least) / 0.78) / Math.max(1, beyond))
+      : usual
+    if (thin < 0.6) return []
+    const small = beyond * thin
     const floor = Math.min((height - fixed - small) / floors, 84, Math.min(...wide) * 0.4)
     if (floor < lowest) return []
     const high = Math.min(floor * 0.78, 17)
@@ -379,9 +385,11 @@ export function planOf(c: Context, homes: Homes, names: Names, top: number): { p
         ways.set(JSON.stringify(pieces), pieces)
       }
     }
-  const best = [...ways.values()]
-    .flatMap((pieces) => formOf(task, pieces) ?? [])
-    .flatMap((form) => choicesOf(task, form))
-    .reduce<Choice | undefined>((a, b) => (!a || b.score > a.score + 1e-9 ? b : a), undefined)
+  const forms = [...ways.values()].flatMap((pieces) => formOf(task, pieces) ?? [])
+  const bestOf = (tight: boolean) =>
+    forms
+      .flatMap((form) => choicesOf(task, form, tight))
+      .reduce<Choice | undefined>((a, b) => (!a || b.score > a.score + 1e-9 ? b : a), undefined)
+  const best = bestOf(false) ?? bestOf(true)
   return best ? { plan: placed(task, best), lack: best.lack } : { lack: 1.6 }
 }

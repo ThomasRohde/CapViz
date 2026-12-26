@@ -18,7 +18,7 @@ import { Controls } from './controls.js'
 import { toPng } from './files.js'
 import type { PngOptions } from './files.js'
 import { flight, inside, windowOn } from './fly.js'
-import { movement } from './morph.js'
+import { canMove, movement } from './morph.js'
 import type { Movement } from './morph.js'
 import { create, patch } from './patch.js'
 import { Path } from './path.js'
@@ -56,9 +56,13 @@ export interface MountOptions extends DrawOptions {
   interactive?: boolean
   /**
    * Show a tooltip, or make your own. A string is shown as text, never as HTML. `all` also gives the values that
-   * the view does not show, such as the owner.
+   * the view does not show, such as the owner. A function that gives `undefined` for a capability leaves it the
+   * tooltip of `all`, and `null` is no tooltip.
    */
-  tooltip?: boolean | 'all' | ((node: Capability, atlas: Atlas, view: View) => string | HTMLElement | null)
+  tooltip?:
+    | boolean
+    | 'all'
+    | ((node: Capability, atlas: Atlas, view: View) => string | HTMLElement | null | undefined)
   /** The time of a movement between views in milliseconds. 0 is no movement. */
   motion?: number
   /**
@@ -66,6 +70,11 @@ export interface MountOptions extends DrawOptions {
    * when the computer asks for less motion.
    */
   alive?: boolean
+  /**
+   * Draw with your own function, for example one that gives the scene of `drawSlide`. The page then shows the same
+   * picture as a file. The function gets the options of `draw`, with the settings that a person changed in the page.
+   */
+  sketch?: (atlas: Atlas, view: View, options: DrawOptions) => Scene
   /** `width` keeps the shape of the view. `box` also fills the height of the element, also when it is very tall. */
   fit?: 'width' | 'box'
   /** The smallest width that a view is drawn for. A smaller element shows a smaller picture. */
@@ -186,7 +195,14 @@ export class Mounted {
       this.whole = input instanceof Atlas ? input : createAtlas(input)
     }
     if (!this.whole) throw new ModelError('missing-model', 'Give a model to `mount`')
-    const moves = 'focus' in options && (options.focus ?? null) !== this.told
+    // During a movement over the deep map, the host does not know the part yet. Another view ends the movement.
+    const turns = options.view !== undefined && this.find(options.view) !== old
+    const way = turns && (this.land !== null || this.focused !== this.told)
+    if (way) {
+      this.halt(true)
+      clearTimeout(this.frames.rest)
+    }
+    const moves = 'focus' in options && (way || (options.focus ?? null) !== this.told)
     if (moves) this.focused = this.told = options.focus ?? null
     if (this.focused && !this.whole.full.find(this.focused)) this.focused = null
     this.view = this.find(this.options.view ?? 'map')
@@ -209,6 +225,10 @@ export class Mounted {
     if (quiet && !changed && moves && this.view.sheet) this.fly(this.focused)
     else if (quiet && !changed && !moves && !(other && this.view.follows)) this.show()
     else this.render(changed || input || moves ? options.motion : (options.motion ?? 0))
+    if (way && this.focused !== this.told) {
+      this.told = this.focused
+      this.options.onFocus?.(this.told)
+    }
     return this
   }
 
@@ -222,7 +242,10 @@ export class Mounted {
       if (free.includes(key)) return true
       if (key === 'model' || key === 'atlas') return value === this.given
       if (key === 'params')
-        return Object.entries(value ?? {}).every(([k, v]) => v === undefined || v === this.scene?.values[k])
+        // No value takes the old one away.
+        return Object.entries(value ?? {}).every(([k, v]) =>
+          v === undefined ? this.params[k] === undefined : v === this.scene?.values[k],
+        )
       return equal(value, this.options[key as keyof MountOptions])
     })
   }
@@ -282,6 +305,8 @@ export class Mounted {
     const node = this.whole.full.find(id)
     if (!node) return this
     const above = this.whole.full.path(node).slice(0, -1)
+    // The new selection comes at the end. The old one must not tell the host in between that nothing is selected.
+    if (this.selected !== id) this.selected = null
     if (this.view.sheet) return this.enter(above.at(-1)?.id ?? null, false).select(id)
     const places = [this.focused, null, ...above.map((n) => n.id)]
     const at = places.findIndex((focus) => this.level(focus).find(id))
@@ -472,7 +497,7 @@ export class Mounted {
       const svg = create(mark) as SVGSVGElement
       svg.classList.add('cv-new')
       this.stage.querySelector('.cv-empty')?.remove()
-      if (old && time > 0) {
+      if (old && time > 0 && canMove(old, svg)) {
         old.querySelector('.cv-rings')?.remove()
         old.classList.replace('cv-new', 'cv-old')
         this.stage.append(svg)
@@ -521,7 +546,7 @@ export class Mounted {
   private sketch(): Scene {
     const { atlas, view } = this
     const draw = () =>
-      drawView(atlas, view, {
+      (this.options.sketch ?? drawView)(atlas, view, {
         ...this.options,
         // The part and the level are chosen before, for the same size.
         focus: null,
@@ -996,6 +1021,12 @@ export class Mounted {
       { passive: false },
     )
     on('keydown', (e) => {
+      // A key does not wait for the movement. The picture goes to its end at once.
+      if (this.transition && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) {
+        this.transition.finish()
+        this.transition = null
+        this.show()
+      }
       if (!active()) return
       const ways: Record<string, [number, number]> = {
         ArrowRight: [1, 0],
@@ -1127,7 +1158,7 @@ export class Mounted {
     const make = this.options.tooltip
     if (typeof make === 'function') {
       const own = make(node, this.atlas, this.view)
-      return typeof own === 'string' ? document.createTextNode(own) : own
+      if (own !== undefined) return typeof own === 'string' ? document.createTextNode(own) : own
     }
     const box = document.createElement('div')
     const el = (tag: string, text: string) => {
@@ -1141,7 +1172,9 @@ export class Mounted {
     const data = new Data(this.atlas, this.view, this.state.encoding, this.options.bands)
     const own = [...(this.scene?.notes.get(node.id) ?? []), ...facts(data, node)]
     const rows =
-      make === 'all' ? [...own, ...others(this.atlas, this.view, node, new Set(own.map(([k]) => k)))] : own
+      make === 'all' || typeof make === 'function'
+        ? [...own, ...others(this.atlas, this.view, node, new Set(own.map(([k]) => k)))]
+        : own
     if (rows.length) {
       const dl = document.createElement('dl')
       for (const [k, v] of rows) dl.append(el('dt', k), el('dd', v))

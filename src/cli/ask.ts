@@ -14,7 +14,8 @@ import type {
   ValueChange,
   ValueStep,
 } from '../capviz.js'
-import { isDeep, shownCount } from '../model/count.js'
+import { isDeep } from '../model/count.js'
+import { failedThings, failing, usualFailure } from '../model/worst.js'
 import type { Input } from './args.js'
 import { drawFrom } from './draw.js'
 import { capability, open, setOf } from './files.js'
@@ -353,10 +354,26 @@ async function picture(
   }
 }
 
+/** The hours of the second list, for a reader who thinks of a long failure. */
+const longer = 24
+
+/** The atlas at the level that fails in turn. Without a level, it is the one of the picture and of an answer. */
+function levelToFail(source: Source, input: Input): Atlas {
+  const { atlas } = source
+  const text = input.text('level')
+  if (text === undefined) return failing(atlas)
+  if (/^all$/i.test(text)) return atlas
+  const level = Number(text)
+  if (Number.isInteger(level) && level >= 1)
+    return level < atlas.levels.length ? atlas.with({ level }) : atlas
+  throw new Fail('wrong-value', `--level needs a number or all, and not ${text}`, [run('help', 'rank')])
+}
+
 export async function rank(input: Input): Promise<Result> {
   const source = await open(input)
-  const { atlas, words } = source
-  if (!atlas.full.written.length) throw noLinks(source)
+  const { words } = source
+  if (!source.atlas.full.written.length) throw noLinks(source)
+  const atlas = levelToFail(source, input)
   const of = input.text('of')
   const set = of === undefined || of === 'capabilities' ? undefined : setOf(atlas, of)
   if (of !== undefined && of !== 'capabilities' && !set)
@@ -366,31 +383,37 @@ export async function rank(input: Input): Promise<Result> {
       [run('inspect', ...words)],
       exits.data,
     )
-  const hours = input.number('hours') ?? 24
-  const by = (input.text('by') ?? 'loss') as RankOptions['by']
+  const hours = input.number('hours') ?? usualFailure.hours
+  const by = (input.text('by') ?? 'hours') as RankOptions['by']
   const all = rankAll(atlas, { ...setup(input), hours, by, ...(set && { of: set.id }) })
   const shown = all.slice(0, input.number('limit') ?? 10)
-  const harmless = all.filter((r) => !r.others).length
+  const alone = all.filter((r) => !r.others)
+  /** Those whose links stand at a capability above them. Nobody knows what such a part does alone. */
+  const parts = set
+    ? 0
+    : alone.filter((r) => {
+        const node = atlas.find(r.id)
+        const supplier = node && atlas.supplier(node)
+        return supplier && supplier !== node
+      }).length
+  const harmless = alone.length - parts
   // A group with links of its own fails as one too.
-  const above = set ? 0 : all.length - atlas.leaves.length
-  const what = set
-    ? `${number(all.length)} ${set.label.toLowerCase()}`
-    : shownCount(atlas) + (above > 0 ? ` and ${number(above)} groups that supply others` : '')
+  const what = set ? `${number(all.length)} ${set.label.toLowerCase()}` : failedThings(atlas, all)
   const stuck = shown.some((r) => r.deadlock)
   const cold = coldStart(input)
   const guess = guesses(atlas, input)
-  // The first question after the list: is it another one for a short failure? A large model needs too much time for it.
+  // The first question after the list: is it another one for a full day? A large model needs too much time for it.
   const first = (list: typeof all) => list.slice(0, 3).map((r) => r.id)
   const brief =
     input.on('hours') || atlas.leaves.length > 400 || shown.length < 3
       ? undefined
-      : first(rankAll(atlas, { ...setup(input), hours: 8, by, ...(set && { of: set.id }) }))
+      : first(rankAll(atlas, { ...setup(input), hours: longer, by, ...(set && { of: set.id }) }))
   const names = (ids: string[]) => listed(ids.map((id) => line(all.find((r) => r.id === id)!.name)))
   const again =
     brief &&
     (first(all).every((id) => brief.includes(id))
-      ? `With 8 hours in place of ${number(hours)}, the worst three are the same capabilities.`
-      : `With 8 hours in place of ${number(hours)}, the worst three are ${names(brief)}. Use --hours for another time.`)
+      ? `With ${longer} hours in place of ${number(hours)}, the worst three are the same capabilities.`
+      : `With ${longer} hours in place of ${number(hours)}, the worst three are ${names(brief)}. Use --hours for another time.`)
   // What the worst failure does, so that nobody has to ask for it.
   const failures = shown.slice(0, 3).map(({ id }) =>
     simulateFailure(atlas, {
@@ -402,7 +425,7 @@ export async function rank(input: Input): Promise<Result> {
   const loops = failures.some((f) => f.deadlocks.length)
   return {
     text: [
-      `Each of ${what} stops for ${h(hours)}. The worst by ${by === 'loss' ? 'loss (hours down times importance)' : by === 'others' ? 'the number that stops too' : 'the number that is down too long'}:`,
+      `Each of ${what} stops for ${h(hours)}. The worst by ${by === 'hours' ? 'the hours down in all' : by === 'loss' ? 'loss (hours down times importance)' : by === 'others' ? 'the number that stops too' : 'the number that is down too long'}:`,
       `id | name | others that stop | down too long | hours down in all${stuck ? ' | in a loop' : ''}`,
       ...shown.map((r) =>
         [
@@ -414,13 +437,14 @@ export async function rank(input: Input): Promise<Result> {
           ...(stuck ? [r.deadlock ? 'yes' : ''] : []),
         ].join(' | '),
       ),
-      `${number(harmless)} of ${number(all.length)} stop nothing else.`,
+      `${number(harmless)} of ${number(all.length)} stop nothing else.` +
+        (parts ? ` The links of ${number(parts)} more stand above them.` : ''),
       ...(again ? [again] : []),
       ...(loops
         ? [
             cold === undefined
               ? 'Nobody helps a loop here (capabilities that need each other), so it cannot start again.'
-              : `Capabilities that need each other are a loop. People start it by hand after ${h(cold)}: --cold-start HOURS, or never.`,
+              : `People start a loop by hand after ${h(cold)}: --cold-start HOURS, or never.`,
           ]
         : []),
       ...(worst.length ? ['The first one in words:', ...worst.map((f) => '- ' + line(f.text))] : []),

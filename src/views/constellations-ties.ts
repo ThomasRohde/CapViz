@@ -63,7 +63,7 @@ type Graph = Map<number, number>[]
  * One run of the Louvain method. Each node goes to the neighbour group where it has more ties than
  * chance gives, then the groups become nodes, until nothing moves.
  */
-function louvain(start: Graph, resolution: number, next: () => number) {
+function louvain(start: Graph, resolution: number, next: () => number, rounds: number) {
   let graph = start
   let own = graph.map(() => 0)
   let member = graph.map((_, i) => i)
@@ -78,7 +78,7 @@ function louvain(start: Graph, resolution: number, next: () => number) {
       ;[order[i], order[j]] = [order[j], order[i]]
     }
     let changed = false
-    for (let round = 0, moved = true; moved && round < 40; round++) {
+    for (let round = 0, moved = true; moved && round < rounds; round++) {
       moved = false
       for (const i of order) {
         const old = group[i]
@@ -156,15 +156,17 @@ export function groupsOf(size: number, ties: readonly Tie[], most: number, first
   // A very large model gets few runs and large steps, so that the work has a limit.
   const huge = size > 1000
   const runs = huge ? 1 : size > 200 ? 2 : 10
+  const dense = ties.length > 100_000
+  const rounds = dense ? 4 : 40
   let result: number[][] = []
   for (
     let resolution = first;
     resolution < (huge ? 40 : 3.6);
-    resolution = huge ? resolution * 1.9 : resolution + (size > 200 ? 0.8 : 0.15)
+    resolution = huge ? resolution * (dense ? 3.6 : 1.9) : resolution + (size > 200 ? 0.8 : 0.15)
   ) {
     let best = -Infinity
     for (let run = 0; run < runs; run++) {
-      const member = louvain(graph, resolution, random('sky' + run))
+      const member = louvain(graph, resolution, random('sky' + run), rounds)
       const q = quality(graph, member, resolution)
       if (q <= best + 1e-9) continue
       best = q

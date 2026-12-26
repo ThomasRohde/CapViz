@@ -185,6 +185,19 @@ export interface Bound {
   bands?: readonly Band[]
 }
 
+/**
+ * From this value, a capability is important, or high in another measure. It is the upper quarter of the scale: 4 of
+ * 5, and 75 of 100. On a scale with four steps, such as Low, Medium, High and Very high, it is the two highest ones.
+ */
+export function highFrom(m: Bound): number {
+  const { low, high } = m
+  const steps = high - low
+  if (steps === 3) return high - 1
+  const v = low + 0.75 * steps
+  // Without whole numbers at both ends, it is not a scale with steps.
+  return steps > 3 && Number.isInteger(low) && Number.isInteger(high) ? Math.ceil(v - 1e-9) : v
+}
+
 /** Limits for the colours of one drawing, for each measure. */
 export type Bands = Readonly<Record<string, BandsInput | undefined>>
 
@@ -223,7 +236,27 @@ export class Data {
   maybe(key: string): Bound | undefined {
     const id = this.encoding[key]
     const measure = typeof id === 'string' ? this.atlas.measures.get(id) : undefined
-    return measure && this.bind(measure)
+    if (!measure) return undefined
+    const bound = this.bind(measure)
+    return key === 'target' ? this.toTarget(bound) : bound
+  }
+
+  /**
+   * The target beside the value of today. In a group, some parts can have only one of the two. Then the target is the
+   * value of today with the mean gap of the parts that have both, so that all views give the same gap.
+   */
+  private toTarget(target: Bound): Bound {
+    const { atlas } = this
+    const today = this.view.channels.find((ch) => ch.kind === 'measure' && ch.roles?.includes('maturity'))
+    const id = today && this.encoding[today.key]
+    const now = typeof id === 'string' ? atlas.measures.get(id) : undefined
+    if (!now || now === target.measure) return target
+    return this.bind(target.measure, (node) => {
+      const [a, b] = [atlas.number(now, node), target.of(node)]
+      if (a === undefined || b === undefined) return b
+      const gap = atlas.gap(now, target.measure, node)
+      return gap === undefined ? undefined : Math.abs(b - a - gap) < 1e-9 ? b : a + gap
+    })
   }
 
   measure(key: string): Bound {
@@ -246,11 +279,10 @@ export class Data {
     return this.atlas.links
   }
 
-  bind(measure: Measure): Bound {
+  bind(measure: Measure, of = (node: Node) => this.atlas.number(measure, node)): Bound {
     const date = measure.type === 'date'
     const values = date ? this.atlas.leaves.map((l) => this.atlas.number(measure, l) ?? 0) : []
     const [low, high] = date ? [0, Math.max(1, ...values)] : measure.domain
-    const of = (node: Node) => this.atlas.number(measure, node)
     const unit = date ? 'months' : measure.unit
     const own = measure.type === 'number' || date ? this.limits[measure.id] : undefined
     const read = own && readBands(own, measure.role)
@@ -449,6 +481,8 @@ export class Context extends Data {
   /** Values that the view computes for a capability. The tooltip shows them. */
   readonly notes = new Map<string, [string, string][]>()
   description = ''
+  /** The question of this picture, when its data asks another one than the view. */
+  question = ''
   /**
    * How many times larger the space must be for a clear drawing. A view sets it when its parts do not fit. Then
    * CapViz draws the view again in a larger space, and shows it smaller.
@@ -457,6 +491,10 @@ export class Context extends Data {
   /** The visible part of the full drawing. It is all of it, unless the view has a `sheet`. */
   readonly window: Box
 
+  /** True for a model with very many domains, such as a list of names without levels. */
+  get crowded() {
+    return this.atlas.domains.length > 40
+  }
   /** What the top level is called: a domain, or a part of the opened capability or of a list. */
   get top(): string {
     return this.atlas.topLevel
@@ -472,10 +510,12 @@ export class Context extends Data {
     /** A prefix for ids, so that two views can be in one page. */
     readonly uid: string,
     private readonly look: Look = {},
+    /** The smallest text that this reader can see, in the units of the drawing. Zero means each size. */
+    readonly smallest = 0,
   ) {
     super(data.atlas, data.view, data.encoding, data.limits)
     this.window = (data.view.sheet && look.window) || { x: 0, y: 0, width, height }
-    this.text = new TextTools(theme.fonts.label, look.minText)
+    this.text = new TextTools(theme.fonts.label, smallest)
     this.body = new TextTools(theme.fonts.body)
     this.ink = readable(ground, theme.dark ? '#0C1C24' : theme.ink, theme.dark ? theme.ink : '#FFFFFF')
     this.quiet = legible(mix(this.ink, ground, 0.32), ground, this.ink, 4.6)
@@ -658,7 +698,7 @@ export class Context extends Data {
         this.height,
         this.theme.fonts.label.family,
         this.look.names ?? 'full',
-        this.look.minText ?? 0,
+        this.smallest,
         JSON.stringify(this.encoding),
         key,
       ].join('|'),
@@ -703,6 +743,8 @@ export class Context extends Data {
       )
   }
   domainLegend() {
+    // The names of very many domains would take all of the page, and their colours are too much alike.
+    if (this.crowded) return
     this.legends.push({
       type: 'items',
       items: this.atlas.domains.map((d) => ({ label: d.short, color: this.color(d) })),
@@ -723,6 +765,11 @@ export class Context extends Data {
     })
     const none = this.noValue(m.of)
     if (none.length) this.legends.push({ type: 'items', items: none })
+  }
+
+  /** Tell what the picture has no room for. It stands beside the legend, so each file has it. */
+  leftOut(text: string) {
+    this.legends.push({ type: 'items', label: text, items: [] })
   }
 
   // Bands ---------------------------------------------------------------------------------------
@@ -828,7 +875,7 @@ export class Context extends Data {
 export const lower = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s)
 
 /** The limits of a band in words: "below 2", "2 to 3.5" or "3.5 and more". */
-function limitText(band: Band, m: Bound) {
+export function limitText(band: Band, m: Bound) {
   if (band.from === undefined)
     return band.below === undefined ? 'all values' : 'below ' + m.text(band.below)
   return band.below === undefined
@@ -836,7 +883,7 @@ function limitText(band: Band, m: Bound) {
     : decimal(band.from) + ' to ' + m.text(band.below)
 }
 /** "is red", or the label that the model gives: "are in the band Weak". */
-function are(value: number, bands: readonly Band[]) {
+export function are(value: number, bands: readonly Band[]) {
   const { label, named } = bands.find((b) => b.worst)!
   return (value === 1 ? 'is ' : 'are ') + (named ? 'in the band “' + label + '”' : label.toLowerCase())
 }

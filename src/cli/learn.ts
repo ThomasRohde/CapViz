@@ -141,7 +141,18 @@ export function first(commands: readonly Command[]): Result {
     .filter(
       (c) =>
         c.group &&
-        !['views', 'draw', 'rank', 'simulate', 'query', 'show', 'compare', 'help'].includes(c.name),
+        ![
+          'answer',
+          'deck',
+          'views',
+          'draw',
+          'rank',
+          'simulate',
+          'query',
+          'show',
+          'compare',
+          'help',
+        ].includes(c.name),
     )
     .map((c) => c.name)
   return {
@@ -150,41 +161,37 @@ export function first(commands: readonly Command[]): Result {
       'It reads Excel, CSV, ArchiMate and JSON. It runs on this computer and sends no data.',
       ...(name === 'capviz' ? [] : [`Below, capviz means: ${name}`]),
       '',
-      'A picture, a page or slides',
-      row('capviz draw FILE --view ID --out map.html', 'Or .pptx, .png, .svg. More than one: --view ID,ID'),
+      'A question, or a complete deck, in one command',
       row(
-        'capviz views FILE --ask "THE QUESTION"',
-        'The views that fit, and what they say. Without --ask: all views',
+        'capviz answer FILE "QUESTION" --out a.pptx',
+        'The answer, its rows and the best picture. Or .html, .png',
       ),
+      row('capviz deck FILE "QUESTION" --out b.pptx', 'All slides, each with its headline and its proof'),
+      'A picture, a page or slides of views that you choose',
+      row('capviz draw FILE --view ID --out map.html', 'Or .pptx, .png, .svg. More than one: --view ID,ID'),
+      row('capviz views FILE', 'What each view says'),
       '  The usual views:',
       '    map         The maturity of each one. With --by list=owners, also the owners. Or --by color=gap',
       '    relief      Money as height and maturity as colour, with both numbers',
       '    territory   Money as land. With --by color=maturity, also the maturity',
       '    iris        Maturity and target          patchwork   Who owns what',
       '    compass     What one of them needs       shockwave   Who feels a failure',
-      '  Your own words on a page or a slide: --title "HEADLINE" --text "SENTENCE". Red for low and green for high:',
-      '  --theme traffic. Without --out, draw prints what the views say, so that you can write the headlines.',
-      '  A deck: --view map,territory,relief,iris,outage --title "COVER" --title map="HEADLINE" --text map="SENTENCE"',
+      '  Your own words: --title "HEADLINE" --text "SENTENCE". For one of more views: --title map="HEADLINE", and in a deck',
+      '  --headline map="HEADLINE". CapViz checks them. Red for low, green for high: --theme traffic',
       'An answer in text',
       row(
         'capviz query FILE --where "maturity<=2"',
         'Or "gap>=1 and systems=CRM". With sums: --by owners --sort -cost',
       ),
-      row(
-        'capviz show FILE NAME',
-        'One capability, or a domain with its parts and its largest gaps to the target',
-      ),
-      row(
-        'capviz compare OLD NEW --out changes.html',
-        'What is new, gone or moved, each changed value, and a page',
-      ),
+      row('capviz show FILE NAME', 'One capability, or a domain with its parts and largest gaps'),
+      row('capviz compare OLD NEW --out changes.html', 'What is new, gone, moved or changed, and a page'),
       row('capviz rank FILE', command('rank').summary),
       row(
         'capviz simulate FILE --fail NAME --hours 8',
         'What stops. --at 09:00 gives times, --out x.png a picture',
       ),
       '',
-      'This page is enough for most work, and most work needs 3 to 6 commands. Each answer tells how it read the',
+      'Most work needs 1 to 3 commands and no other page. Each answer tells how it read the',
       'columns and what you can change, and an error gives the nearest words. So start with the command that you need,',
       'and use the words of the person for a NAME or a column. A column has the wrong meaning? Add --role',
       '"cost=Yearly run". Roles: cost maturity target importance people risk owners systems products needs.',

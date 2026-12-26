@@ -1,6 +1,7 @@
 import { colorOf, readBands } from './bands.js'
 import { guessRole, measureRoles, setRoles } from './roles.js'
 import { ModelError } from './types.js'
+import { visible } from './words.js'
 import type {
   Aggregate,
   AtlasInput,
@@ -19,6 +20,8 @@ import type {
 } from './types.js'
 
 const reserved = new Set(['id', 'name', 'short', 'description', 'children', 'collapsed'])
+/** `2026-11`, without a day. */
+export const isMonth = (v: string) => /^\d{4}-\d{2}$/.test(v)
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}(-\d{2})?/.test(v)
 
 /** Months since year 0, with days as a fraction. */
@@ -34,6 +37,8 @@ export interface AtlasOptions {
   level?: number
   /** Show a single root as a domain. Without this, its children are the domains. */
   root?: boolean
+  /** The date of today, such as `2026-12-26`. A model without `asOf` counts its ages from this date. */
+  now?: string
 }
 
 /** A capability that a search finds. It can be at a level that is not visible now. */
@@ -82,7 +87,7 @@ function read(roots: readonly CapabilityInput[], issues: Issue[]) {
   const visit = (input: CapabilityInput, parent: Raw | null, path: string): Raw => {
     if (!input || typeof input !== 'object' || Array.isArray(input))
       throw new ModelError('invalid-capability', 'Expected a capability at ' + path)
-    const name = typeof input.name === 'string' ? input.name.trim() : ''
+    const name = typeof input.name === 'string' ? visible(input.name).trim() : ''
     if (!name) throw new ModelError('missing-name', 'The capability at ' + path + ' has no name')
     let id = typeof input.id === 'number' ? String(input.id) : input.id
     if (typeof id !== 'string' || !id.trim()) {
@@ -304,7 +309,7 @@ interface Base {
   made: Map<string, Atlas>
 }
 
-const keyOf = (o: AtlasOptions) => JSON.stringify([o.focus ?? null, o.level ?? 0, !!o.root])
+const keyOf = (o: AtlasOptions) => JSON.stringify([o.focus ?? null, o.level ?? 0, !!o.root, o.now ?? ''])
 
 function baseOf(input: AtlasInput): Base {
   const { model, roots: list } = rootsOf(input)
@@ -458,7 +463,7 @@ export class Atlas {
       return {
         id: r.id,
         name: r.name,
-        short: typeof short === 'string' && short.trim() ? short.trim() : r.name,
+        short: typeof short === 'string' && short.trim() ? visible(short).trim() : r.name,
         description: typeof r.input.description === 'string' ? r.input.description : undefined,
         depth,
         index: 0,
@@ -1003,16 +1008,21 @@ export class Atlas {
     return typeof v === 'number' && Number.isFinite(v) ? v : undefined
   }
 
-  /** The date of the model in months since year 0. Without `asOf`, it is the latest date in the data. */
+  /**
+   * The date of the model in months since year 0. Without `asOf`, it is the option `now`, and without that the latest
+   * date in the data. A date with only a month, such as `Version November 2026`, is the latest date of the data in it.
+   */
   today() {
     return this.memo('today', () => {
-      if (isDate(this.input.asOf)) return toMonths(this.input.asOf)
+      const given = [this.input.asOf, this.options.now].find(isDate)
+      if (given && !isMonth(given)) return toMonths(given)
       let last = 0
       for (const m of this.measures.values())
         if (m.type === 'date')
           for (const r of this.raw.values())
-            if (isDate(r.input[m.id])) last = Math.max(last, toMonths(r.input[m.id] as string))
-      return last
+            if (isDate(r.input[m.id]) && (r.input[m.id] as string).startsWith(given ?? ''))
+              last = Math.max(last, toMonths(r.input[m.id] as string))
+      return last || (given ? toMonths(given) : 0)
     })
   }
 

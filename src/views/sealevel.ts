@@ -173,7 +173,7 @@ export const sealevel = defineView({
       )
     }
     const wide = Math.sqrt((c.width * c.height) / leaves.length)
-    const max = clamp(wide * 0.135, 9, 16)
+    const max = Math.max(clamp(wide * 0.135, 9, 16), c.smallest)
     c.add(
       leaves.map((l, i) => {
         const [x, y] = at[i]
@@ -182,7 +182,7 @@ export const sealevel = defineView({
           width: wide * 0.98,
           height: wide * 0.5,
           max,
-          min: 8,
+          min: Math.max(8, c.smallest),
           weight: 600,
         })
         return c.cap(
@@ -201,7 +201,16 @@ export const sealevel = defineView({
                 }),
               ]
             : m.of(l) !== undefined
-              ? circle(x, y, 2.6, { fill: 'none', stroke: '#8FC3D3', 'stroke-width': 1.2 })
+              ? [
+                  circle(x, y, 2.6, { fill: 'none', stroke: '#8FC3D3', 'stroke-width': 1.2 }),
+                  // Nobody can point at a circle on a slide, so the ones below the water have their names too.
+                  c.smallest > 0 &&
+                    wide > c.smallest * 7 &&
+                    c.lines(x, y + 4 + fit.size, fit.lines, fit.size, fit.leading, {
+                      'text-anchor': 'middle',
+                      fill: '#CFE6EE',
+                    }),
+                ]
               : [
                   circle(x, y, max * 0.85, {
                     fill: 'none',

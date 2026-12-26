@@ -64,7 +64,7 @@ function readWho(c: Data): Who[] {
   const maturity = c.measure('maturity'),
     target = c.measure('target'),
     importance = c.maybe('importance')
-  const items = firesOf(c)
+  const { live: items, over } = splitOf(c.atlas, c.set('programmes'))
   return c.atlas.leaves.map((node) => {
     const a = maturity.of(node),
       b = target.of(node)
@@ -72,6 +72,7 @@ function readWho(c: Data): Who[] {
     return {
       node,
       fires: items.filter((i) => i.nodes.includes(node)),
+      over: over.some((i) => i.nodes.includes(node)),
       gap,
       need: (gap ?? 0) * (importance ? (importance.of(node) ?? 0) : 1),
     }
@@ -573,8 +574,9 @@ function drawFires(c: Context, fires: readonly Fire[], now: number | undefined) 
 
 /** The programmes for which the clearing has no room, and what they change. */
 function drawOthers(c: Context, others: readonly Item[], who: readonly Who[], fires: readonly Fire[]) {
-  const seen = new Set(fires.flatMap((f) => f.seats.map((s) => s.who)))
-  const more = who.filter((w) => w.fires.length && !seen.has(w)).length
+  // The fires stay between two drawings and `who` is new each time, so the ids tell what is the same.
+  const seen = new Set(fires.flatMap((f) => f.seats.map((s) => s.who.node.id)))
+  const more = who.filter((w) => w.fires.length && !seen.has(w.node.id)).length
   const text =
     'and ' +
     count(others.length, 'more programme') +
@@ -734,6 +736,8 @@ function tell(c: Context, { items, dark, calm, lit, waits, now }: Story) {
       max,
     )
   const order = [...dark].sort((a, b) => b.need - a.need || a.node.index - b.node.index)
+  // The dark also has those whose last programme has ended. They are not without a programme.
+  const none = order.filter((w) => !w.over)
   if (now !== undefined) {
     const burning = items.filter((i) => stateOf(i, now) === 'burns')
     const closed = lit.filter((w) => w.gap && w.fires.every((i) => stateOf(i, now) === 'out'))
@@ -767,7 +771,10 @@ function tell(c: Context, { items, dark, calm, lit, waits, now }: Story) {
     )
   else if (order.length)
     c.find(
-      shownCount(c.atlas, order.length) + has(order) + ' a gap and no programme. ' + largest(order),
+      (none.length
+        ? shownCount(c.atlas, none.length) + has(none) + ' a gap and no programme. ' + moreEnded(order)
+        : `The last programme for ${shownCount(c.atlas, order.length)} with a gap has ended. `) +
+        largest(order),
       order.map((w) => w.node),
     )
   const inside = darkInside(c)
@@ -793,13 +800,13 @@ function tell(c: Context, { items, dark, calm, lit, waits, now }: Story) {
     )
   // The domain with the most eyes, if it stands out.
   const byDomain = c.atlas.domains
-    .map((d) => ({ d, own: order.filter((w) => w.node.domain === d) }))
+    .map((d) => ({ d, own: none.filter((w) => w.node.domain === d) }))
     .sort((a, b) => b.own.length - a.own.length)
-  if (order.length > 3 && byDomain[0].own.length > (byDomain[1]?.own.length ?? 0))
+  if (none.length > 3 && byDomain[0].own.length > (byDomain[1]?.own.length ?? 0))
     c.find(
-      byDomain[0].own.length +
+      decimal(byDomain[0].own.length) +
         ' of the ' +
-        decimal(order.length) +
+        decimal(none.length) +
         ' gaps without a programme are in ' +
         byDomain[0].d.short +
         '.',
@@ -814,6 +821,12 @@ function tell(c: Context, { items, dark, calm, lit, waits, now }: Story) {
         ' not known, because a value is missing.',
       unknown.map((w) => w.node),
     )
+}
+
+/** The gaps in the dark that had a programme: "For 14 more, the last programme has ended. " */
+function moreEnded(dark: readonly Who[]) {
+  const n = dark.filter((w) => w.over).length
+  return n ? `For ${decimal(n)} more, the last programme has ended. ` : ''
 }
 
 /** The largest eyes. Many can have the same size, and then no single pair is the largest. */
@@ -863,16 +876,20 @@ function darkInside(c: Context) {
   return dark.length ? { inside, dark, all: open.length } : undefined
 }
 function tellInside(c: Context, { inside, dark, all }: NonNullable<ReturnType<typeof darkInside>>) {
-  const first = firstOf(dark, (w) => w.need)
+  const none = dark.filter((w) => !w.over)
+  const first = firstOf(none.length ? none : dark, (w) => w.need)
   const { node } = first[0]
+  const more = none.length ? moreEnded(dark) : ''
   const share =
-    dark.length === 1
+    none.length === 1 && !more
       ? 'one gap has no programme: '
-      : (dark.length === all
-          ? `none of the ${decimal(all)} gaps has a programme. `
-          : `${decimal(dark.length)} of ${decimal(all)} gaps have no programme. `) +
+      : (!none.length
+          ? `the last programme for ${decimal(dark.length)} of ${decimal(all)} gaps has ended. `
+          : none.length === all
+            ? `none of the ${decimal(all)} gaps has a programme. `
+            : `${decimal(none.length)} of ${decimal(all)} gaps ${none.length === 1 ? 'has' : 'have'} no programme. `) +
         (first.length === 1
           ? 'The most important is '
           : `${decimal(first.length)} are the most important. One is `)
-  c.find(`${At(inside)}, ${share}${inside.name(node)}.`, [inside.holder(node)])
+  c.find(`${At(inside)}, ${share}${inside.name(node)}.${more && ' ' + more.trim()}`, [inside.holder(node)])
 }

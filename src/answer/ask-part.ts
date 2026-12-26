@@ -1,0 +1,317 @@
+import type { Atlas } from '../model/atlas.js'
+import type { Measure, Node } from '../model/types.js'
+import { money } from './ask-sentence.js'
+import { gapOf, lowestOf, measured, writtenIn } from './ask-things.js'
+import type { Amount } from './ask-things.js'
+import { isQuiet, split, stem } from './ask-words.js'
+import { inside } from './filter-columns.js'
+import { filterOf, find, wordsToFilter } from './filter.js'
+import { listed, many, number, partText } from './say.js'
+import type { Fact, Filter, ProofRow } from './types.js'
+
+// `How much money is in unimportant capabilities?` is an amount and a choice. The words up to a small word such as `in`
+// ask for the amount, and the words after it are a filter. Each word belongs to one of the two, or there is no fact:
+// the number of the complete model is a wrong answer to a question about a part of it.
+
+/** The words of the amount that say no more: `how much of our money do we spend`. */
+const frame =
+  /\b(?:how much|how many|what|which|total|sum|overall|altogether|combined|together|share|part|percentage|percent|proportion|fraction|portion|%|average|mean|typical|number|amount|figure|value|values|level|score|scores|rating|run|runs|running|yearly|annual|annually|per year|a year|each year|every year|goes|go|going|went|sits?|sitting|flows?|stuck|tied up|locked|sunk|buried|ends? up|disappears?|gets?|spent|used|combined|does|do|cost|costs|us)\b/g
+const links = new Set(
+  'in on to into of for by from at across with that which where inside goes tied'.split(' '),
+)
+const asksMean =
+  /\b(?:average|mean|typical|how (?:mature|immature|good|bad|strong|weak|important|strategic|expensive))\b/
+const asksTotal =
+  /\b(?:how much|total|sum|altogether|combined|share|part|percentage|percent|proportion|fraction|portion|how expensive|costs?|spend|budget)\b/
+
+const plainOf = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}%]+/gu, ' ')
+    .trim()
+
+interface Wanted {
+  measure?: Measure
+  /** The gap to the target, which no column has. */
+  gap?: boolean
+  mean: boolean
+}
+
+/** The amount in the first words of a question, when all of them belong to it. */
+function amountIn(head: string, atlas: Atlas): Wanted | undefined {
+  let rest = ` ${plainOf(head)} `
+  const numbers = [...atlas.measures.values()].filter((m) => m.coverage > 0 && m.type === 'number')
+  const role = (r: string) => numbers.find((m) => m.role === r)
+  let measure: Measure | undefined
+  const mean = asksMean.test(rest)
+  const total = asksTotal.test(rest)
+  let gap = false
+  if (/\bgaps?(?: to (?:the |their |our )?targets?)?\b/.test(rest) && role('maturity') && role('target')) {
+    gap = true
+    rest = rest.replace(/\bgaps?(?: to (?:the |their |our )?targets?)?\b/, ' ')
+  }
+  if (!gap)
+    for (const m of [...numbers].sort((a, b) => b.label.length - a.label.length)) {
+      const words = plainOf(m.label).split(' ')
+      const short = words.filter((w) => !/^20\d\d$/.test(w))
+      const found = [words, short]
+        .filter((w) => w.length)
+        .map((w) => new RegExp(`\\b${w.map((x) => x.replace(/s$/, '') + 's?').join(' ')}\\b`))
+        .find((re) => re.test(rest))
+      if (!found) continue
+      measure = m
+      rest = rest.replace(found, ' ')
+      break
+    }
+  if (!measure && !gap) {
+    const said = [
+      ['cost', new RegExp(money.source)],
+      ['cost', /\bexpensive\b/],
+      ['target', /\btargets?\b/],
+      ['maturity', /\b(?:im)?matur(?:e|ity)\b|\bgood\b|\bbad\b|\bstrong\b|\bweak\b/],
+      ['importance', /\bimportan(?:t|ce)\b|\bstrategic\b/],
+      ['people', /\b(?:people|staff|employees|fte|headcount)\b/],
+    ] as const
+    measure = said.flatMap(([r, re]) => (re.test(rest) ? (role(r) ?? []) : []))[0]
+  }
+  if (!measure && !gap) return undefined
+  if (gap || measure!.role === 'maturity')
+    rest = rest.replace(/\b(?:im)?matur(?:e|ity)\b|\bgood\b|\bbad\b|\bstrong\b|\bweak\b/g, ' ')
+  if (measure?.role === 'cost') rest = rest.replace(money, ' ').replace(/\bexpensive\b/g, ' ')
+  if (measure?.role === 'importance') rest = rest.replace(/\bimportan(?:t|ce)\b|\bstrategic\b/g, ' ')
+  if (measure?.role === 'target') rest = rest.replace(/\btargets?\b/g, ' ')
+  if (measure?.role === 'people') rest = rest.replace(/\b(?:people|staff|employees|fte|headcount)\b/g, ' ')
+  rest = rest.replace(frame, ' ')
+  if (rest.split(' ').some((w) => w && !isQuiet(w))) return undefined
+  const sum = measure?.aggregate === 'sum'
+  if (measure && !sum && measure.aggregate !== 'mean') return undefined
+  // Nobody adds up a maturity. `What is the maturity of` wants its mean.
+  if (sum ? !total && !mean : !mean && !/\b(?:what|how)\b/.test(plainOf(head))) return undefined
+  return {
+    ...(measure && { measure }),
+    ...(gap && { gap }),
+    mean: sum ? /\b(?:average|mean|typical)\b/.test(plainOf(head)) : true,
+  }
+}
+
+/** The capabilities that a part of a question chooses, and how a sentence says it. */
+interface Chosen {
+  ids: ReadonlySet<string>
+  /** `strategic importance Low`. */
+  says: string
+  /** `with strategic importance Low`. */
+  phrase: string
+  where?: string
+  unknown: number
+  note?: string
+  /** The words that the filter took. */
+  taken: string
+}
+export function chosenBy(words: string, atlas: Atlas, all = false): Chosen | undefined {
+  // `Which` and `how many` ask for a list, and a filter does that.
+  if (!/\p{L}/u.test(words) || /^\W*(?:how|what|why|when|who|whose)\b/i.test(words)) return undefined
+  if (
+    all &&
+    /^\W*(?:(?:an?|one|each|every|our|the|all|single|typical) )*capabilit(?:y|ies)\W*$/i.test(words)
+  )
+    return {
+      ids: new Set(atlas.leaves.map((l) => l.id)),
+      says: 'all of them',
+      phrase: '',
+      unknown: 0,
+      taken: words,
+    }
+  const filter = wordsToFilter(words, atlas) ?? wordsToFilter('capabilities ' + words, atlas)
+  if (!filter || !isNamed(words, filter, atlas)) return undefined
+  const found = find(filter, atlas)
+  const base = {
+    says: filter.says,
+    phrase: phraseOf(filter, atlas),
+    where: filter.text,
+    unknown: found.unknown,
+    taken: words,
+  }
+  if (found.ids.length || found.help) return found.help ? undefined : { ...base, ids: new Set(found.ids) }
+  // The owner of a group goes down to all that is in it. So nobody is without an owner, and some have none of their own.
+  const units = [...atlas.sets.values()].find((s) => s.role === 'units')
+  const [only, ...more] = filter.conditions
+  if (units && !more.length && only.column === units.id && only.sign === '=' && only.value === '') {
+    const own = writtenIn(units, atlas)
+    const ids = own && atlas.leaves.filter((l) => !own.has(l.id)).map((l) => l.id)
+    const nobody = `no ${inside(units.label).replace(/s$/, '')} of their own`
+    if (ids?.length)
+      return {
+        ids: new Set(ids),
+        says: nobody,
+        phrase: 'with ' + nobody,
+        unknown: 0,
+        taken: words,
+        note: ' The data has no name for them, so CapViz shows them with the owner of their group.',
+      }
+  }
+  return { ...base, ids: new Set() }
+}
+
+/**
+ * `Data` is not the group `Risk and customer data`, and `the customer` is no project with this word in its name. A short
+ * name is clear for a person only: `Lucas`.
+ */
+function isNamed(words: string, { conditions }: Filter, atlas: Atlas): boolean {
+  const said = new Set(split(words).map(stem))
+  const whole = (name: string) =>
+    split(name).every((w) => said.has(stem(w)) || (isQuiet(w) && w.length < 4))
+  return conditions.every(({ column, sign, value, says }) => {
+    const set = atlas.sets.get(column)
+    const place = !set && /^(?:in|not in) /.test(says)
+    if ((!place && (!set || set.role === 'units')) || typeof value !== 'string' || !value || sign === '~')
+      return true
+    const names = value.split(/ or /).map((v) => v.replace(/"/g, ''))
+    return names.every((v) => {
+      const node = place && atlas.nodes.find((n) => n.name.toLowerCase() === v.toLowerCase())
+      return whole(v) || (!!node && !!node.short && whole(node.short))
+    })
+  })
+}
+
+const readers: readonly RegExp[] = [
+  // `What do the weak capabilities of Anna cost?`
+  /^(?<a>\W*(?:what|how much) (?:do|does|did|is|are)) (?<rest>.+?) (?<b>costs?(?: us)?(?: (?:per|a|each|every) year)?(?: in total| together)?)\W*$/i,
+  // `How mature are our important capabilities?`
+  /^(?<a>\W*how (?:mature|immature|good|bad|strong|weak|important|strategic|expensive)) (?:are|is) (?<b>)(?<rest>.+?)\W*$/i,
+]
+
+/** The amount and the choice in a question. */
+function parted(question: string, atlas: Atlas): { wanted: Wanted; chosen: Chosen } | undefined {
+  for (const re of readers) {
+    const { a, b = '', rest } = re.exec(question)?.groups ?? {}
+    if (rest === undefined) continue
+    const wanted = amountIn(`${a} ${b}`, atlas)
+    const chosen = wanted && chosenBy(rest, atlas, wanted.mean)
+    if (chosen) return { wanted, chosen }
+  }
+  // The first small word after which all is a choice. The words before it are the amount.
+  const words = question.split(/\s+/)
+  for (let i = 1; i < words.length; i++) {
+    const w = plainOf(words[i])
+    if (!links.has(w) && !/^(?:capabilit|unimportant|important|weak|strong)/.test(w)) continue
+    const wanted = amountIn(words.slice(0, i).join(' '), atlas)
+    if (!wanted) continue
+    const chosen =
+      chosenBy(words.slice(i + 1).join(' '), atlas, wanted.mean) ??
+      chosenBy(words.slice(i).join(' '), atlas)
+    if (chosen) return { wanted, chosen }
+  }
+  return undefined
+}
+
+const plus = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
+
+/** `The 600 capabilities with strategic importance Low have 349.95 EUR m of run cost 2026, 24% of the total`. */
+export function partFact(question: string, atlas: Atlas): (Fact & { taken: string }) | undefined {
+  const found = parted(question, atlas)
+  if (!found) return undefined
+  const { wanted, chosen } = found
+  const all = atlas.leaves
+  const leaves = all.filter((l) => chosen.ids.has(l.id))
+  const things = lowestOf(atlas)
+  const a: Amount | undefined = wanted.gap ? gapOf(atlas, things) : measured(atlas, wanted.measure!, things)
+  if (!a?.measure) return undefined
+  const m = a.measure
+  const of = (l: Node) => a.of({ name: l.name, leaves: [l], node: l })
+  const known = leaves.flatMap((l) => {
+    const v = of(l)
+    return v === undefined ? [] : [{ l, v }]
+  })
+  const count = leaves.length
+  const one = count === 1
+  const says = chosen.says
+  const who = `${one ? 'The' : `The ${number(count)}`} ${one ? 'capability' : 'capabilities'}${chosen.phrase && ' ' + chosen.phrase}`
+  const label = a.label.replace(/^mean /, '')
+  const sum = m.aggregate === 'sum' && !wanted.gap
+  const total = plus(known.map((x) => x.v))
+  const whole = sum ? (atlas.overall(m) ?? 0) : 0
+  const v = sum && !wanted.mean ? total : total / known.length
+  if (!count || !known.length) {
+    if (count) return undefined
+    return {
+      text: `No capability fits: ${says}`,
+      nodes: [],
+      proof: {
+        how: `CapViz looked at ${many(all.length, 'capability', 'capabilities')} at the lowest level.`,
+        columns: [],
+        rows: [],
+      },
+      look: { view: 'map', asked: question },
+      taken: chosen.taken,
+    }
+  }
+  const value = a.says(Number(v.toFixed(2)))
+  const text =
+    sum && !wanted.mean
+      ? `${who} ${one ? 'has' : 'have'} ${value} of ${label}, ${partText(whole ? total / whole : 0)} of the total`
+      : `${who} ${one ? 'has' : 'have'} a mean ${label} of ${value}`
+  const none = count - known.length
+  const rows: ProofRow[] = known
+    .sort((x, y) => (sum ? y.v - x.v : x.v - y.v))
+    .map(({ l, v }) => ({ id: l.id, name: l.name, values: [Number(v.toFixed(3)), l.domain.name] }))
+  return {
+    text,
+    nodes: leaves.map((l) => l.id),
+    proof: {
+      how:
+        `This is the ${sum && !wanted.mean ? 'sum' : 'mean'} of the ${label} of ${many(known.length, 'capability', 'capabilities')} at the lowest level: ${says}.` +
+        (sum
+          ? ''
+          : ` The mean of all ${number(all.length)} is ${a.says(Number(meanOf(all.flatMap((l) => of(l) ?? [])).toFixed(2)))}.`) +
+        (none
+          ? ` ${number(none)} more ${none === 1 ? 'has' : 'have'} no value, and ${none === 1 ? 'is' : 'are'} not in it.`
+          : '') +
+        (chosen.unknown
+          ? ` For ${many(chosen.unknown, 'capability', 'capabilities')} the data has no value to choose by.`
+          : '') +
+        (chosen.note ?? ''),
+      columns: [a.title.replace(/^Mean /, ''), 'Domain'],
+      rows,
+    },
+    look: {
+      view: sum ? 'territory' : 'map',
+      encode: { [sum ? 'size' : 'color']: m.id },
+      ...(wanted.gap && { params: { shows: 'gap' } }),
+      ...(chosen.where && { where: chosen.where }),
+      asked: question,
+    },
+    taken: chosen.taken,
+  }
+}
+const meanOf = (list: readonly number[]) => plus(list) / list.length
+
+/** The roles whose names are words for an amount. Another label, such as `Seen by the customer`, needs its marks. */
+const amounts = new Set([
+  'maturity',
+  'target',
+  'importance',
+  'cost',
+  'advantage',
+  'risk',
+  'people',
+  'assessed',
+])
+
+/** A filter as a part of a sentence: `in Payments with maturity below 3 and strategic importance High`. */
+function phraseOf({ conditions }: Filter, atlas: Atlas): string {
+  const [places, of, more]: [string[], string[], string[]] = [[], [], []]
+  for (const { column, sign, value, says } of conditions) {
+    const set = atlas.sets.get(column)
+    const m = atlas.measures.get(column)
+    if (/^(?:in|not in) /.test(says)) places.push(says)
+    else if (set?.role === 'units' && sign === '=' && value !== '')
+      of.push(`of ${String(value).replace(/"/g, '')}`)
+    else if (/^with /.test(says)) more.push(says.slice(5))
+    else if (column === 'gap') more.push('a ' + says.replace(/^gap (?=\d)/, 'gap of '))
+    else if (m && !amounts.has(m.role ?? '')) {
+      const label = inside(m.label)
+      more.push(says.startsWith(label) ? `“${m.label}”${says.slice(label.length)}` : says)
+    } else more.push(says.replace(/^the \d+ with (?=the )/, ''))
+  }
+  return [...places, ...of, ...(more.length ? ['with ' + listed(more)] : [])].join(' ')
+}

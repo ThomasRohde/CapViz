@@ -218,6 +218,8 @@ export interface NativeOptions {
   names: ReadonlyMap<string, string>
   title: string
   description: string
+  /** `false` leaves out the rectangle behind the drawing, when the slide has the same colour. */
+  ground?: boolean
 }
 
 const colorXml = (i: Ink) =>
@@ -302,7 +304,7 @@ export function toShapes(scene: Scene, o: NativeOptions): { xml: string; next: n
   const names = (name: string) => 'id="' + id++ + '" name="' + xmlEscape(name) + '"'
 
   const shape = (s: Shape, name: string): [string, Extent] => {
-    const form = s.blur ? grown(s.form, s.blur * 1.3) : s.form
+    const { form } = s
     let box: Extent, geometry: string
     if (form.type === 'rect') {
       box = form
@@ -386,7 +388,11 @@ export function toShapes(scene: Scene, o: NativeOptions): { xml: string; next: n
       cy = first.y + dx * Math.sin(t) + dy * Math.cos(t)
     }
     const box = { x: cx - width / 2, y: cy - height / 2, width, height }
-    const points = (v: number) => Math.round(((v * o.scale) / 12700) * 100)
+    const points = (v: number) => {
+      const size = Math.round(((v * o.scale) / 12700) * 100)
+      // The place on the slide can be a little smaller than the drawing expects. The least text stays at 10 points.
+      return size > 985 && size < 1000 ? 1000 : size
+    }
     const glow = l.halo
       ? `<a:effectLst><a:glow rad="${E(l.halo.width * 0.6)}"><a:srgbClr val="${l.halo.color}"/></a:glow></a:effectLst>`
       : ''
@@ -431,8 +437,11 @@ export function toShapes(scene: Scene, o: NativeOptions): { xml: string; next: n
   ): [string, Extent] | undefined => {
     const head = names(name)
     const made = items.flatMap((i): [string, Extent][] => {
-      // A soft edge of PowerPoint is inside the shape, so the shape itself can go to the edge of the frame.
-      if (i.kind === 'shape') return (i.blur ? clip(i, frame) : [i]).map((s) => shape(s, name))
+      // A soft edge of PowerPoint is inside the shape. So the shape is larger first, and then the frame cuts it.
+      if (i.kind === 'shape')
+        return (i.blur ? clip({ ...i, form: grown(i.form, i.blur * 1.3) }, frame) : [i]).map((s) =>
+          shape(s, name),
+        )
       if (i.kind === 'label') return [label(spread(i))]
       if (i.kind === 'group') {
         const inner = group(i.items, o.names.get(i.id ?? '') ?? i.id ?? 'Group')
@@ -458,6 +467,6 @@ export function toShapes(scene: Scene, o: NativeOptions): { xml: string; next: n
     form: { type: 'rect', ...frame, r: 0 },
     fill: inkOf(scene.ground),
   }
-  const all = group([ground, ...paint(scene)], o.title, o.description)
+  const all = group([...(o.ground === false ? [] : [ground]), ...paint(scene)], o.title, o.description)
   return { xml: all?.[0] ?? '', next: id }
 }

@@ -118,12 +118,13 @@ export const stadium = defineView({
       const i = blocks.findIndex((b) => b.seats.includes(s))
       return plan.blocks[i].seats[blocks[i].seats.indexOf(s)]
     })
+    const wall = signs(c, plan, blocks, look)
     c.add(
       path(oval.path(depth + ring, 7, 9), { fill: look.shadow }),
       path(oval.path(depth + ring), { fill: look.wall }),
       path(oval.path(depth + ring * 0.12), { fill: look.stand }),
       steps(plan, look),
-      signs(c, plan, blocks, look),
+      wall.marks,
       path(oval.path(-1), { fill: look.track }),
       grass(c, look, field, radius, up.stripes),
       blocks.map((b, i) =>
@@ -139,7 +140,7 @@ export const stadium = defineView({
         q.noun.replace(/^./, (l) => l.toUpperCase()),
         q.text(s.need!),
       )
-    legend(c, q, look)
+    legend(c, q, look, wall.counted)
     report(c, q, first)
     c.description =
       'A stadium from above with ' +
@@ -150,7 +151,7 @@ export const stadium = defineView({
   },
 })
 
-function legend(c: Context, q: Queue, look: Look) {
+function legend(c: Context, q: Queue, look: Look, counted: boolean) {
   if (!q.known.length) return
   c.legends.push({
     type: 'ramp',
@@ -159,7 +160,7 @@ function legend(c: Context, q: Queue, look: Look) {
     from: q.text(0),
     to: q.text(q.top),
   })
-  if (c.atlas.domains.some((d) => d.children.length) && q.known.some((s) => s.bad))
+  if (counted)
     c.legends.push({
       type: 'items',
       items: [{ label: 'Count on the wall: ' + q.brief, color: look.plate }],

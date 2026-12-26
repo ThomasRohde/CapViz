@@ -31,7 +31,7 @@ import type { Field, Look, Section, Slot, Taken } from './fortress-names.js'
 import type { Fitted } from '../scene/text.js'
 import { At, insideOf } from './inside.js'
 import { halo, lower } from './parts.js'
-import { count, decimal, defineView, list } from './view.js'
+import { count, decimal, defineView, highFrom, list } from './view.js'
 import type { Bound, Context, Data } from './view.js'
 
 /** An engraved plan: paper, water and one dark tone for the stone. */
@@ -83,21 +83,19 @@ const strength = (m: Bound, node: Node) => {
 }
 const solid = (m: Bound, v: number) =>
   m.low < 0 ? clamp((v - m.low) / (m.high - m.low), 0, 1) : m.high > 0 ? clamp(v / m.high, 0, 1) : 0
-/** The upper quarter of the scale of the importance. */
-const wishOf = (m: Bound) => m.low + 0.75 * (m.high - m.low)
 /**
- * The importance that makes a wall important: the upper quarter of the scale. In a large model, the value
+ * The importance that makes a wall important: the upper part of the scale. In a large model, the value
  * of a capability is often a mean of others, and few means are that high. Then it is the upper quarter of
  * the values.
  */
 export function floorOf(data: Data) {
   const m = data.measure('importance')
   return data.atlas.memo('fortress floor ' + m.id, () => {
-    const wish = wishOf(m)
+    const wish = highFrom(m)
     const values = data.atlas.leaves.flatMap((l) => m.of(l) ?? []).sort((a, b) => b - a)
     if (values.length < 20 || values.filter((v) => v >= wish).length >= values.length * 0.15) return wish
     // One decimal, so that the words tell the exact border.
-    const step = (m.high - m.low) / 40
+    const step = m.high - m.low < 10 ? 0.1 : (m.high - m.low) / 40
     return Math.floor(values[Math.floor(values.length / 4)] / step + 1e-6) * step
   })
 }
@@ -826,13 +824,15 @@ function report({ c, open, strong }: Field) {
   const floor = floorOf(c)
   const most = value.text(floor) + ' or more'
   // Few means are high, so a higher level can have a limit of its own. Then the sentence names it.
-  const work = floor < wishOf(value) - 1e-6 ? `work with an importance of ${most}` : 'important work'
+  const low = floor < highFrom(value) - 1e-6
+  const all = important(c).filter((l) => lead.of(l) !== undefined).length
+  const work = low ? `work with an importance of ${most}` : 'important work'
   const thin = lower(brief(lead)) + ' below ' + lead.text(c.range('limit'))
   if (open.length) {
     c.find(
       atLevel(
         c.atlas,
-        `A rival can break in at ${count(open.length, 'place')}, where ${work} has a ${thin}. ` +
+        `A rival can break in at ${low && open.length < all ? `${decimal(open.length)} of ${decimal(all)} places` : count(open.length, 'place')}, where ${work} has a ${thin}. ` +
           `${open.length > 1 ? 'The most open one is' : 'It is'} ${open[0].short}: ${facts(c, open[0])}.`,
       ),
       open,
@@ -855,7 +855,7 @@ function report({ c, open, strong }: Field) {
   tellInside(c)
   if (strong.length > 1)
     c.find(
-      'Of the important capabilities, ' +
+      `Of the ${low ? 'most ' : ''}important capabilities, ` +
         list([...new Set(strong.map((l) => l.short))].slice(0, 3)) +
         (new Set(strong.map((l) => l.short)).size > 1
           ? ' have the thickest walls.'

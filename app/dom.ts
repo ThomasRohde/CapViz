@@ -23,6 +23,11 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return e
 }
 
+/** Give an element new children. The rules are the same as for `el`. */
+export function put(box: HTMLElement, ...children: Child[]) {
+  box.replaceChildren(...el('div', {}, ...children).childNodes)
+}
+
 export function get<T extends HTMLElement = HTMLElement>(id: string): T {
   return document.getElementById(id) as T
 }
@@ -37,6 +42,9 @@ export function toast(text: string, stay = false) {
   if (stay) return
   timer = window.setTimeout(() => t.classList.remove('show'), Math.max(2600, text.length * 60))
 }
+
+/** Take a sentence away that has `stay`. */
+export const hush = () => get('toast').classList.remove('show')
 
 export function save(name: string, content: Blob) {
   const url = URL.createObjectURL(content)
@@ -62,3 +70,7 @@ export function light(dialog: HTMLDialogElement) {
     if (e.target === dialog) dialog.close()
   })
 }
+
+/** Let the page show what it does before a long job stops it. A hidden tab does not paint. */
+export const painted = () =>
+  new Promise<void>((done) => (document.hidden ? done() : requestAnimationFrame(() => setTimeout(done))))

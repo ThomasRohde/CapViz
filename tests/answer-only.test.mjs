@@ -1,0 +1,82 @@
+// A filter that finds a few capabilities: the picture has only these, with the values and the colours of the
+// complete model, and each way out of CapViz gives the same picture.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { filterOf, find, isOnly, onlyScene, pictureOf, ringed } from '../dist/answers.js'
+import { createAtlas, draw } from '../dist/capviz.js'
+
+const box = (name, maturity, owner) => ({ id: name.toLowerCase(), name, maturity, owner })
+// The weak ones of Anna are Quotes and Load. Orders is weak and has another owner, and Sail is not weak.
+const model = {
+  name: 'Harbour',
+  measures: { maturity: { type: 'number', role: 'maturity', domain: [1, 5] } },
+  roots: [
+    { id: 'sell', name: 'Sell', children: [box('Quotes', 2, 'Anna'), box('Orders', 1, 'Nora')] },
+    { id: 'ship', name: 'Ship', children: [box('Load', 2, 'Anna'), box('Sail', 5, 'Anna')] },
+    { id: 'pay', name: 'Pay', children: [box('Invoice', 4, 'Nora')] },
+  ],
+}
+const where = 'maturity < 3 and owner = Anna'
+const atlas = createAtlas(model)
+const found = find(filterOf(where, atlas), atlas)
+const texts = (scene) => JSON.stringify(scene.marks)
+/** The fill of the box of a capability, and not the one of its text. */
+const fillOf = (scene, id) => {
+  const inside = (marks) =>
+    marks.flatMap((m) => (typeof m === 'string' ? [] : [m, ...inside(m.children ?? [])]))
+  const own = inside(scene.marks).find((m) => m.attrs?.['data-cap'] === id)
+  return inside([own]).find((m) => m.attrs?.fill && m.tag !== 'text')?.attrs.fill
+}
+
+test('the picture has the found capabilities only, with the colours of the complete model', () => {
+  assert.deepEqual([...found.ids].sort(), ['load', 'quotes'])
+  const scene = onlyScene(atlas, found, { width: 900, height: 500 })
+  for (const name of ['Quotes', 'Load', 'Sell', 'Ship']) assert.ok(texts(scene).includes(name), name)
+  for (const name of ['Orders', 'Sail', 'Invoice', 'Pay"']) assert.ok(!texts(scene).includes(name), name)
+  const all = draw(atlas, 'map', { width: 900, height: 500 })
+  assert.ok(fillOf(all, 'load'))
+  assert.equal(fillOf(scene, 'load'), fillOf(all, 'load'))
+  assert.deepEqual(
+    scene.findings.map((f) => f.text),
+    ['The picture shows only the 2 capabilities that fit, of 5 capabilities: in Sell and Ship.'],
+  )
+})
+
+test('a short list is the picture without a choice, and a person can choose the other one', () => {
+  const look = { view: 'map', where }
+  assert.equal(isOnly(look, found), true)
+  assert.equal(isOnly({ ...look, only: false }, found), false)
+  assert.equal(isOnly({ ...look, view: 'territory' }, found), false)
+  assert.equal(isOnly(look, { ids: [] }), false)
+  const long = { ids: Array.from({ length: 61 }, (_, i) => `c${i}`) }
+  assert.equal(isOnly(look, long), false)
+  assert.equal(isOnly({ ...look, only: true }, long), true)
+})
+
+test('the slide has only the found ones, its headline counts in the complete model, and the choice stays', () => {
+  const few = pictureOf(atlas, { view: 'map', where })
+  assert.match(few.headlines[0].text, /^2 of 5 capabilities fit/)
+  assert.ok(!texts(few.scene).includes('Sail'))
+  const all = pictureOf(atlas, { view: 'map', where, only: false })
+  assert.equal(all.headlines[0].text, few.headlines[0].text)
+  assert.ok(texts(all.scene).includes('Sail'))
+  // With all boxes, each found one has its own ring, so no box has a number.
+  assert.equal(ringed(found.ids, all.scene), 1)
+})
+
+test('the picture of the command answer has only the found ones too', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'capviz-only-'))
+  const file = join(folder, 'harbour.json')
+  const out = join(folder, 'out.svg')
+  writeFileSync(file, JSON.stringify(model))
+  const args = ['answer', file, 'Which capabilities of Anna have a maturity below 3?', '--out', out]
+  execFileSync(process.execPath, ['dist/bin/capviz.mjs', ...args])
+  // The letters of a font can make a word too.
+  const svg = readFileSync(out, 'utf8').replace(/<style[\s\S]*?<\/style>/g, '')
+  assert.ok(svg.includes('Quotes') && svg.includes('Load'))
+  assert.ok(!svg.includes('Sail') && !svg.includes('Invoice'))
+})

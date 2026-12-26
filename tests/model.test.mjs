@@ -405,10 +405,10 @@ test('a comma between two names in Needs gives two links, and a comma in a name 
   const wrong = createAtlas(modelOf('Capability,Needs\nCards,\nFraud,"Cards, Transfer"'))
   assert.equal(wrong.links.length, 1)
   assert.match(wrong.issues[0].message, /points to Transfer,/)
-  // A cell with very many commas needs little time.
-  const start = performance.now()
+  // A cell with very many commas needs little time. The other tests that run now must not count.
+  const start = process.cpuUsage()
   modelOf('Capability,Needs\n"A, b, c, d, e, f, g, h, i",\nFraud,"' + 'x,'.repeat(50000) + 'y"')
-  assert.ok(performance.now() - start < 2000)
+  assert.ok(process.cpuUsage(start).user < 2_000_000)
 })
 
 test('a name in Needs that two domains have goes to the nearest one, with an issue', () => {

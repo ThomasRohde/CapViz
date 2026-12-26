@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 
-// A model with 3,000 capabilities in Atlas: open, go up, search, zoom, levels and the table.
+// A model with 3,000 capabilities in Atlas: open, go up, search, zoom, levels and the editor.
 const server = spawn(process.execPath, ['tools/serve.mjs'], {
   windowsHide: true,
   env: { ...process.env, PORT: '0' },
@@ -66,7 +66,14 @@ try {
   await page.locator('#stage-a .cv-path button', { hasText: 'Payments' }).first().click()
   await focus('5')
   await still()
+  // A key does not wait for the end of a movement.
   await page.focus('#stage-a .cv-stage')
+  await page.mouse.dblclick(...(await spot('5.3')))
+  await focus('5.3')
+  assert.ok(await page.evaluate(() => window.atlasApp.view().transition), 'the picture does not move')
+  await page.keyboard.press('Backspace')
+  await focus('5')
+  await still()
   await page.keyboard.press('Backspace')
   await focus(null)
   await still()
@@ -75,16 +82,30 @@ try {
   await focus('5')
   await page.goBack()
   await focus('5.3')
+  // A search with another capability selected: the address has the one that it found.
+  await page.evaluate(() => window.atlasApp.view().options.onSelect('5.3.1'))
 
   // The search finds a capability of the last level and shows it.
   await page.keyboard.press('/')
   await page.keyboard.type('retail card settlement')
-  assert.match(await page.locator('#find li').first().innerText(), /Level 5.*Payments \/ Card payments/s)
+  assert.match(
+    await page.locator('.ask-row.name').first().innerText(),
+    /Level 5.*Payments \/ Card payments/s,
+  )
   await page.keyboard.press('Enter')
+  // The list goes away in one frame, and the picture starts in the next one.
+  await page.waitForFunction(() => window.atlasApp.view().selected)
   await still()
   const found = await page.evaluate(() => window.atlasApp.view().selected)
   assert.ok(await page.locator('#stage-a .cv-rings [vector-effect]').count(), 'no ring for ' + found)
   assert.match(await page.locator('#notes h2.name').innerText(), /Retail card settlement/)
+  assert.equal(await at('select'), found)
+  // The panel and the path count the same thing for one group.
+  await page.evaluate(() => window.atlasApp.view().options.onSelect('5.3'))
+  assert.match(
+    await page.locator('#notes .capability').innerText(),
+    /\d+ capabilities, 34 at the lowest level\. Values are combined\./,
+  )
 
   // Each view that can show the model draws it at once.
   for (const id of await page.evaluate(() => window.atlasApp.views)) {
@@ -128,11 +149,12 @@ try {
   await still()
   assert.match(await path(), /Compliance and financial crime/)
 
-  // The table makes rows when they come near, and a change goes into the model.
+  // The editor has only the rows that the screen shows.
   await page.evaluate(() => window.atlasApp.view().open(null))
   await still()
   await page.click('#table-open')
-  assert.ok((await page.locator('#table tr[data-id]').count()) < 1200)
+  await page.click('[aria-label="Show all levels"]')
+  assert.ok((await page.locator('#table .ed-row').count()) < 100)
   await page.evaluate(() => window.atlasApp.view().reveal('12.4.1'))
   await page.close()
 
@@ -178,9 +200,30 @@ try {
   assert.equal(pinch.after, 'none')
   assert.ok(pinch.zoom < pinch.all / 3, JSON.stringify(pinch))
 
+  // A list of names without levels, which a person copies from a sheet.
+  const list = await open('?theme=light')
+  await list.click('#own-open')
+  const names = Array.from({ length: 1000 }, (_, i) => 'Capability number ' + i + '\t' + (1 + (i % 90)))
+  await list.locator('#own textarea').evaluate(
+    (area, rows) => {
+      area.value = rows
+      area.dispatchEvent(new Event('input', { bubbles: true }))
+    },
+    ['Capability\tCost', ...names].join('\n'),
+  )
+  await list.click('text=Show my map')
+  await list.waitForFunction(() => window.atlasApp.view().scene?.places.size === 1000)
+  assert.equal(await list.evaluate(() => window.atlasApp.view().view.id), 'map')
+  for (const id of ['territory', 'balance', 'map']) {
+    await list.click('#rail [data-open="' + id + '"]')
+    await list.waitForFunction((id) => window.atlasApp.view().view.id === id, id)
+    await list.waitForFunction(() => window.atlasApp.view().scene.places.size > 0)
+  }
+  await list.close()
+
   assert.deepEqual(errors, [])
   console.log(
-    'Atlas shows a model with 3,000 capabilities: levels, path, search, zoom, table and phone pass',
+    'Atlas shows a model with 3,000 capabilities: levels, path, search, zoom, editor, phone and a list without levels pass',
   )
 } finally {
   await b?.close()

@@ -95,6 +95,8 @@ export function border(values: readonly number[], wish: number, part = 0.12) {
   if (!list.length || list[0] >= wish) return wish
   return list[Math.floor((list.length - 1) * part)]
 }
+/** True when an amount is below zero somewhere. Then a part can be more than the total, and a percentage misleads. */
+export const belowZero = (nodes: readonly Node[], m: Bound) => nodes.some((l) => (m.of(l) ?? 0) < 0)
 /** The leaves that have a value, and the value. */
 export const known = (nodes: readonly Node[], m: Bound) =>
   nodes.flatMap((node) => {

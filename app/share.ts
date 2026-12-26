@@ -1,25 +1,39 @@
 import { draw, embedFonts, toDeck, toPng, toSvg, toWorkbook } from '@trohde/capviz'
-import type { Atlas, DrawOptions, Encoding, ModelInput, Mounted, View } from '@trohde/capviz'
+import type {
+  Atlas,
+  DrawOptions,
+  Encoding,
+  ModelInput,
+  MountOptions,
+  Mounted,
+  Scene,
+  View,
+} from '@trohde/capviz'
 import { copy, el, get, light, save, toast } from './dom.js'
 
 export interface Shared {
   atlas: Atlas
   model: ModelInput
   handle: Mounted
-  options: DrawOptions
+  options: DrawOptions & Pick<MountOptions, 'sketch'>
   /** The measures that the user picked for a view. */
   encode: (view: View) => Encoding | undefined
   /** The file of the sample, or null for a model of the user. */
   file: string | null
 }
 
+/** The files that need the headline, the deck or the template. `app/send.ts` makes them. */
+export const actions: Record<string, (shared: Shared) => Promise<unknown>> = {}
+
 let fonts: Promise<string> | null = null
 /** A deck takes some seconds. A second click during that time does not start it again. */
 let busy = false
 
 export function files(now: () => Shared) {
+  // A person must know what the link can do before the person sends it.
+  get('share').addEventListener('beforetoggle', () => (get('share-link').hidden = !!now().file))
   get('share').addEventListener('click', (e) => {
-    const kind = (e.target as HTMLElement).dataset.file
+    const kind = (e.target as HTMLElement).closest<HTMLElement>('[data-file]')?.dataset.file
     if (!kind) return
     get('share').hidePopover()
     if (busy) return toast('The last file is not ready yet')
@@ -32,38 +46,51 @@ export function files(now: () => Shared) {
 
 const fileName = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')
 
-/** One slide with this view, or a deck with all views that have their data. */
-async function present(kind: string, { atlas, handle, options, encode }: Shared) {
+/** A presentation with all views that have their data. */
+async function present({ atlas, handle, options, encode }: Shared) {
   const { theme } = options
   const picture = get<HTMLInputElement>('share-shapes').checked ? ('shapes' as const) : ('svg' as const)
-  const deck = kind === 'deck'
-  if (!deck) toast('Making the slide', true)
-  // A slide has the depth that the user picked. In a deck, each view takes the depth that it can show.
-  const part = options.focus ? atlas.with({ focus: options.focus }) : atlas
-  const file = await toDeck(deck || handle.view.sheet ? part : handle.atlas, {
+  // Each view takes the depth that it can show.
+  const file = await toDeck(options.focus ? atlas.with({ focus: options.focus }) : atlas, {
     theme,
     picture,
-    ...(deck ? {} : { views: [handle.view], cover: false, parts: false }),
     draw: (view) => ({
       encode: encode(view),
       // The view on the screen keeps its settings, such as the month or the capability.
       ...(view.id === handle.view.id ? { params: options.params } : {}),
     }),
     onProgress: (done, total, title) =>
-      deck && toast('Making the deck, ' + Math.round((100 * done) / total) + '%. ' + title, true),
+      toast('Making the deck, ' + Math.round((100 * done) / total) + '%. ' + title, true),
   })
-  save(fileName(atlas.name + (deck ? '' : ' ' + handle.view.title)) + '.pptx', file)
+  save(fileName(atlas.name) + '.pptx', file)
   toast('The PowerPoint file is ready')
 }
 
+/** The height of the line of text that says the level. */
+const levelLine = 20
+/**
+ * The picture on the screen, for a file. It says its level, because nobody sees there the line that is above the view.
+ * That line of text takes its own height, so the picture stays the same.
+ */
+export function fileScene(atlas: Atlas, scene: Scene | null, options: Shared['options']): Scene | null {
+  if (!scene) return null
+  // The map with only the capabilities of a filter has no levels.
+  if (options.sketch) return scene
+  const { atlas: shows, view, width, height, values } = scene
+  const { level } = shows.options
+  // The complete model needs no line. The deep map has all levels, and the file keeps the part that is on the screen.
+  if (view.sheet || (level === undefined && !options.focus)) return scene
+  const look = { ...options, detail: level ?? ('all' as const), params: values, level: true }
+  return draw(atlas, view, { ...look, width, height: height + levelLine })
+}
+
 async function run(kind: string, shared: Shared) {
+  if (actions[kind]) return actions[kind](shared)
   const { atlas, model, handle, options, file } = shared
   if (kind === 'link')
     return copy(
       location.href,
-      file
-        ? 'The link is on the clipboard'
-        : 'The link is on the clipboard. Your data is only in this browser, so send the model file too',
+      file ? 'The link is on the clipboard' : 'The link is on the clipboard. It works only in this browser',
     )
   const base = fileName(atlas.name + ' ' + handle.view.title + (kind.startsWith('poster') ? ' poster' : ''))
   if (kind === 'model')
@@ -72,11 +99,16 @@ async function run(kind: string, shared: Shared) {
       new Blob([JSON.stringify(model, null, 2)], { type: 'application/json' }),
     )
   if (kind === 'workbook') return save(fileName(atlas.name) + '.xlsx', await toWorkbook(model))
-  if (kind === 'slide' || kind === 'deck') return present(kind, shared)
+  if (kind === 'deck') return present(shared)
   const css = await (fonts ??= embedFonts('../fonts/fonts.css'))
   const scene = kind.startsWith('poster')
-    ? draw(atlas, handle.view, { ...options, frame: 'poster', width: 1440, height: 960 })
-    : handle.scene
+    ? (options.sketch ?? draw)(atlas, handle.view, {
+        ...options,
+        frame: 'poster',
+        width: 1440,
+        height: 960,
+      })
+    : fileScene(atlas, handle.scene, options)
   if (!scene) return toast('This view needs more data')
   if (kind.endsWith('svg'))
     save(base + '.svg', new Blob([toSvg(scene, { css })], { type: 'image/svg+xml' }))

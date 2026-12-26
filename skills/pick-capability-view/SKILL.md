@@ -9,7 +9,7 @@ compatibility: Needs Node.js 22 or newer, and npx gets the program from npm the 
 
 CapViz draws one capability model in many views, and each view answers one question. So two things decide which view is right: the data and the question. You can read the data. Only the user knows the question.
 
-Read the data, ask the user, and then recommend one view. Do not recommend a view before you know the question. If the message of the user already has the question, do not ask for it again.
+Read the data, ask the user, and then recommend one view. Do not recommend a view before you know the question. If the message of the user already has the question, do not ask for it again: `capviz answer FILE "THE QUESTION"` chooses the view, and gives the answer, its proof and two other views. For a complete deck, `capviz deck FILE --about "THE QUESTION" --out board.pptx` chooses all views.
 
 ## 1. Read the shape of the data
 
@@ -20,7 +20,7 @@ npx -y @trohde/capviz@latest inspect capabilities.xlsx
 npx -y @trohde/capviz@latest views capabilities.xlsx
 ```
 
-Below, `capviz` means `npx -y @trohde/capviz@latest`. If there is a file `scripts/capviz.mjs` in this folder or in the folder of the skill `capviz` beside it, use `node` with that file. It is the same program, and it needs no network. If `capviz --version` answers with 1.2.0 or higher, use `capviz`. The program runs on this computer and sends no data.
+Below, `capviz` means `npx -y @trohde/capviz@latest`. If there is a file `scripts/capviz.mjs` in this folder or in the folder of the skill `capviz` beside it, use `node` with that file. It is the same program, and it needs no network. If `capviz --version` answers with 1.5.0 or higher, use `capviz`. The program runs on this computer and sends no data.
 
 `inspect` prints what the model has: the levels, the attributes, the sets and the links. `views` prints each view that the data fills. **Says** is the first fact that the view tells about this data. **Doubt** is a reason not to use it here. At the end, it tells which data opens more views.
 
@@ -54,7 +54,7 @@ You cannot ask, because no person can answer now? Take the most probable questio
 
 ## 3. Choose
 
-The question decides. Find the two or three nearest views in the list below. Then read their notes: `capviz help ID`, or the file of their part. The notes tell for whom a view is, what it does not show and when a different view is better. **People say** has the words that people use for this question.
+The question decides. `capviz answer FILE "THE QUESTION"` finds the nearest views. Or find two or three in the list below. Then read their notes: `capviz help ID`, or the file of their part. The notes tell for whom a view is, what it does not show and when a different view is better. **People say** has the words that people use for this question.
 
 Then look at these points, in this order:
 
@@ -101,7 +101,8 @@ The next step can be:
 |---|---|
 | One page to send | `capviz draw FILE --view balance --out balance.html` |
 | A picture | The same with `.svg` or `.png` |
-| A slide | The same with `.pptx` |
+| A slide | The same with `.pptx`. With the answer as its title: `capviz answer FILE "THE QUESTION" --out answer.pptx` |
+| A complete deck | `capviz deck FILE --about "THE QUESTION" --out board.pptx` |
 | A live view in their own application | `mount('#map', { model, view: 'balance' })` from `@trohde/capviz`. For all options, read [the text for assistants](https://thomasrohde.github.io/CapViz/llms.txt) |
 | No code | Open [Atlas](https://thomasrohde.github.io/CapViz/atlas/), drop the file on the page and select the view. The data stays in the browser |
 

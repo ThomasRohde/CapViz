@@ -283,13 +283,13 @@ export const checks = {
     const page = await tab(base, desk)
     const id = list.some((t) => t.id === 'insurer') ? 'insurer' : list[0].id
     const buffer = await (await get(page, `${base}templates/${id}/${id}.xlsx`)).body()
-    const { leaves } = createAtlas(await fromWorkbook(new Uint8Array(buffer)))
+    const { full } = createAtlas(await fromWorkbook(new Uint8Array(buffer)))
     await page.goto(base + 'atlas/')
     await page.click('#own-open')
     await page.setInputFiles('#own input[type=file]', { name: id + '.xlsx', mimeType: workbook, buffer })
     await page.waitForFunction(
-      (n) => document.querySelector('#own .result').textContent.includes(n + ' capabilities'),
-      leaves.length,
+      (n) => document.querySelector('#own .count')?.textContent.startsWith(n + ' capabilities'),
+      full.total,
     )
     // A link of a template opens the full model in the app.
     await page.goto(`${base}atlas/?view=territory&model=${id}`)

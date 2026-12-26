@@ -44,9 +44,11 @@ include('app', /\.(html|css|svg)$/, 'atlas')
 include('dist/atlas', /\.js$/, 'atlas')
 include(
   'dist',
-  /^(capviz|base|index|core|algorithms|evaluation|render|model|scene|views|dom|office)\b.*\.js$/,
+  /^(capviz|base|answers?|index|core|algorithms|evaluation|render|model|scene|views|dom|office)\b.*\.js$/,
   'lib',
 )
+// Atlas makes a page to send from these parts.
+copy('dist/page-kit.json', 'lib/page-kit.json')
 include('schema', /\.json$/)
 include('models', /\.(json|tsv)$/)
 include('fonts', /\.(woff2|css)$|^LICENSE$/)

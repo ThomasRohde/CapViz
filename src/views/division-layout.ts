@@ -176,7 +176,7 @@ const plans = [
 ]
 type Bunches = readonly [Bunch | undefined, Bunch | undefined]
 /** The size of the signs at the ends of a cable. */
-export const signSize = (c: Context) => (c.width < 1000 ? 9.5 : 11.5)
+export const signSize = (c: Context) => Math.max(c.width < 1000 ? 9.5 : 11.5, c.smallest)
 export const signText = (node: Node, links: number) => node.short + '  ' + links
 
 /** The name of a capability. Beside a sign with the name of its group, the first words are not necessary. */

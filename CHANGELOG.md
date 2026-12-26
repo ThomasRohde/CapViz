@@ -2,7 +2,49 @@
 
 ## Unreleased
 
-There are now 49 views, and all earlier ones are still here. In a large model, they now say on which level a number is.
+Atlas is now a place to keep your model, and not only to look at it. There are now 49 views, and all earlier ones are still here. In a large model, they now say on which level a number is.
+
+**Your model in Atlas**
+
+- **A file as it is.** Atlas reads all sheets of a workbook, with titles, merged cells, totals, codes and amounts in more than one form. It can also read one sheet for each domain, and a matrix with crosses. It shows the tree and asks only when a wrong guess gives a wrong number or a wrong name. [Your data](docs/atlas.md#your-data) tells more.
+- **Change it.** A [grid](docs/atlas.md#change-the-model) beside the view changes names, values, owners, links and the tree, for one row or many, with an undo. It takes a block from Excel, and gives one back.
+- **Check it.** Atlas finds missing values, equal names, one owner in two forms, a cost that is a thousand times too large, old reviews and links in a circle. Many of them have a repair.
+- **Update it.** A [newer file](docs/atlas.md#a-newer-file-of-your-model) shows what is new, gone, renamed, moved and changed before anything happens. Your own changes stay. When the file has another currency, unit or scale, Atlas asks first and converts.
+- **Keep it.** Atlas stores all your models in the browser, with versions that you can compare and go back to. A model can also live in a file that two computers use, and you can download a backup.
+- **Start one.** From an example of your line of business, from a list of names, or empty.
+- **Know its date.** Each model has the date of its values. Projects that ended and old values count from it.
+- **Send what you see.** The slide, the deck and the page have the headline, the level, the capability and the filter of the screen. A list of up to 60 capabilities has [its own map](docs/atlas.md#questions-and-answers) with only these.
+- **No wait.** From level 2 to 2,230 boxes takes half a second, and not six.
+
+**From a question to a slide**
+
+- **Ask in your own words.** Type a question in [Atlas](docs/atlas.md#questions-and-answers) or give it to [`capviz answer`](docs/cli.md#ask-a-question): "Which domain has the lowest maturity?", "the weak and important ones of Anna", "What stops if payments fail?". You get one sentence with the number, the picture that shows it, and the rows behind it. A total keeps each condition of the question. When CapViz cannot use a word, or the data has no answer, it says so and gives no number.
+- **Each view has a headline.** It is true for the level that you see, and its numbers come from the same function as the picture. "See the rows" opens the capabilities behind it, and you can copy them or save them as Excel.
+- **Your own headline.** Write it, and CapViz compares its numbers and names with the data.
+- **One slide with one click.** The title is the answer, all text has 10 points or more, and the shapes and the notes are there to edit. When the names of a level have no room, the slide shows a higher level, and CapViz tells you before. When the title has the numbers of another level than the picture, the slide says that too. It can use the template of your company.
+- **A deck for one question.** Choose "Where should we invest?" or write your own question. Atlas and [`capviz deck`](docs/cli.md#make-a-deck) choose the pictures, put them in an order and write the headlines. The first page has one answer above its facts. The deck starts with its answer in one or two sentences, and only one slide tells where to start. With the data of next month, the same deck shows which headlines changed, with before and now.
+- **A page to send.** One file with the picture, its headline and its rows. It opens without an account and without a network, sends nothing, and has only the columns that it shows. For a short list, it can leave out all other capabilities.
+
+**The library**
+
+- The new entry [`@trohde/capviz/answers`](docs/recipes.md#from-excel-to-a-powerpoint-deck) has `ask`, `headlines`, `checkHeadline`, `find`, `planDeck`, `reviewDeck`, `deckBytes` and `deckPage`, for your own app.
+- `ask` now answers a question that a pivot table answers: the largest, the smallest, the total, the mean, a limit, a date or two things side by side, for domains, levels, owners, projects, applications and their vendors. `Asked.fact` has the sentence, all rows and [the picture that shows it](docs/recipes.md). A `DeckSlide` with `asked` keeps the question, so the slide has the number of the new data. A cost of a shared capability is in equal parts everywhere.
+- [`planUpdate`, `applyPlan`, `nextBase`, `mergeModels`](docs/library.md#update-a-model-from-a-newer-file) bring a newer file into a model. `applyEdits` changes a model with data, and `checkModel` finds what is wrong in it.
+- `openFile` gives [a `reading`](docs/model.md#the-reading-and-its-questions): what CapViz understood in each sheet and column, and its questions. Give your answers in `plan`.
+- `onlyScene` draws the map with only the capabilities of a filter, `careOf` tells what a person cannot read on a slide, and `reviewDeck` has the state `look` for a title in your own words when the number of CapViz is different now.
+- `modelCount` gives the size of a model in words. `createAtlas` has the option `now` for a model without a date.
+
+**The command line**
+
+- **The page of `draw` has only the columns that its views use**, as the page of `answer` and `deck`. The message names each column that can have names of people. `--all-columns` puts all of them in.
+- **A saved deck** shows what CapViz said before and says now also under your own words, and tells when it was made for a different model.
+- A CSV file starts no formula in Excel, a control character in a name stops nothing, an error names the damaged file, and the title above the list is the name of the model.
+
+**When you update**
+
+- CapViz reads a workbook with more care, so the result of the same file can change. `Low`, `Medium` and `High` become 1, 2 and 3, the forms of one name become one owner, and a row with a total is not a capability any more. Give `plan` to keep another reading.
+
+- The worst single point of failure is the one with the most hours down in all, in the pictures, the answers, the decks and `capviz rank`. A failure takes 8 hours there. `rank` of the library keeps its defaults: 24 hours, and the hours multiplied by the importance. It has the new order `by: 'hours'`.
 
 **New views**
 
@@ -42,14 +84,30 @@ There are now 49 views, and all earlier ones are still here. In a large model, t
 - **An owner had the money of the full group.** [Jugglers](docs/views.md#jugglers) adds up the capabilities at the lowest level, and two owners of one capability share its money.
 - **A failure in an opened part counted only that part.** [Outage](docs/views.md#outage) and [Shock wave](docs/views.md#shock-wave) give the numbers of the full model, and how many of them are in the part.
 - **An unknown value counted as a "no".** [Iceberg](docs/views.md#iceberg), [Fog](docs/views.md#fog), [Sea level](docs/views.md#sea-level), `simulate` and 12 more views now say how many values nobody knows.
-- **A project that has ended counted as work.** [Eyes in the dark](docs/views.md#eyes-in-the-dark), [Snakes and ladders](docs/views.md#snakes-and-ladders), [Arrivals](docs/views.md#arrivals) and [Regatta](docs/views.md#regatta) now say that it has ended. A project without an end date is not "on time".
+- **A project that has ended counted as work.** [Eyes in the dark](docs/views.md#eyes-in-the-dark), [Snakes and ladders](docs/views.md#snakes-and-ladders), [Arrivals](docs/views.md#arrivals), [Loom](docs/views.md#loom), [Round table](docs/views.md#round-table) and [Regatta](docs/views.md#regatta) now say that it has ended. A project without an end date is not "on time".
+- **A group had a gap that its parts do not have.** When some parts have no target, [Iris](docs/views.md#iris), [Eyes in the dark](docs/views.md#eyes-in-the-dark), [Ascent](docs/views.md#ascent), [Arrivals](docs/views.md#arrivals), [Orchard](docs/views.md#orchard) and [Stadium](docs/views.md#stadium) compared two means of different parts. Now all views use only the parts with both values, as the map does.
+- **The [round table](docs/views.md#round-table) called too many owners.** For a group, it now has only the owners of the parts that the programme changes.
+- [Transit](docs/views.md#transit-map) says which journeys are not on its map. `rank` says how many capabilities have their links only in the group above them.
 - A part of the model where no project works says so. Before, it asked you to add projects.
 - When two or more capabilities share the first place, a sentence names all of them, or none.
 - A domain has exactly the colour that you give, on light, dark and print.
 - `ended` and `ending` are known states of a system. An unknown word is no longer the same as supported.
 - [Loom](docs/views.md#loom) does not put a programme without a date in each period.
+- [Pulse](docs/views.md#pulse) cut the top of the first line in a model with two or three groups.
 - One rule for each count: "3,073 capabilities on 5 levels, 2,230 at the lowest level", and "36 of the 90 capabilities at level 2".
+- [Pulse](docs/views.md#pulse) uses the names that the model gives to its times: "the busiest time is Dec", not "month 12".
+- On a scale with four steps, such as Low, Medium, High and Very high, the two highest ones are important. Before, it was only the highest one.
+- [Balance](docs/views.md#balance) stopped with an error when no cost was above zero.
+- With your own limits, [Snakes and ladders](docs/views.md#snakes-and-ladders) counts the same red ones as the map.
+- In Atlas, the panel gives all names of a long list. Find keeps the new selection when the old one is not visible now, and after Find the keys of the picture work at once.
+- Shorter sentences in [Shock wave](docs/views.md#shock-wave), [Iceberg](docs/views.md#iceberg), [Jugglers](docs/views.md#jugglers) and [Snakes and ladders](docs/views.md#snakes-and-ladders). The legend of the gap tells which end is far from the target.
 - A PNG from the command line leaves no folder of the browser in the temporary folder of your computer.
+- A list of 500 or more names without levels stopped the page for minutes, or gave an empty picture. The [map](docs/views.md#capability-map), [Territory](docs/views.md#territory-map), [Sea level](docs/views.md#sea-level), [Forecast](docs/views.md#forecast) and [Jigsaw](docs/views.md#jigsaw) now draw 3,000 such names, and [Clockwork](docs/views.md#clockwork) no longer stops with an error.
+- In Atlas, the change from one view to the next one in a model with 2,000 capabilities on the page takes half of the time.
+- With more than 40 domains, the legend does not list them all, and the names in [Territory](docs/views.md#territory-map) no longer stand on top of each other.
+- On the wall map, a domain with nothing inside has the colour of its value.
+- [Autumn](docs/views.md#autumn) stopped the page for a model with fewer than 20 capabilities in a low place, because its search for names had no end.
+- After a second drawing of the same model, [Eyes in the dark](docs/views.md#eyes-in-the-dark) told a wrong number for the programmes without room, such as 61 other capabilities in place of 12.
 
 ## 1.5.0 (2026-12-24)
 

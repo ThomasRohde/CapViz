@@ -111,6 +111,8 @@ export interface ModelInput {
   source?: string
   /** The date of the model. Ages count back from it. */
   asOf?: string
+  /** `import`: nothing told the date, so `asOf` is the day of the import. A text must not call it the date of the data. */
+  asOfKind?: 'import'
   roots?: readonly CapabilityInput[]
   capabilities?: readonly CapabilityInput[]
   tree?: CapabilityInput

@@ -14,8 +14,10 @@ import {
 import { tmpdir } from 'node:os'
 import { basename, delimiter, join } from 'node:path'
 import { createAtlas, readWorkbook, views } from '../dist/capviz.js'
+import { readZip } from '../dist/office/zip.js'
 import { commands } from '../dist/cli/commands.js'
 import { browser } from '../dist/cli/png.js'
+import { fitList } from '../dist/office/measure.js'
 
 // The tests use a copy of the file in an empty folder, because a person can copy it to any place. With the path of
 // a program in CAPVIZ_PROGRAM, they test the program that has Node.js in it: see tools/program.mjs.
@@ -97,7 +99,8 @@ test('a search finds help, and a wrong word finds the correct one', async () => 
   for (const [args, message] of [
     [['help', 'zzz'], /no help for "zzz"/],
     [['drw', 'a.xlsx'], /Did you mean draw\?/],
-    [['deck', 'a.xlsx'], /draw/],
+    [['slides', 'a.xlsx'], /Did you mean deck\?/],
+    [['ask', 'a.xlsx'], /Did you mean answer\?/],
     [['views', 'sample:airline', '--al'], /has no option --al\. It has --ask --family --limit/],
     [['draw', 'sample:airline', '--veiw', 'map'], /Did you mean --view/],
     [['draw', 'sample:airline'], /Give --view/],
@@ -403,6 +406,332 @@ test('a sheet in Danish needs no roles', async () => {
   assert.match(await text('inspect', 'udtræk.csv'), /one value is not a number.+n\/a \(Butik\)/)
 })
 
+test('answer gives one true sentence, its rows and two other views, in few lines', async () => {
+  const bank = 'sample:retail-bank'
+  const leaves = createAtlas(JSON.parse(readFileSync('models/retail-bank.json', 'utf8')))
+  const said = await text('answer', bank, 'Where do we spend a lot on weak work?')
+  assert.ok(said.split('\n').length <= 30, said)
+  // The answer has the level of its picture. The text also gives the number of the lowest level.
+  assert.match(
+    said,
+    /^Answer: \d+% of the yearly spend is in the \d+ capabilities at level 2 with a mean maturity below 3$/m,
+  )
+  // The same numbers from the plain values.
+  const [now, cost] = ['maturity', 'cost'].map((role) =>
+    [...leaves.measures.values()].find((m) => m.role === role),
+  )
+  const sum = (list) => list.reduce((a, l) => a + leaves.number(cost, l), 0)
+  const weak = (list) => list.filter((l) => leaves.number(now, l) < 3)
+  const share = (list) => Math.round((100 * sum(weak(list))) / sum(list))
+  const groups = leaves.nodes.filter((n) => n.depth === 2)
+  assert.match(
+    said,
+    new RegExp(`Answer: ${share(groups)}% .+ the ${weak(groups).length} capabilities at level 2`),
+  )
+  assert.match(
+    said,
+    new RegExp(
+      `^- ${share(leaves.leaves)}% of .+ capabilities at the lowest level with a maturity below 3$`,
+      'm',
+    ),
+  )
+  assert.match(said, /^Rows \(.+\):\n- .+\n/m)
+  assert.equal(said.split('Other views:')[1].match(/^- /gm).length, 2)
+  // A question that chooses capabilities gives the list, and the sum of its money.
+  const list = await json('answer', bank, 'Which important capabilities have a maturity below 2.5?')
+  const importance = [...leaves.measures.values()].find((m) => m.role === 'importance')
+  const own = leaves.leaves.filter((l) => leaves.number(now, l) < 2.5 && leaves.number(importance, l) >= 4)
+  assert.equal(list.count, own.length)
+  assert.deepEqual(new Set(list.proof.rows.map((r) => r.id)), new Set(own.map((l) => l.id)))
+  assert.ok(list.also.some((s) => s.includes(`${Math.round(sum(own) * 10) / 10} million euro`)))
+})
+
+test('query takes the filter in words, and tells how it reads them', async () => {
+  const bank = 'sample:retail-bank'
+  const wish = 'only the weak and important ones of Group operations'
+  const rows = await json('query', bank, '--where', wish)
+  const same = 'maturity<3 and importance>=4 and units=Group operations'
+  assert.equal(rows.where, same)
+  assert.deepEqual(rows.rows, (await json('query', bank, '--where', same)).rows)
+  assert.match(await text('query', bank, '--where', wish), /reads the words of --where as "maturity<3 and/)
+})
+
+test('answer gives the number that the question asks for, and says what the data does not have', async () => {
+  const bank = 'sample:retail-bank'
+  const spend = (list) => list.reduce((a, n) => a + (n.children ? spend(n.children) : (n.spend ?? 0)), 0)
+  const total = spend(JSON.parse(readFileSync('models/retail-bank.json', 'utf8')).roots)
+  const said = await text('answer', bank, 'What is our total spend?')
+  const [, value] = /^Answer: The total yearly spend is ([\d.]+) million euro$/m.exec(said)
+  assert.ok(Math.abs(Number(value) - total) < 0.051, `${value}, and not ${total}`)
+  // The picture has this number as its headline, and it is a picture of the money.
+  assert.match(said, /^Picture: territory /m)
+  const { fact, headline } = await json('answer', bank, 'What is our total spend?')
+  assert.ok(fact.text.includes(value))
+  assert.equal(headline, fact.text)
+  // `--limit` gives all rows of a fact and of a picture, and not only those of a filter.
+  const rows = async (...more) => (await json('answer', bank, ...more)).proof
+  const some = await rows('What does Payments cost?', '--limit', '2')
+  const all = await rows('What does Payments cost?', '--limit', '3000')
+  assert.equal(some.rows.length + some.more, all.rows.length)
+  assert.equal(all.more, undefined)
+  const gaps = await rows('How far are we from our target maturity?', '--limit', '3000')
+  assert.equal(gaps.rows.length, 76)
+  // A number without a picture is an answer too.
+  assert.match(
+    await text('answer', bank, 'How many domains do we have?'),
+    /^Answer: The model has 8 domains$/m,
+  )
+  const near = await text('answer', bank, 'Which partner is our largest risk?')
+  assert.match(near, /nothing about partners or risks,.*\n.*[^]*^Near to the question: /m)
+  assert.doesNotMatch(near, /^Answer: /m)
+})
+
+test('answer makes the file with the answer as its title', async () => {
+  const bank = 'sample:retail-bank'
+  const question = 'What happens if the payment hub stops at 9 am for 6 hours?'
+  const { headline, file, params } = await json('answer', bank, question, '--out', 'hub.svg')
+  assert.deepEqual(params, { system: 'systems/payment-hub', hours: 6, start: '9' })
+  assert.ok(existsSync(file.path))
+  // A long title goes on in a second line, and nothing of it is lost.
+  const words = read('hub.svg')
+    .replace(/<style[^]*?<\/style>|<(?:title|desc)[^]*?<\/(?:title|desc)>/g, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+  assert.ok(words.includes(headline), headline)
+  await text('answer', bank, question, '--out', 'hub.html')
+  assert.ok(read('hub.html').includes(headline))
+  const pptx = await text('answer', bank, question, '--out', 'hub.pptx')
+  assert.match(pptx, /hub\.pptx \(.+\) with the answer as the title/)
+})
+
+test('answer does not answer about something else', async () => {
+  const bank = 'sample:retail-bank'
+  for (const command of [
+    ['answer', bank, 'What happens if SAP stops?'],
+    ['deck', bank, '--about', 'What happens if SAP stops?'],
+  ]) {
+    const { stderr } = await run(command, { code: 3 })
+    assert.match(stderr, /The model has no name "SAP".+The systems in the model: /)
+  }
+  const { stdout } = await run(['answer', bank, 'who won the football match'], { code: 1 })
+  assert.match(stdout, /found no view for .+\n- Where do we spend a lot on weak capabilities\? \(relief\)/)
+  const { stderr } = await run(['answer', 'sample:small-city', 'Where do we spend too much?'], { code: 3 })
+  assert.match(stderr, /need more data[^]+territory: Add an amount/)
+  assert.match(await text('answer', bank), /^Give a question[^]+Says: /)
+})
+
+test('one command makes a deck, and tells what each slide says', async () => {
+  const bank = 'sample:retail-bank'
+  assert.match(await text('deck'), /^- invest: Where should we invest\?/m)
+  const order = 'Make a deck for the board about where we should invest'
+  const made = await text('deck', bank, '--about', order, '--out', 'board.pptx', '--save', 'deck.json')
+  assert.match(made, /^# Where should we invest\?$/m)
+  assert.match(made, /^Wrote .+board\.pptx/m)
+  const { slides } = JSON.parse(read('deck.json'))
+  assert.ok(slides.length >= 4)
+  slides.forEach((s, i) => {
+    assert.ok(made.includes(`\n${i + 1}. ${s.view}: ${s.headline}\n   - Proof: `), s.headline)
+  })
+  assert.ok(made.length < 6000, `${made.length} characters`)
+  const short = await json('deck', bank, 'Where should we invest?', '--slides', '2', '--out', 'two.html')
+  assert.equal(short.slides.length, 2)
+  for (const s of short.slides) assert.ok(read('two.html').includes(s.headline))
+  const part = await json('deck', bank, '--about', 'domain', '--focus', 'Risk and compliance')
+  assert.ok(part.slides.every((s) => s.focus === 'risk-compliance'))
+})
+
+test('a page about one part has all slides that need only this part', async () => {
+  const said = await text(
+    ...['deck', 'sample:retail-bank', '--about', 'target', '--focus', 'Risk and compliance'],
+    ...['--out', 'part-deck.html'],
+  )
+  const slides = said.match(/^\d+\. .+/gm)
+  assert.ok(slides.length > 2)
+  const page = read('part-deck.html')
+  for (const s of slides) {
+    const [, id, headline] = /^\d+\. ([\w-]+): (.+)$/.exec(s)
+    assert.ok(page.includes(headline) || said.includes(`the page does not have ${id}.`), s)
+  }
+  assert.ok(slides.filter((s) => page.includes(s.replace(/^\d+\. [\w-]+: /, ''))).length > 2)
+})
+
+test('a headline of the user that is not true gives the correct one', async () => {
+  const bank = 'sample:retail-bank'
+  const wrong = 'Technology and data takes 38% of the yearly spend'
+  const right = wrong.replace('38', '28')
+  const warned = new RegExp(`Look out: .+ is not true: "${wrong}"\\. .+ Correct: "${right}"`)
+  const draws = (title, ...more) => text('draw', bank, '--view', 'territory', '--title', title, ...more)
+  assert.match(await draws(wrong), warned)
+  assert.match(await draws(wrong, '--out', 'wrong.pptx'), warned)
+  assert.match(await draws('The plan', '--text', wrong), /Look out: a sentence is not true/)
+  for (const good of [right, 'Time to act', 'Our plan for 2027'])
+    assert.doesNotMatch(await draws(good), /is not true|Not checked/, good)
+  const two = ['draw', bank, '--view', 'map,territory']
+  assert.match(await text(...two, '--title', `territory=${wrong}`), warned)
+  assert.match(await text('answer', bank, 'Where does the money go?', '--title', wrong), warned)
+  const deck = ['deck', bank, '--about', 'save', '--slides', '3']
+  assert.match(await text(...deck, '--headline', `balance=${wrong}`), warned)
+  const { stderr } = await run([...deck, '--headline', `iris=${wrong}`], { code: 2 })
+  assert.match(stderr, /The deck has no slide iris\. Its slides: balance, /)
+})
+
+test('a saved deck with new data tells what changed', async () => {
+  const sheet = (cost) =>
+    `Domain,Capability,Maturity,Target maturity,Importance,Cost\nSales,Order entry,2,4,5,${cost}\n` +
+    'Sales,Pricing,3,4,4,20\nSupply,Stock control,4,4,3,30\nSupply,Transport,2,3,2,40\n'
+  write('november.csv', sheet(10))
+  write('december.csv', sheet(110))
+  const about = ['--about', 'Where should we invest?', '--headline', 'relief=Sales has 30% of the cost']
+  const first = await text('deck', 'november.csv', ...about, '--save', 'month.json')
+  assert.doesNotMatch(first, /Look out/)
+  const next = await text('deck', 'december.csv', '--from', 'month.json', '--out', 'next.pptx')
+  assert.match(
+    next,
+    /With the new data, 3 headlines changed \(1 of them with your own words: look at it\) and 1 sentence of a person is not true now\./,
+  )
+  assert.match(next, /Look out: your headline is not true: "Sales has 30% of the cost"\..+65%/)
+  assert.match(next, /- Before: .+\n {3}- Changed: /)
+  // The cover has the name of the new model.
+  assert.match(next, /^december: /m)
+  const { stderr } = await run(['deck', 'december.csv', '--from', 'december.csv'], { code: 3 })
+  assert.match(stderr, /is not a deck of CapViz/)
+})
+
+test('own words of last month: before and now, a correct count, and none of them for another organisation', async () => {
+  // Below 3: 40 of 100, and with the new data 60 of 100. The largest range goes from 2 to 3 points.
+  const sheet = (cost, top) =>
+    `Domain,Capability,Maturity,Target,Cost\nSales,Orders,2,4,${cost}\nSales,Pricing,3,4,${60 - cost}\n` +
+    `Supply,Stock,${top},5,20\nSupply,Transport,3,4,20\n`
+  write('one.csv', sheet(40, 5))
+  write('two.csv', sheet(60, 5))
+  const words = [
+    ...[
+      '--headline',
+      'relief=40% of the money goes to weak work',
+      '--text',
+      'relief=Sales has 99% of the cost',
+    ],
+    ...['--text', 'relief=Supply has 98% of the cost'],
+  ]
+  await text('deck', 'one.csv', '--about', 'Where should we invest?', ...words, '--save', 'own.json')
+  const next = await text('deck', 'two.csv', '--from', 'own.json')
+  assert.match(
+    next,
+    /With the new data, .+with your own words: look at .+ and 2 sentences of a person are not true/,
+  )
+  assert.match(
+    next,
+    /money goes to weak work \(your words\)\n {3}- Before, with your words, CapViz said: 40% /,
+  )
+  assert.match(next, /\n {3}- Changed: It was 40%, and now it is 60%\./)
+  assert.doesNotMatch(next, /different model/)
+
+  const other =
+    'Domain,Capability,Maturity,Target,Cost\nCare,Surgery,2,4,10\nCare,Nursing,3,4,20\nSales,Shop,4,5,3\n'
+  write('hospital.csv', other)
+  const wrong = await text('deck', 'hospital.csv', '--from', 'own.json')
+  // Of Sales, Supply and the four below them, only Sales is in the hospital.
+  assert.match(
+    wrong,
+    /Look out: this deck was made for a different model, one\. 5 of its 6 capabilities .+ not in hospital\./,
+  )
+  assert.match(wrong, /does not have these words .+ relief "40% of the money goes to weak work"/)
+  assert.doesNotMatch(wrong.split('in their order')[1], /weak work|your words|99%|98%/)
+})
+
+test('a CSV file starts no formula, and comes back without a loss', async () => {
+  const cells = [
+    '=1+1',
+    '=HYPERLINK("http://x")',
+    '@SUM(1)',
+    '+Ann',
+    '-Discounts',
+    "'=quoted",
+    "O'Hara",
+    '-',
+  ]
+  const roots = cells.map((name, i) => ({ id: `c${i}`, name, cost: -5 - i, note: `=${i}` }))
+  write('hostile.json', JSON.stringify({ roots }))
+  const told = await text('convert', 'hostile.json', '--out', 'hostile.csv')
+  // Six names and eight notes. The costs are numbers, and Excel can calculate with them.
+  assert.match(told, /14 texts start as a formula, such as =1\+1\. The file has an apostrophe before each/)
+  const lines = read('hostile.csv').trim().split('\n').slice(1)
+  assert.equal(lines.length, 8)
+  for (const l of lines) assert.match(l, /,-(5|6|7|8|9|10|11|12),/)
+  for (const cell of lines.flatMap((l) => l.split(',')))
+    assert.doesNotMatch(cell, /^"?(=|@|\+|-(?!\d|$))/, cell)
+  await text('convert', 'hostile.csv', '--out', 'hostile-2.json')
+  const back = JSON.parse(read('hostile-2.json'))
+  assert.deepEqual(
+    back.roots.map((r) => r.name),
+    cells,
+  )
+  assert.ok(Object.values(back.roots[3]).includes('=3'))
+})
+
+test('a control character in a name is left out, and CapViz names its row', async () => {
+  write('bell.csv', 'Domain,Capability,Maturity,Cost\nA,Alarm,2,5\nA,Bell\u0007 name,2,5\nA,Clock,3,5\n')
+  const said = await text('draw', 'bell.csv', '--view', 'map', '--out', 'bell.svg')
+  assert.match(said, /1 cell has a control character, .+ CapViz leaves it out: row 3 \(Bell name\)/)
+  assert.ok(!read('bell.svg').includes('\u0007'))
+  assert.match(await text('views', 'bell.csv'), /map/)
+  write('bell.json', JSON.stringify({ roots: [{ id: 'a', name: 'Bell\u0007 name', children: [] }] }))
+  assert.match(await text('inspect', 'bell.json'), /1 name has a control character, .+: Bell name/)
+  await text('draw', 'bell.json', '--view', 'map', '--out', 'bell-2.svg')
+})
+
+test('a page of draw has the columns of its views, and names each column with people', async () => {
+  const head = 'Domain,Capability,Maturity,Cost,Capability owner,Comments,Status'
+  write(
+    'people.csv',
+    `${head}\nA,Buy,2,5,Ann Berg,See mail from June,Agreed\nA,Sell,3,9,Bo Holm,Ask Ann,Draft\n`,
+  )
+  const draws = ['draw', 'people.csv', '--view', 'relief', '--out']
+  const said = await text(...draws, 'small.html')
+  assert.match(said, /^This file has 3 names, the maturity and the cost\.$/m)
+  const lacks = /does not have the 3 columns that no view here uses: (.+)\. For a page .+ --all-columns/
+  assert.deepEqual(
+    lacks
+      .exec(said)[1]
+      .split(/, | and /)
+      .sort(),
+    ['Capability owners', 'Comments', 'Status'],
+  )
+  const secret = /Ann Berg|Bo Holm|See mail|Ask Ann|Draft/
+  assert.doesNotMatch(read('small.html'), secret)
+  const all = await text(...draws, 'all.html', '--all-columns')
+  assert.match(all, /Names of people can be in the comments and the capability owners\./)
+  assert.match(read('all.html'), secret)
+  // A view of the owners has them, and the message says it.
+  const owners = await text('draw', 'people.csv', '--view', 'jugglers', '--out', 'owners.html')
+  assert.match(owners, /Names of people can be in the capability owners\./)
+})
+
+test('a deck stops before its first file, and an error names the file that is damaged', async () => {
+  const model = { roots: [1, 2, 3].map((n) => ({ id: `c${n}`, name: `Part ${n}`, cost: n, maturity: n })) }
+  write('mine.json', JSON.stringify(model))
+  write('old.pptx', 'the deck of last week')
+  const make = ['deck', 'mine.json', '--about', 'save', '--out', 'old.pptx']
+  const { stderr } = await run([...make, '--save', 'mine.json'], { code: 2 })
+  assert.match(stderr, /mine\.json is a file that this command reads\. Give --save another name/)
+  assert.equal(read('old.pptx'), 'the deck of last week')
+  const good = readFileSync('tests/files/templates/left.pptx')
+  write('broken.pptx', good.subarray(0, good.length / 2))
+  const damaged = await run([...make, '--template', 'broken.pptx'], { code: 3 })
+  assert.match(damaged.stderr, /broken\.pptx is damaged/)
+  assert.doesNotMatch(damaged.stderr, /mine\.json/)
+})
+
+test('the title above the list is the name of the organisation, and a note is not', async () => {
+  const list = 'Domain,Capability,Maturity,Cost\nA,Buy,2,5\nA,Sell,3,9\nB,Pay,4,2\n'
+  const name = 'Universal bank: business capability model'
+  write('march.csv', `${name},,,\nVersion March 2026,,,\n${list}`)
+  const said = await text('deck', 'march.csv', '--about', 'save')
+  assert.match(said, new RegExp(`^${name}\\. [A-Z]`, 'm'))
+  write('april.csv', `Contact: Ann Berg,,,\n${list}`)
+  assert.match(await text('deck', 'april.csv', '--about', 'save'), /^april\. /m)
+})
+
 test('a question in plain words finds the view, also for one domain', async () => {
   const bank = 'sample:retail-bank'
   const firstOf = async (question) =>
@@ -421,10 +750,10 @@ test('query does not say 0 when the test cannot work', async () => {
     'Domain,Capability,Criticality,Assessed\nShop,Buy,High,2026-06-02\nShop,Sell,Low,2026-07-01\n',
   )
   const { stderr } = await run(['query', 'words.csv', '--where', 'importance>=4'], { code: 3 })
-  assert.match(stderr, /Criticality has no numbers.+High and Low/)
+  assert.match(stderr, /Criticality has words.+: Low is 1 and High is 3\. No word is >= 4/)
   assert.match(
     await text('query', 'words.csv', '--where', 'Criticality=Hihg'),
-    /^0 of 2 capabilities\.\nCriticality has: High and Low$/m,
+    /^0 of 2 capabilities\.\nCriticality has: Low and High$/m,
   )
   // A month is complete: June is not after June.
   for (const [test, count] of [
@@ -546,12 +875,29 @@ test('simulate and rank agree with the library', async () => {
     const { worst } = await json('rank', 'sample:retail-bank', '--limit', '5', ...more)
     assert.deepEqual(
       worst.map((w) => w.id),
-      rank(bank, { hours: 24, coldStart })
+      rank(bank, { hours: 8, coldStart, by: 'hours' })
         .slice(0, 5)
         .map((w) => w.id),
     )
   }
   assert.match(await text('rank', 'sample:retail-bank', '--of', 'systems'), /--fail systems\//)
+  // A capability of the large bank without own links does not stop anything, but the links can stand above it.
+  assert.match(
+    await text('rank', 'sample:universal-bank', '--level', 'all'),
+    /^\d+ of 2,518 stop nothing else\. The links of [\d,]+ more stand above them\.$/m,
+  )
+  assert.doesNotMatch(await text('rank', 'sample:retail-bank'), /stand above them/)
+  // A large model takes the level of the picture, and the text says which one.
+  assert.match(
+    await text('rank', 'sample:universal-bank'),
+    /^Each of 90 capabilities at level 2 stops for 8 h\./,
+  )
+  assert.match(
+    await text('rank', 'sample:universal-bank', '--level', '1'),
+    /^Each of 12 capabilities at level 1 /,
+  )
+  const { stderr } = await run(['rank', 'sample:retail-bank', '--level', 'low'], { code: 2 })
+  assert.match(stderr, /needs a number or all, and not low/)
   // The airline has delays, and no restart times and no tolerance.
   assert.match(await text('rank', 'sample:airline'), /Doubt: the model has no restart times.+no tolerance/)
   assert.doesNotMatch(await text('rank', 'sample:airline', '--restart', '2', '--tolerance', '8'), /Doubt/)
@@ -673,4 +1019,127 @@ test('the old commands of the engine still work in the package', () => {
   assert.equal(JSON.parse(old.stdout).length, 26)
   assert.match(old.stderr, /layout engine/)
   assert.equal(start('engine', 'validate', '--fixture', 'matched-bank').status, 0)
+})
+
+test('a slide has the answer as its title, from the picture that is on the slide', async () => {
+  const slide = async (file, n = 1) => {
+    const entry = readZip(readFileSync(join(work, file))).get(`ppt/slides/slide${n}.xml`)
+    const xml = Buffer.from(await entry.read()).toString()
+    return [...xml.matchAll(/<a:t>([^<]*)/g)].map((m) => m[1])
+  }
+  const large = 'sample:universal-bank'
+  // The title of the slide, the title in the report and the level are those of one drawing.
+  const said = await text(
+    'draw',
+    large,
+    '--view',
+    'relief,outage',
+    '--set',
+    'hours=4',
+    '--out',
+    'said.pptx',
+  )
+  const titles = [...said.matchAll(/^Title: (.+)$/gm)].map((m) => m[1])
+  assert.equal(titles.length, 2)
+  for (const [i, title] of titles.entries()) assert.equal((await slide('said.pptx', i + 1))[0], title)
+  const all = (n) => (n.children?.length ? n.children.flatMap(all) : [n])
+  const domains = JSON.parse(readFileSync('models/universal-bank.json')).roots.map((root) => {
+    const leaves = all(root)
+    const sum = (key) => leaves.reduce((total, l) => total + l[key], 0)
+    return { spend: sum('spend'), maturity: sum('maturity') / leaves.length }
+  })
+  const sum = (list) => list.reduce((total, d) => total + d.spend, 0)
+  const weak = domains.filter((d) => d.maturity < 3)
+  const part = Math.round((100 * sum(weak)) / sum(domains))
+  assert.equal(
+    titles[0],
+    `${part}% of the yearly spend is in the ${weak.length} capabilities at level 1 with a mean maturity below 3`,
+  )
+  // A setting of one view does not take away the slide of another one.
+  assert.match(titles[1], /stops for 4 hours/)
+  const [, level] = /Shows \d+ capabilities at level (\d)/.exec(said)
+  assert.ok((await slide('said.pptx')).some((t) => t.includes(`Level ${level} of 5`)))
+  // The words of a person stay.
+  await text('draw', large, '--view', 'relief', '--title', 'Our weak ground', '--out', 'mine.pptx')
+  assert.equal((await slide('mine.pptx'))[0], 'Our weak ground')
+  // A picture as a file says its level too. A complete model has nothing to say.
+  await text('draw', large, '--view', 'map', '--out', 'level.svg')
+  assert.match(read('level.svg'), /90 capabilities at level 2 of 5/)
+  await text('draw', 'sample:retail-bank', '--view', 'map', '--out', 'full.svg')
+  assert.doesNotMatch(read('full.svg'), /at level/)
+})
+
+test('a slide without room for all names still tells how many are missing', () => {
+  const names = Array.from({ length: 9 }, (_, i) => `Capability ${i + 1}: maturity 2, owner Anna Berg`)
+  const { shown } = fitList([...names, 'And 1,995 more.'], { width: 2.5, height: 2 }, [14, 12])
+  const last = shown[shown.length - 1]
+  assert.ok(shown.length > 1 && shown.length < 10)
+  assert.equal(last, `And ${(1995 + 9 - (shown.length - 1)).toLocaleString('en-GB')} more.`)
+})
+
+test('a word that stands for zero finds the zero', async () => {
+  const measures = { rating: { label: 'Rating', categories: { 0: 'Absent', 1: 'Present' } } }
+  const roots = [
+    { name: 'Sales', rating: 0 },
+    { name: 'Risk', rating: 1 },
+  ]
+  write('zero.json', JSON.stringify({ measures, roots }))
+  for (const [where, name] of [
+    ['rating=Absent', 'Sales'],
+    ['rating<=Absent', 'Sales'],
+    ['rating=0', 'Sales'],
+    ['rating!=Absent', 'Risk'],
+    ['rating>Absent', 'Risk'],
+  ]) {
+    const { rows } = await json('query', 'zero.json', '--where', where)
+    assert.deepEqual([where, ...rows.map((r) => r.name)], [where, name])
+  }
+})
+
+test('words such as Low and High stay words, and an old name of a column still finds it', async () => {
+  const rows = [
+    'Domain,Capability,Risk,Importance,Cost EUR,Owner',
+    'Sales,Pricing,High,High,1200,Ann',
+    'Sales,Quotes,Low,Low,800,Bo',
+    'Legal,Contracts,Medium,High,1600,Cy',
+    'Legal,Claims,Medium,Medium,300,Cy',
+  ]
+  write('words.csv', rows.join('\n'))
+  const found = async (where) =>
+    (await json('query', 'words.csv', '--where', where)).rows.map((r) => r.name).join(', ')
+  for (const [where, names] of [
+    ['Risk=High', 'Pricing'],
+    ['Risk=3', 'Pricing'],
+    ['Risk!=Low', 'Pricing, Contracts, Claims'],
+    ['risk>=medium', 'Pricing, Contracts, Claims'],
+    ['Risk<2', 'Quotes'],
+    ['Risk~igh', 'Pricing'],
+    ['Importance=High and Risk!=High', 'Contracts'],
+    ['Cost EUR>1500', 'Contracts'],
+    ['Cost>1500', 'Contracts'],
+  ])
+    assert.equal(await found(where), names, where)
+  const sorted = await json('query', 'words.csv', '--select', 'Risk', '--sort', '-Risk')
+  assert.deepEqual(
+    sorted.rows.map((r) => r.Risk),
+    ['High', 'Medium', 'Medium', 'Low'],
+  )
+  assert.match(await text('query', 'words.csv', '--by', 'Risk'), /\nMedium \| 2 \| /)
+  assert.match(await text('query', 'words.csv', '--where', 'Risk=Never'), /Risk has: Low, Medium and High/)
+  await text('convert', 'words.csv', '--out', 'words-2.csv')
+  assert.match(read('words-2.csv'), /pricing,2,Sales,Pricing,High,High,1200,Ann/)
+  await text('convert', 'words.csv', '--out', 'words.xlsx')
+  await text('convert', 'words.xlsx', '--out', 'words-3.csv')
+  assert.equal(read('words-3.csv'), read('words-2.csv'))
+  // A month without the word Low has the same numbers.
+  write(
+    'later.csv',
+    rows
+      .filter((r) => !/Low/.test(r))
+      .join('\n')
+      .replace('Claims,Medium', 'Claims,High'),
+  )
+  const { values } = await json('compare', 'words.csv', 'later.csv')
+  assert.match(JSON.stringify(values), /Claims/)
+  assert.doesNotMatch(JSON.stringify(values), /Contracts|Pricing/)
 })

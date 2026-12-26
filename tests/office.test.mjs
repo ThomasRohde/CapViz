@@ -5,6 +5,7 @@ import {
   createAtlas,
   draw,
   fromArchimate,
+  drawSlide,
   fromTable,
   fromWorkbook,
   openFile,
@@ -17,6 +18,7 @@ import {
   toPlainSvg,
   toPptx,
   toPptxBytes,
+  toSvg,
   toWorkbookBytes,
   views,
 } from '../dist/capviz.js'
@@ -600,6 +602,7 @@ test('in Node, a deck has shapes and texts that a person can edit', async () => 
   const bytes = await toDeckBytes(bank, { date: day, onProgress: (...s) => steps.push(s) })
   const { zip, xml } = await parts(bytes)
   const slides = [...zip.keys()].filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n))
+  // One slide shows the names of all 87 capabilities of the bank, so no domain needs a slide of its own.
   assert.equal(slides.length, views.length + 1)
   assert.ok(![...zip.keys()].some((n) => n.startsWith('ppt/media')))
   assert.deepEqual(wordsOf(xml.get(slides[0])).slice(0, 2), [
@@ -611,7 +614,7 @@ test('in Node, a deck has shapes and texts that a person can edit', async () => 
   assert.ok(names.includes('Payment processing'), 'The list of shapes has the names of the capabilities')
   assert.ok(steps.every(([done, total], i) => done <= total && (!i || done >= steps[i - 1][0])))
   // No shape goes over the edge of the picture. PowerPoint does not cut it there.
-  const edge = { left: 457200, right: 457200 + 9.3 * 914400, top: 1.36 * 914400, bottom: 6.87 * 914400 }
+  const edge = { left: 457200, right: 457200 + 12.33 * 914400, top: 1.36 * 914400, bottom: 6.87 * 914400 }
   for (const name of slides.slice(1))
     for (const shape of all(xml.get(name), 'sp').filter(
       (s) => !all(s, 'ph').length && !all(s, 'txBody').length,
@@ -628,6 +631,28 @@ test('in Node, a deck has shapes and texts that a person can edit', async () => 
         name + ' ' + all(shape, 'cNvPr')[0].attrs.name,
       )
     }
+})
+
+test('a poster, a file and a slide say which part and which level they show', async () => {
+  const atlas = createAtlas(model('universal-bank.json'))
+  const small = createAtlas(model('retail-bank.json'))
+  const said = (scene) => [...toSvg(scene).matchAll(/>([^<]* at (?:level|the)[^<]*)</g)].map((m) => m[1])
+  const poster = draw(atlas, 'map', { frame: 'poster', width: 1000, height: 660 })
+  const { level } = poster.atlas.options
+  const line = `${poster.atlas.leaves.length} capabilities at level ${level} of 5`
+  assert.ok(said(poster).includes(line), said(poster).join('\n'))
+  assert.ok(said(draw(atlas, 'map', { level: true, width: 1000, height: 600 })).includes(line))
+  // On a page, the text around the picture says it, so the picture does not.
+  assert.ok(!said(draw(atlas, 'map', { width: 1000, height: 600 })).includes(line))
+  // The complete model needs no line, and an opened part has its name.
+  const full = { width: 1200, height: 800, level: true }
+  assert.equal(toSvg(draw(small, 'map', full)), toSvg(draw(small, 'map', { ...full, level: false })))
+  assert.match(
+    toSvg(draw(small, 'map', { ...full, focus: 'operations' })),
+    />Banking operations: 12 capabilities</,
+  )
+  const { xml } = await parts(await toPptxBytes(drawSlide(atlas, 'map'), { date: day }))
+  assert.ok(wordsOf(xml.get('ppt/slides/slide1.xml')).includes('Capability map. Level 2 of 5'))
 })
 
 test('each slide of a deck can have the words of the user', async () => {

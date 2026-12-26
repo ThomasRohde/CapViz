@@ -1,10 +1,10 @@
-import { levelEnd, shareOf } from '../model/count.js'
+import { levelEnd, shareOf, shownCount } from '../model/count.js'
 import { mix } from '../scene/color.js'
 import { g, n, path, rect } from '../scene/node.js'
 import { sum } from '../scene/geometry.js'
 import { At, insideOf } from './inside.js'
 import type { Inside } from './inside.js'
-import { halo, lower } from './parts.js'
+import { belowZero, halo, lower } from './parts.js'
 import { floorPlan, nameSize, titleSize } from './plan.js'
 import type { Place } from './plan.js'
 import { count, decimal, defineView, list } from './view.js'
@@ -101,6 +101,16 @@ export const relief = defineView({
     // The name goes to the right then. In a small drawing it can have no free place, and all blocks
     // become lower.
     while (lift > 16 && !titles.every((t) => free(t, t.left) || free(t, t.right))) lift *= 0.9
+    /** A roof has the name and the numbers of its block, and a high block in front of it hides them. */
+    const seen = (b: (typeof blocks)[number]) => {
+      const h = up(m.of(b.node) ?? 0)
+      return !blocks.some((f) => {
+        const high = up(m.of(f.node) ?? 0)
+        const across = f.x - high * lean < b.x + b.width - h * lean && f.x + f.width > b.x - h * lean
+        return f.y > b.y && across && f.y - high < b.y + b.height - h - 2
+      })
+    }
+    if (!titles.length) while (lift > 16 && !blocks.every(seen)) lift *= 0.9
     // The highest block in the first row must stay below the top edge.
     const peak = Math.max(0, ...blocks.map((b) => up(m.of(b.node) ?? 0) - b.y))
     const s = Math.min(plan.scale, (c.height - 2) / (plan.height + peak))
@@ -259,7 +269,13 @@ export const relief = defineView({
     const open = (inside?.leaves ?? leaves).length - single.length
     const all = sum(single.map((l) => money.of(l)!)),
       low = single.filter((l) => quality.of(l)! < limit)
-    if (low.length)
+    // The blocks of a higher level have their own number. A reader can count them in the picture, so it comes first.
+    if (inside && weak.length && !belowZero(have, m))
+      c.find(
+        `${Math.round((100 * sum(weak.map((l) => m.of(l)!))) / sum(have.map((l) => m.of(l)!)) + 1e-9)}% of ${lower(m.label)} is in the ${shownCount(c.atlas, weak.length)} where the mean ${lower(tone.label)} is below ${tone.text(limit)}.`,
+        weak,
+      )
+    if (low.length && !belowZero(single, money))
       c.find(
         `${open ? 'Where both values are known, ' : ''}${Math.round((sum(low.map((l) => money.of(l)!)) / all) * 100)}% of ${lower(m.label)} is in ${inside ? 'the ' : ''}${count(low.length, 'capability')}${inside ? ' ' + inside.level : ''} where ${lower(tone.label)} is below ${tone.text(limit)}.`,
         inside ? [] : low,
@@ -283,7 +299,7 @@ export const relief = defineView({
       m.of,
       3,
     )
-    if (costed.length > 6 && top.length === 3)
+    if (costed.length > 6 && top.length === 3 && !belowZero(costed, m))
       c.find(
         'The three highest blocks have ' +
           Math.round((top.reduce((a, l) => a + m.of(l)!, 0) / total) * 100) +

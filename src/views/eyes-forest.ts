@@ -9,6 +9,8 @@ import type { Context } from './view.js'
 export interface Who {
   node: Node
   fires: Item[]
+  /** True when a programme for it has ended. */
+  over?: boolean
   gap: number | undefined
   need: number
 }

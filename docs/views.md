@@ -66,7 +66,7 @@ Id: `periodic`
 
 ### Patchwork
 
-**Who does this work, and how many times?** Each patch is a capability. Each colour is a unit that does the work. A plain patch has one owner. A patch with many triangles has many units.
+**Who does this work, and how many times?** Each patch is a capability. Each colour is an owner that does the work. A plain patch has one owner. A patch with many triangles has many owners.
 
 ![Patchwork](images/patchwork.webp)
 
@@ -518,7 +518,7 @@ Id: `compass`
 
 ### Iceberg
 
-**How much work is below what the customer sees?** Each piece of ice is a capability, or its parts at one depth. The customer sees the ice above the water. Deeper ice is more links away. The loose block has no path to the customer. Select a top piece to see its support.
+**How much work is below what the customer sees?** Each piece of ice is a capability, or its parts at one depth. Above the water is what the customer sees. When the model does not say that, it is what no other capability needs. Deeper ice is more links away, and the loose block has no path to the top. Select a top piece to see its support.
 
 ![Iceberg](images/iceberg.webp)
 

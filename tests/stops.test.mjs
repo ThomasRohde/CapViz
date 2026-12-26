@@ -86,12 +86,13 @@ test('Outage in an opened part counts in the full model, and says how many are i
 })
 
 test('the rank of a failure is the one in the full model, at the level of the failures', () => {
-  const o = { hours: 8, coldStart: 4 }
   const place = (list, id) => list.findIndex((r) => r.id === id) + 1
+  // The order is the hours down in all, so the place does not depend on the importance of a capability.
+  const o = { hours: 8, coldStart: 4, by: 'hours' }
   const three = rank(bank.with({ level: 3 }), o)
   const ofPart = three.filter((r) => inside(r.id, '11'))
   const params = { capability: '11.5.1', hours: 8 }
-  const text = `It is number ${place(three, '11.5.1')} of 405 failures of the same length at level 3`
+  const text = `By the hours down in all, it is number ${place(three, '11.5.1')} of 405 failures of the same length at level 3`
   assert.equal(findings(bank, 'outage', params)[1], text + '.')
   assert.equal(
     findings(bank.with({ focus: '11' }), 'outage', params)[1],
@@ -101,13 +102,15 @@ test('the rank of a failure is the one in the full model, at the level of the fa
   const two = rank(bank.with({ level: 2 }), o)
   assert.match(
     findings(bank.with({ focus: '11', level: 1 }), 'outage', { capability: '11.5' })[1],
-    new RegExp(`^It is number ${place(two, '11.5')} of 90 failures of the same length at level 2, and `),
+    new RegExp(
+      `^By the hours down in all, it is number ${place(two, '11.5')} of 90 failures of the same length at level 2, and `,
+    ),
   )
   // The worst one of a part is not the worst one of the model.
   const [worst] = three.filter((r) => inside(r.id, '2'))
   assert.equal(
     findings(bank.with({ focus: '2' }), 'outage')[1],
-    `It is number ${place(three, worst.id)} of 405 failures of the same length at level 3, and the worst of 34 in Product management.`,
+    `By the hours down in all, it is number ${place(three, worst.id)} of 405 failures of the same length at level 3, and the worst of 34 in Product management.`,
   )
 })
 
@@ -132,11 +135,12 @@ test('Shock wave gives the full number first at each level, and then the one ins
     const part = findings(bank.with({ focus: '11', level: level - 1 }), 'shockwave', { capability: id })
     const [a, b] = of(id, level, '11'),
       [c, d] = of(id, 0, '11')
-    assert.equal(part[0], `${first} Inside Technology and data, ${a} feel it in 1 hour and ${b} in 1 day.`)
-    assert.ok(
-      part[1].startsWith(`${second} Inside Technology and data, it is ${c} and ${d} of 219.`),
-      part[1],
-    )
+    const own = (text, x, y) =>
+      text
+        .replace(' in 1 hour', ` in 1 hour (${x} in Technology and data)`)
+        .replace(' in 1 day', ` in 1 day (${y} in Technology and data)`)
+    assert.equal(part[0], own(first, a, b))
+    assert.ok(part[1].startsWith(own(second, c, d)), part[1])
   }
 })
 
@@ -245,7 +249,7 @@ test('failures and breaches with the same number are named together', () => {
   // Three failures stop nothing else in the first group, and the first one of the model is alone.
   const model = small(() => ({ restart: 1, tolerance: 3 }))
   const atlas = createAtlas(model)
-  assert.match(findings(atlas, 'outage', stop(8))[1], /^It is the worst of 10 failures/)
+  assert.match(findings(atlas, 'outage', stop(8))[1], /, it is the worst of 10 failures/)
   // a1 and b0 stop one hour later, and all have the same tolerance.
   assert.match(
     findings(atlas, 'outage', stop(8))[2],
@@ -256,7 +260,7 @@ test('failures and breaches with the same number are named together', () => {
     { from: 'b0', to: 'b1', delay: 0 },
   ]
   const twins = createAtlas(model)
-  assert.match(findings(twins, 'outage', stop(8))[1], /^It is one of the 2 worst of 10 failures/)
+  assert.match(findings(twins, 'outage', stop(8))[1], /, it is one of the 2 worst of 10 failures/)
   assert.match(
     findings(twins, 'outage', stop(8))[2],
     /The first ones are Part a0 and Part a1, after 3 hours\.$/,
@@ -264,7 +268,7 @@ test('failures and breaches with the same number are named together', () => {
   // Both groups have one worst failure, and b0 is the worst one of its group.
   assert.equal(
     findings(twins.with({ focus: 'b' }), 'outage', { capability: 'b2', hours: 8 })[1],
-    'It is number 3 of 10 failures of the same length, and number 2 of 5 in Group b.',
+    'By the hours down in all, it is number 3 of 10 failures of the same length, and number 2 of 5 in Group b.',
   )
 })
 
@@ -309,11 +313,11 @@ test('Compass names all parts that most others need', () => {
 test('a small model with all its values has the same sentences as before', () => {
   const retail = createAtlas(read('retail-bank'))
   assert.deepEqual(findings(retail, 'outage'), [
-    'If Technology platforms stops for 8 hours, 29 other capabilities stop too.',
-    'It is the worst of 87 failures of the same length.',
-    'Technology operations and Identity and access wait for each other. A cold start brings them back after 15 hours.',
-    '13 capabilities are down longer than their tolerance. The first one is Identity and access, after 7 hours.',
-    'The repair is ready after 8 hours. All capabilities work again after 35.5 hours.',
+    'If Technology operations stops for 8 hours, 28 other capabilities stop too.',
+    'By the hours down in all, it is the worst of 87 failures of the same length.',
+    'Technology operations and Identity and access wait for each other. A cold start brings them back after 12 hours.',
+    '12 capabilities are down longer than their tolerance. The first one is Identity and access, after 3 hours.',
+    'The repair is ready after 8 hours. All capabilities work again after 32.5 hours.',
   ])
   assert.deepEqual(findings(retail, 'shockwave'), [
     'If Technology operations stops, 4 capabilities feel it in 1 hour and 26 in 1 day.',

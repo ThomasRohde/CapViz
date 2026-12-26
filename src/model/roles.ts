@@ -170,9 +170,16 @@ const plain = (s: string) => {
   return word.replace(/(?:19|20)\d\d/, '') || word
 }
 
+/** `Target maturity` and `Maturity (to-be)` have a word of both roles, and they are the target. */
+const isGoal = (w: string) =>
+  /maturity|modenhed|reifegrad/.test(w) &&
+  /target|tobe|goal|desired|ambition|future|maal|ziel/.test(w) &&
+  !/gap|versus|vs|delta|diff/.test(w)
+
 export function guessRole(key: string, label: string | undefined, table = measureRoles) {
   const words = [plain(key), plain(label ?? '')].filter(Boolean)
   for (const [role, names] of Object.entries(table)) if (words.some((w) => names.includes(w))) return role
+  if (table === measureRoles && words.some(isGoal)) return 'target'
   for (const [role, names] of Object.entries(table))
     if (words.some((w) => names.some((n) => n.length > 3 && (w.startsWith(n) || w.endsWith(n)))))
       return role

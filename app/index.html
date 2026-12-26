@@ -11,75 +11,124 @@
     <link rel="icon" href="mark.svg" />
     <link rel="stylesheet" href="../fonts/fonts.css" />
     <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="work.css" />
+    <link rel="stylesheet" href="answers.css" />
+    <link rel="stylesheet" href="deck.css" />
+    <link rel="stylesheet" href="editor.css" />
+    <link rel="stylesheet" href="check.css" />
+    <link rel="stylesheet" href="own.css" />
+    <link rel="stylesheet" href="update.css" />
+    <link rel="stylesheet" href="shelf.css" />
     <script type="importmap">
-      { "imports": { "@trohde/capviz": "../lib/capviz.js" } }
+      {
+        "imports": {
+          "@trohde/capviz": "../lib/capviz.js",
+          "@trohde/capviz/answers": "../lib/answers.js",
+          "@trohde/capviz/headlines": "../lib/answer/headline.js"
+        }
+      }
     </script>
     <script type="module" src="main.js"></script>
   </head>
   <body>
-    <a class="skip" href="#stage-a">Go to the view</a>
+    <a class="skip" href="#bar">Go to the menu</a>
+    <a class="skip" href="#headline">Go to the answer</a>
     <nav class="rail" aria-label="Views">
       <div class="rail-top">
         <a class="brand" href="../"><img src="mark.svg" alt="" width="26" height="26" />CapViz</a>
         <button type="button" id="wall-open">All views</button>
       </div>
-      <div class="rail-list" id="rail"></div>
+      <div
+        class="rail-list"
+        id="rail"
+        role="group"
+        aria-label="All views. The arrow keys go from view to view"
+      ></div>
     </nav>
-    <header class="bar">
-      <label class="pick" title="Model"
-        ><span class="hush">Model</span
-        ><select id="model"></select
-      ></label>
+    <header class="bar" id="bar">
+      <button type="button" id="shelf-open" class="model" aria-haspopup="dialog">
+        <b id="model-name"></b><small id="model-state" role="status"></small>
+      </button>
       <button type="button" class="solid" id="own-open">Use your data</button>
+      <span class="hist"
+        ><button type="button" id="undo" aria-label="Undo" disabled>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M8 4 4 8l4 4M4.5 8H12a4 4 0 0 1 0 8H9" />
+          </svg></button
+        ><button type="button" id="redo" aria-label="Redo" disabled>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="m12 4 4 4-4 4M15.5 8H8a4 4 0 0 0 0 8h3" />
+          </svg></button
+      ></span>
       <label class="pick" id="depth-box"
         ><span class="hush">Depth</span
         ><select id="depth"></select
       ></label>
-      <span class="grow"></span>
-      <button type="button" id="find-open">Find <kbd>/</kbd></button>
-      <button type="button" id="tour-open">Tour</button>
-      <button type="button" id="table-open" aria-pressed="false">Table</button>
-      <button type="button" id="compare" aria-pressed="false">Compare</button>
-      <button type="button" id="theme" aria-pressed="false">Dark</button>
+      <span class="grow" id="ask-place"></span>
+      <button type="button" id="table-open" aria-pressed="false">Edit</button>
+      <span id="deck-place"></span>
       <button type="button" id="share-open" popovertarget="share">Export</button>
-      <button type="button" id="code-open">Code</button>
+      <button type="button" id="more-open" popovertarget="more">More</button>
     </header>
+    <section class="line" id="line" aria-label="Message" hidden></section>
     <main class="plate">
       <div class="head">
-        <div class="ask">
-          <p class="title" id="title"></p>
-          <h1 id="question"></h1>
-        </div>
+        <p class="asked"><b class="title" id="title"></b> <span id="question"></span></p>
         <div class="reads" id="reads"></div>
+        <div class="answer" id="answer"></div>
       </div>
       <div class="stages" id="stages">
         <section class="stage" id="stage-a" aria-label="View"></section>
         <section class="stage" id="stage-b" aria-label="Second view" hidden></section>
       </div>
-      <section class="table" id="table" aria-label="Table" hidden></section>
     </main>
+    <section class="edit" id="table" aria-label="Editor" hidden></section>
+    <div class="side-tabs" id="side-tabs" role="tablist" aria-label="Beside the editor" hidden></div>
+    <section class="side" id="side" role="tabpanel" hidden></section>
     <aside class="notes" id="notes" aria-label="Notes"></aside>
     <section class="wall" id="wall" aria-label="All views" hidden></section>
     <section class="tour" id="tour" aria-label="Tour" hidden></section>
 
     <div id="share" popover class="menu">
-      <button type="button" data-file="svg">Picture as SVG</button>
-      <button type="button" data-file="png">Picture as PNG</button>
-      <button type="button" data-file="poster-svg">Poster as SVG</button>
-      <button type="button" data-file="poster-png">Poster as PNG</button>
-      <hr />
+      <button type="button" data-file="copy">Copy the picture</button>
+      <button type="button" data-file="page">Page to send</button>
       <button type="button" data-file="slide">PowerPoint slide</button>
-      <button type="button" data-file="deck">PowerPoint deck, all views</button>
-      <label class="menu-check"
-        ><input type="checkbox" id="share-shapes" /> With shapes that I can edit</label
-      >
+      <div class="menu-more">
+        <p id="share-template"></p>
+        <label class="menu-check"
+          ><input type="checkbox" id="share-shapes" /> With shapes that I can edit</label
+        >
+      </div>
       <hr />
-      <button type="button" data-file="workbook">Model as Excel</button>
-      <button type="button" data-file="model">Model as JSON</button>
-      <button type="button" data-file="link">Copy the link</button>
+      <div class="menu-pair">
+        <span>Picture as</span><button type="button" data-file="png">PNG</button
+        ><button type="button" data-file="svg">SVG</button>
+      </div>
+      <div class="menu-pair">
+        <span>Poster as</span><button type="button" data-file="poster-png">PNG</button
+        ><button type="button" data-file="poster-svg">SVG</button>
+      </div>
+      <div class="menu-pair">
+        <span>Model as</span><button type="button" data-file="workbook">Excel</button
+        ><button type="button" data-file="model">JSON</button>
+      </div>
+      <hr />
+      <button type="button" data-file="link" aria-describedby="share-link">Copy the link</button>
+      <p class="menu-note" id="share-link" hidden>
+        It works only in this browser, for you. For other people, use Page to send.
+      </p>
+      <button type="button" class="menu-small" data-file="deck">PowerPoint with all views</button>
     </div>
-    <dialog id="find" class="find" aria-label="Find a capability"></dialog>
+    <div id="more" popover class="menu">
+      <button type="button" id="compare" aria-pressed="false">Two views side by side</button>
+      <button type="button" id="tour-open">Tour</button>
+      <button type="button" id="theme" aria-pressed="false">Dark</button>
+      <button type="button" id="code-open">Code for this view</button>
+    </div>
+    <dialog id="shelf" class="shelf" aria-labelledby="shelf-title"></dialog>
     <dialog id="own" class="own" aria-labelledby="own-title"></dialog>
+    <dialog id="send" class="send" aria-labelledby="send-title"></dialog>
+    <dialog id="update" class="update" aria-labelledby="update-title"></dialog>
     <dialog id="code" class="code" aria-labelledby="code-title"></dialog>
     <div class="toast" id="toast" role="status"></div>
   </body>

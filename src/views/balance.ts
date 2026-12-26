@@ -12,7 +12,7 @@ import type { Outline, Stone, Taste, Weight } from './balance-pile.js'
 import { beam, hanger, hookOf, stand, tones, turnOf } from './balance-scale.js'
 import type { Rig, Tones } from './balance-scale.js'
 import { At, insideOf } from './inside.js'
-import { known, lower } from './parts.js'
+import { belowZero, known, lower } from './parts.js'
 import { insideLacking, shareKnown } from './unknown.js'
 import { count, decimal, defineView } from './view.js'
 import type { Bound, Context, Data } from './view.js'
@@ -29,7 +29,7 @@ const weightsOf = (data: Data, m: Bound): Weight[] =>
     .sort((a, b) => b.value - a.value || a.node.index - b.node.index)
 
 /** The number of capabilities on the left side that brings the beam nearest to level. */
-function levelAt(list: readonly Weight[]): number {
+export function levelAt(list: readonly Weight[]): number {
   const half = totalOf(list) / 2
   let best = 1,
     least = Infinity
@@ -431,7 +431,12 @@ function report(
   right: readonly Weight[],
 ) {
   if (!list.length) {
-    c.find('No capability' + levelEnd(c.atlas) + ' has a value for ' + lower(m.label) + '.')
+    const known = c.atlas.leaves.some((l) => m.of(l) !== undefined)
+    c.find(
+      'No capability' +
+        levelEnd(c.atlas) +
+        (known ? ` has a value above zero for ${lower(m.label)}.` : ` has a value for ${lower(m.label)}.`),
+    )
     return
   }
   const all = totalOf(list)
@@ -450,6 +455,7 @@ function report(
         percent(totalOf(left) / all) +
         (lost.length ? ' of the known ' : ' of the ') +
         word +
+        (belowZero(c.atlas.leaves, m) ? ' above zero' : '') +
         '.' +
         (left.length === level
           ? ''
@@ -500,9 +506,10 @@ function report(
     )
   const hidden = insideLacking(c, 'size')
   if (hidden) c.find(hidden)
+  const zero = m.text(0) + (free.some((l) => m.of(l)! < 0) ? ' or less' : '')
   if (free.length)
     c.find(
-      `The ${lower(m.label)} of ${count(free.length, 'capability')}${levelEnd(c.atlas)} is ${m.text(0)}, so the pans do not have ${free.length === 1 ? 'it' : 'them'}.`,
+      `The ${lower(m.label)} of ${count(free.length, 'capability')}${levelEnd(c.atlas)} is ${zero}, so the pans do not have ${free.length === 1 ? 'it' : 'them'}.`,
       free,
     )
 }

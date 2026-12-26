@@ -38,7 +38,7 @@ interface Climb {
   changed: number
 }
 /** What programmes do in a visible capability: they close all of its gaps, or some of them, or it has none. */
-type Lifted = ReadonlyMap<Node, 'all' | 'some' | 'done'>
+type Lifted = Map<Node, 'all' | 'some' | 'done' | 'unknown'>
 
 /** All links from a weak capability to a stronger one, the worst first. */
 function fallsOf(data: Data, level: Bound, weight: Bound | undefined): Fall[] {
@@ -85,7 +85,7 @@ function climbsOf(
   target: Bound | undefined,
   weight: Bound | undefined,
 ): { climbs: Climb[]; lifted: Lifted } {
-  const lifted = new Map<Node, 'all' | 'some' | 'done'>()
+  const lifted: Lifted = new Map()
   if (!target) return { climbs: [], lifted }
   const set = data.set('programmes')
   const { live } = splitOf(data.atlas, set)
@@ -96,8 +96,11 @@ function climbsOf(
     planned: Climb[] = []
   for (const { node, value } of known(data.atlas.leaves, level)) {
     const goal = digits.of(node)
-    if (goal === undefined) continue
     const work = live.filter((i) => i.nodes.includes(node))
+    if (goal === undefined) {
+      if (work.length) lifted.set(node, 'unknown')
+      continue
+    }
     const own = pieces(node)
     const changed = own.filter((p) => p.live.length)
     const add = (list: Climb[], to: number, work: Item[]) => {
@@ -468,7 +471,7 @@ export const ladders = defineView({
       edges(c, board, bands),
     )
 
-    const tiny = c.width < 1000 ? 7.5 : 9.5
+    const tiny = Math.max(c.width < 1000 ? 7.5 : 9.5, c.smallest)
     // The other capabilities of a level share a square. Each one is a dot in the colour of its domain.
     places.forEach((p, i) => p.others && c.add(crowdMark(c, innerOf(board, i), p.others)))
     const skin = skins(c.theme.alert, c.theme.dark)
@@ -708,14 +711,15 @@ function flag(c: Context, square: Box, covered: Covered, h: number): Mark | unde
 
 /** A sign at the first square of a level: the name of the measure when it has room. */
 function tab(c: Context, square: Box, head: number, level: Bound, value: number) {
-  const size = clamp(head - 4.5, 8, 11.5)
+  const size = Math.max(clamp(head - 4.5, 8, 11.5), c.smallest)
   const full = level.label + ' ' + level.short(value)
   const text = c.text.width(full, size, 700) + 10 <= square.width - 42 ? full : level.short(value)
   const width = c.text.width(text, size, 700) + 10,
-    height = size + 4.5
+    // On a slide, the letters are larger, and the name below the sign still needs its room.
+    height = size + (c.smallest ? 2 : 4.5)
   const box = {
     x: square.x + square.width - width - 4,
-    y: square.y + Math.max(3, head - height + 1),
+    y: square.y + Math.max(c.smallest ? 1 : 3, head - height + 1),
     width,
     height,
   }
@@ -881,13 +885,25 @@ function tell(
     // The board can be without snakes, and then there is nothing to say about their low ends.
     const weak = [...new Set(falls.map((x) => x.weak))]
     const bare = weak.filter((x) => !lifted.has(x)),
-      some = weak.filter((x) => lifted.get(x) === 'some')
+      some = weak.filter((x) => lifted.get(x) === 'some'),
+      dim = weak.filter((x) => lifted.get(x) === 'unknown')
     if (lifted.size && bare.length)
-      c.find('No programme lifts ' + names(bare) + ' at the low end of a snake.', bare)
+      c.find(
+        `No programme lifts ${bare.length === 1 ? 'this weak capability' : 'these weak capabilities'}: ${names(bare)}.`,
+        bare,
+      )
     else if (lifted.size && some.length)
-      c.find('Programmes lift only a part of ' + names(some) + ' at the low end of these snakes.', some)
+      c.find(
+        `Programmes lift only a part of ${some.length === 1 ? 'this weak capability' : 'these weak capabilities'}: ${names(some)}.`,
+        some,
+      )
+    else if (dim.length)
+      c.find(
+        `A programme changes ${names(dim)}, but the target is not known, so nobody knows how far it goes up.`,
+        dim,
+      )
     else if (weak.length && weak.every((x) => lifted.get(x) === 'all'))
-      c.find('A programme lifts each capability at the low end of these snakes.', weak)
+      c.find('A programme lifts each weak capability at the end of a snake.', weak)
   } else
     c.find(
       `No capability ${c.atlas.leaves.every((l) => level.of(l) !== undefined) ? 'needs' : 'is known to need'} a weaker one, so the board has no snake.`,

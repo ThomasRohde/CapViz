@@ -19,8 +19,8 @@ import type { Box, Point, Polygon } from '../scene/geometry.js'
 import { mix, ramp } from '../scene/color.js'
 import { boxIn } from '../scene/voronoi.js'
 import { alive } from './alive.js'
-import { carryOf, depthsOf, supportFor, viewer } from './iceberg-depth.js'
-import type { Depths } from './iceberg-depth.js'
+import { carryOf, depthsOf, sightOf, supportFor } from './iceberg-depth.js'
+import type { Depths, Sight } from './iceberg-depth.js'
 import { freeze, holds, mould } from './iceberg-ice.js'
 import type { Cut, Facet, Ice, Layer, Piece } from './iceberg-ice.js'
 import { lower } from './parts.js'
@@ -116,7 +116,7 @@ export const iceberg = defineView({
   limit: 130,
   most: 700,
   guide:
-    'Each piece of ice is a capability, or its parts at one depth. The customer sees the ice above the water. Deeper ice is more links away. The loose block has no path to the customer. Select a top piece to see its support.',
+    'Each piece of ice is a capability, or its parts at one depth. Above the water is what the customer sees. When the model does not say that, it is what no other capability needs. Deeper ice is more links away, and the loose block has no path to the top. Select a top piece to see its support.',
   aspect: 1.6,
   follows: 'top',
   ground: (t) => (t.dark ? night : day).sky[0],
@@ -167,7 +167,7 @@ export const iceberg = defineView({
         label: 'Show the work that supports',
         type: 'choice',
         options: [
-          { value: '', label: 'All that ' + viewer(data) + ' sees' },
+          { value: '', label: 'All capabilities ' + sightOf(data).top },
           ...tops
             .sort((a, b) => a.name.localeCompare(b.name))
             .map((l) => ({ value: l.id, label: l.name + ' (' + l.domain.short + ')' })),
@@ -182,7 +182,9 @@ export const iceberg = defineView({
     const size = c.maybe('size')
     const depth = depthsOf(c)
     const { parts, home, hidden, steps, unknown } = depth
-    const who = viewer(c)
+    const sight = sightOf(c)
+    // Without a column that tells it, nobody knows what the customer sees.
+    if (!sight.seen) c.question = 'How much work is below the water, behind the part that is in sight?'
     const top = atlas.find(String(c.param('top')))
     // With one capability in focus, the pieces that do not support it become pale.
     const own = new Set(depth.dry.filter((l) => home(l) === top))
@@ -351,7 +353,7 @@ export const iceberg = defineView({
         ? [
             {
               ...ice.loose,
-              name: (unknown.size ? 'No known path to ' : 'No path to ') + who,
+              name: (unknown.size ? 'No known path to ' : 'No path to ') + sight.goal,
               nodes: loose.nodes,
             },
           ]
@@ -371,9 +373,9 @@ export const iceberg = defineView({
     const crowd = sum(labels.map((l) => l.height + 4)) / (c.height - ice.water - 12)
     if (c.width < 1000 && crowd > 1) c.enlarge = Math.min(1.7, crowd)
     const over = ice.water - boat * 1.35 - 10
-    const words = (rows: string[]) => sideLabel(c, 0, 'What ' + who + ' sees', rows, column)
+    const words = (rows: string[]) => sideLabel(c, 0, sight.title, rows, column)
     const seen = many(tip.nodes) + depth.level
-    const long = words([seen, depth.rule])
+    const long = words([seen, ...(sight.rule ? [sight.rule] : [])])
     const sky = long.height < over ? long : words([seen])
     sky.y = Math.max(0, over - sky.height)
     c.add(
@@ -387,7 +389,7 @@ export const iceberg = defineView({
     const dark = parts.filter((l) => unknown.has(l))
     const wet = parts.filter((l) => steps.get(l) !== 0 && !unknown.has(l))
     const under = lacks(wet) ? undefined : dark.length || above === 100 ? percent(wet) : 100 - above + '%'
-    const unsure = `it is not known if ${who} sees ${dark.length === 1 ? 'it' : 'them'}.`
+    const unsure = sight.unsure(dark.length) + '.'
     const numbers =
       top && chain
         ? [
@@ -425,7 +427,7 @@ export const iceberg = defineView({
                     ice,
                     under,
                     dark.length
-                      ? `of ${what}${be}in work that ${who} does not see. ` +
+                      ? `of ${what}${be}${sight.inWork}. ` +
                           `For ${sum(dark.map(worth)) > 0 ? percent(dark) : count(dark.length, 'capability')}, it is not known.`
                       : 'of ' + what + be + 'below the water',
                     high,
@@ -455,18 +457,18 @@ export const iceberg = defineView({
         type: 'items',
         items: [
           {
-            label: 'Not known if ' + who + ' sees it (' + decimal(dark.length) + ')',
+            label: capital(sight.unsure(1).replace('it is ', '')) + ' (' + decimal(dark.length) + ')',
             color: c.quiet,
             shape: 'dash',
           },
         ],
       })
-    if (hidden) partNotes(c, depth, who)
+    if (hidden) partNotes(c, depth, sight)
     else
       for (const l of parts) {
         const far = steps.get(l)
         if (far === 0) {
-          c.note(l, 'Seen by ' + who, 'yes')
+          c.note(l, sight.note, 'yes')
           const more = carry.open.get(l)
           c.note(
             l,
@@ -476,11 +478,11 @@ export const iceberg = defineView({
               (more ? ', and ' + decimal(more) + ' not known' : ''),
           )
         } else {
-          if (unknown.has(l)) c.note(l, 'Seen by ' + who, 'not known')
+          if (unknown.has(l)) c.note(l, sight.note, 'not known')
           else
             c.note(
               l,
-              (unknown.size && far !== 1 ? 'Known steps from ' : 'Steps from ') + who,
+              (unknown.size && far !== 1 ? 'Known steps from ' : 'Steps from ') + sight.goal,
               far === undefined ? 'no path' : String(far),
             )
           const needs = carry.above.get(l) ?? 0
@@ -492,7 +494,7 @@ export const iceberg = defineView({
       loose: loose.nodes,
       key,
       what,
-      who,
+      sight,
       below: under,
       percent,
       top,
@@ -508,9 +510,9 @@ export const iceberg = defineView({
           '% of ' +
           what +
           be +
-          'above the water, where ' +
-          who +
-          (size ? ' sees it.' : ' sees them.')) +
+          (sight.seen
+            ? `above the water, where ${sight.goal} sees ${size ? 'it' : 'them'}.`
+            : 'above the water.')) +
       (dark.length
         ? ` For ${count(dark.length, 'capability')}${depth.level}, ${unsure}`
         : tip.nodes.length < parts.length
@@ -521,21 +523,23 @@ export const iceberg = defineView({
   },
 })
 
+const capital = (s: string) => s[0].toUpperCase() + s.slice(1)
+
 /** How the parts of a visible capability are, for its tooltip. */
-function partNotes(c: Context, { parts, home, steps, unknown }: Depths, who: string) {
+function partNotes(c: Context, { parts, home, steps, unknown }: Depths, sight: Sight) {
   const all = new Map<Node, Node[]>()
   for (const x of parts) all.set(home(x), [...(all.get(home(x)) ?? []), x])
   for (const [l, own] of all) {
     const of = (test: (x: Node) => boolean) => own.filter(test).length + ' of ' + count(own.length, 'part')
     c.note(
       l,
-      'Seen by ' + who,
+      sight.note,
       of((x) => steps.get(x) === 0),
     )
     const open = (x: Node) => unknown.has(x)
     if (own.some(open)) c.note(l, 'Not known', of(open))
     const lost = (x: Node) => !steps.has(x) && !open(x)
-    if (own.some(lost)) c.note(l, 'No path to ' + who, of(lost))
+    if (own.some(lost)) c.note(l, 'No path to ' + sight.goal, of(lost))
   }
 }
 
@@ -609,25 +613,24 @@ interface Reading {
   loose: readonly Node[]
   key: Key | undefined
   what: string
-  who: string
+  sight: Sight
   /** The part that is below the water, when the model has an amount for it. */
   below: string | undefined
   percent: (nodes: readonly Node[]) => string
   top: Node | undefined
   chain: ReadonlySet<Node> | undefined
-  /** The parts that the customer does not see. */
+  /** The parts below the water. */
   wet: readonly Node[]
   /** The parts without an amount. */
   blank: readonly Node[]
 }
 
 function findings(c: Context, r: Reading) {
-  const { depth, loose, key, what, who, below, percent, top, chain, wet, blank } = r
+  const { depth, loose, key, what, sight, below, percent, top, chain, wet, blank } = r
   const { parts, home, dry: tip, steps, level, nameOf, seen: shown, unknown } = depth
   const size = c.maybe('size')
   const dark = parts.filter((l) => unknown.has(l))
   const some = (value: number) => count(value, 'capability') + level
-  const Who = who[0].toUpperCase() + who.slice(1)
   const take = (nodes: readonly Node[]) =>
     size && nodes.some((l) => size.of(l) !== undefined)
       ? (nodes.length === 1 ? ' It takes ' : ' They take ') + percent(nodes) + ' of ' + what + '.'
@@ -641,7 +644,7 @@ function findings(c: Context, r: Reading) {
             some(chain.size) +
             (open ? '' : ' below the water') +
             ', directly or through others.' +
-            (open ? ` For ${decimal(open)} of them, it is not known if ${who} sees them.` : '') +
+            (open ? ` For ${decimal(open)} of them, ${sight.unsure(2)}.` : '') +
             take([...chain])
         : top.short + ' needs nothing below the water.',
       [...new Set([top, ...shown(chain)])],
@@ -654,30 +657,36 @@ function findings(c: Context, r: Reading) {
     if (wet.length)
       c.find(
         inWork
-          ? `${below} of ${what} is in work that ${who} does not see: ${of}.`
-          : `${Who} does not see ${of}.`,
+          ? `${below} of ${what} is ${sight.inWork}: ${of}.`
+          : capital(sight.under(of, wet.length)) + '.',
         shown(wet),
       )
     else if (tip.length)
       c.find(
         tip.length === 1
-          ? `${Who} sees ${nameOf(tip[0])}, the only capability${level} with a value.`
-          : `${Who} sees all ${some(tip.length)} with a value.`,
+          ? capital(sight.above(nameOf(tip[0]), 1)) + `, the only capability${level} with a value.`
+          : capital(sight.above(`all ${some(tip.length)} with a value`, 2)) + '.',
         shown(tip),
       )
     c.find(
-      `For ${decimal(dark.length)} of ${level ? 'the ' : ''}${some(parts.length)}, it is not known if ${who} sees ${dark.length === 1 ? 'it' : 'them'}.` +
+      `For ${decimal(dark.length)} of ${level ? 'the ' : ''}${some(parts.length)}, ${sight.unsure(dark.length)}.` +
         take(dark),
       shown(dark),
     )
-  } else if (!wet.length) c.find('The work is visible: ' + who + ' sees each capability.', shown(tip))
-  else if (!tip.length) c.find(`${Who} sees none of the ${some(parts.length)}.`, shown(wet))
-  else {
+  } else if (!wet.length) {
+    const each = sight.above(sight.seen ? 'each capability' : some(parts.length), parts.length)
+    c.find((sight.seen ? 'The work is visible: ' + each : capital(each)) + '.', shown(tip))
+  } else if (!tip.length) {
+    const each = sight.seen
+      ? sight.above(`none of the ${some(parts.length)}`, 1)
+      : sight.under(`each of the ${some(parts.length)}`, 1)
+    c.find(capital(each) + '.', shown(wet))
+  } else {
     const many = wet.length + (level ? ' of the ' : ' of ') + some(parts.length)
     c.find(
       inWork
-        ? below + ' of ' + what + ' is in work that ' + who + ' does not see: ' + many + '.'
-        : Who + ' does not see ' + many + (size ? '.' : ': ' + below + '.'),
+        ? below + ' of ' + what + ' is ' + sight.inWork + ': ' + many + '.'
+        : capital(sight.under(many, wet.length)) + (size ? '.' : ': ' + below + '.'),
       shown(wet),
     )
   }
@@ -689,20 +698,16 @@ function findings(c: Context, r: Reading) {
     const all =
       (above < tip.length ? above + ' of the ' : tip.length > 2 ? 'all ' : 'both ') +
       (above < tip.length || tip.length > 2 ? tip.length + ' ' : '') +
-      'capabilities above the water'
-    const way = ', directly or through others.'
+      `capabilities ${sight.top}.`
     if (same.length === 1) {
       told = node
-      c.find(`${nameOf(node)} is below the water, but ${all} need it${way}`, [home(node)])
+      c.find(`${nameOf(node)} is below the water, and supports ${all}`, [home(node)])
     } else if (same.length < 4)
-      c.find(
-        `${list(same.map(nameOf))} are below the water, but ${all} need each of them${way}`,
-        shown(same),
-      )
+      c.find(`${list(same.map(nameOf))} are below the water, and each one supports ${all}`, shown(same))
     else {
       if (size && worth(node) > worth(same[1])) told = node
       c.find(
-        `${some(same.length)} below the water each support ${all}${way}` +
+        `${some(same.length)} below the water each support ${all}` +
           (told ? ` The largest of these is ${nameOf(node)}: ${size!.text(worth(node))}.` : ''),
         shown(same),
       )
@@ -720,7 +725,9 @@ function findings(c: Context, r: Reading) {
         : large.length > 1
           ? `The largest amount below the water is ${size.text(most)}, in each of ${list(large.map(nameOf))}.`
           : `The largest amount below the water is ${nameOf(first)}: ${size.text(most)}` +
-            (far === undefined ? `, with no path to ${who}.` : `, ${count(far, 'step')} from ${who}.`),
+            (far === undefined
+              ? `, with no path to ${sight.goal}.`
+              : `, ${count(far, 'step')} from ${sight.goal}.`),
       shown(large),
     )
   }
@@ -729,13 +736,13 @@ function findings(c: Context, r: Reading) {
     c.find(
       (loose.length === 1 ? nameOf(loose[0]) + ' has ' : some(loose.length) + ' have ') +
         path +
-        who +
+        sight.goal +
         '.' +
         take(loose),
       shown(loose),
     )
   } else if (wet.length && !dark.length)
-    c.find('Each capability below the water has a path to ' + who + '.', shown(wet))
+    c.find('Each capability below the water has a path to ' + sight.goal + '.', shown(wet))
   if (blank.length)
     c.find(
       `${some(blank.length)} ${blank.length === 1 ? 'has' : 'have'} no ${lower(size!.label)}, so the percentages do not have ${blank.length === 1 ? 'it' : 'them'}.`,

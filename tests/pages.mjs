@@ -652,6 +652,8 @@ async function others(base) {
   await page.waitForSelector('#paneA .scene svg')
   await page.click('a.brand')
   assert.equal(page.url(), base)
+  // Firefox reports each file that a page did not get because the reader left it.
+  await page.waitForSelector('html[data-ready]', { state: 'attached' })
   await page.goto(base + 'research/gallery/')
   const broken = await page.evaluate(async () => {
     const paths = new Set([...document.links].map((a) => a.href.split('#')[0].split('?')[0]))

@@ -71,10 +71,11 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 | `highlightColor` | A ring in this colour round each capability of `highlight` |
 | `rest` | How much of the other capabilities stays with a `highlight`, from 0 to 1. The default is 0.16 |
 | `controls` | `true` shows form controls for the parameters |
-| `tooltip` | `all` adds each value and list of the capability, such as its owner. `false` shows none. Or give a function that returns a text or an element. CapViz never reads a text as HTML |
+| `tooltip` | `all` adds each value and list of the capability, such as its owner. `false` shows none. Or give a function that returns a text or an element, or `undefined` for the tooltip of `all`. CapViz never reads a text as HTML |
 | `interactive` | `false` gives a picture without a tooltip, a selection or keys |
 | `zoom` | `false` switches off the zoom of the wheel, the keys and the double click. With `wheel`, the wheel zooms without the Ctrl key. Use that when the view fills the window |
 | `alive` | `false` stops the slow movement that some views have when nobody touches them, such as clouds and gears. This movement shows no data. CapViz also stops it when the computer asks for less motion |
+| `sketch` | Your own function in place of `draw`, with the atlas, the view and the options. With `drawSlide` inside it, the page shows the same picture as a PowerPoint file |
 | `path` | `false` hides the line above a large model with the path and the levels |
 | `motion` | The time of a movement in milliseconds. 0 is no movement. CapViz also obeys the setting for less motion of the computer |
 | `fit` | `width` keeps the shape of the view. `box` also fills the height of the element, up to 3.5 times the width |
@@ -360,6 +361,8 @@ const [worst] = rank(atlas, { hours: 8, coldStart: 4 }) // { id, name, loss, oth
 const systems = rank(atlas, { of: 'systems', by: 'others' })
 ```
 
+`by` is the number that decides: `loss` (the hours down, multiplied by the importance), `hours`, `others` or `breaches`. The [outage](views.md#outage), the headlines and `capviz rank` use `hours` for a failure of 8 hours.
+
 The simulation always uses all levels of the model, also when the atlas shows only some of them. For the invented bank with 3,073 capabilities, one run took about 10 ms, and `rank` 0.5 to 2 seconds. The [outage](views.md#outage) shows a simulation as a picture.
 
 ## Choose the data of a view
@@ -520,6 +523,84 @@ mount('#map', { model, fonts: { label: face, body: face } })
 
 To read a different sheet, use `fromWorkbook(sheets, { sheet: 'Name' })`. The second argument of `openFile` is optional. It takes a `name` for the model, `sheet`, and [the names of your columns](model.md#your-own-column-names). [Excel](model.md#an-excel-workbook) and [ArchiMate](model.md#an-archimate-file) tell what CapViz reads. [Error messages](model.md#error-messages) tells what to do when a file does not open.
 
+## Change and check a model
+
+A model is plain data, and so is each change. `applyEdits` gives a new model, and the old one stays as it is.
+
+```js
+import { applyEdits, checkModel } from '@trohde/capviz'
+
+const next = applyEdits(model, [
+  { do: 'set', id: 'payments', values: { maturity: 4 } }, // null removes a value
+  { do: 'move', id: 'fraud', parent: 'risk' },
+  { do: 'add', capability: { name: 'Open banking' }, parent: 'payments' },
+  { do: 'link', from: 'identity', to: 'payments', values: { delay: 4 } }, // payments needs identity
+  { do: 'list', set: 'owners', id: 'payments', names: ['Anna Berg'] },
+])
+
+for (const found of checkModel(next)) console.log(found.level, found.title, found.fixes)
+```
+
+What belongs to a capability, such as its links and its place in a set, moves or goes with it. When a group has its own cost, a removal takes the cost of the removed part out of it. For a move, name the amounts: `add: ['cost']`. `checkModel` finds what is wrong, missing or old. A fix has its own `edits`, so you can give them to `applyEdits`. `withIds` gives an id to each capability that has none. [What `checkModel` finds](model.md#what-checkmodel-finds) has all its codes.
+
+## Update a model from a newer file
+
+`planUpdate` finds what a newer file changes. It is plain data, so a program can show it, or take only a part of it. It does not change your model.
+
+```js
+import { applyPlan, nextBase, planUpdate } from '@trohde/capviz'
+
+const plan = planUpdate(model, december, { base: november })
+plan.changes // what is new, gone, renamed or moved, and each new value, with who changed it
+plan.questions // what CapViz is not sure about
+const next = applyPlan(model, plan) // or 'all', or the keys of some changes
+const base = nextBase(november, plan) // give it to the next update
+```
+
+`base` is the last file, with the ids of the model. With it, the changes of the person stay, and what both changed is a conflict that CapViz does not take. Without it, CapViz cannot tell who changed a value. The ids of the file can be codes, numbers that change when a row comes in between, or nothing.
+
+These options of `planUpdate` are the answers of a person, or facts about the file:
+
+| Option | What it is |
+|---|---|
+| `pairs` | Which capability of the file is which one of the model |
+| `columns`, `sets` | The attribute or the list of the model for a column of the file, or `null` to leave it out |
+| `units` | What happens with a column in [another unit or on another scale](#a-column-in-another-unit) |
+| `rows` | The file is a table, so the place of a group is the place of its first row |
+| `unread` | The number of rows that you could not read. Then CapViz does not take away what is not in the file |
+
+A conflict without a decision stays as it was in `nextBase`, so the next plan asks again. `nextBase(november, plan, 'all')` gives the file as it came, with the ids of the model.
+
+For two copies of one model, such as those of two people, use `mergeModels(base, mine, theirs)`. All three must be full models with the same ids. It gives the `model` with the changes of both, and the `conflicts`. Where both changed the same thing, the model has the state of `mine`.
+
+### A column in another unit
+
+The model has a cost in EUR m, and the new file has it in DKK m. Or a maturity goes from 1 to 10, and not from 1 to 5. Then the plan has a question of the kind `scale`, also when the numbers are almost the same. It also asks when the file says nothing, but almost all numbers are the same number of times larger, or many are above the scale of the model. Two spellings of one unit, such as `EUR m` and `million euro`, are no question.
+
+**Before the answer, no value of the column comes in.** A new capability comes without it. The answer goes to `units`, under the column of the file:
+
+```js
+const [ask] = plan.questions.filter((q) => q.kind === 'scale')
+// ask.mine 'EUR m', ask.theirs 'DKK m', ask.rate { mine: 'EUR', theirs: 'DKK', size: 1, guess: 7.46 }
+const { file } = plan.columns.find((c) => c.kind === 'attribute' && c.mine === ask.column)
+const { mine, theirs } = ask
+const units = { [file]: { do: 'convert', by: 7.46 * ask.rate.size, mine, theirs } }
+const done = planUpdate(model, december, { base: november, units })
+// next month: planUpdate(next, january, { base, units: done.units })
+```
+
+| `do` | What it does |
+|---|---|
+| `convert` | The values of the file change to the unit of the model |
+| `take` | The values come in as they are, and the model gets the unit of the file. Its other values, and the limits for the colours, change too |
+| `leave` | The values stay out |
+
+`by` divides a value of the file, and `plus` is then added. For a size or a scale, `ask.way` has both. For two currencies, only a person knows the rate. `ask.rate.guess` is what the numbers tell, when most of them agree. For `take` without `by`, the file must have all values of the model.
+
+A scale changes by its highest value: 8 of 10, or 80%, is 4 of 5. When no highest value is a whole number of times the other, or when the numbers of the two files fit better in that way, the two ends of the scales go together: 0 to 4 becomes 1 to 5. A value below the scale of the model gets its lowest value.
+
+`mine` and `theirs` tell which two units the answer is about. A file with other ones asks again. A number in place of the answer, such as `{ cost: 1000 }`, always divides. A value that is only different because the file has fewer decimals is no change.
+
 ## Pictures
 
 `view.svg()` gives the drawing as text, and `view.png({ scale: 2 })` gives a `Blob`. Both work in the page, and no data leaves it. [A picture for your slides](recipes.md#a-picture-for-your-slides) has a complete button. For Word, Visio or a drawing tool that knows only a part of SVG, use `await toPlainSvg(view.scene)`.
@@ -639,6 +720,7 @@ Keep the same set of props from one render to the next, because React needs a li
 |---|---|
 | `@trohde/capviz` | Everything on this page, and the layout engine |
 | `@trohde/capviz/base` | The same without the list of views, and without the files of Excel, ArchiMate and PowerPoint. For [a page with one or two views](#only-the-views-that-you-use) |
+| `@trohde/capviz/answers` | Questions in plain words, headlines with their rows, the check of a headline, decks for one question, and a page to send. [A recipe](recipes.md#from-excel-to-a-powerpoint-deck) shows how to use it |
 | `@trohde/capviz/views/iris` | One view, with its id as the name. The [page about the views](views.md) has all ids |
 | `@trohde/capviz/engine` | The [layout engine](api.md) alone, without types of the browser |
 | `@trohde/capviz/fonts.css` | The two fonts |
@@ -650,12 +732,12 @@ CapViz is a set of ES modules without dependencies. What a reader of your page l
 
 | | In your own bundle | From the address on this site |
 |---|---|---|
-| `@trohde/capviz`, with all 49 views | about 400 KB | 224 files, about 780 KB |
-| `@trohde/capviz/base` with one view | 40 to 60 KB | 35 to 54 files, about 105 to 150 KB |
+| `@trohde/capviz`, with all 49 views | about 450 KB | 241 files, about 900 KB |
+| `@trohde/capviz/base` with one view | 40 to 70 KB | 37 to 57 files, about 120 to 170 KB |
 
 A tool such as Vite or esbuild makes the bundle. Without one, each file asks for the next ones, so a slow connection waits longer.
 
-The two fonts are up to 128 KB more, and only when you use them. The code for Excel, ArchiMate and PowerPoint is about 40 KB more. It loads when you call one of its functions for the first time, if your tool can split code. Vite does this without a setting.
+The two fonts are up to 128 KB more, and only when you use them. The code for Excel, ArchiMate and PowerPoint is about 80 KB more. It loads when you call one of its functions for the first time, if your tool can split code. Vite does this without a setting.
 
 ### Only the views that you use
 

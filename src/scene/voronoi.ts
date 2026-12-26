@@ -25,6 +25,27 @@ const inside = (p: Polygon, [x, y]: Point) => {
   return odd
 }
 
+/** The time of a division grows with the third power of its cells, so more cells than this get two steps. */
+const together = 60
+
+/** Divide the land between bundles of values that stand side by side, and then each bundle between its values. */
+function inTwoSteps(clip: Polygon, values: readonly number[], seed: string, start?: readonly Point[]) {
+  const count = Math.min(together, Math.ceil(Math.sqrt(values.length)))
+  const cuts = Array.from({ length: count + 1 }, (_, i) => Math.round((i * values.length) / count))
+  const parts = cuts.slice(1).map((to, i) => ({
+    own: values.slice(cuts[i], to),
+    at: start?.slice(cuts[i], to),
+  }))
+  const lands = divide(
+    clip,
+    parts.map((p) => sum(p.own)),
+    seed,
+    start &&
+      parts.map(({ at }): Point => [0, 1].map((k) => sum(at!.map((q) => q[k])) / at!.length) as Point),
+  )
+  return parts.flatMap((p, i) => divide(lands[i], p.own, seed + i))
+}
+
 /**
  * Divide a convex polygon into cells with areas in proportion to `values`.
  * Sites move to the centre of their cell, and weights change until the areas agree.
@@ -37,6 +58,7 @@ export function divide(
 ): Polygon[] {
   const n = values.length
   if (n === 1) return [clip]
+  if (n > together) return inTwoSteps(clip, values, seed, start)
   const total = area(clip)
   const all = sum(values)
   const goal = values.map((v) => Math.max(v / all, 1e-4) * total)

@@ -12,7 +12,7 @@ import { along, leaf, leafArea, ribbon, shaded, soft, spread, sweep, wood } from
 import type { Bud, Crown, Hung, Joint, Wood } from './autumn-tree.js'
 import { fallenLeaves, landings } from './autumn-ground.js'
 import { At, insideOf } from './inside.js'
-import { halo, lower } from './parts.js'
+import { belowZero, halo, lower } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
 
@@ -451,7 +451,8 @@ function plant(c: Context, crown: Crown, soil: number, small: number, signs: rea
     let scale = largest(named)
     if (!dense && scale < enough) {
       let few = 0
-      while (named - few > leaves.length / 20) {
+      // Two numbers side by side have no number between them.
+      while (named - few > Math.max(1, leaves.length / 20)) {
         const m = Math.round((few + named) / 2)
         if (largest(m) >= enough) few = m
         else named = m
@@ -752,7 +753,14 @@ function domainNames(c: Context, crown: Crown, tree: Tree, soil: number, busy: r
     .filter((j) => j.level === 0)
     .flatMap((j) => range(12).map((i) => along(j.curve, i / 11)))
   const [fx, fy] = crown.fork
-  return tree.sectors.flatMap(({ domain, from, to }) => {
+  // Of very many domains, only the largest ones get a name. One with nothing inside is a leaf, with its own name.
+  const large = c.crowded
+    ? [...tree.sectors]
+        .filter((q) => q.domain.children.length)
+        .sort((a, b) => b.domain.leaves.length - a.domain.leaves.length)
+        .slice(0, 40)
+    : tree.sectors
+  return large.flatMap(({ domain, from, to }) => {
     const name = domain.short
     const w = c.text.width(name, s, 700) + 4,
       h = s * 1.15
@@ -872,13 +880,17 @@ function board(c: Context, soil: number, t: Tones, fallen: readonly Node[]): { m
   const { leaves } = c.atlas
   const cost = (nodes: readonly Node[]) => sum(nodes.map((l) => size.of(l) ?? 0))
   const s = clamp(Math.min(c.width / 1440, c.height / 800), 0.66, 1.2)
-  const [number, ...unit] = size.text(cost(fallen)).split(' ')
+  // An amount that is missing is not zero.
+  const dark = fallen.length > 0 && fallen.every((l) => size.of(l) === undefined)
+  const [number, ...unit] = dark ? ['?'] : size.text(cost(fallen)).split(' ')
   const lines = [
     unit.join(' '),
-    (unit.length ? 'or ' : '') +
-      share(cost(fallen), cost(leaves)) +
-      ' of the ' +
-      (size.measure.role === 'people' ? 'people' : 'money'),
+    dark
+      ? 'Not known'
+      : (unit.length ? 'or ' : '') +
+        share(cost(fallen), cost(leaves)) +
+        (leaves.some((l) => size.of(l) === undefined) ? ' of the known ' : ' of the ') +
+        (size.measure.role === 'people' ? 'people' : 'money'),
     count(fallen.length, 'leaf', 'leaves') + ' of ' + leaves.length,
   ]
   const big = 52 * s,
@@ -968,7 +980,7 @@ function report(
     const open = leaves.length - hold.size
     c.find(
       `${shareOf(c.atlas, fallen.length)} ${one ? 'falls' : 'fall'} in this wind.` +
-        (priced(fallen)
+        (priced(fallen) && !belowZero(leaves, size)
           ? ` ${one ? 'It ' + has[0] : 'They ' + has[1]}${little ? ' only' : ''} ${share(cost(fallen), all)} of the ${priced(leaves) ? '' : 'known '}${what}.`
           : '') +
         (open

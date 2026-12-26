@@ -2,10 +2,10 @@ import { atLevel, levelEnd, shareOf } from '../model/count.js'
 import type { ItemSet, Measure, Node } from '../model/types.js'
 import { clamp } from '../scene/geometry.js'
 import { g, path, rect } from '../scene/node.js'
-import { count, decimal, defineView, list } from './view.js'
+import { count, decimal, defineView, list, lower } from './view.js'
 import type { Bound, Context, Data, Param } from './view.js'
 import type { Paint } from './wall.js'
-import { floorPlan, nameSize, titleSize } from './plan.js'
+import { floorPlan, nameSize, titleIn, titleSize } from './plan.js'
 import type { Place } from './plan.js'
 import { drawWall, isWall, wallFact } from './wall.js'
 import { Marks, markParam } from './marks.js'
@@ -65,7 +65,7 @@ export const map = defineView({
     }
     const wall = isWall(c)
     const second = wall ? undefined : drawBoxes(c, paint, m, !!category, marks)
-    const size = wall ? drawWall(c, paint, marks).size : 0
+    const size = wall ? drawWall(c, paint, marks).size : undefined
 
     if (m && category)
       c.legends.push({
@@ -76,7 +76,8 @@ export const map = defineView({
           ...c.noValue((l) => c.atlas.value(m.measure, l)),
         ],
       })
-    else if (m) c.scaleLegend(m, !!gap)
+    else if (gap) gapLegend(c, gap, value!)
+    else if (m) c.scaleLegend(m)
     if (second)
       c.legends.push({
         type: 'art',
@@ -124,7 +125,7 @@ export const map = defineView({
       large.length === domains.length ? [] : large,
     )
     marks.tell()
-    const fact = wall && wallFact(c, size)
+    const fact = (wall || leaves.length > 200) && wallFact(c, size)
     if (fact) c.find(fact)
     if (gap) findGaps(c, gap)
     else if (m && !category) {
@@ -137,6 +138,8 @@ export const map = defineView({
         c.find(
           'The ' +
             (high ? 'highest ' : 'lowest ') +
+            // Another one can be lower when some have no value.
+            (known.length < leaves.length ? 'known ' : '') +
             m.label.toLowerCase() +
             ' is ' +
             m.text(end) +
@@ -201,6 +204,31 @@ function gapOf(c: Context, now: Bound): Bound {
     short: decimal,
   }
 }
+/** The legend of the gap. It tells which end is bad, and which of the two values is missing. */
+function gapLegend(c: Context, gap: Bound, now: Bound) {
+  const target = targetOf(c)!
+  const none = c.atlas.leaves.filter((l) => gap.of(l) === undefined)
+  const blind = none.filter((l) => now.of(l) === undefined).length
+  const free = none.filter((l) => c.atlas.number(target, l) === undefined && now.of(l) !== undefined).length
+  c.legends.push({
+    type: 'ramp',
+    label: `Gap: ${lower(target.label)} minus ${lower(now.label)}`,
+    colors: [0, 0.25, 0.5, 0.75, 1].map((t) => c.heat(t)),
+    from: '0 (at the target or above)',
+    to: gap.text(gap.high) + ' (far below)',
+  })
+  const items = [
+    { label: 'No ' + lower(target.label), count: free },
+    { label: 'No ' + lower(now.label), count: blind },
+    // A group can have a value in one part and a target in another one. That is not a distance.
+    { label: 'No part with both values', count: none.length - blind - free },
+  ].filter((i) => i.count)
+  if (items.length)
+    c.legends.push({
+      type: 'items',
+      items: items.map((i) => ({ label: `${i.label} (${decimal(i.count)})`, color: c.empty })),
+    })
+}
 /** The largest gaps, and how many capabilities have none. */
 function findGaps(c: Context, gap: Bound) {
   const known = c.atlas.leaves.filter((l) => gap.of(l) !== undefined)
@@ -236,7 +264,7 @@ function drawBoxes(
 ): ItemSet | undefined {
   const lists = c.set('list')
   const leafHeight = (c.has('color') ? 48 : 43) + (lists ? 13 : 0) + (marks.any ? 17 : 0)
-  const plan = floorPlan(c, c.width, c.height, { leafHeight, grow: true })
+  const plan = floorPlan(c, c.width, c.height, { leafHeight, grow: true, names: true })
   const s = plan.scale
   const ox = (c.width - plan.width * s) / 2,
     oy = (c.height - plan.height * s) / 2
@@ -250,10 +278,15 @@ function drawBoxes(
   const narrow = Math.min(...plan.places.filter((p) => p.leaf).map((p) => p.width)) - 8
   const tiny = Math.max(small * 0.76, c.text.floor / s, Math.min(small * 0.92, (small * narrow) / wide))
   const room = (p: Place) => ({
-    width: p.width - 10,
+    width: p.width - plan.inset[0],
     height:
-      p.height - 6 - (values ? small : 0) - (second ? small * 1.1 : 0) - (marks.any ? small * 1.4 : 0),
-    min: 10,
+      p.height -
+      plan.inset[1] -
+      (values ? small : 0) -
+      (second ? small * 1.1 : 0) -
+      (marks.any ? small * 1.4 : 0),
+    // In a plan that is drawn large, a long name can be smaller than the others before it loses letters.
+    min: c.text.floor ? Math.min(10, c.text.floor / s) : 10,
     scale: s,
   })
   const size = nameSize(c, plan, 12, (node) => c.names(node), room)
@@ -267,7 +300,7 @@ function drawBoxes(
       const fit = c.name(node, { ...room(p), max: size })
       const own = second?.items.filter((i) => i.nodes.includes(node)).map((i) => i.name)
       const below = own?.length ? c.text.cut(own.join(', '), tiny, w - 8) : undefined
-      const signs = marks.row(node, x + w / 2, y + h - small * 0.95, small * 0.9, w - 6)
+      const signs = marks.row(node, x + w / 2, y + h - small * 0.95, small, w - 6)
       const middle = y + (h - (signs ? small * 1.35 : 0)) / 2
       const extra = (shown ? small : 0) + (below ? small * 1.1 : 0)
       return c.cap(
@@ -293,7 +326,8 @@ function drawBoxes(
     const top = p.depth === 1
     const bar = c.bar(node)
     const high = top ? titleSize(c, plan, 12, 14, 18) : titleSize(c, plan, 11, 13, 17)
-    const name = c.title(node, high, w - 18, 600)
+    // On a slide, a title in a narrow box takes the smallest letters before it loses some.
+    const title = titleIn(c, node, high, p, c.text.floor ? c.text.floor / s : high)
     return c.cap(
       node,
       box,
@@ -318,7 +352,7 @@ function drawBoxes(
             'z',
           { fill: bar },
         ),
-      c.label(x + 9, y + plan.title / 2 + high * 0.34, name, high, {
+      c.label(x + title.left, y + plan.title / 2 + title.size * 0.34, title.name, title.size, {
         'font-weight': 600,
         fill: top ? c.on(bar) : c.tone(hue, c.tint(hue, 0.93)),
       }),

@@ -82,8 +82,9 @@ export class Places {
 
   /** The capabilities for a text with names above the last one. A name can also have a slash of its own. */
   private below(text: string): readonly Place[] {
-    const parts = text.split(/[/>›»→\\]/).map(plain)
-    if (parts.length > 12) return []
+    const texts = text.split(/[/>›»→\\]/)
+    if (texts.length < 2 || texts.length > 12) return []
+    const parts = texts.map(plain)
     for (let k = 1; k < parts.length; k++) {
       const found = (this.words.get(parts.slice(k).join('')) ?? []).filter((place) => {
         let above = parts.slice(0, k).join('')

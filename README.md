@@ -109,6 +109,8 @@ The program runs on your computer and sends no data. Your assistant reads what i
 | Show a model in a page, with a tooltip, a selection, zoom and keys | [`mount`](https://thomasrohde.github.io/CapViz/docs/library/#a-live-view), or the element [`<cap-view>`](https://thomasrohde.github.io/CapViz/docs/library/#the-element) |
 | Make an SVG file in Node or in a CI job | [`draw` and `toSvg`](https://thomasrohde.github.io/CapViz/docs/library/#a-drawing) |
 | Read an Excel workbook, an ArchiMate file, CSV or pasted rows | [`openFile`](https://thomasrohde.github.io/CapViz/docs/library/#open-a-file) |
+| Answer a question in plain words, with one true sentence, the picture and the rows behind it | [Atlas](https://thomasrohde.github.io/CapViz/docs/atlas/#questions-and-answers), [`capviz answer`](https://thomasrohde.github.io/CapViz/docs/cli/#ask-a-question) or `@trohde/capviz/answers` |
+| Make a deck that answers one question, on the template of your company | [`planDeck` and `deckBytes`](https://thomasrohde.github.io/CapViz/docs/recipes/#from-excel-to-a-powerpoint-deck), or [`capviz deck`](https://thomasrohde.github.io/CapViz/docs/cli/#make-a-deck) |
 | Make a PowerPoint deck, with shapes that you can edit | [`toDeck`](https://thomasrohde.github.io/CapViz/docs/library/#powerpoint) |
 | Follow a failure from hour to hour, and find the single points of failure | [`simulate` and `rank`](https://thomasrohde.github.io/CapViz/docs/library/#simulate-a-failure) |
 | Show 3,000 capabilities in five levels | [Levels, a focus and a zoom that opens a group](https://thomasrohde.github.io/CapViz/docs/library/#large-models) |
@@ -142,7 +144,7 @@ Names are sufficient to start: they open five views. A sheet with [19 rows and 1
 
 - **The same input gives the same picture.** So you can compare two versions in a test or in Git.
 - **You can follow one capability.** When the view changes, each capability moves from its old place to its new one.
-- **No dependencies, no server, no data sent.** A page with one view loads about 40 KB, and all 49 views are about 400 KB ([measured after gzip](https://thomasrohde.github.io/CapViz/docs/library/#import-paths-and-size)). The code for Excel, ArchiMate and PowerPoint loads only when you use it.
+- **No dependencies, no server, no data sent.** A page with one view loads about 40 KB, and all 49 views are about 450 KB ([measured after gzip](https://thomasrohde.github.io/CapViz/docs/library/#import-paths-and-size)). The code for Excel, ArchiMate and PowerPoint loads only when you use it.
 - **A keyboard is sufficient.** The arrow keys go from one capability to the next, and a screen reader gets the values.
 - **Tested in Chromium, Firefox and Safari**, for each change.
 

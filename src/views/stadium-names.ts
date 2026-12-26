@@ -21,34 +21,46 @@ interface Plan {
 /** The space between two columns. The halfway line of the field goes through it. */
 const gutter = 52
 
+/** The smallest letters of the field. On a slide, the host asks for larger ones, or the names go away there. */
+const leastOf = (c: Context) => Math.max(9.5, c.text.floor)
+
 /** The number of columns that gives the largest names. */
 function arrange(c: Context, seats: readonly Seat[], box: Box): Plan {
-  const most = clamp(Math.min(c.width, c.height) / 47, 16, 22)
+  const least = leastOf(c)
+  const most = Math.max(least, clamp(Math.min(c.width, c.height) / 47, 16, 22))
   const plans = range(4).map((i): Plan => {
     const columns = i + 1,
       rows = Math.ceil(seats.length / columns)
     const high = box.height / rows,
       wide = (box.width - gutter * i) / columns
     const below = high >= 31
-    const size = clamp(high * (below ? 0.32 : 0.6), 9.5, most)
+    const size = clamp(high * (below ? 0.32 : 0.6), least, most)
     // Rows that are too low for their names are a bad plan.
     const tight = Math.min(1, high / (size * (below ? 2.7 : 1.35)))
     const room = wide - size * 6.2
-    const whole = seats.filter((s) => c.text.width(s.node.name, size, 700) <= room).length / seats.length
+    const widths = seats.map((s) => c.text.width(s.node.name, size, 700))
+    const whole = widths.filter((w) => w <= room).length / seats.length
+    // When no plan has room for whole names, the one that shows the most of them is the best.
+    const seen = widths.reduce((a, w) => a + clamp(room / w, 0, 1), 0) / seats.length
     return {
       columns,
       rows,
       size,
       below,
-      score: size * tight ** 3 * (0.35 + 0.65 * whole) * (below ? 1.15 : 1) * (1 - 0.04 * i),
+      score: size * tight ** 3 * (0.35 + 0.65 * whole) * seen * (below ? 1.15 : 1) * (1 - 0.04 * i),
     }
   })
   return plans.reduce((a, b) => (b.score > a.score ? b : a))
 }
 
 /** The largest size, not far below the best one, at which the most names are whole. */
-function wholeSize(seats: readonly Seat[], size: number, fits: (s: Seat, size: number) => boolean) {
-  const least = Math.max(9.5, size * 0.78)
+function wholeSize(
+  seats: readonly Seat[],
+  size: number,
+  smallest: number,
+  fits: (s: Seat, size: number) => boolean,
+) {
+  const least = Math.max(smallest, size * 0.78)
   let best = { size, count: -1 }
   for (let v = size; v >= least; v -= 0.5) {
     const count = seats.filter((s) => fits(s, v)).length
@@ -81,7 +93,7 @@ export function lineUp(c: Context, look: Look, q: Queue, first: readonly Seat[],
   if (!first.length)
     return { marks: nobody(c, look, q, box), stripes: stripesOf(box, box.y, box.height / 8) }
   const guess = arrange(c, first, box)
-  const subOf = (size: number) => clamp(size * 0.76, 9.5, 15)
+  const subOf = (size: number) => clamp(size * 0.76, leastOf(c), Math.max(15, leastOf(c)))
   const head = box.height / guess.rows >= 17 ? subOf(guess.size) * 1.6 : 0
   const inner = { ...box, y: box.y + head, height: box.height - head }
   const plan = arrange(c, first, inner)
@@ -96,7 +108,7 @@ export function lineUp(c: Context, look: Look, q: Queue, first: readonly Seat[],
   const wideOf = (text: string, size: number) => c.text.width(text, size, 700)
   /** The room for a name between its number and its value. */
   const between = (s: Seat, size: number) => wide - badge - size * 1.5 - wideOf(q.number(s.need!), size)
-  const size = wholeSize(first, plan.size, (s, v) => wideOf(s.node.name, v) <= between(s, v))
+  const size = wholeSize(first, plan.size, leastOf(c), (s, v) => wideOf(s.node.name, v) <= between(s, v))
   const sub = subOf(size)
   const cell = (s: Seat, i: number): Mark => {
     const x = from + Math.floor(i / rows) * (wide + gutter),

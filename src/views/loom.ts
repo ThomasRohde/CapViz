@@ -5,6 +5,7 @@ import type { Mark } from '../scene/node.js'
 import { standsFor } from './inside.js'
 import { halo } from './parts.js'
 import { count, defineView, list } from './view.js'
+import { idleText, runAtOnce, splitOf } from './work.js'
 import type { Context } from './view.js'
 import { groundOf } from '../scene/theme.js'
 
@@ -55,6 +56,7 @@ export const loom = defineView({
       long = all > 96 ? 12 : all > 48 ? 6 : all > 8 ? 3 : 1
     }
     const from = known.length ? Math.floor(first / long) * long : 0
+    const unit = !set.dated ? 'period' : ({ 12: 'year', 6: 'half year', 3: 'quarter' }[long] ?? 'month')
     const slots = known.length ? Math.floor(last / long + 1e-9) - Math.floor(first / long) + 1 : 1
     const many = c.atlas.groups.length > 44
     const cols = many ? c.atlas.domains : c.atlas.groups
@@ -76,14 +78,21 @@ export const loom = defineView({
     const X = (i: number) => side + i * cw + cw / 2
     const head = 66
     const threads = rows.reduce((a, r) => a + r.here.length, 0)
-    const gap = Math.min(12, (c.height * 0.12) / rows.length)
-    const pit = Math.min(26, (c.height - head - 8 - gap * rows.length) / Math.max(1, threads))
+    // A slide needs a line of text in each period, so there the gaps become smaller first.
+    const slot = (c.height - head - 8) / rows.length
+    const gap = Math.min(12, (c.height * 0.12) / rows.length, Math.max(0, slot - c.smallest * 1.2))
+    const pit = Math.min(26, ((slot - gap) * rows.length) / Math.max(1, threads))
     // In a low drawing, the names of the threads need more height than there is.
-    if (c.width < 1000 && pit < 6.8 && pit * 1.6 >= 6.8) c.enlarge = 6.8 / pit
+    if (!c.smallest && c.width < 1000 && pit < 6.8 && pit * 1.6 >= 6.8) c.enlarge = 6.8 / pit
     const size = Math.max(8, Math.min(13.5, pit * 0.92))
     // With many programmes, a thread is too thin for a name. Then a number stands on each knot, and a programme
     // has its name once, in the period of its start.
-    const dense = pit < 6.8 && c.enlarge === 1
+    const dense = pit < Math.max(6.8, c.smallest / 0.92) && c.enlarge === 1
+    // On a slide, each period then has the height of one line of text, and the busy ones have more.
+    const line1 = dense ? Math.min(c.smallest * 1.2, slot) : 0
+    const spare = pit * threads - line1 * rows.length
+    const highOf = (r: (typeof rows)[number]) =>
+      line1 && spare > -0.01 ? line1 + (spare * r.here.length) / threads : r.here.length * pit
     const hot = c.theme.dark ? '#FF6B42' : '#D63A12'
     const bottom = head + 14 + threads * pit + gap * rows.length
     const warp: Mark[] = [],
@@ -167,7 +176,8 @@ export const loom = defineView({
     let y = head + 6
     let lastLabel = -Infinity
     for (const r of rows) {
-      const h = r.here.length * pit
+      const h = highOf(r),
+        pit = h / r.here.length
       // In a low drawing, short periods share one label.
       const base = y + (dense ? 13 : 11)
       if (base - lastLabel >= 13) {
@@ -213,7 +223,7 @@ export const loom = defineView({
       hits.forEach((h1, i) => {
         if (dense && h1.length > 1) {
           const many = h1.length >= knot && r.k !== Infinity
-          const s = Math.min(15, Math.max(10, h * 0.5))
+          const s = Math.min(15, Math.max(10, c.smallest, h * 0.5))
           numbers.push(
             c.label(X(i), y + h / 2 + s * 0.35, String(h1.length), s, {
               'text-anchor': 'middle',
@@ -243,7 +253,12 @@ export const loom = defineView({
       items: [
         { label: 'The programme changes this group', color: c.ink },
         ...(known.length
-          ? [{ label: (knot === 3 ? 'Three' : least) + ' programmes or more at the same time', color: hot }]
+          ? [
+              {
+                label: (knot === 3 ? 'Three' : least) + ` programmes or more in the same ${unit}`,
+                color: hot,
+              },
+            ]
           : []),
         ...(dense ? [{ label: 'Number: the programmes in this period', color: c.ground }] : []),
       ],
@@ -258,9 +273,9 @@ export const loom = defineView({
         top[0].n +
           ' programmes change ' +
           top[0].col.short +
-          ' at the same time, in ' +
+          (runAtOnce(top[0].items) ? ' at the same time, in ' : ` in the same ${unit}: `) +
           list([...new Set(top.filter((b) => b.col === top[0].col && sameItems(b)).map((b) => b.row))]) +
-          ': ' +
+          (runAtOnce(top[0].items) ? ': ' : '. They are ') +
           list(
             top[0].items.map((i) => i.name),
             5,
@@ -272,7 +287,7 @@ export const loom = defineView({
       c.find(
         count(who.length, ...words) +
           (who.length === 1 ? ' has' : ' have') +
-          ` ${least} programmes or more at the same time: ` +
+          ` ${least} programmes or more in the same ${unit}: ` +
           list(
             who.map((x) => x.short),
             5,
@@ -280,14 +295,21 @@ export const loom = defineView({
           '.',
         who.map(standsFor),
       )
-    } else if (known.length) c.find('No ' + words[0] + ' has three programmes at the same time.')
+    } else if (known.length) c.find('No ' + words[0] + ` has three programmes in the same ${unit}.`)
+    const { over: past, live } = splitOf(c.atlas, set)
+    if (past.length)
+      c.find(
+        live.length
+          ? `${past.length} of ${count(items.length, 'programme')} ${past.length === 1 ? 'has' : 'have'} ended: ${list(past.map((i) => i.name))}.`
+          : idleText(c.atlas, set),
+      )
     if (undated.length)
       c.find(
         known.length
           ? `${count(undated.length, 'programme')} of ${items.length} ${undated.length === 1 ? 'has' : 'have'} no start or no end, so nobody knows what comes at the same time: ${list(undated.map((i) => i.name))}.`
           : 'No programme has a start and an end in the model, so nobody knows which ones come at the same time.',
       )
-    if (many && known.length) tellSingle(c, known, rows)
+    if (many && known.length) tellSingle(c, known, rows, unit)
     const calm = cols.filter((col) => !items.some((i) => touches(i, col)))
     if (calm.length)
       c.find('No programme changes ' + list(calm.map((x) => x.short)) + '.', calm.map(standsFor))
@@ -303,7 +325,12 @@ export const loom = defineView({
 })
 
 /** A column is a full domain. This finds the single capability that the most programmes change in one period. */
-function tellSingle(c: Context, items: readonly Item[], rows: readonly { name: string; here: Item[] }[]) {
+function tellSingle(
+  c: Context,
+  items: readonly Item[],
+  rows: readonly { name: string; here: Item[] }[],
+  unit: string,
+) {
   const used = c.atlas.leaves.filter((l) => items.some((i) => i.nodes.includes(l)))
   const most = used
     .flatMap((node) =>
@@ -314,7 +341,7 @@ function tellSingle(c: Context, items: readonly Item[], rows: readonly { name: s
   const { node, own, row } = most
   c.find(
     own.length < 2
-      ? `No single capability ${levelName(c.atlas)} has two programmes at the same time.`
+      ? `No single capability ${levelName(c.atlas)} has two programmes in the same ${unit}.`
       : `The single capability with the most is ${node.short} (${node.domain.short}): ` +
           `${own.length} programmes in ${row}, ${list(
             own.map((i) => i.name),
