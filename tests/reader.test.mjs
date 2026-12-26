@@ -1015,6 +1015,139 @@ test('two versions of a list, and a list in parts', async () => {
   assert.deepEqual(asks(parts.reading), ['sheets:parts'])
 })
 
+const domains = ['Sales', 'Service', 'Logistics', 'Quality']
+/** One sheet for each name. All have three groups, and `row` gives the row of a group or of a capability. */
+const perSheet = (names, heads, group, row) =>
+  names.map((d, k) =>
+    sheet(d, [
+      heads,
+      ...['Plan', 'Run', 'Improve'].flatMap((g, i) => [
+        ...(group ? [group(g, i, d)] : []),
+        // `Reporting` is on each sheet, and the other capabilities are different.
+        ...[0, 1, 2].map((j) =>
+          row(i + j ? `Item ${d} ${i}${j}` : 'Reporting', 10 * k + i + j, i, j, g, d),
+        ),
+      ]),
+    ]),
+  )
+const tops = (model) => model.roots.map((r) => r.name)
+
+test('one sheet for each domain gives the domains, and a person sees it', async () => {
+  // The name of the group stands only in its first row, and each sheet has a title.
+  const sheets = [
+    sheet('Capability overview', [
+      ['Domain', 'Capabilities', 'Total cost'],
+      ...domains.map((d, k) => [d, 9, 90 * k + 18]),
+    ]),
+    ...perSheet(domains, ['Capability group', 'Capability', 'Cost'], undefined, (c, cost, i, j, g) => [
+      j ? '' : g,
+      c,
+      cost,
+    ]).map((s) => ({ ...s, rows: [[s.name + ' list'], [], ...s.rows] })),
+  ]
+  const { model, reading, asked } = await read(sheets)
+  assert.deepEqual(tops(model), domains)
+  assert.equal(model.name, undefined, 'the title of one sheet is not the name of the map')
+  assert.equal(leaves(model).length, 36)
+  assert.ok(paths(model).includes('Service / Run / Item Service 11'))
+  assert.equal(paths(model).filter((p) => p.endsWith('/ Reporting')).length, 4)
+  near(sum(leaves(model), 'Cost'), 612)
+  // The overview has the same totals again, so nobody needs a question about them.
+  assert.deepEqual(asks(reading), ['sheets:parts'])
+  assert.equal(asked['sheets:parts'].chosen, 'each')
+  assert.deepEqual(
+    asked['sheets:parts'].choices.map((c) => [c.label, c.gives]),
+    [
+      ['Each sheet is a domain', '4 domains, 36 rows'],
+      ['Read them as one list', '36 rows'],
+      ['Read only Sales', '9 rows'],
+    ],
+  )
+  assert.deepEqual((await read(sheets, { plan: planOf(reading) })).model.roots, model.roots)
+  const list = await read(sheets, { plan: { answers: { 'sheets:parts': 'all' } } })
+  assert.deepEqual(tops(list.model), ['Plan', 'Run', 'Improve'])
+})
+
+test('each sheet is a domain, also when a code, a level or a parent gives the tree', async () => {
+  const ways = {
+    'codes that start again on each sheet': perSheet(
+      domains,
+      ['No.', 'Capability', 'Cost'],
+      (g, i) => [`${i + 1}`, g, ''],
+      (c, cost, i, j) => [`${i + 1}.${j + 1}`, c, cost],
+    ),
+    'levels that start at 2': perSheet(
+      domains,
+      ['Level', 'Capability', 'Cost'],
+      (g) => [2, g, ''],
+      (c, cost) => [3, c, cost],
+    ),
+    'the name of the parent': perSheet(
+      domains,
+      ['Name', 'Parent', 'Cost'],
+      (g, i, d) => [g + ' ' + d, '', ''],
+      (c, cost, i, j, g, d) => [c, g + ' ' + d, cost],
+    ),
+  }
+  for (const [what, sheets] of Object.entries(ways)) {
+    const { model, reading } = await read(sheets)
+    assert.deepEqual(tops(model), domains, what)
+    for (const r of model.roots)
+      assert.deepEqual(
+        r.children.map((g) => g.children.length),
+        [3, 3, 3],
+        what,
+      )
+    assert.deepEqual(asks(reading), ['sheets:parts'], what)
+    assert.deepEqual((await read(sheets, { plan: planOf(reading) })).model.roots, model.roots, what)
+  }
+})
+
+test('the sheets are no domains when a column says the domain, or when they are versions', async () => {
+  const heads = ['Domain', 'Capability', 'Cost']
+  const own = (sheets) => sheets.map((s) => sheet(s.name, s.rows))
+  // The column has the domain.
+  const said = await read(perSheet(domains, heads, undefined, (c, cost, i, j, g, d) => [d, c, cost]))
+  assert.deepEqual(tops(said.model), domains)
+  assert.equal(said.asked['sheets:parts'].chosen, 'all')
+  // The names of the sheets say nothing.
+  const parts = perSheet(
+    ['Part 1', 'Part 2'],
+    ['Group', 'Capability', 'Cost'],
+    undefined,
+    (c, cost, i, j, g, d) => [g + d.at(-1), c, cost],
+  )
+  const pages = await read(parts)
+  assert.deepEqual(tops(pages.model), ['Plan1', 'Run1', 'Improve1', 'Plan2', 'Run2', 'Improve2'])
+  // A new version has many new names, and the same sheet can have a copy.
+  const row = (c, cost, i, j, g) => [g, c, cost]
+  const [first, second, third] = perSheet(domains, ['Group', 'Capability', 'Cost'], undefined, row)
+  const next = first.rows.map((r, y) => (y % 2 ? r : [r[0], r[1].replace('Item', 'New'), r[2]]))
+  const versions = await read(
+    own([
+      { ...first, name: 'Sales 2025' },
+      { name: 'Sales 2026', rows: next },
+    ]),
+  )
+  assert.deepEqual(asks(versions.reading), ['sheets:versions'])
+  assert.equal(leaves(versions.model).length, 9)
+  const copy = await read(own([first, { ...second, name: 'Copy of Service' }, second, third]))
+  assert.deepEqual(asks(copy.reading), ['sheets:versions', 'sheets:parts'])
+  assert.deepEqual(tops(copy.model), ['Sales', 'Service', 'Logistics'])
+  assert.equal(copy.reading.sheets.find((s) => s.name === 'Copy of Service').use, 'skip')
+  // Two countries with the same capabilities: CapViz reads one, and a person can choose both.
+  const two = own([
+    { ...first, name: 'Denmark' },
+    { ...first, name: 'Sweden' },
+  ])
+  const one = await read(two)
+  assert.equal(leaves(one.model).length, 9)
+  assert.equal(one.asked['sheets:versions'].choices.at(-1).label, 'Each sheet is a domain')
+  const both = await read(two, { plan: { answers: { 'sheets:versions': 'each-sheet' } } })
+  assert.deepEqual(tops(both.model), ['Denmark', 'Sweden'])
+  assert.equal(leaves(both.model).length, 18)
+})
+
 test('each plan of a reading gives the same model again', async () => {
   // The tables above are all small, so one more way to read each of them costs nothing.
   for (const sheets of [

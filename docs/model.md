@@ -316,7 +316,13 @@ CapViz also reads the other visible sheets, and connects them with the map. The 
 | One row for each capability, with more values | More attributes |
 | A list of choices, or only text | Nothing. The reading tells that CapViz skips the sheet |
 
-Two sheets with the same columns are parts of one list, or two versions of it. CapViz compares the capabilities to find out which, and asks. It does not read a sheet that Excel hides, but the reading has its name.
+Sheets with the same columns are parts of one list, or versions of it. CapViz compares the names of the capabilities to find out which, and asks.
+
+- `Capabilities 2024` and `Capabilities 2025` have the same capabilities, so CapViz reads one of them and offers the other.
+- `Sales`, `Service` and `Logistics` have different capabilities. When no column tells the domain, each sheet is a domain, and its rows stand below it. You can also choose to read them as one list, or to read only one sheet.
+- `Part 1` and `Part 2` are one list.
+
+An overview with one row for each of these sheets gives its values to the domains. CapViz does not read a sheet that Excel hides, but the reading has its name.
 
 ### The reading and its questions
 

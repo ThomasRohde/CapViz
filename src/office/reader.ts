@@ -14,8 +14,9 @@ import { Outline, repeatsTree, testOf } from './outline.js'
 import type { Numbers } from './outline.js'
 import { cut, listed, many, Questions } from './questions.js'
 import { isMarked, matrixOf, roleOfSheet, yes } from './shape.js'
+import { familyOf } from './sheets.js'
 import { describe, finish, tellEmpty, tellIds, tellRows } from './tell.js'
-import { treeOf } from './tree.js'
+import { ownColumns, treeOf } from './tree.js'
 import type { Tree } from './tree.js'
 import { headingOf } from './units.js'
 import type { Sheet } from './xlsx.js'
@@ -48,11 +49,28 @@ export function bestSheet(sheets: readonly Sheet[]): { name: string; score: numb
   }
   return best
 }
-/** The name of the sheet with the capabilities. A matrix names them too, but the list itself tells more about them. */
+/** True for an overview with one row for each of the other sheets, such as `Sales`, `Service` and `Logistics`. */
+function isIndex(table: Table, sheets: readonly Sheet[]): boolean {
+  const names = new Set(sheets.flatMap((s) => (s === table.sheet ? [] : plain(s.name))))
+  return table.names.some((_, x) => {
+    const { count, all } = namesOn(table, x)
+    const here = [...all].filter((n) => names.has(n)).length
+    return here > 1 && here >= count * 0.6 && all.size === count
+  })
+}
+
+/**
+ * The name of the sheet with the capabilities. A matrix and an overview name them too, but the list itself tells more
+ * about them.
+ */
 export function findSheet(sheets: readonly Sheet[]): string | undefined {
   const best = bestSheet(sheets)?.name
   const found = sheets.find((s) => s.name === best)
   const matrix = found && tableOf(found)
+  if (matrix && sheets.length > 2 && isIndex(matrix, sheets)) {
+    const others = sheets.filter((s) => s !== found)
+    return findSheet(others) ?? best
+  }
   if (!matrix || !matrixOf(matrix).length) return best
   const lists = sheets.filter((s) => {
     const other = s === found ? undefined : tableOf(s)
@@ -82,13 +100,6 @@ function namesAll(list: Table, matrix: Table): boolean {
         [...want].filter((n) => all.has(n)).length >= want.size * 0.6 && (!once || all.size >= count * 0.8),
     )
   return has(names[0], true) && above.every((n) => has(n))
-}
-
-/** Two sheets with the same columns. */
-const sameColumns = (a: Table, b: Table) => {
-  const own = new Set(a.names.map(plain))
-  const same = b.names.filter((n) => own.has(plain(n))).length
-  return same >= 2 && same >= Math.max(a.names.length, b.names.length) * 0.8
 }
 
 const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined =>
@@ -168,69 +179,17 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
     if (chosen === 'data') table = tableOf(main, true)!
   }
 
-  // Sheets with the same columns are parts of one list, or versions of it.
-  const parts: Table[] = []
-  const versions: string[] = []
-  const unread: string[] = []
-  const firstOf = (t: Table) => {
-    const x = Math.max(
-      0,
-      t.names.findIndex((n) => /^(id|ref|code|key|reference|capability ?id)$/i.test(n)),
-    )
-    return new Set(
-      t.lines.map((l) => (x || l.cells[0] ? l.cells[x] : l.cells.filter(Boolean).slice(0, 3).join('\n'))),
-    )
-  }
-  for (const s of sheets) {
-    if (s === main || (useOf(s.name) !== undefined && useOf(s.name) !== 'capabilities')) continue
-    const other = tableOf(s)
-    if (!other?.lines.length || (!sameColumns(table, other) && useOf(s.name) !== 'capabilities')) continue
-    const [mine, theirs] = [firstOf(table), firstOf(other)]
-    const both = [...theirs].filter((k) => mine.has(k)).length
-    if (both > Math.min(mine.size, theirs.size) * 0.5 && useOf(s.name) !== 'capabilities')
-      versions.push(s.name)
-    else parts.push(other)
-  }
-  if (versions.length && !wish) {
-    const all = [main.name, ...versions]
-    const chosen = ask.add(
-      {
-        id: 'sheets:versions',
-        weight: 'ask',
-        text: `${many(all.length, 'sheet')} have the same columns and the same capabilities: ${listed(all)}. CapViz reads one of them`,
-        examples: all.map((n) => ({ from: n })),
-        count: all.length,
-        choices: all.map((n) => ({ id: slug(n), label: 'Read ' + n })),
-      },
-      slug(main.name),
-    )
-    const next = sheets.find((s) => slug(s.name) === chosen && all.includes(s.name))
-    if (next && next !== main) {
-      versions.splice(versions.indexOf(next.name), 1, main.name)
-      main = next
-      table = tableOf(next)!
-    }
-  }
-  if (parts.length) {
-    const all = [main.name, ...parts.map((p) => p.sheet.name)]
-    const rows = parts.reduce((a, p) => a + p.lines.length, 0)
-    const chosen = ask.add(
-      {
-        id: 'sheets:parts',
-        weight: 'ask',
-        text: `${many(all.length, 'sheet')} have the same columns, and different capabilities: ${listed(all)}`,
-        examples: all.map((n) => ({ from: n })),
-        count: all.length,
-        choices: [
-          { id: 'all', label: 'Read them as one list', gives: many(table.lines.length + rows, 'row') },
-          { id: 'one', label: 'Read only ' + main.name, gives: many(table.lines.length, 'row') },
-        ],
-      },
-      'all',
-    )
-    if (chosen === 'all') join(table, parts)
-    else unread.push(...parts.splice(0).map((p) => p.sheet.name))
-  }
+  const family = familyOf(main, table, {
+    sheets,
+    ask,
+    wish,
+    useOf,
+    options: tableOptions,
+    columns: (n) => own(plan.columns, n),
+  })
+  const { parts, above, left } = family
+  main = family.main
+  table = family.table
 
   const issues: Issue[] = []
   const say =
@@ -253,14 +212,12 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
 
   const wishes = own(plan.columns, main.name)
   const rowCount = table.lines.length
-  const { tree, totals } = treeOf({ table, ask, given: tableOptions, plan: wishes })
+  const { tree, totals } = treeOf({ table, ask, given: tableOptions, plan: wishes, above })
   const outline = new Outline(tree)
   const sum = (values: Numbers) => outline.sum(values)()
   const test = testOf(totals, table, outline)
   let words: Map<string, number> | undefined
-  const others = sheets.filter(
-    (s) => s !== main && !parts.some((p) => p.sheet === s) && ![...versions, ...unread].includes(s.name),
-  )
+  const others = sheets.filter((s) => s !== main && !parts.some((p) => p.sheet === s) && !left.has(s.name))
   const lookups = lookupWords(others)
   const readTotal = (text: string) => amountOf({ text, typed: !/^-?\d+(\.\d+)?$/.test(text) })?.value
   const scope: Scope = {
@@ -277,7 +234,7 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
     empty: [],
   }
   const reader = new Reader(scope)
-  for (const n of [...tree.uses.keys(), 'Indent', 'Number in the name']) reader.keep(n)
+  for (const n of [...tree.uses.keys(), ...ownColumns]) reader.keep(n)
   const columns: Column[] = []
   const readings: ColumnReading[] = []
   const about = (x: number) => describe(table!, x, main!.name)
@@ -349,22 +306,12 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
       name: p.sheet.name,
       use: 'capabilities',
       rows: p.lines.length,
-      says: `more rows of the list on ${main.name}`,
+      says: tree.uses.has(above ?? '')
+        ? `each row stands below ${p.sheet.name} in the map`
+        : `more rows of the list on ${main.name}`,
     })
-  for (const v of versions)
-    readingsOfSheets.set(v, {
-      name: v,
-      use: 'skip',
-      rows: rowsOn(v),
-      says: `the same capabilities as on ${main.name}, so CapViz reads only one of the two`,
-    })
-  for (const u of unread)
-    readingsOfSheets.set(u, {
-      name: u,
-      use: 'skip',
-      rows: rowsOn(u),
-      says: `not read. ${main.name} has the same columns`,
-    })
+  for (const [name, says] of left)
+    readingsOfSheets.set(name, { name, use: 'skip', rows: rowsOn(name), says })
   const joined = connect({
     model,
     sheets: others,
@@ -468,39 +415,6 @@ function itemsOfMarks({ table, ask }: Scope, marks: readonly number[]): Column |
     values: cells.map((c) => c.join('; ') || undefined),
     says: many(marks.length, 'item'),
   }
-}
-
-/** Add the rows of other sheets to a table. Their columns can have another order. */
-function join(table: Table, parts: readonly Table[]) {
-  for (const p of parts)
-    for (const n of p.names)
-      if (!table.names.some((m) => plain(m) === plain(n))) {
-        table.names.push(n)
-        table.headings.push(p.headings[p.names.indexOf(n)])
-        for (const l of table.lines) l.cells.push('')
-      }
-  // The sheet is the first level when its columns start at the second one: `Level 2`, `Level 3`.
-  const upper = /^(?:l|level|lvl|niveau|ebene)\s*(\d)/i
-  const first = table.names.flatMap((n) => upper.exec(n)?.[1] ?? []).sort()[0]
-  const above =
-    first !== undefined && Number(first) > 1 ? table.names[0].replace(/^.*$/, 'Level 1') : undefined
-  const lines = [table, ...parts].flatMap((p) => {
-    const order = table.names.map((n) => p.names.findIndex((m) => plain(m) === plain(n)))
-    return p.lines.map((l) => ({
-      ...l,
-      at: order.map((x) => (x < 0 ? -1 : (l.at[x] ?? -1))),
-      cells: order.map((x) => (x < 0 ? '' : (l.cells[x] ?? ''))),
-    }))
-  })
-  if (above) {
-    table.names.unshift(above)
-    table.headings.unshift({ text: above, base: above, about: {} })
-    for (const l of lines) {
-      l.cells.unshift(l.sheet.name)
-      l.at.unshift(-1)
-    }
-  }
-  table.lines = lines
 }
 
 /** `3 - Defined` in one cell explains `Defined` in another one. */

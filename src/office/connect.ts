@@ -233,7 +233,7 @@ export function connect(given: Joining) {
       rowsOfOne(given, prefix, table, ids, found, total)
       const others = [...given.columns, ...known]
       for (const c of found) {
-        const loser = mainRole(given, prefix, sheet, c, others)
+        const loser = mainRole(given, prefix, sheet, c, others, ids)
         if (loser && loser !== c) measures[loser.key] = loser.measure!
         tell(c)
         if (c.use === 'skip') continue
@@ -896,11 +896,12 @@ export function rowsOfOne(
 
 /** A sheet and the main sheet can both have the maturity. A view uses one of them. */
 function mainRole(
-  { ask, main, plan }: Joining,
+  { ask, main, plan, outline, columns }: Joining,
   prefix: string,
   sheet: string,
   c: Column,
   others: readonly Column[],
+  ids: readonly (string | undefined)[],
 ) {
   const same = c.role && (c.use === 'number' || c.use === 'date') && others.find((o) => o.role === c.role)
   if (!same) return undefined
@@ -908,13 +909,26 @@ function mainRole(
   // The plan gives the role to one of them.
   const gives = (on: string, name: string) => own(own(plan.columns, on), name)?.role === c.role
   const told = gives(sheet, c.name) && !gives(main, same.name)
+  // An overview has the totals of the main sheet again. Then both columns give the same numbers.
+  const sum = columns.includes(same) ? outline.sum(same.values as Numbers) : undefined
+  const parts = c.values.flatMap((v, y) => {
+    const place = ids[y] === undefined ? undefined : outline.places.get(ids[y]!)
+    return typeof v === 'number' && place ? [{ v, is: sum?.(place) ?? NaN }] : []
+  })
+  const agree =
+    !!parts.length &&
+    [1, 1000, 1e6].some((k) =>
+      parts.every(({ v, is }) => [v * k, v / k].some((n) => Math.abs(n - is) <= Math.abs(is) * 0.01)),
+    )
   const chosen = ask.add(
     {
       id: prefix + 'role:' + c.role,
       sheet,
       column: c.name,
-      weight: 'ask',
-      text: `Two sheets have the ${c.role}: ${cut(same.name)} on ${main}, and ${cut(c.name)} on ${sheet}`,
+      weight: agree ? 'tell' : 'ask',
+      text:
+        `Two sheets have the ${c.role}: ${cut(same.name)} on ${main}, and ${cut(c.name)} on ${sheet}` +
+        (agree ? '. They have the same totals' : ''),
       examples: [
         { from: same.name, where: main },
         { from: c.name, where: sheet },
