@@ -58,6 +58,8 @@ interface Column {
   down: boolean
   /** The words have no order. */
   loose?: boolean
+  /** A priority in numbers, where 1 is the highest. */
+  place?: boolean
 }
 const valued = ' with a value'
 const hidden = /^(?:id|name|short|color|description|start|end|url|link|capabilities)$/i
@@ -69,6 +71,7 @@ function columnsOf(set: ItemSet): Column[] {
     const values = set.items.map((i) => i.data[key]).filter((v) => v !== undefined && v !== '')
     const [, name = key, unit = ''] = /^(.*\S) *\(([^()]+)\)$/.exec(key) ?? []
     const label = inside(name)
+    const place = isPlace(name)
     if (values.length && values.every((v) => typeof v === 'number'))
       return [
         {
@@ -76,8 +79,9 @@ function columnsOf(set: ItemSet): Column[] {
           label,
           rank: (i) => {
             const v = i.data[key]
-            return typeof v === 'number' ? (isPlace(name) ? -v : v) : undefined
+            return typeof v === 'number' ? (place ? -v : v) : undefined
           },
+          place,
           says: (i) => withUnit(i.data[key] as number, /^[\d–-]+$/.test(unit) ? '' : unit),
           words: false,
           down: false,
@@ -87,11 +91,17 @@ function columnsOf(set: ItemSet): Column[] {
     const order = words.length > 1 ? orderOf(words) : undefined
     if (!order) return []
     const said = (i: Item) => String(i.data[key] ?? '').trim()
+    // A file can have the numbers of a priority as text.
+    const turned = place && !!order.numbers
     return [
       {
         key,
         label,
-        rank: (i) => order.rank(said(i)),
+        rank: (i) => {
+          const at = order.rank(said(i))
+          return at !== undefined && turned ? -at : at
+        },
+        place: turned,
         says: said,
         words: true,
         down: worstIsLow.test(order.words[0]),
@@ -237,8 +247,7 @@ export function gradeFact(
         all ? [] : top,
       ),
       ...(!more &&
-        !column.words &&
-        isPlace(column.label) && {
+        column.place && {
           lacks: firstSaid(column.label),
         }),
       ...(more && {

@@ -56,6 +56,13 @@ test('a priority in numbers begins with 1', () => {
     'Injury has the lowest priority of the 5 risks: 4',
   )
   assert.match(ask('Which risk has the highest priority?', atlas).lacks, /1 comes before 2/)
+  // A file can have the same numbers as text.
+  const written = structuredClone(input)
+  for (const item of written.sets.risks.items) item.Priority = String(item.Priority)
+  const asked = ask('Which risk has the highest priority?', createAtlas(written))
+  assert.equal(asked.fact.text, highest)
+  assert.match(asked.lacks, /1 comes before 2/)
+  assert.deepEqual(asked.fact.proof.rows.at(-1), { name: 'Injury', values: ['4', 1] })
   // A score is no place in a row, so 20 is the highest one.
   assert.match(text('Which risk has the highest score?'), /^Drought .*: 20$/)
 })

@@ -98,6 +98,8 @@ export interface Order {
   words: readonly string[]
   low: number
   high: number
+  /** The words have only numbers for their order, as in `1` or `1 - Start`. */
+  numbers?: boolean
 }
 
 /** `High` from `1 - High`, and the number. */
@@ -150,7 +152,8 @@ export function orderOf(words: readonly string[]): Order | undefined {
   const numbered = words.map(numberOf).filter((n) => n !== undefined)
   const [low, high] = [Math.min(...numbered), Math.max(...numbered)]
   // Below the middle is weak, as for a column with numbers.
-  return make(numberOf, Math.ceil((low + high) / 2) - 1, Math.ceil(low + (high - low) * 0.75))
+  const order = make(numberOf, Math.ceil((low + high) / 2) - 1, Math.ceil(low + (high - low) * 0.75))
+  return order && { ...order, numbers: true }
 }
 
 /** The order of a column with words, when CapViz knows one. */
