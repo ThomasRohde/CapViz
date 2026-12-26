@@ -9,6 +9,7 @@ import {
   levelsOf,
   shareOf,
   shownCount,
+  takenFromGroup,
 } from '../model/count.js'
 import { path, rect } from '../scene/node.js'
 import { clamp, draw } from '../scene/geometry.js'
@@ -258,15 +259,20 @@ function tellOwners(c: Context, set: string) {
   const [none, one, more] = [of((n) => !n), of((n) => n === 1), of((n) => n > 1)]
   const place = levelName(base) || (levelEnd(atlas) && 'at level ' + levelsOf(base).shown)
   const others = top.length && !none.length && more.every((l) => within(l, top))
+  const taken = takenFromGroup(atlas, atlas.sets.get(set)!).filter((l) => one.includes(l))
   if (one.length)
     c.find(
-      others
+      (others
         ? `${one.length === 1 ? 'The' : 'Each'} other capability${place && ' ' + place} has one owner.`
         : one.length < owners.length
           ? `${shareOf(base, one.length)} ${one.length === 1 ? 'has' : 'have'} one owner.`
           : one.length > 2
             ? `Each of the ${shownCount(base)} has one owner.`
-            : `${one.length === 2 ? 'Both capabilities have' : 'The capability has'} one owner.`,
+            : `${one.length === 2 ? 'Both capabilities have' : 'The capability has'} one owner.`) +
+        // The number is of the lowest level, so it stands beside others of that level only.
+        (taken.length && base.leaves.length === whole.leaves.length
+          ? ` ${decimal(taken.length)} of them ${taken.length === 1 ? 'takes the one of its' : 'take the one of their'} group.`
+          : ''),
       seen(one),
     )
   if (none.length)

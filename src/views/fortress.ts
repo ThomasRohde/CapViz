@@ -95,7 +95,7 @@ export function floorOf(data: Data) {
     const values = data.atlas.leaves.flatMap((l) => m.of(l) ?? []).sort((a, b) => b - a)
     if (values.length < 20 || values.filter((v) => v >= wish).length >= values.length * 0.15) return wish
     // One decimal, so that the words tell the exact border.
-    const step = (m.high - m.low) / 40
+    const step = m.high - m.low < 10 ? 0.1 : (m.high - m.low) / 40
     return Math.floor(values[Math.floor(values.length / 4)] / step + 1e-6) * step
   })
 }
@@ -853,7 +853,7 @@ function report({ c, open, strong }: Field) {
   tellInside(c)
   if (strong.length > 1)
     c.find(
-      'Of the important capabilities, ' +
+      `Of the ${floorOf(c) < highFrom(value) - 1e-6 ? 'most ' : ''}important capabilities, ` +
         list([...new Set(strong.map((l) => l.short))].slice(0, 3)) +
         (new Set(strong.map((l) => l.short)).size > 1
           ? ' have the thickest walls.'

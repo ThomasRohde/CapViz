@@ -1,4 +1,4 @@
-import { groupWords, levelName, shareOf, shownCount } from '../model/count.js'
+import { groupWords, levelName, shareOf, shownCount, takenFromGroup } from '../model/count.js'
 import type { Atlas } from '../model/atlas.js'
 import type { Node } from '../model/types.js'
 import { sum } from '../scene/geometry.js'
@@ -132,6 +132,7 @@ export function report(
     ])
 
   const shared = q.parts.filter((p) => p.owners > 1)
+  const taken = takenFromGroup(q.atlas, c.set('units')!)
   const sharedNodes = seen(c, shared)
   /** How one with two owners counts. The money of all owners together must not be more than all of the money. */
   const twice =
@@ -187,6 +188,9 @@ export function report(
               : shareOf(q.atlas, shared.length) + (shared.length === 1 ? ' has' : ' have')) +
             ' more than one.' +
             twice
+          : '') +
+        (taken.length
+          ? ` ${shareOf(q.atlas, taken.length)} ${taken.length === 1 ? 'takes' : 'take'} the one of ${taken.length === 1 ? 'its' : 'their'} group.`
           : ''),
       sharedNodes,
     ])

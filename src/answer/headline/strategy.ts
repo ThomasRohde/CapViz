@@ -5,6 +5,7 @@ import { floorOf } from '../../views/fortress.js'
 import { brief } from '../../views/fortress-names.js'
 import { lower } from '../../views/parts.js'
 import { paid, slipsOf } from '../../views/receipt-slips.js'
+import { highFrom } from '../../views/view.js'
 import type { Bound, Context, Param } from '../../views/view.js'
 import type { Teller, Telling } from '../tell.js'
 import {
@@ -585,30 +586,42 @@ const fortress: Teller = (t) => {
     const open = important
       .filter((x): x is typeof x & { lead: number } => x.lead !== undefined && x.lead < border)
       .sort((x, y) => y.value - x.value || x.lead - y.lead || x.node.index - y.node.index)
-    return { s, lead, value, floor, border, important, open }
+    const known = important.filter((x): x is typeof x & { lead: number } => x.lead !== undefined)
+    // A higher level can have a lower border, because few means are high. Then the word is another one too.
+    const kind = floor < highFrom(value) - 1e-6 ? 'most important' : 'important'
+    return { s, lead, value, floor, border, important, known, kind, open }
   }
   type Read = ReturnType<typeof read>
   const nameOf = (s: Stock, m: Bound) => (s.label(m).startsWith('mean ') ? 'mean ' : '') + lower(brief(m))
   const columns = ({ s, value, lead }: Read) => [s.head(value), s.head(lead)]
   const rows = (list: Read['important']) =>
     list.map((x) => ({ node: x.node, values: [cell(x.value), cell(x.lead)] }))
-  const means = ({ s, value, floor, important }: Read) => {
+  const means = ({ s, lead, value, floor, important, known, kind }: Read) => {
     const p = s.part(important.length, s.leaves.length)
-    return `Important means that the ${s.label(value)} is ${limit(value, floor)} or more, and ${p.text} ${p.have} that.`
+    const lost = important.length - known.length
+    return (
+      `${capital(kind)} means that the ${s.label(value)} is ${limit(value, floor)} or more, and ${p.text} ${p.have} that.` +
+      (lost ? ` ${whole(lost)} of these ${lost === 1 ? 'has' : 'have'} no ${lower(lead.label)}.` : '')
+    )
   }
   const about = (r: Read): Draft | undefined => {
-    const { s, lead, border, important, open } = r
+    const { s, lead, border, important, known, kind, open } = r
+    // One without a value is not strong. Nobody knows it, so it is not in the total.
+    const sure = known.length < important.length ? ` with a known ${lower(brief(lead))}` : ''
     if (!important.length) return undefined
     const wall = `${a(nameOf(s, lead))} below ${limit(lead, border)}`
     const [, parts] = tops(t)
     const domains = s.atlas.domains.map((d) => ({ d, own: open.filter((x) => x.node.domain === d) }))
     const { value: n, all } = top(domains, (x) => x.own.length)
-    const p = `${whole(open.length)} important ${open.length === 1 ? s.one : s.many} ${open.length === 1 ? 'has' : 'have'} ${wall}`
+    const some =
+      kind === 'important' || open.length === known.length
+        ? `${whole(open.length)} ${kind} ${open.length === 1 ? s.one : s.many}`
+        : `${whole(open.length)} of the ${whole(known.length)} ${kind} ${s.many}`
+    const p = `${some} ${open.length === 1 ? 'has' : 'have'} ${wall}`
     if (!open.length) {
-      const known = important.filter((x): x is typeof x & { lead: number } => x.lead !== undefined)
       if (!known.length) return undefined
       return {
-        text: () => `no important ${s.one} has ${wall}`,
+        text: () => `no ${kind} ${s.one}${sure} has ${wall}`,
         how: means(r) + s.notes(t, lead),
         columns: columns(r),
         rows: rows([...known].sort((x, y) => x.lead - y.lead)),
@@ -624,11 +637,11 @@ const fortress: Teller = (t) => {
                 `${p}, ${n < open.length ? word(n) : n === 2 ? 'both' : 'all'} in ${name(all[0].d)}`,
             ]
           : []),
-        ...(important.length > 1
-          ? [
-              () =>
-                `${open.length < important.length ? `${whole(open.length)} of ${s.level ? 'the ' : ''}${whole(important.length)}` : open.length === 2 ? 'both' : `all ${whole(open.length)}`} important ${s.many} ${open.length === 1 ? 'has' : 'have'} ${wall}`,
-            ]
+        ...(known.length > 1
+          ? [sure, sure && ' with a value'].map(
+              (end) => () =>
+                `${open.length < known.length ? `${whole(open.length)} of ${s.level || sure ? 'the ' : ''}${whole(known.length)}` : open.length === 2 ? 'both' : `all ${whole(open.length)}`} ${kind} ${s.many}${end} ${open.length === 1 ? 'has' : 'have'} ${wall}`,
+            )
           : []),
         () => p,
       ],
@@ -641,10 +654,9 @@ const fortress: Teller = (t) => {
   const now = read(drawn(t))
   const s = last(t, 'wall', 'importance')
   const [first] = told(t, /rival can break in at /)
-  const { lead, value, important } = now
+  const { lead, value, known: strong, kind } = now
   const thin = first && lead.of(first)!
   const little = first && (thin! > 0 ? 'only ' : '') + amount(lead, thin!)
-  const strong = important.filter((x): x is typeof x & { lead: number } => x.lead !== undefined)
   const best = strong.length > 1 ? top(strong, (x) => x.lead) : undefined
   return drafts(t, [
     about(now),
@@ -652,7 +664,8 @@ const fortress: Teller = (t) => {
       text: [
         (name) =>
           `${name(first)} has ${a(now.s.label(value))} of ${amount(value, value.of(first)!)}, but ${a(nameOf(now.s, lead))} of ${little}`,
-        (name) => `${name(first)} is important, but has ${a(nameOf(now.s, lead))} of ${little}`,
+        (name) =>
+          `${name(first)} is ${kind === 'important' ? '' : 'one of the '}${kind}, but has ${a(nameOf(now.s, lead))} of ${little}`,
       ],
       nodes: [first],
       how:
@@ -669,7 +682,7 @@ const fortress: Teller = (t) => {
     !s.drawn && about(read(s)),
     best?.all.length === 1 && {
       text: (name) =>
-        `${name(best.all[0].node)} has the highest ${nameOf(now.s, lead)} of ${now.s.level ? 'the ' : ''}${whole(strong.length)} important ${now.s.many}: ${amount(lead, best.value)}`,
+        `${name(best.all[0].node)} has the highest ${nameOf(now.s, lead)} of ${now.s.level ? 'the ' : ''}${whole(strong.length)} ${kind} ${now.s.many}${strong.length < now.important.length ? ' with a value' : ''}: ${amount(lead, best.value)}`,
       nodes: [best.all[0].node],
       how: means(now) + now.s.notes(t),
       columns: columns(now),

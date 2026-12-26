@@ -2,6 +2,7 @@ import type { Item, ItemSet, Node } from '../../model/types.js'
 import { tiesOf } from '../../views/constellations-ties.js'
 import { alike, kin } from '../../views/spectrum-order.js'
 import { border, lower } from '../../views/parts.js'
+import { highFrom } from '../../views/view.js'
 import type { Bound } from '../../views/view.js'
 import type { Teller, Telling } from '../tell.js'
 import { allLevels, isDeep } from '../../model/count.js'
@@ -231,47 +232,50 @@ function urgent(t: Telling, s: Stock, again = false): Draft | undefined {
     now = s.maybe('now'),
     target = s.maybe('target')
   if (!size || !now || !target || size.measure.role !== 'importance') return undefined
-  const all = s.leaves.flatMap((node) => {
+  const both = s.leaves.flatMap((node) => {
     const a = now.of(node),
       b = target.of(node)
     return a === undefined || b === undefined ? [] : [{ node, a, b, gap: b - a }]
   })
-  const gaps = all.map((x) => x.gap).filter((v) => v > 1e-9)
+  const gaps = both.map((x) => x.gap).filter((v) => v > 1e-9)
   if (!gaps.length) return undefined
   // As in the view, each level has its own border, with one decimal.
   const line = border(gaps, (now.high - now.low) / 2)
   const wide = line < 0.1 ? line : Math.floor(line * 10 + 1e-6) / 10
-  const from = size.low + 0.75 * (size.high - size.low)
+  const from = highFrom(size)
+  // Without its importance, nobody knows if one with a large gap is important.
+  const all = both.filter((x) => size.of(x.node) !== undefined)
+  if (!all.length) return undefined
   const lost = all.length < s.leaves.length
-  const both = all
-    .filter((x) => x.gap >= wide - 1e-9 && (size.part(x.node) ?? 0) >= 0.75)
+  const hot = all
+    .filter((x) => x.gap >= wide - 1e-9 && size.of(x.node)! >= from)
     .sort((x, y) => y.gap - x.gap || (size.of(y.node) ?? 0) - (size.of(x.node) ?? 0))
-  if (again && !both.length) return undefined
-  const p = s.part(both.length, all.length)
+  if (again && !hot.length) return undefined
+  const p = s.part(hot.length, all.length, lost ? ' with a value' : '')
   const far = `${stepLimit(now, wide)} or more below ${p.their} target`
-  const nodes = both.map((x) => x.node)
+  const nodes = hot.map((x) => x.node)
   return {
     text:
-      both.length === 0
+      hot.length === 0
         ? lost
           ? () =>
-              `of the ${s.count(all.length)} with both values, no important one is ${stepLimit(now, wide)} or more below target`
+              `of the ${s.count(all.length)} with all three values, no important one is ${stepLimit(now, wide)} or more below target`
           : () => `no important ${s.one} is ${stepLimit(now, wide)} or more below its target`
-        : both.length === 1
+        : hot.length === 1
           ? [
               (name) =>
                 all.length === 1
-                  ? `${name(nodes[0])} is important and ${step(now, both[0].gap)} below its target`
-                  : `${s.among(all.length)}, only ${name(nodes[0])} is both important and ${step(now, both[0].gap)} below target`,
+                  ? `${name(nodes[0])} is important and ${step(now, hot[0].gap)} below its target`
+                  : `${s.among(all.length)}, only ${name(nodes[0])} is both important and ${step(now, hot[0].gap)} below target`,
               (name) =>
                 s.before(
-                  `only ${name(nodes[0])} is both important and ${step(now, both[0].gap)} below target`,
+                  `only ${name(nodes[0])} is both important and ${step(now, hot[0].gap)} below target`,
                 ),
-              (name) => `${name(nodes[0])} is important and ${step(now, both[0].gap)} below its target`,
+              (name) => `${name(nodes[0])} is important and ${step(now, hot[0].gap)} below its target`,
             ]
           : [
               () => `${p.text} are important and ${far}`,
-              () => `${whole(both.length)} important ${s.many} are ${far}`,
+              () => `${whole(hot.length)} important ${s.many} are ${far}`,
               () => `${p.text} are important and far below their target`,
             ],
     nodes,
@@ -279,7 +283,7 @@ function urgent(t: Telling, s: Stock, again = false): Draft | undefined {
       `Important means that the ${s.label(size)} is ${limit(size, from)} or more. The gap is the target minus the ${s.label(now)}. It counts from ${stepLimit(now, wide)}.` +
       s.notes(t, size, now, target),
     columns: [s.head(size), s.head(now), s.head(target), 'Gap'],
-    rows: both.map((x) => ({
+    rows: hot.map((x) => ({
       node: x.node,
       values: [cell(size.of(x.node)), cell(x.a), cell(x.b), cell(x.gap)],
     })),

@@ -116,3 +116,66 @@ test('"No project" is for no project at all, with one number in each view', () =
 test('Weakest links: a project that has ended needs no repair', () => {
   assert.doesNotMatch(all(tell(past(), 'chains', { params: { set: 'projects' } })), /New price list/)
 })
+
+/** A scale with four steps, as in a workbook with Low, Medium, High and Very high. */
+const steps = () => ({
+  measures: { ...measures, imp: { label: 'Importance', role: 'importance', domain: [1, 4] } },
+  roots: [
+    {
+      id: 'x',
+      name: 'Sales',
+      children: [
+        { id: 'a', name: 'Pricing', mat: 1, tgt: 4, imp: 4, cost: 10 },
+        { id: 'b', name: 'Quotes', mat: 1, tgt: 4, imp: 3, cost: 20 },
+        { id: 'c', name: 'Orders', mat: 1.5, tgt: 4, imp: 3, cost: 30 },
+      ],
+    },
+    {
+      id: 'y',
+      name: 'Service',
+      children: [
+        { id: 'd', name: 'Repairs', mat: 1, tgt: 4, imp: 2 },
+        { id: 'e', name: 'Returns', mat: 4, tgt: 4, imp: 1, cost: 5 },
+        { id: 'f', name: 'Advice', tgt: 4, imp: 4, cost: 5 },
+      ],
+    },
+  ],
+  links: [{ from: 'a', to: 'b' }],
+})
+
+test('"Important" has one border in all sentences: the two highest of four steps', () => {
+  // Pricing, Quotes and Orders are far below the target. Advice is important too, but it has no maturity and no gap.
+  const wordmap = tell(steps(), 'wordmap')
+  assert.match(wordmap.heads[0], /^3 .*important/)
+  assert.match(wordmap.finds.join('\n'), /3 capabilities are important and far from the target/)
+  assert.ok(
+    tell(steps(), 'jigsaw').heads.includes(
+      'All 4 capabilities with an importance of 3 or more are not complete',
+    ),
+    tell(steps(), 'jigsaw').heads.join('\n'),
+  )
+  assert.match(all(tell(steps(), 'stadium')), /3 of the 5 capabilities with a known need are important and/)
+  assert.match(
+    all(tell(steps(), 'stadium')),
+    /3 of the 5 capabilities with a known need have an importance of 3/,
+  )
+  // One without a maturity is not in the total.
+  const fortress = tell(steps(), 'fortress', { params: { limit: 1.2 } })
+  assert.equal(
+    fortress.heads[0],
+    '2 of the 3 important capabilities with a known maturity have a maturity below 1.2',
+  )
+})
+
+test('An owner that comes from the group is not an owner that somebody gave', () => {
+  const model = steps()
+  const unit = (id, name, ...capabilities) => ({ id, name, capabilities })
+  // Ann has the domain Service, so nobody wrote her name at the three capabilities in it.
+  const owners = (...items) => ({ ...model, sets: { owners: { label: 'Owners', role: 'units', items } } })
+  const given = owners(unit('ann', 'Ann', 'y', 'c'), unit('bob', 'Bob', 'a', 'b'))
+  const said = all(tell(given, 'jugglers')) + all(tell(given, 'patchwork'))
+  assert.match(said, /3 (of 6 capabilities )?take the one of their group/)
+  assert.match(said, /Each of the 6 capabilities has one owner\. 3 of them take the one of their group\./)
+  const full = owners(unit('ann', 'Ann', 'c', 'd', 'e', 'f'), unit('bob', 'Bob', 'a', 'b'))
+  assert.doesNotMatch(all(tell(full, 'jugglers')) + all(tell(full, 'patchwork')), /group/)
+})

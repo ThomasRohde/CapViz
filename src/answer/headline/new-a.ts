@@ -12,6 +12,8 @@ import { queue } from '../../views/stadium-need.js'
 import type { Mode, Seat } from '../../views/stadium-need.js'
 import { homesOf } from '../../views/tenants-homes.js'
 import type { Homes, Part, Tenant } from '../../views/tenants-homes.js'
+import { takenFromGroup } from '../../model/count.js'
+import { highFrom } from '../../views/view.js'
 import type { Context } from '../../views/view.js'
 import type { Teller, Telling } from '../tell.js'
 import {
@@ -248,6 +250,7 @@ const jugglers: Teller = (t) => {
     `The number of ${s.many} of each ${word}${m && adds(m) ? `, and the sum of their ${lower(m.label)}` : ''}. One with more than one ${word} counts for each of them${m && adds(m) ? `, with an equal part of the ${lower(m.label)}` : ''}. The mean load is ${sized ? amount(m!, middle) : neat(middle)}.` +
     s.notes(t)
   const chosen = q.all.find((l) => l.item.id === t.setting('owner'))
+  const taken = takenFromGroup(t.atlas, t.set('units')!)
   const nodes = (x: readonly { node: Node }[]) => x.map((b) => b.node)
   const partsOf = (l: Load) => l.balls.flatMap((b) => b.parts)
   const known = (l: { money: number | undefined }) => l.money ?? -1
@@ -398,6 +401,14 @@ const jugglers: Teller = (t) => {
     !free.length &&
       q.all.length > 1 && {
         text: [
+          ...(taken.length && !shared.length
+            ? [
+                () =>
+                  `each ${s.one} has one ${word}, and ${whole(taken.length)} ${taken.length === 1 ? 'takes' : 'take'} the one of ${taken.length === 1 ? 'its' : 'their'} group`,
+                () =>
+                  `${s.part(taken.length, all).text} ${taken.length === 1 ? 'takes' : 'take'} the ${word} of ${taken.length === 1 ? 'its' : 'their'} group`,
+              ]
+            : []),
           () =>
             shared.length === all && all > 1
               ? `each ${s.one} has more than one ${word}`
@@ -407,7 +418,12 @@ const jugglers: Teller = (t) => {
           () => `${p.text} ${p.have} more than one ${word}`,
         ],
         nodes: nodes(shared),
-        how: `The number of items of ${t.set('units')!.label} that each one has.` + s.notes(t),
+        how:
+          `The number of items of ${t.set('units')!.label} that each one has.` +
+          (taken.length
+            ? ` The data gives no ${word} of ${taken.length === 1 ? 'its' : 'their'} own to ${whole(taken.length)} of them, so CapViz takes the one of the group above.`
+            : '') +
+          s.notes(t),
         columns: ['Number of ' + words],
         rows: [...shared]
           .sort((a, b) => b.owners - a.owners || a.node.index - b.node.index)
@@ -679,7 +695,7 @@ const jigsaw: Teller = (t) => {
   const important = (): Draft | false => {
     if (!m || chosen?.id === m.id || facts.length < 2) return false
     const { full } = t.atlas
-    const line = m.low + (m.high - m.low) * 0.75
+    const line = highFrom(m)
     const value = (l: Node) => full.number(m.measure, l) ?? -Infinity
     const high = all.filter((l) => value(l) >= line)
     const open = wanting.filter((l) => value(l) >= line)
