@@ -332,6 +332,40 @@ try {
   const [kept] = await own.evaluate(() => window.atlasApp.work.extra.get('deck').slides)
   assert.equal(kept.headline, other)
   assert.ok(kept.finding > 0)
+
+  // The model keeps the headline, for a second tab, for the next visit and for its backup.
+  const again = async () => {
+    const tab = await own.context().newPage()
+    tab.on('pageerror', (e) => errors.push(String(e.stack ?? e)))
+    await tab.goto(own.url())
+    return tab
+  }
+  const stored = () => own.waitForFunction(() => window.atlasApp.work.state === 'saved')
+  await stored()
+  const second = await again()
+  await says(other, second)
+  const words = 'We start with the weakest work'
+  await own.click('#headline-change')
+  await own.fill('#headline-field', words)
+  await own.press('#headline-field', 'Enter')
+  await says(words, own)
+  await stored()
+  await says(words, second)
+  await second.close()
+  const third = await again()
+  await says(words, third)
+  // Another picture has its own headline.
+  await third.goto(own.url().replace('view=iris', 'view=map'))
+  await third.waitForFunction((w) => {
+    const said = document.querySelector('#headline')?.textContent
+    return said && said !== w
+  }, words)
+  await third.close()
+  const { headlines } = await own.evaluate(() => window.atlasApp.work.card.extra)
+  assert.deepEqual(
+    Object.values(headlines).map((h) => h.own),
+    [words],
+  )
   const link = await open('?view=iris&theme=light&finding=' + kept.finding)
   await link.waitForSelector('#stage-a .cv-over')
   assert.equal(await link.locator('.finding[aria-pressed=true]').count(), 1)

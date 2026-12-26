@@ -18,6 +18,7 @@ export {
 export type { AnswerDeckOptions, DeckScenes, PlanOptions, PlanProgress } from './answer/deck.js'
 export { careOf, foundLine, pictureOf } from './answer/deck-scene.js'
 export type { Care, Drawn, Paper } from './answer/deck-scene.js'
+export { namesBehind } from './answer/deck-same.js'
 export { ringed } from './answer/filter-marks.js'
 export { isOnly, onlyScene } from './answer/only.js'
 export { doubts } from './answer/doubts.js'

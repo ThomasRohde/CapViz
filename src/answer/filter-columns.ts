@@ -59,6 +59,8 @@ export interface Column {
   kind: 'number' | 'date' | 'words' | 'set' | 'place'
   measure?: Measure
   set?: ItemSet
+  /** The things that the column counts, one and more of them: `application` and `applications`. */
+  counts?: readonly [string, string]
   /** The value, or the list of names. It is `undefined` when there is none. */
   of: (node: Node) => unknown
   /** More names that are also correct for this capability, such as the domain when only a part is open. */
@@ -218,6 +220,21 @@ export function maybeColumn(atlas: Atlas, word: string): Column | undefined {
   if (m) return measured(atlas, m)
   const s = setOf(atlas, word)
   if (s) return listing(atlas, s)
+  // `With at least two applications` counts the names of a list.
+  const counted = setOf(atlas, /^number of (.+)$/i.exec(word)?.[1] ?? '')
+  if (counted) {
+    const { of } = listing(atlas, counted)
+    const label = inside(counted.label)
+    return {
+      key: `number of ${counted.id}`,
+      title: `Number of ${label}`,
+      one: `number of ${label}`,
+      counts: [single(label), label],
+      unit: '',
+      kind: 'number',
+      of: kept(atlas, 'number of ' + counted.id, (n) => (of(n) as string[] | undefined)?.length ?? 0),
+    }
+  }
   if (/^(gap|target\s*-\s*maturity)$/i.test(word)) {
     const [now, target] = [measureOf(atlas, 'maturity'), measureOf(atlas, 'target')]
     if (now?.type !== 'number' || target?.type !== 'number') return undefined

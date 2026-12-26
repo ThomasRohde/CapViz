@@ -5,7 +5,7 @@ import { gapOf, lowestOf, measured, writtenIn } from './ask-things.js'
 import type { Amount } from './ask-things.js'
 import { isQuiet, split, stem } from './ask-words.js'
 import { inside } from './filter-columns.js'
-import { filterOf, find, wordsToFilter } from './filter.js'
+import { amongIn, filterOf, find, wordsToFilter } from './filter.js'
 import { listed, many, number, partText } from './say.js'
 import type { Fact, Filter, ProofRow } from './types.js'
 
@@ -283,6 +283,94 @@ export function partFact(question: string, atlas: Atlas): (Fact & { taken: strin
     taken: chosen.taken,
   }
 }
+const shareOf =
+  /^\W*(?:how much|(?:what|which) (?:share|part|percentage|percent|proportion|fraction)) of (?:the |our |all )*(.+?) (?:of|in|for) (?:the )?(.+?) (?:(?:is|are|sits?|goes|go|comes?|lies|lie) (?:spent |tied up |used )?(?:in|on|to|into|with|from|for) (.+?)|((?:has|have|with|without) .+?))\W*$/i
+/** `What percentage of the money of Anna Berg is in Payments?` All of it is the money of Anna, and not of the model. */
+export function shareFact(question: string, atlas: Atlas): (Fact & { taken: string }) | undefined {
+  // `Anna's money` is the money of Anna.
+  const [, head, base, first, taken = first] =
+    shareOf.exec(
+      question.replace(/\bof ([\p{L}\p{N} ]+?)'s (\p{L}+(?: cost| spend| budget)?)\b/u, 'of $2 of $1'),
+    ) ?? []
+  const wanted = taken === undefined ? undefined : amountIn('how much ' + head, atlas)
+  if (!wanted?.measure || wanted.measure.aggregate !== 'sum') return undefined
+  const whole = chosenBy(`in ${base}`, atlas) ?? chosenBy(`of ${base}`, atlas)
+  const part = chosenBy(taken, atlas)
+  if (!whole?.ids.size || !part) return undefined
+  const m = wanted.measure
+  const a = measured(atlas, m, lowestOf(atlas))
+  const rows = atlas.leaves
+    .filter((l) => whole.ids.has(l.id))
+    .flatMap((l) => {
+      const v = atlas.number(m, l)
+      return v === undefined ? [] : [{ l, v, in: part.ids.has(l.id) }]
+    })
+    .sort((x, y) => Number(y.in) - Number(x.in) || y.v - x.v)
+  const all = plus(rows.map((r) => r.v))
+  if (!rows.length || all <= 0) return undefined
+  const on = rows.filter((r) => r.in)
+  const some = plus(on.map((r) => r.v))
+  const says = (v: number) => a.says(Number(v.toFixed(2)))
+  return {
+    text: `The capabilities ${part.phrase} have ${says(some)} of the ${says(all)} of ${a.label} ${whole.phrase}, ${partText(some / all)}`,
+    nodes: on.map((r) => r.l.id),
+    proof: {
+      how: `CapViz adds up the ${a.label} of the ${many(rows.length, 'capability', 'capabilities')} ${whole.phrase} at the lowest level. ${number(on.length)} of them fit: ${part.says}.${part.note ?? ''}`,
+      columns: [a.title, 'Fits'],
+      rows: rows.map((r) => ({
+        id: r.l.id,
+        name: r.l.name,
+        values: [Number(r.v.toFixed(3)), r.in ? 'Yes' : 'No'],
+      })),
+    },
+    look: {
+      view: 'territory',
+      encode: { size: m.id },
+      ...(on.length > 0 && on.length <= 100 && { where: 'id=' + on.map((r) => r.l.id).join(' or ') }),
+      asked: question,
+    },
+    taken,
+  }
+}
+
+/** `With maturity below 3` becomes `have maturity below 3`, and `in Payments` becomes `are in Payments`. */
+const predicate = (phrase: string, one: boolean) =>
+  phrase.startsWith('with ')
+    ? `${one ? 'has' : 'have'} ${phrase.slice(5)}`
+    : `${one ? 'is' : 'are'} ${phrase}`
+
+/** `5 of the 10 capabilities with the highest run cost 2026 have maturity below 3`. */
+export function amongFact(question: string, atlas: Atlas): (Fact & { taken: string }) | undefined {
+  for (const { asks, first, then, taken } of amongIn(question)) {
+    const all = chosenBy(first, atlas)
+    const some = all && chosenBy('capabilities that ' + then, atlas)
+    if (!some || !all.ids.size) continue
+    const on = atlas.leaves.filter((l) => all.ids.has(l.id) && some.ids.has(l.id))
+    const n = on.length
+    const names = n > 0 && n <= 5 ? `: ${listed(on.map((l) => l.name))}` : ''
+    const domain = new Map(on.map((l) => [l.id, l.domain.name]))
+    // The first words choose the capabilities, and their order is the order of the list.
+    const rows = find(filterOf(all.where!, atlas), atlas).proof.rows.filter((r) => domain.has(r.id!))
+    return {
+      text:
+        `${n ? number(n) : 'None'} of the ${many(all.ids.size, 'capability', 'capabilities')} ${all.phrase} ` +
+        `${predicate(some.phrase, n <= 1)}${/share|part|perc|prop/.test(asks) ? `, ${partText(n / all.ids.size)}` : ''}${names}`,
+      nodes: on.map((l) => l.id),
+      proof: {
+        how: `CapViz first takes the ${many(all.ids.size, 'capability', 'capabilities')} ${all.phrase}, at the lowest level. Then it takes those of them that fit: ${some.says}.${some.note ?? ''}`,
+        columns: ['Domain'],
+        rows: rows.map((r) => ({ id: r.id, name: r.name, values: [domain.get(r.id!)!] })),
+      },
+      look: {
+        view: 'map',
+        ...(n > 0 && n <= 100 && { where: 'id=' + on.map((l) => l.id).join(' or ') }),
+        asked: question,
+      },
+      taken,
+    }
+  }
+  return undefined
+}
 const meanOf = (list: readonly number[]) => plus(list) / list.length
 
 /** The roles whose names are words for an amount. Another label, such as `Seen by the customer`, needs its marks. */
@@ -298,7 +386,7 @@ const amounts = new Set([
 ])
 
 /** A filter as a part of a sentence: `in Payments with maturity below 3 and strategic importance High`. */
-function phraseOf({ conditions }: Filter, atlas: Atlas): string {
+export function phraseOf({ conditions }: Filter, atlas: Atlas): string {
   const [places, of, more]: [string[], string[], string[]] = [[], [], []]
   for (const { column, sign, value, says } of conditions) {
     const set = atlas.sets.get(column)

@@ -125,7 +125,7 @@ test('a question for the largest or the smallest gets it, and the rows are the c
   )
   assert.equal(
     says('Which owner has the most capabilities below target?'),
-    'Ann Hill and Cat Moor have the most capabilities with gap above 0 of the 3 owners: 1 each',
+    'Ann Hill and Cat Moor have the most capabilities with a gap above 0 of the 3 owners: 1 each',
   )
 })
 

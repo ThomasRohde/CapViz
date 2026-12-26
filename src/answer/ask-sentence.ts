@@ -30,6 +30,11 @@ export const dates = new RegExp(
   `\\b(before|until|till|by|after|since|from|in|during|within)(?: the)?(?: (end|start|beginning) of)?(?: the)?` +
     `(?: (${monthNames.join('|')})| q([1-4])| (first|second|third|fourth|last) quarter(?: of)?| (first|second) half(?: of)?)?(?: (20\\d\\d)|(?: (this|next) year))\\b`,
 )
+/** `Soon` is in the next twelve months, and the sentence says so. */
+const ahead = new RegExp(
+  `\\b(?:within(?: the (?:next|coming))?|(?:in|during|over) the (?:next|coming)) (?:(an?|${count}|twelve) )?(months?|years?)\\b|\\bsoon\\b`,
+)
+export const hasTime = (text: string) => dates.test(text) || ahead.test(text)
 export const limits = new RegExp(
   '\\b(below|under|less than|lower than|fewer than|smaller than|cheaper than|at most|up to|above|over|more than|' +
     'higher than|greater than|larger than|bigger than|at least|<=?|>=?)( eur| euro| dkk| usd)? ' +
@@ -69,7 +74,8 @@ export class Sentence {
   }
 }
 
-export const nameOf = ({ is }: Match) => (is.kind === 'item' ? is.item.name : is.node.name)
+export const nameOf = ({ is, place }: Match) =>
+  is.kind === 'item' ? is.item.name : is.node.name + (place ? ` in ${place.name}` : '')
 /** A name that only one thing in the model can have. */
 export const isClear = (m: Match) => m.full || m.text === nameOf(m)
 
@@ -164,10 +170,19 @@ export function limitIn(s: Sentence, a: Amount, unit: string): Limit | undefined
 
 /** `Before the end of 2027`, as months since the year 0. */
 export function timeIn(s: Sentence, atlas: Atlas): { from: number; to: number; says: string } | undefined {
+  const now = atlas.today()
+  const next = s.take(ahead)
+  if (next) {
+    const [, size, unit = 'year'] = next
+    const n = size === 'twelve' ? 12 : (amountOfWord(/^an?$/.test(size ?? 'a') ? 'one' : size) ?? 1)
+    const all = unit.startsWith('y') ? 12 * n : n
+    return now
+      ? { from: now, to: now + all, says: `in the next ${all === 1 ? 'month' : `${all} months`}` }
+      : undefined
+  }
   const m = s.take(dates)
   if (!m) return undefined
   const [, word, edge, named, q, ordinal, half, digitsOfYear, relative] = m
-  const now = atlas.today()
   const year = digitsOfYear
     ? Number(digitsOfYear)
     : now === undefined

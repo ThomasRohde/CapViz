@@ -5,7 +5,7 @@ import { viewOf } from '../views/index.js'
 import { ask } from './ask.js'
 import { Said } from './deck-answer.js'
 import type { Page } from './deck-answer.js'
-import { repeats } from './deck-same.js'
+import { namesBehind, repeats } from './deck-same.js'
 import { partOf, pictureOf, ready } from './deck-scene.js'
 import type { Drawn } from './deck-scene.js'
 import { mostUrgent, stories } from './deck-stories.js'
@@ -396,11 +396,13 @@ export function* planDeckSteps(atlas: Atlas, options: PlanOptions): Generator<Pl
     const headline = drawn.headlines[at]
     taken.push(headline)
     next.tells = wish.tells
+    const names = namesBehind(headline, drawn.scene.atlas)
     next.slide = {
       id: wish.look.view,
       ...saved(wish.look, drawn),
       headline: headline.text,
       ...(at && { nth: at }),
+      ...(names && { names }),
       ...(next.direct && { answers: true }),
       ...(care.length && { notes: `Look at this picture with care. ${care.join(' ')}` }),
     }

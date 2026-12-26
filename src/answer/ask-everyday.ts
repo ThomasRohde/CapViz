@@ -33,6 +33,11 @@ const before =
   /^\W*(?:(?:hi|hey|hello|ok|okay|so|and|but|well|please|quick question|quick one|remind me|tell me|show me|any idea|any chance you know|do (?:you|we) (?:happen to )?know|(?:can|could) you (?:please )?(?:tell|show|remind) me|i (?:need|want|have|would like) to know|i wonder|just)\b[\s,:;-]*)+(?=(?:which|what|who|whose|where|when|why|how|is|are|do|does|did|has|have)\b)/i
 
 const person = '(?!(?:we|i|you|they|it|he|she|this|that)\\b)(.+?)'
+/** ` weak and important capabilities in Payments`, with one word or more that chooses. */
+const chosenOnes =
+  '((?: [a-z-]+){0,4} (?:weak|strong|mature|immature|important|unimportant|critical|strategic|cheap|expensive) ' +
+  '(?:[a-z-]+ ){0,3}?capabilit(?:y|ies)\\b.{0,60}?)'
+const few = '(?:\\d+|two|three|four|five|six|seven|eight|nine|ten)'
 const say: readonly Rule[] = [
   // Things without a name are capabilities, because a model has nothing else.
   [/\b(?:bits and pieces|bits|pieces|stuff|chunks)\b/gi, 'capabilities'],
@@ -109,6 +114,29 @@ const say: readonly Rule[] = [
     'that are unimportant',
   ],
   [/\b(?:that )?nobody cares about\b/gi, 'that are unimportant'],
+  [/\bweaker\b(?=.*\b(?:than|or)\b)/gi, 'less mature'],
+  [/\bstronger\b(?=.*\b(?:than|or)\b)/gi, 'more mature'],
+  [/\bcheaper\b(?=.*\b(?:than|or)\b)(?! than (?:\S+ )?\d)/gi, 'less expensive'],
+  [/\b(?:costlier|dearer|pricier)\b(?=.*\b(?:than|or)\b)/gi, 'more expensive'],
+  [
+    /^((?:which|what|how many) (?:[\p{L}-]+ ){1,3}?)(?:improves?|affects?|hits?|helps?|fix(?:es)?|address(?:es)?|touch(?:es)?|changes?|depends? on|rel(?:y|ies) on) (?=(?:(?:the )?(?:most|fewest)|at least|more than|fewer than) )/iu,
+    '$1have ',
+  ],
+  // `Which 5 weak capabilities in Payments cost the most?`
+  [
+    new RegExp(
+      `^(?:which|what)(?: of (?:our|the|all))?( ${few})?${chosenOnes} costs?(?: us)? the most(?=\\W*$)`,
+      'i',
+    ),
+    'what are the$1 most expensive$2',
+  ],
+  [
+    new RegExp(
+      `^(?:which|what)(?: of (?:our|the|all))?( ${few})${chosenOnes} (?:are|is) the ((?:most|least) [a-z]+|weakest|strongest|cheapest|costliest)(?=\\W*$)`,
+      'i',
+    ),
+    'what are the$1 $3$2',
+  ],
   // Who has what.
   [
     /\b(costs?|spend|maturity|budget|money) (of|on|for|in) (?:everything|all|(?:the )?capabilities)(?: that)? (.{3,40}?) (?:is|are) (?:responsible|accountable|in charge) (?:for|of)\b/gi,
@@ -206,6 +234,14 @@ const say: readonly Rule[] = [
     'not reviewed',
   ],
   [/\b(last|been|were|was) (?:looked at|checked|gone over)\b/gi, '$1 reviewed'],
+  [
+    /\b(?:lose|loses|losing|run|runs|running) (?:out of )?(?:(?:their|its|the|all) )*(?:(?:vendor|supplier) )?support\b/gi,
+    'go out of support',
+  ],
+  [
+    /^which (?:owners|people|persons|managers|teams|units) (?:have|has|own|are (?:responsible|accountable) for) (?!the |more|less|fewer|at |over |under |no )(.{3,80}? capabilities)\b(?=\W*$| (?:in|that|with)\b)/i,
+    'who owns the $1',
+  ],
   // Machines.
   [
     /\b(?:can|could) (?:be (?:done|handled|taken over|run) by )?(?:an? |the |our )?(?:robots?|bots?|machines?|computers?)(?: (?:do|take over|handle|run))?\b/gi,

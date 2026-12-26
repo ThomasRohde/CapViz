@@ -162,8 +162,31 @@ export function successor(
 }
 
 const isNumber = (s: string) => /^[-−]?\d/.test(s) || spelled.test(s)
-/** What is different between two forms of one headline, in a sentence with the old and the new number. */
-export function difference(old: string, now: string, atlas: Atlas): string {
+/** The names behind a headline, when they are a few and the sentence does not have all of them. */
+export function namesBehind({ text, nodes }: Headline, atlas: Atlas): string[] | undefined {
+  if (nodes.length < 2 || nodes.length > 12) return undefined
+  const all = nodes.flatMap((id) => atlas.full.find(id) ?? [])
+  const told = all.every((n) => text.includes(n.name) || (!!n.short && text.includes(n.short)))
+  return told ? undefined : all.map((n) => n.name)
+}
+
+/** The names that are new behind a headline and those that are gone. Nothing when they are the same. */
+export function newsOfNames(was: readonly string[], now: readonly string[]): string {
+  const come = now.filter((n) => !was.includes(n))
+  const go = was.filter((n) => !now.includes(n))
+  const verb = (l: readonly string[]) => (l.length > 1 ? 'are' : 'is')
+  const out: string[] = []
+  if (come.length)
+    out.push(`${listed(come)} ${verb(come)} new among the ${now.length} behind this headline.`)
+  if (go.length) out.push(`${listed(go)} ${verb(go)} not among them now.`)
+  return out.join(' ')
+}
+
+/**
+ * What is different between two forms of one headline, in a sentence with the old and the new number. `names` is
+ * `false` when another sentence tells which names come and go.
+ */
+export function difference(old: string, now: string, atlas: Atlas, named = true): string {
   const [a, b] = [patternOf(old, atlas), patternOf(now, atlas)]
   const near = likeness(a, b)
   if (near < alike) return 'The data does not say this now, so this slide has a new headline.'
@@ -189,9 +212,10 @@ export function difference(old: string, now: string, atlas: Atlas): string {
     const verb = (l: readonly string[]) => (l.length > 1 ? 'are' : 'is')
     const come = right.filter((s) => !left.includes(s))
     const go = left.filter((s) => !right.includes(s))
-    if (come.length) out.push(`${listed(come)} ${verb(come)} new in it.`)
-    if (go.length) out.push(`${listed(go)} ${verb(go)} not in it now.`)
+    if (named && come.length) out.push(`${listed(come)} ${verb(come)} new in it.`)
+    if (named && go.length) out.push(`${listed(go)} ${verb(go)} not in it now.`)
   }
+  if (!named && !out.length) return ''
   return out.join(' ') || 'The values are the same, in other words or in another order.'
 }
 

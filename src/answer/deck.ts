@@ -8,7 +8,15 @@ import type { Param } from '../views/view.js'
 import { checkHeadline } from './check.js'
 import type { Page } from './deck-answer.js'
 import { answerOf, storyOf } from './deck-plan.js'
-import { difference, newsFor, oldNumbers, repeats, successor } from './deck-same.js'
+import {
+  difference,
+  namesBehind,
+  newsFor,
+  newsOfNames,
+  oldNumbers,
+  repeats,
+  successor,
+} from './deck-same.js'
 import { levelAbove, levelSaid } from './deck-level.js'
 import { lost, partOf, pictureOf } from './deck-scene.js'
 import type { Drawn, Paper } from './deck-scene.js'
@@ -61,14 +69,19 @@ function reviewOf(slide: DeckSlide, atlas: Atlas, paper: Paper, taken: ReadonlyS
   }
   if (said !== undefined && now && now.text !== said)
     return { id, state: 'look', ...more, because: newsFor(said, now.text, scene.atlas) }
-  if (slide.own || now?.text === text) return { id, state: 'same', ...more }
+  // The sentence can have one name of a list of six. The other five are the advice too.
+  const names = now && slide.names && namesBehind(now, scene.atlas)
+  const others = names ? newsOfNames(slide.names!, names) : ''
+  if (slide.own || now?.text === text)
+    return { id, state: 'same', ...more, ...(!slide.own && others && { because: others }) }
   if (!now) return { id, state: 'gone', ...more, because: 'The picture gives no clear answer now.' }
   // CapViz writes a new headline, but the sentences of a person below it can still have the number of last month.
   const old = (slide.texts ?? []).flatMap((t) => {
     const numbers = oldNumbers(t, text, now.text, scene.atlas)
     return numbers.length ? [` Look: the own sentence “${t}” still has ${listed(numbers)}.`] : []
   })
-  const because = difference(text, now.text, scene.atlas) + old.join('')
+  const because =
+    [difference(text, now.text, scene.atlas, !others), others].filter(Boolean).join(' ') + old.join('')
   return { id, state: 'changed', ...more, because, ...(old.length && { old: true }) }
 }
 
@@ -92,10 +105,14 @@ export function refreshDeck(
       // A person can copy a slide, and then two slides have one id. So the place comes first.
       const review = reviews[i]?.id === slide.id ? reviews[i] : reviews.find((r) => r.id === slide.id)
       if (slide.own) return slide.said || !review?.now ? slide : { ...slide, said: review.now.text }
-      if (!review?.now || review.now.text === slide.headline) return slide
-      const { nth: _, ...rest } = slide
+      if (!review?.now) return slide
+      const { nth: _, names: was, ...rest } = slide
+      const names = namesBehind(review.now, atlas)
+      const listed = names && { names }
+      if (review.now.text === slide.headline)
+        return was && listed && newsOfNames(was, names!) ? { ...slide, ...listed } : slide
       const at = pictureOf(atlas, slide).headlines.findIndex((h) => h.text === review.now!.text)
-      return { ...rest, headline: review.now.text, ...(at > 0 && { nth: at }) }
+      return { ...rest, headline: review.now.text, ...(at > 0 && { nth: at }), ...listed }
     }),
   }
 }

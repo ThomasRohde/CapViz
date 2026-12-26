@@ -2,11 +2,12 @@ import type { Atlas } from '../model/atlas.js'
 import type { ItemSet, Measure, Node } from '../model/types.js'
 import { namesOf } from './ask-names.js'
 import type { Match } from './ask-names.js'
+import { phraseOf } from './ask-part.js'
 import {
   amountOfWord,
   count,
   dateKind,
-  dates,
+  hasTime,
   digits,
   extras,
   gapWords,
@@ -76,7 +77,8 @@ const fused: Readonly<Record<string, readonly [amount: string, way: 1 | -1]>> = 
 const most = 'most|highest|largest|biggest|greatest|maximum|max|top|furthest|farthest'
 const least = 'least|lowest|smallest|fewest|minimum|min|nearest|closest'
 const superlative = new RegExp(
-  `\\b(?:(${count}) )?(?:(most|least) (mature|immature|expensive|costly|important|strategic)|` +
+  // `At least two` is a limit.
+  `\\b(?<!\\bat )(?:(${count}) )?(?:(most|least) (mature|immature|expensive|costly|important|strategic)|` +
     `(weakest|worst|strongest|best|cheapest|costliest|dearest|priciest)|(${most}|${least}))(?: (${count})\\b)?`,
 )
 
@@ -154,6 +156,10 @@ const only = (list: readonly Thing[], ids: ReadonlySet<string>) =>
 const roleOf = (atlas: Atlas, role: string) =>
   [...atlas.measures.values()].find((m) => m.role === role && m.type === 'number' && m.coverage > 0)
 
+/** A name in a question, with the small words beside it. */
+const besideName =
+  /\b(?:(?:than|or|and|versus|vs|in|of|for|inside|within|the|does|do|has|have) )*(§\d)(?: (?:has|have|does|do|together|combined|altogether|in total))*/g
+
 /** The amount that the question is about, and the sentence without its words. */
 function amountIn(
   s: Sentence,
@@ -168,16 +174,19 @@ function amountIn(
   // What a capability depends on is what supports it.
   if (set?.role === 'systems') s.drop(/\b(?:depends?|relies|rely|needs?)(?: on)?\b/g)
   // `The most capabilities below target` counts, and the words after it choose which ones.
-  const counting = /(?:\^|\bhow many) ((?:\p{L}+ ){0,2})capabilities\b(.*)$/u.exec(s.text)
+  const counting = /(?:\^|\bhow many) ((?:\p{L}+ ){0,6}?)(capabilit(?:ies|y))\b(.*)$/u.exec(s.text)
   if (counting && !wish) {
-    const rest = new Sentence(`${counting[1]} capabilities ${counting[2]}`)
+    // `The weak capabilities without Core banking` are not in Core banking.
+    if (/\b(?:not|no|without|except|outside|besides)\b[^§]*§/.test(counting[3])) return undefined
+    const taken = `${counting[1]}${counting[2]}${counting[3].replace(besideName, ' $1 ')}`.trim()
+    const rest = new Sentence(taken.replace(/§\d/g, ' '))
     rest.drop(verbs)
     s.text = s.text.slice(0, counting.index)
     if (!rest.left.length) return capabilitiesOf(pool)
-    const filter = wordsToFilter(rest.text, atlas)
+    const filter = wordsToFilter(taken.replace(/§\d/g, ' '), atlas) ?? wordsToFilter(rest.text, atlas)
     if (!filter) return undefined
     const ids = new Set(find(filter, atlas).ids.filter((id) => !pool || pool.has(id)))
-    return { ...capabilitiesOf(ids), label: `capabilities with ${filter.says}` }
+    return { ...capabilitiesOf(ids), label: `capabilities ${phraseOf(filter, atlas)}`, taken }
   }
   const labelled = (label: string) => {
     const words = label
@@ -242,6 +251,10 @@ export const join = (names: readonly string[]) =>
     ? `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`
     : listed(names)
 
+/** `Risk management plus Finance and treasury` is clear, and one more `and` is not. */
+const plus = (names: readonly string[]) =>
+  names.length === 2 && names.some((n) => / and /.test(n)) ? names.join(' plus ') : join(names)
+
 export const article = (label: string) => (/^[aeiou]/i.test(label) ? 'an ' : 'a ') + label
 /** `188.07 EUR m of run cost 2026`, `a mean maturity of 3.04`, or `345 capabilities`. */
 function phrase(a: Amount, v: number): string {
@@ -262,7 +275,8 @@ const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Mat
 const round = (v: number) => Number(v.toFixed(2))
 
 /** A fact, and what a person must hear before it. */
-type Told = Fact & { lacks?: string }
+/** `asked` is the question in other words, when a reader changed them. */
+type Told = Fact & { lacks?: string; taken?: string; asked?: string }
 
 /** All that a sentence about a table needs. */
 interface Table {
@@ -391,7 +405,7 @@ function ranked(question: string, table: Table, way: 1 | -1, wanted: number): To
   const first = rows.filter((r) => near(r.v, rows[0].v))
   const n = Math.min(wanted, rows.length)
   const top = n > first.length ? rows.slice(0, n) : first
-  const where = place ? ` in ${place.name}` : ''
+  const where = place ? ` ${place.node ? 'in' : 'of'} ${place.name}` : ''
   const of = rows.length > 1 ? ` of the ${counted(rows.length, things)}${where}` : where
   const names = top.map((r) => r.thing.name)
   const adjective = a.kind === 'count' ? (way > 0 ? 'most' : 'fewest') : way > 0 ? 'highest' : 'lowest'
@@ -428,6 +442,7 @@ function ranked(question: string, table: Table, way: 1 | -1, wanted: number): To
     proof: { ...proof, how: `${proof.how} The rows have all ${counted(rows.length, things)}.` },
     look: lookOf(question, table, on),
     lacks: lackOfCost(things, a),
+    ...(a.taken && { taken: a.taken }),
   }
 }
 
@@ -456,13 +471,14 @@ function within(question: string, table: Table, limit: Limit): Told {
     proof: { ...proof, ...(on.length ? {} : { rows: [] }) },
     look: lookOf(question, table, on),
     lacks: lackOfCost(things, a),
+    ...(a.taken && { taken: a.taken }),
   }
 }
 
 /** The things with their start or their end in a time, such as the projects that end in 2027. */
 function timed(s: Sentence, things: Things, atlas: Atlas): Things | undefined {
   const { set } = things
-  if (!set?.dated || !dates.test(s.text)) return things
+  if (!set?.dated || !hasTime(s.text)) return things
   const time = timeIn(s, atlas)
   const kind = time && dateKind(s, set)
   const [start, end] = [dateOf(set, 'start'), dateOf(set, 'end')]
@@ -628,7 +644,7 @@ function single(
         things.list.filter((t) => t.name === nameOf(m)),
         things,
       )
-    : ((node) => node && { name: node.name, leaves: node.leaves, node })(atlas.find(is.node!.id))
+    : ((node) => node && { name: nameOf(m), leaves: node.leaves, node })(atlas.find(is.node!.id))
   if (!thing || !thing.leaves.length) return undefined
   const { name } = thing
   // `When does Core banking exit end?`
@@ -823,16 +839,17 @@ const plainName = (s: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 
-/** Two named things side by side: `Is Payments more mature than Lending?` */
-function compared(question: string, s: Sentence, given: readonly Match[], atlas: Atlas): Told | undefined {
-  let names = given
-  const asks = /^(?:is|are|does|do|has|have)\b/.test(s.text)
-  const m = s.take(
-    /\b(more|less|fewer|higher|lower|bigger|larger|greater|smaller)\b(?: (mature|immature|expensive|costly|important)\b)?|\b(stronger|better|weaker|worse|cheaper|costlier)\b/,
-  )
-  const both = !m && !s.has(/\b(?:compare[ds]?|comparison|versus|vs|difference between|or|against)\b/)
-  if (both && !s.has(/\b(?:how|what|total|sum|average|mean)\b/)) return undefined
-  const word = m?.[2] ?? m?.[3]
+/**
+ * What `more mature`, `cheaper` or `fewer weak capabilities` compares, and which way. A count of capabilities stays in
+ * the sentence behind a `^`, as after a superlative.
+ */
+function comparative(s: Sentence): { wish?: string; way: 1 | -1 } | undefined {
+  const m =
+    /\b(more|less|fewer|higher|lower|bigger|larger|greater|smaller)\b(?: (mature|immature|expensive|costly|important|critical|strategic)\b(?! capabilit))?|\b(stronger|better|weaker|worse|cheaper|costlier)\b/.exec(
+      s.text,
+    )
+  if (!m) return undefined
+  const word = m[2] ?? m[3]
   const wish =
     word &&
     {
@@ -847,9 +864,137 @@ function compared(question: string, s: Sentence, given: readonly Match[], atlas:
       cheaper: 'cost',
       costlier: 'cost',
       important: 'importance',
+      critical: 'importance',
+      strategic: 'importance',
     }[word]
-  let way = m && /^(?:less|fewer|lower|smaller|weaker|worse|cheaper)$/.test(m[1] ?? m[3]) ? -1 : 1
-  if (word === 'immature') way = -way
+  const way = /^(?:less|fewer|lower|smaller|weaker|worse|cheaper)$/.test(m[1] ?? m[3]) ? -1 : 1
+  const counts =
+    !word && /^ (?:\p{L}+ ){0,6}capabilit(?:ies|y)\b/u.test(s.text.slice(m.index + m[0].length))
+  s.text = `${s.text.slice(0, m.index)}${counts ? '^' : ' '}${s.text.slice(m.index + m[0].length)}`
+  s.drop(/\s{2,}/g)
+  return { wish, way: word === 'immature' ? (-way as 1 | -1) : way }
+}
+
+/**
+ * `Which domains cost more than Payments?` and `Is Payments weaker than average?` The limit is the value of a name, or
+ * the average.
+ */
+function beyond(
+  question: string,
+  s: Sentence,
+  name: Match | undefined,
+  kinds: readonly Kind[],
+  atlas: Atlas,
+): Told | undefined {
+  const than = s.take(
+    /\bthan (?:(§0)|(?:(?:the|our|an|is|a) )*(?:average|mean|usual|normal)(?: (?:domain|project|system|application|owner|team|one|capability|of (?:all|the|our)(?: \w+)?))?)(?= |$)/,
+  )
+  if (!than) return undefined
+  const asks = /^(?:is|are|does|do|has|have)\b/.test(s.text)
+  const more = comparative(s)
+  if (!more) return undefined
+  const { is } = name ?? {}
+  const node = is && is.kind !== 'item' ? atlas.find(is.node.id) : undefined
+  let things: Things | undefined
+  if (asks) {
+    // The things of the same kind make the average.
+    if (!name || than[1] || !is) return undefined
+    things =
+      is.kind === 'item'
+        ? itemsOf(is.set, atlas)
+        : node && (node.children.length ? levelOf(atlas, node.depth) : lowestOf(atlas))
+    if (is.kind === 'item') s.drop(new RegExp(`\\b(?:${wordsOf(is.set)})\\b`))
+  } else {
+    if (!than[1] === !!name) return undefined
+    things = thingsIn(s, kinds, atlas)
+  }
+  if (!things) return undefined
+  const amount = amountIn(s, things, kinds, atlas, more.wish, undefined)
+  s.drop(verbs)
+  s.drop(/§0/g)
+  if (!amount || amount.kind === 'date' || s.left.length) return undefined
+  const rows = things.list
+    .flatMap((thing) => {
+      const v = amount.of(thing)
+      return v === undefined ? [] : [{ thing, v }]
+    })
+    .sort((x, y) => more.way * (y.v - x.v))
+  if (rows.length < 2) return undefined
+  const isOwn = (t: Thing) =>
+    is?.kind === 'item' ? t.item?.id === is.item.id : !!node && t.node?.id === node.id
+  const own: Thing | undefined =
+    rows.find((r) => isOwn(r.thing))?.thing ??
+    (node
+      ? { name: nameOf(name!), leaves: node.leaves, node }
+      : is?.kind === 'item'
+        ? itemsOf(is.set, atlas).list.find(isOwn)
+        : undefined)
+  const mean =
+    amount.kind === 'mean' && amount.measure && !amount.own
+      ? atlas.overall(amount.measure)
+      : rows.reduce((sum, r) => sum + r.v, 0) / rows.length
+  const value = own && amount.of(own)
+  const base = than[1] ? value : mean
+  if (base === undefined) return undefined
+  const fits = (v: number) => more.way * (round(v) - round(base)) > 0
+  const table = { atlas, things, amount, rows }
+  const ofAll =
+    amount.kind === 'mean' && !amount.own ? 'the model' : `the ${counted(rows.length, things)} on average`
+  const lacks = lackOfCost(things, amount)
+  if (asks) {
+    if (!own || value === undefined) return undefined
+    const says = byShare(things, amount)
+      ? `the share of ${own.name} in the ${amount.label} of its capabilities is ${amount.says(round(value))}`
+      : `${byWork(things, amount) ? `the work of ${own.name}` : own.name} has ${phrase(amount, round(value))}`
+    return {
+      text: `${fits(value) ? 'Yes' : 'No'}: ${says}, and ${ofAll} ${amount.kind === 'mean' && !amount.own ? 'has' : 'have'} ${amount.says(round(base))}`,
+      nodes: nodesOfThings([own]),
+      proof: proofOf(table),
+      look: lookOf(question, table, [own]),
+      lacks,
+      ...(amount.taken && { taken: amount.taken }),
+    }
+  }
+  const others = than[1] ? rows.filter((r) => !isOwn(r.thing)) : rows
+  const found = others.filter((r) => fits(r.v))
+  const on = found.map((r) => r.thing)
+  const n = on.length
+  const what =
+    amount.kind === 'count'
+      ? `${more.way > 0 ? 'more' : 'fewer'} ${amount.label}`
+      : `a ${more.way > 0 ? 'higher' : 'lower'} ${byShare(things, amount) ? `share of the ${amount.label}` : amount.label}`
+  return {
+    text:
+      `${n || 'None'} of the ${than[1] && others.length < rows.length ? `${number(others.length)} other ${things.more}` : counted(others.length, things)} ${n > 1 ? 'have' : 'has'} ` +
+      `${what} than ${than[1] ? own!.name : ofAll}, ${amount.says(round(base))}${n && n <= 5 ? `: ${join(on.map((t) => t.name))}` : ''}`,
+    nodes: nodesOfThings(on),
+    proof: { ...proofOf({ ...table, rows: found }, found.length), ...(n ? {} : { rows: [] }) },
+    look: lookOf(question, table, on),
+    lacks,
+    ...(amount.taken && { taken: amount.taken }),
+  }
+}
+
+/** Two named things side by side: `Is Payments more mature than Lending?` */
+function compared(question: string, s: Sentence, given: readonly Match[], atlas: Atlas): Told | undefined {
+  let names = given
+  // `Is Payments or Lending more mature?` wants a name, and not yes or no.
+  const asks = /^(?:is|are|does|do|has|have)\b.*\bthan\b/.test(s.text)
+  // `Do Payments and Lending cost more than Risk and Finance together?` has two sides.
+  const summed = /\b(?:together|combined|altogether|in total|all together|the sum of|put together)\b/.test(
+    question,
+  )
+  // `Compare Payments with Risk and Finance together` has two sides too.
+  const middle = summed ? /(?<=§\d.*)\b(?:than|or|with|against|versus|vs|to)\b(?=.*§\d)/ : /\bthan\b/
+  const than = s.text.search(middle)
+  const isLeft = given.map((_, k) => s.text.indexOf('§' + k) < than)
+  const apartBy = /\bdifference\b|\bhow (?:much|many) (?:more|less|fewer)\b/.test(s.text)
+  s.drop(/\bhow (?:much|many) (?=more|less|fewer)/)
+  const m = comparative(s)
+  s.text = s.text.replace(/\bdifference (?:in|of) (.+?) between\b/, '$1 difference between')
+  const both = !m && !s.has(/\b(?:compare[ds]?|comparison|versus|vs|difference between|or|against)\b/)
+  if (both && !s.has(/\b(?:how|what|total|sum|average|mean)\b/)) return undefined
+  const { wish, way = 1 } = m ?? {}
   let sets = new Set(names.map((n) => (n.is.kind === 'item' ? n.is.set : undefined)))
   if (sets.size > 1) {
     // `Claims` is a team and a domain, and `Distribution` is a domain only, so both are domains.
@@ -862,29 +1007,41 @@ function compared(question: string, s: Sentence, given: readonly Match[], atlas:
   }
   const [set] = sets
   const base = set ? itemsOf(set, atlas) : undefined
-  const list = names.flatMap(({ is }): Thing[] => {
+  const list = names.flatMap((n): Thing[] => {
+    const { is } = n
     if (is.kind === 'item') return base!.list.filter((t) => t.item!.id === is.item.id)
     const node = atlas.find(is.node.id)
-    return node ? [{ name: node.name, leaves: node.leaves, node }] : []
+    return node ? [{ name: nameOf(n), leaves: node.leaves, node }] : []
   })
   if (list.length !== names.length || list.length < 2) return undefined
   const things: Things = base ?? { one: 'part', more: 'parts', list }
   if (set) s.drop(new RegExp(`\\b(?:${wordsOf(set)})\\b`, 'g'))
   s.drop(/\bdifference between\b|\bagainst\b/g)
-  let amount = amountIn(s, things, kindsOf(atlas, undefined).slice(0, 0), atlas, wish, undefined)
-  if (!amount && /\bmore capabilities|fewer capabilities\b/.test(question)) amount = capabilitiesOf()
+  // `More applications` counts them, as `the most applications` does.
+  const kinds = m && !wish ? kindsOf(atlas, undefined) : []
+  for (const k of kinds)
+    if (k.things.set && k.things.set !== set)
+      s.text = s.text.replace(
+        new RegExp(`(?<=^|(?:has|have|does|do|there|§\\d) )(?=(?:${k.words})\\b)`),
+        '^ ',
+      )
+  let amount = amountIn(s, things, kinds, atlas, wish, undefined)
   if (!amount && !m && !both) {
     const maturity = roleOf(atlas, 'maturity') ?? roleOf(atlas, 'cost')
     amount = maturity && measured(atlas, maturity, things)
   }
   s.drop(verbs)
-  s.drop(/\b(?:capabilit(?:y|ies)|domains?)\b/g)
+  s.drop(/\b(?:capabilit(?:y|ies)|domains?|difference)\b/g)
   if (!amount || s.left.length) return undefined
+  const { taken } = amount
   const rows = list.flatMap((thing) => {
     const v = amount.of(thing)
     return v === undefined ? [] : [{ thing, v }]
   })
   if (rows.length !== list.length) return undefined
+  const work = byWork(things, amount)
+  // `Which is cheaper, Payments or Lending?` The answer starts with the one that is.
+  if (m && !asks && !summed && /\bor\b/.test(question)) rows.sort((x, y) => way * (y.v - x.v))
   // `Our total spend on Payments and Lending` is one number, when no capability is in both.
   const apart =
     new Set(list.flatMap((t) => t.leaves)).size === list.reduce((sum, t) => sum + t.leaves.length, 0)
@@ -901,24 +1058,84 @@ function compared(question: string, s: Sentence, given: readonly Match[], atlas:
       lacks: lackOfCost(things, amount),
     }
   }
+  // `What is the maturity of Payments and Lending together?` is the mean of all their capabilities.
+  if (both && summed && amount.kind === 'mean' && !amount.own) {
+    const v = amount.of({ name: '', leaves: [...new Set(list.flatMap((t) => t.leaves))] })
+    if (v === undefined) return undefined
+    return {
+      text: `${work ? 'The work of ' : ''}${join(rows.map((r) => r.thing.name))} ${work ? 'has' : 'have'} ${phrase(amount, round(v))} together`,
+      nodes: nodesOfThings(list),
+      proof: proofOf({ atlas, things: { ...things, list }, amount, rows }),
+      look: lookOf(question, { atlas, things, amount }, set ? list : []),
+    }
+  }
+  const [left, right] = [rows.filter((_, k) => isLeft[k]), rows.filter((_, k) => !isLeft[k])]
+  /** One side as one number. A mean is the mean of all its capabilities. */
+  const valueOf = (side: readonly Row[]) =>
+    side.length === 1
+      ? side[0].v
+      : amount.own || (amount.kind === 'sum' && (apart || amount.parts))
+        ? side.reduce((sum, r) => sum + r.v, 0)
+        : amount.of({ name: '', leaves: [...new Set(side.flatMap((r) => r.thing.leaves))] })
+  const sides =
+    (m || summed) && left.length && right.length && rows.length > 2 ? [left, right].map(valueOf) : undefined
+  // Without `together`, the question can also mean each one. Then CapViz says yes or no only when both agree.
+  let clear = true
+  let sum = ''
+  if (sides) {
+    const [x, y] = sides
+    if (x === undefined || y === undefined) return undefined
+    const more = way * (round(x) - round(y)) > 0
+    const fits = (r: Row, o: Row) => way * (r.v - o.v) > 0 === more
+    clear =
+      summed ||
+      (left.length > 1 && amount.kind !== 'mean') ||
+      left.every((l) => right.every((r) => fits(l, r)))
+    if (summed || left.length > 1) {
+      const say = (side: readonly Row[], v: number, first: boolean) =>
+        `${plus(side.map((r) => r.thing.name))} ${side.length === 1 ? 'has' : 'have'} ` +
+        (first
+          ? (byShare(things, amount) ? 'a share of ' : '') + phrase(amount, round(v))
+          : amount.says(round(v))) +
+        (side.length > 1 ? ' together' : '')
+      return {
+        text: `${asks && clear ? (more ? 'Yes: ' : 'No: ') : ''}${work ? 'the work of ' : ''}${say(left, x, true)}, and ${say(right, y, false)}`.replace(
+          /^the /,
+          'The ',
+        ),
+        nodes: nodesOfThings(list),
+        proof: proofOf({ atlas, things: { ...things, list }, amount, rows }),
+        look: lookOf(question, { atlas, things, amount }, set ? list : []),
+        lacks: lackOfCost(things, amount),
+        ...(taken && { taken }),
+      }
+    }
+    if (!clear) sum = `, ${amount.says(round(y))} together`
+  }
+  // `Compare Payments with Risk and Finance together` has no clear sides.
+  if (summed) return undefined
   const [a] = rows
   const others = rows.slice(1)
   const same = rows.every((r) => near(round(r.v), round(a.v)))
   const yes = others.every((r) => way * (a.v - r.v) > 0)
-  const work = byWork(things, amount)
   const say = (r: Row) =>
     byShare(things, amount)
       ? `The share of ${r.thing.name} in the ${amount.label} of its capabilities is ${amount.says(round(r.v))}`
       : `${work ? `The work of ${r.thing.name}` : r.thing.name} has ${phrase(amount, round(r.v))}`
   const text = same
     ? `${asks && m ? 'No: ' : ''}${join(rows.map((r) => r.thing.name))} have the same: ${phrase(amount, round(a.v))} each`
-    : `${asks && m ? (yes ? 'Yes: ' : 'No: ') + say(a).replace(/^The /, 'the ') : say(a)}, and ${listed(others.map((r) => `${r.thing.name} has ${amount.says(round(r.v))}`))}`
+    : `${asks && m && clear ? (yes ? 'Yes: ' : 'No: ') + say(a).replace(/^The /, 'the ') : say(a)}, and ${listed(others.map((r) => `${r.thing.name} has ${amount.says(round(r.v))}`))}${sum}`
+  const gap = Math.abs(round(rows[0].v) - round(rows[1].v))
   return {
-    text,
+    text:
+      apartBy && !same && rows.length === 2
+        ? `${text}. The difference is ${amount.says(round(gap))}`
+        : text,
     nodes: nodesOfThings(list),
     proof: proofOf({ atlas, things: { ...things, list }, amount, rows }),
     look: lookOf(question, { atlas, things, amount }, set ? list : []),
     lacks: lackOfCost(things, amount),
+    ...(taken && { taken }),
   }
 }
 
@@ -1058,8 +1275,105 @@ function isFirst(
   }
 }
 
+/** `Which domain has the most expensive capability?` One capability is the most expensive one, and it is in a domain. */
+function holder(
+  question: string,
+  s: Sentence,
+  things: Things,
+  wish: string,
+  way: 1 | -1,
+  atlas: Atlas,
+  pool: ReadonlySet<string> | undefined,
+  /** ` in Payments`, when the question is about a part. */
+  where: string,
+): Told | undefined {
+  const m = roleOf(atlas, wish)
+  s.drop(/\^ capability\b/)
+  s.drop(verbs)
+  if (!m || s.left.length) return undefined
+  const all = atlas.leaves
+    .filter((l) => !pool || pool.has(l.id))
+    .flatMap((node) => {
+      const v = atlas.number(m, node)
+      const of = things.list.filter((t) => t.leaves.some((l) => l.id === node.id))
+      return v === undefined || !of.length ? [] : [{ node, v, of }]
+    })
+    .sort((x, y) => way * (y.v - x.v))
+  if (!all.length) return undefined
+  const top = all.filter((r) => near(r.v, all[0].v))
+  const on = things.list
+    .map((thing) => ({ thing, n: top.filter((r) => r.of.includes(thing)).length }))
+    .filter((r) => r.n)
+    .sort((x, y) => y.n - x.n || x.thing.name.localeCompare(y.thing.name))
+  const amount = measured(atlas, m, lowestOf(atlas))
+  const label = `the ${way > 0 ? 'highest' : 'lowest'} ${inside(m.label)}`
+  const value = amount.says(round(top[0].v))
+  const says = byWork(things, amount) ? 'supports' : 'has'
+  return {
+    text:
+      top.length === 1
+        ? `${join(on.map((r) => r.thing.name))} ${on.length === 1 ? says : says === 'has' ? 'have' : 'support'} the capability${where} with ${label}: ${top[0].node.name}, ${value}`
+        : `${on[0].thing.name} has ${on[0].n === top.length ? 'all' : `${number(on[0].n)} of the`} ${number(top.length)} capabilities${where} with ${label}, ${value} each${on.length > 1 ? `, then ${listed(on.slice(1, 3).map((r) => `${r.thing.name} ${number(r.n)}`))}` : ''}`,
+    nodes: top.map((r) => r.node.id),
+    proof: {
+      how: `Each row is one capability with its ${inside(m.label)}, and the ${things.more} that have it.`,
+      columns: [amount.title, things.more[0].toUpperCase() + things.more.slice(1)],
+      rows: all.map((r) => ({
+        id: r.node.id,
+        name: r.node.name,
+        values: [round(r.v), listed(r.of.map((t) => t.name))],
+      })),
+    },
+    look: lookOf(
+      question,
+      { atlas, things, amount },
+      on.map((r) => r.thing),
+    ),
+  }
+}
+
 /** The answer of the table that the question is about, or nothing when it is about something else. */
 export function tableFact(
+  question: string,
+  given: readonly Match[],
+  raw: readonly (readonly string[])[],
+  atlas: Atlas,
+  full: readonly string[],
+): Told | undefined {
+  const fact = factOfTable(question, given, raw, atlas, full)
+  if (fact) return fact
+  // `Who has the most important capabilities below target?` counts them, when no column alone is the answer.
+  const counting = question.replace(
+    /\b(ha(?:s|ve)|owns?) the most (?=(?:mature|immature|expensive|costly|important|strategic) (?:[\p{L}-]+ ){0,5}capabilities\b)/iu,
+    '$1 the highest number of ',
+  )
+  if (counting !== question) return factOfTable(counting, given, raw, atlas, full)
+  // `Which projects touch weak capabilities?` wants the ones that have one or more of them.
+  const some = question.replace(
+    /^((?:which|what|how many) (?:of (?:our|the) )?(?:[\p{L}-]+ ){1,3}?)(?:have|has|supports?|touch(?:es)?|improves?|changes?|helps?|affects?|hits?|covers?|contains?|includes?|uses?|serves?|needs?|depends? on|rel(?:y|ies) on) (?:(?:our|the|any|some) )*(?=(?:(?!no |not |zero |most|least|more|less|fewer|over|under|all|only|both|too)[\p{L}-]+ ){1,5}capabilit(?:ies|y)\b|capabilit(?:ies|y) \S)/iu,
+    '$1have at least 1 ',
+  )
+  if (some !== question) {
+    const told = factOfTable(some, given, raw, atlas, full)
+    return told && { ...told, asked: some }
+  }
+  // `Which owners have no weak capabilities?` wants the ones that have none of them.
+  const none = question.replace(
+    /^((?:which|what|how many) (?:of (?:our|the) )?(?:[\p{L}-]+ ){1,3}?)(?:have|has|supports?|touch(?:es)?|covers?|contains?) (?:no|zero|not any) (?=(?:[\p{L}-]+ ){0,5}capabilit(?:ies|y)\b)/iu,
+    '$1have fewer than 1 ',
+  )
+  const told = none === question ? undefined : factOfTable(none, given, raw, atlas, full)
+  return (
+    told && {
+      ...told,
+      asked: none,
+      text: told.text
+        .replace(/(?:below|(?:less|fewer) than) 1 capability/, 'no capability')
+        .replace(/^None of the (.+?) ha(?:s|ve) no capability/, 'All $1 have at least 1 capability'),
+    }
+  )
+}
+function factOfTable(
   question: string,
   given: readonly Match[],
   raw: readonly (readonly string[])[],
@@ -1092,11 +1406,19 @@ export function tableFact(
   )
   const s = start()
   // `Not important` and `no owner` choose capabilities, and they are no amounts.
+  const chooses = s.has(
+    /\b(?:most|fewest|highest number of|lowest number of|at least|more than) (?:\S+ ){0,6}capabilit(?:ies|y)\b/,
+  )
   if (
-    s.has(/\b(?:not|no|without|nobody|never|if|when|why|where|should|must|can|could|will|would)\b/) &&
+    s.has(/\b(?:nobody|never|if|when|why|where|should|must|can|could|will|would)\b/) &&
     !(name && s.has(/^when\b/))
   )
     return undefined
+  if (!chooses && s.has(/\b(?:not|no|without)\b/)) return undefined
+  if (s.has(/\bthan\b/)) {
+    const other = beyond(question, start(), name, kindsOf(atlas, undefined), atlas)
+    if (other) return other
+  }
   const pool =
     name &&
     new Set(
@@ -1114,12 +1436,12 @@ export function tableFact(
   if (sup && name && /^(?:is|are|does|do|has|have)\b/.test(s.text))
     return isFirst(question, s, name, sup, kindsOf(atlas, undefined), atlas)
   const things = thingsIn(s, kinds, atlas)
-  if (!things || (!sup && /\bhow many\b/.test(text) && !limits.test(text) && !dates.test(text))) {
+  if (!things || (!sup && /\bhow many\b/.test(text) && !limits.test(text) && !hasTime(text))) {
     if (sup) return undefined
     return name ? single(question, start(), name, atlas, kinds) : overall(question, start(), kinds, atlas)
   }
   // `Which applications from Litware must we eliminate?` These are some of a list, as in `how many`.
-  if (choice && !sup && !name && !limits.test(text) && !dates.test(text)) {
+  if (choice && !sup && !name && !limits.test(text) && !hasTime(text)) {
     const which = start()
     which.text = which.text.replace(/\b(?:which|what)\b(?: are)?/, 'how many')
     const some = which.has(/\bhow many\b/) && overall(question, which, kinds, atlas)
@@ -1127,6 +1449,17 @@ export function tableFact(
   }
   if (!things.list.length) return undefined
   const { wish, way, wanted } = wishIn(sup)
+  if (wish && way && things.one !== 'capability' && s.has(/\^ capability\b/))
+    return holder(
+      question,
+      s,
+      things,
+      wish,
+      way,
+      atlas,
+      pool,
+      name ? ` ${node ? 'in' : 'of'} ${nameOf(name)}` : '',
+    )
   // `The weakest capabilities` of an owner is about the mean of all its capabilities.
   if (sup && wish && things.one !== 'capability') s.drop(/(?<=\^ )capabilities\b/g)
   const at = name ? ` ${node ? 'in' : 'of'} ${nameOf(name)}` : ''
@@ -1140,9 +1473,11 @@ export function tableFact(
   const amount = limitedAmount()
   function limitedAmount() {
     if (!limit) return amountIn(s, things!, kinds, atlas, wish, pool)
+    // `Cheaper than 1 million` is about the cost, and has no other word for it.
+    const about = /\bcheaper than\b/.test(s.text) ? 'cost' : wish
     // The number must not be a part of the label, so the amount comes from the sentence without the limit.
     const rest = new Sentence(s.text.replace(limits, ' ^ ').replace(/\s+/g, ' '))
-    const a = amountIn(rest, things!, kinds, atlas, wish, pool)
+    const a = amountIn(rest, things!, kinds, atlas, about, pool)
     if (a) s.text = rest.text + ' ' + limits.exec(s.text)![0]
     return a
   }

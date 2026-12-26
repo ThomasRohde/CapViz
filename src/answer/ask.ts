@@ -8,19 +8,19 @@ import { Data, support } from '../views/view.js'
 import type { Channel, Encoding, Family, Support, View } from '../views/view.js'
 import { ideasIn, isKnown, isNeutral, isOwn, read, scores, split, stem } from './ask-words.js'
 import type { Word } from './ask-words.js'
-import { countIn, hoursIn, levelIn, monthIn, named, namesOf } from './ask-names.js'
+import { countIn, hoursIn, levelIn, monthIn, named, namesOf, placed } from './ask-names.js'
 import type { Match } from './ask-names.js'
 import { everyday, inData } from './ask-everyday.js'
 import { factIn, failureFact } from './ask-facts.js'
 import { chooses, leftOver, unusedText, without } from './ask-guard.js'
 import { lacksIn } from './ask-lacks.js'
 import { ownerFact } from './ask-owner.js'
-import { partFact } from './ask-part.js'
+import { amongFact, partFact, shareFact } from './ask-part.js'
 import { tableFact } from './ask-table.js'
 import { groupsOf, wordsOf } from './ask-things.js'
 import { doubts } from './doubts.js'
 import { filterOf, find, lastLevel, wordsToFilter } from './filter.js'
-import { many } from './say.js'
+import { listed, many } from './say.js'
 import type { Answer, Asked, Fact } from './types.js'
 import { words as notes } from './words.js'
 
@@ -128,7 +128,20 @@ function understand(question: string, atlas: Atlas | undefined) {
   const subject = ['fail', 'need', 'part', 'meet'].some((i) => ideas.has(i))
   // `How many employees` counts, so it does not name the capability `Employee services`.
   const counts = ({ at, full }: Match) => !full && at.length === 1 && words[at[0] - 1]?.text === 'many'
-  const names = atlas ? named(words, atlas, ideas, subject).filter((n) => !counts(n)) : []
+  // `Which policies` names the list, and not the item `Privacy policy`. The word `cost` is not the pain point
+  // `High cost`.
+  const isList = ({ at, full, is }: Match) =>
+    !full &&
+    at.length === 1 &&
+    is.kind === 'item' &&
+    (!ideaOf[is.set.role ?? ''] || new RegExp(`^(?:${wordsOf(is.set)})$`, 'i').test(words[at[0]].text))
+  const names = atlas
+    ? placed(
+        named(words, atlas, ideas, subject).filter((n) => !counts(n) && !isList(n)),
+        words,
+        atlas,
+      )
+    : []
   // `Risk` in the name of a domain says nothing about the view.
   const taken = new Set(names.flatMap((n) => n.at))
   const topic = words.filter((_, i) => !taken.has(i))
@@ -445,8 +458,10 @@ function factFor(
   const plain = inData(said, atlas)
   const full = namesOf(atlas).words
   const raw = u.names.map((n) => n.at.map((i) => words[i].raw))
-  const readers: (() => (Fact & { taken?: string; lacks?: string }) | undefined)[] = [
+  const readers: (() => (Fact & { taken?: string; lacks?: string; asked?: string }) | undefined)[] = [
     () => failureFact(plain, u.names, atlas),
+    () => amongFact(plain, atlas),
+    () => shareFact(plain, atlas),
     () => ownerFact(plain, u.names, raw, atlas, full),
     () => tableFact(plain, u.names, raw, atlas, full),
     () => partFact(plain, atlas),
@@ -458,10 +473,11 @@ function factFor(
   for (const [i, read] of readers.entries()) {
     const found = read()
     if (!found) continue
-    const { taken = '', lacks, text, nodes, proof, look } = found
-    const rest = leftOver(without(plain, taken), u.names, found, atlas, full)
+    // Some readers put the question in other words, such as `have at least 1` for `touch`.
+    const { taken = '', lacks, asked = plain, text, nodes, proof, look } = found
+    const rest = leftOver(without(asked, taken), u.names, found, atlas, full)
     if (!rest.length)
-      return { fact: { text, nodes, proof, look: { ...look, asked: question } }, lacks, sure: i < 3 }
+      return { fact: { text, nodes, proof, look: { ...look, asked: question } }, lacks, sure: i < 5 }
     left ??= rest
   }
   return { left }
@@ -471,6 +487,17 @@ function factFor(
 function toldFor(question: string, plain: string, words: readonly Word[], u: Understood, atlas: Atlas) {
   const unknown = strange(words, u, atlas)
   const told = factFor(question, plain, words, u, atlas)
+  const twin = told.fact && u.names.find((n) => n.twins)
+  if (twin?.twins) {
+    const name = nameOf(twin)
+    const places = [...new Set(twin.twins.map((n) => n.parent?.name ?? n.name))]
+    const more = places.length - 4
+    const all = more > 1 ? [...places.slice(0, 4), `${more} more parts`] : places
+    return {
+      lacks: `${many(twin.twins.length, 'capability', 'capabilities')} have the name ${name}: in ${listed(all)}. Write the one that you want, such as “${name} in ${places[0]}”.`,
+      unknown: [],
+    }
+  }
   if (told.sure) return { ...told, unknown: [] }
   const lacks = lackOf(plain, words, u, atlas, unknown)
   if (lacks) return { lacks, unknown }
@@ -561,7 +588,10 @@ export function ask(question: string, atlas?: Atlas, options: AskOptions = {}): 
         namesOf(atlas!).words,
       ).filter(chooses)
     : []
-  const open = lacks ?? (ignored.length ? unused(question, plain, ignored) : undefined)
+  const missed = !fact && !filter && !lacks && !its && atlas ? missedIn(plain, u, answers[0]) : []
+  const open =
+    lacks ??
+    (ignored.length || missed.length ? unused(question, plain, [...ignored, ...missed]) : undefined)
   const where = filter?.text ?? (alone && !ignored.length ? mark : undefined)
   return {
     question,
@@ -596,17 +626,28 @@ function openIn(
 ): string | undefined {
   // CapViz tells already that it does not know a word.
   if (told?.unknown.length || u.ideas.has('fail') || u.hours) return undefined
+  // `Soon` begins at the date of the data.
+  const [soon] = atlas.today()
+    ? []
+    : (/\b(?:soon|(?:next|this|last|coming) (?:year|quarter|month)|(?:next|coming) \S+ (?:months|years))\b/i.exec(
+        plain,
+      ) ?? [])
+  if (soon && [...atlas.sets.values()].some((s) => s.dated))
+    return `Your data does not say from which date it is, so CapViz cannot read “${soon}”. Write a year, such as 2027.`
   if (told?.left)
     return `CapViz has no number for this question. It cannot use these words with the number: “${unusedText(question, plain, told.left)}”.`
   const count = new RegExp(
-    `\\bhow many (?:[\\p{L}-]+ ){0,3}?(?:capabilities|${[...atlas.sets.values()].map(wordsOf).join('|')})\\b`,
+    `\\bhow many (?:[\\p{L}-]+ ){0,3}?(?:capabilities|domains|${[...atlas.sets.values()].map(wordsOf).join('|')})\\b`,
     'iu',
   )
   const amount =
     /\b(?:how much|total|average|mean|sum)\b|\bwhat (?:do|does|did|will)\b(?! it\b)(?!.*\bmoney\b).*\b(?:costs?|spend|pay)\b/i.test(
       plain,
     ) && u.ideas.has('money')
-  if ((amount || count.test(plain)) && !/\b(?:each|every|per)\b/i.test(plain))
+  // `How mature is the most expensive domain?`
+  const nested =
+    /\bhow (?:mature|weak|strong|good|bad|expensive|costly|important|big|large)\b.*\b(?:most|least|highest|lowest|weakest|strongest|cheapest|largest|smallest)\b/i
+  if ((amount || nested.test(plain) || count.test(plain)) && !/\b(?:each|every|per)\b/i.test(plain))
     return 'CapViz has no number of its own for this question.'
   const open = leftOver(
     plain,
@@ -616,7 +657,55 @@ function openIn(
   ).filter((w) => /^\d/.test(w))
   const used = [u.count, u.level, u.month?.year, u.clock].map(String)
   const lost = open.filter((w) => !used.includes(w))
-  return lost.length ? unused(question, plain, lost) : undefined
+  if (lost.length) return unused(question, plain, lost)
+  // `Is A more expensive than B and C together?` wants a comparison, and no picture gives it.
+  if (
+    u.names.length &&
+    /\b(?:more|less|fewer|higher|lower|bigger|larger|greater|smaller|better|worse)\b.*\bthan\b|\bas [\p{L}-]+ as\b/iu.test(
+      plain,
+    )
+  )
+    return 'CapViz has no number of its own for this question.'
+  if (u.names.length > 1 && /\b(?:than|together|combined|difference)\b/i.test(plain))
+    return 'CapViz has no number of its own for this question.'
+  // `Which owner has the most expensive weak capabilities?` The picture of the owners is about all capabilities.
+  if (!/\b(?:most|least|fewest|highest|lowest|largest|smallest|biggest)\b/i.test(plain)) return undefined
+  const some = [
+    ...plain.matchAll(
+      /(?<!\b(?:most|least|more|less) )\b(weak|strong|mature|immature|important|unimportant|expensive|cheap|critical|strategic)(?:,? (?:and|or|but))?(?= (?:[\p{L}-]+ ){0,4}capabilit)/giu,
+    ),
+  ].map((m) => m[1].toLowerCase())
+  return some.length ? unused(question, plain, some) : undefined
+}
+
+/** What a word that chooses capabilities is about. */
+const roleOfWord: Readonly<Record<string, string>> = {
+  weak: 'maturity',
+  strong: 'maturity',
+  mature: 'maturity',
+  immature: 'maturity',
+  important: 'importance',
+  unimportant: 'importance',
+  critical: 'importance',
+  strategic: 'importance',
+  expensive: 'cost',
+  costly: 'cost',
+  cheap: 'cost',
+}
+/** The words that choose capabilities, such as `weak`, when the best picture does not show what they are about. */
+function missedIn(plain: string, u: Understood, first: Answer | undefined): string[] {
+  const view = views.find((v) => v.id === first?.view)
+  if (!view) return []
+  const words = [
+    ...plain.matchAll(
+      /(?<!\b(?:more|less|how|too) )\b(weak|strong|mature|immature|important|unimportant|expensive|costly|cheap|critical|strategic)(?=(?:,? (?:and|or|but))? (?:[\p{L}-]+ ){0,4}(?:capabilit|ones?\b))/giu,
+    ),
+  ].map((m) => m[1].toLowerCase())
+  const missed = words.filter((w) => !covers(view, roleOfWord[w]))
+  // `Which systems support Payments and Lending?` The picture starts from none of them.
+  const several =
+    u.names.length > 1 && /^(?:which|who|how many)\b/i.test(plain) && !first!.focus && !first!.params
+  return several ? [...missed, ...u.names.flatMap((n) => split(nameOf(n)))] : missed
 }
 
 const unused = (question: string, plain: string, words: readonly string[]) =>

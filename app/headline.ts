@@ -1,6 +1,7 @@
 import type { Scene } from '@trohde/capviz'
 import type { Checked, Claim, Headline } from '@trohde/capviz/answers'
 import { el, get } from './dom.js'
+import { isObject } from './file-format.js'
 import { factBy, foundBy, rows, sourceOf } from './proof.js'
 import { answers, answersNow } from './stage.js'
 import type { Stage } from './stage.js'
@@ -30,15 +31,25 @@ export const showRows = () => prove?.()
 
 /** How many other headlines a person can take. */
 const others = 4
+type Choices = Readonly<Record<string, Choice>>
+/** The model of a person keeps the choices, so they go into its file and its backup. A sample keeps them in this tab. */
 const store = 'capviz-headlines'
-function kept(): Record<string, Record<string, Choice>> {
+/** The place in the data that belongs to a model. */
+const place = 'headlines'
+const most = 500
+function kept(): Record<string, Choices> {
   try {
-    return JSON.parse(sessionStorage.getItem(store) ?? '{}') as Record<string, Record<string, Choice>>
+    return JSON.parse(sessionStorage.getItem(store) ?? '{}') as Record<string, Choices>
   } catch {
     // The browser refuses its store. Then the choices stay in this page only.
     return {}
   }
 }
+/** A file can have other things in this place. */
+const isChoice = (v: unknown): v is Choice =>
+  isObject(v) &&
+  (v.own === undefined || typeof v.own === 'string') &&
+  (v.nth === undefined || typeof v.nth === 'number')
 /** On a phone, the page scrolls and a headline can be as high as it needs. */
 const narrow = matchMedia('(max-width: 860px)')
 /** The sizes of a headline, the largest one first. The first one that fits its place is good. */
@@ -92,8 +103,10 @@ class Heading {
   private wanted = false
   private list: readonly Headline[] = []
   private key = ''
-  /** The choices of a person in this session, for each model and each picture. */
-  private readonly choices = kept()
+  /** The choices in this tab, for each model and each picture. */
+  private readonly tab = kept()
+  /** The choices that the model had at the last look. Another tab can write new ones. */
+  private known: unknown
   private model = ''
   private cost = 0
   private timer = 0
@@ -104,13 +117,23 @@ class Heading {
     this.rows = rows(stage)
     this.model = stage.work.id
     // The first change of a sample makes a copy with another id. The headlines go with it.
-    stage.work.on(({ reason }) => {
-      if (reason === 'open') this.model = stage.work.id
+    const { work } = stage
+    this.known = work.extra.get(place)
+    work.on(({ reason }) => {
+      if (reason !== 'open') return
+      this.model = work.id
+      this.known = work.extra.get(place)
     })
-    stage.work.watch(() => {
-      if (this.model === stage.work.id) return
-      this.choices[stage.work.id] = { ...this.choices[this.model] }
-      this.model = stage.work.id
+    work.watch(() => {
+      if (this.model !== work.id) {
+        const mine = Object.entries(this.tab[this.model] ?? {})
+        this.model = work.id
+        if (work.card && mine.length) return this.keep(mine)
+      }
+      const now = work.extra.get(place)
+      if (now === this.known) return
+      this.known = now
+      if (this.scene && this.light && !this.writer) this.draw()
     })
     this.why.addEventListener('click', (e) => {
       // The second click of a fast double click would close what the first one opened.
@@ -176,14 +199,34 @@ class Heading {
   }
 
   private get choice(): Choice {
-    return this.choices[this.model]?.[this.key] ?? {}
+    const { extra, card } = this.stage.work
+    for (const all of [card && extra.get<unknown>(place), this.tab[this.model]]) {
+      const own = isObject(all) && Object.hasOwn(all, this.key) ? all[this.key] : undefined
+      if (isChoice(own)) return own
+    }
+    return {}
   }
-  private choose(choice: Choice | null) {
-    const own = (this.choices[this.model] ??= {})
-    if (choice) own[this.key] = choice
-    else delete own[this.key]
+  /** `lasting` is false for a headline that comes with a question. Only a choice of a person changes the model. */
+  private choose(choice: Choice | null, lasting = true) {
+    const { extra, card } = this.stage.work
+    const tab: Record<string, Choice> = { ...this.tab[this.model] }
+    delete tab[this.key]
+    const saved = card ? extra.get<unknown>(place) : undefined
+    const { [this.key]: old, ...rest } = isObject(saved) ? (saved as Choices) : {}
+    if (choice && !(card && lasting)) tab[this.key] = choice
+    this.keepHere(tab)
+    if (!card || !(old || (choice && lasting))) return
+    // The last choice stands at the end, and the oldest ones go when there are too many.
+    this.keep([...Object.entries(rest), ...(choice && lasting ? [[this.key, choice] as const] : [])])
+  }
+  private keep(all: readonly (readonly [string, Choice])[]) {
+    this.known = all.length ? Object.fromEntries(all.slice(-most)) : undefined
+    this.stage.work.extra.set(place, this.known)
+  }
+  private keepHere(all: Choices) {
+    this.tab[this.model] = all
     try {
-      sessionStorage.setItem(store, JSON.stringify(this.choices))
+      sessionStorage.setItem(store, JSON.stringify(this.tab))
     } catch {
       // Without the store of the browser, the headline stays until the page closes.
     }
@@ -215,7 +258,7 @@ class Heading {
       const nth = this.list.findIndex((h) => h.text === text)
       if (own) this.choose({ own: text })
       // The own words of a person stay.
-      else if (nth >= 0 && this.choice.own === undefined) this.choose(nth ? { nth } : null)
+      else if (nth >= 0 && this.choice.own === undefined) this.choose(nth ? { nth } : null, false)
     }
     this.draw()
     this.writer?.look()

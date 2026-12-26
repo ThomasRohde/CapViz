@@ -145,6 +145,11 @@ export interface DeckSlide extends Look {
   said?: string
   /** Which headline of the view it is, from 0. With new data, it helps CapViz to find the same one again. */
   nth?: number
+  /**
+   * The names behind the headline, when they are a few and the sentence does not have all of them. With new data,
+   * `reviewDeck` tells which ones are new and which ones are gone.
+   */
+  names?: readonly string[]
   /** The sentences beside the picture. Without them, the findings of the view. */
   texts?: readonly string[]
   /** What the speaker says. It comes before the notes of CapViz. */

@@ -364,3 +364,118 @@ test('a domain with an amount of its own keeps it in the total, and the proof te
     /A group with a cost of its own keeps it/,
   )
 })
+
+test('two sides of a comparison, a limit that is a name, and the average', () => {
+  const part = (name) => leaves.filter((l) => l.domain === name)
+  const domains = file.roots
+    .map((r) => ({ name: r.name, spend: sum(part(r.name)), maturity: mean(part(r.name), 'maturity') }))
+    .sort((a, b) => b.spend - a.spend)
+  const [first, second, third, fourth] = domains
+  // `Together` adds up the side that has more names, and the answer has both sums.
+  const both = text(`Does ${first.name} cost more than ${third.name} and ${fourth.name} together?`)
+  assert.ok(both.startsWith(first.spend > third.spend + fourth.spend ? 'Yes: ' : 'No: '), both)
+  assert.ok(
+    near(numbers(both)[0], first.spend) && near(numbers(both).at(-1), third.spend + fourth.spend),
+    both,
+  )
+  const left = text(`Do ${second.name} and ${third.name} cost more than ${first.name}?`)
+  assert.ok(left.startsWith(second.spend + third.spend > first.spend ? 'Yes: ' : 'No: '), left)
+  assert.match(left, / together, and /)
+  // Another domain can be the limit.
+  const more = text(`Which domains cost more than ${third.name}?`)
+  assert.match(
+    more,
+    new RegExp(`^2 of the ${domains.length - 1} other domains have a higher yearly spend than`),
+  )
+  assert.ok(more.includes(first.name) && more.includes(second.name) && !more.includes(fourth.name), more)
+  const weaker = text(`Which domains are weaker than ${first.name}?`)
+  const low = domains.filter((d) => d.maturity.toFixed(2) < first.maturity.toFixed(2))
+  assert.ok(weaker.startsWith(`${low.length || 'None'} of the ${domains.length - 1} other`), weaker)
+  // The average of a scale is that of the model, and the average of an amount is that of the domains.
+  const all = mean(leaves, 'maturity')
+  const average = text(`Is ${first.name} weaker than average?`)
+  assert.ok(average.startsWith(first.maturity.toFixed(2) < all.toFixed(2) ? 'Yes: ' : 'No: '), average)
+  assert.ok(near(numbers(average).at(-1), all), average)
+  const costly = text(`Is ${first.name} more expensive than the average domain?`)
+  assert.ok(near(numbers(costly).at(-1), sum(leaves) / domains.length), costly)
+  const apart = text(`What is the difference in yearly spend between ${first.name} and ${second.name}?`)
+  assert.ok(near(numbers(apart).at(-1), Number((first.spend - second.spend).toFixed(2))), apart)
+})
+
+test('a choice of capabilities stays in a count, in a comparison and in a part of a part', () => {
+  const weak = (l) => l.maturity < 3
+  const part = (name) => leaves.filter((l) => l.domain === name)
+  const counts = file.roots
+    .map((r) => ({ name: r.name, n: part(r.name).filter(weak).length }))
+    .sort((a, b) => b.n - a.n)
+  const [first, second] = counts
+  const more = text(`Does ${first.name} have more weak capabilities than ${second.name}?`)
+  assert.deepEqual(
+    numbers(more).filter((n) => n !== 3),
+    [first.n, second.n].filter((n) => n !== 3),
+    more,
+  )
+  assert.ok(more.startsWith(first.n > second.n ? 'Yes: ' : 'No: '), more)
+  assert.match(more, /capabilit(?:y|ies) with maturity below 3/)
+  // `How much of the cost of X` is a part of X, and not of the model.
+  const cost = part(first.name)
+  const of = text(`What percentage of the yearly spend of ${first.name} is in weak capabilities?`)
+  assert.ok(
+    near(
+      numbers(of).find((n) => near(n, sum(cost.filter(weak)))),
+      sum(cost.filter(weak)),
+    ),
+    of,
+  )
+  assert.match(of, new RegExp(`${Math.round((100 * sum(cost.filter(weak))) / sum(cost))}%$`), of)
+  // The most expensive capability is in one domain, and this is not the most expensive domain by itself.
+  const top = [...leaves].sort((a, b) => b.spend - a.spend)[0]
+  const holder = text('Which domain has the most expensive capability?')
+  assert.ok(holder.startsWith(top.domain) && holder.includes(top.name), holder)
+  // Among the first ten.
+  const ten = [...leaves].sort((a, b) => b.spend - a.spend).slice(0, 10)
+  const among = text('How many of the 10 most expensive capabilities are weak?')
+  assert.ok(among.startsWith(`${ten.filter(weak).length || 'None'} of the 10 capabilities`), among)
+  const some = text('Which domains have no weak capabilities?')
+  const none = counts.filter((c) => !c.n)
+  assert.ok(none.length ? none.every((c) => some.includes(c.name)) : some.startsWith('All '), some)
+})
+
+test('one name in two domains needs its domain', () => {
+  const twins = createAtlas({
+    measures: { cost: { label: 'Cost', type: 'number', unit: 'MDKK', aggregate: 'sum', role: 'cost' } },
+    roots: [
+      {
+        name: 'School',
+        children: [
+          { name: 'Cleaning', cost: 5 },
+          { name: 'Teaching', cost: 20 },
+        ],
+      },
+      {
+        name: 'Roads',
+        children: [
+          { name: 'Cleaning', cost: 3 },
+          { name: 'Repair', cost: 9 },
+        ],
+      },
+    ],
+  })
+  const asked = ask('How much does Cleaning cost?', twins)
+  assert.equal(asked.fact, undefined)
+  assert.match(asked.lacks, /^2 capabilities have the name Cleaning: in School and Roads\./)
+  assert.match(text('How much does Cleaning in Roads cost?', twins), /^Cleaning in Roads has 3 MDKK/)
+  assert.match(text('How much does Teaching cost?', twins), /^Teaching has 20 MDKK/)
+})
+
+test('a word that no answer uses is in the answer of CapViz', () => {
+  for (const [question, word] of [
+    ['Which domain has the most expensive weak capabilities?', 'weak'],
+    ['Which owners work in Payments and Risk and compliance?', 'Payments'],
+    ['What is the second most expensive domain?', 'second'],
+  ]) {
+    const { fact, where, lacks = '', unknown = [] } = ask(question, bank)
+    assert.equal(fact ?? where, undefined, question)
+    assert.ok(lacks.includes(word) || unknown.includes(word), `${question} ${lacks} ${unknown}`)
+  }
+})

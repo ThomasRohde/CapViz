@@ -948,12 +948,14 @@ class Panel {
   private news() {
     const count = (state: SlideReview['state']) => this.slides.news.filter((r) => r.state === state).length
     const [fresh, looks] = [count('changed'), count('look')]
+    // The headline is the same, and other capabilities stand behind it.
+    const moved = this.slides.news.filter((r) => r.state === 'same').length
     const { news } = this.parts
     const { replaced } = this
-    news.hidden = !fresh && !looks && !this.word && !replaced
+    news.hidden = !fresh && !looks && !moved && !this.word && !replaced
     put(
       news,
-      fresh + looks > 0 &&
+      fresh + looks + moved > 0 &&
         el(
           'span',
           {},
@@ -965,11 +967,15 @@ class Panel {
               (looks === 1
                 ? 'One slide with your own headline needs a look.'
                 : `${looks} slides with your own headline need a look.`),
+            moved &&
+              (moved === 1
+                ? 'One slide has the same headline and other names behind it.'
+                : `${moved} slides have the same headline and other names behind it.`),
           ]
             .filter(Boolean)
             .join(' '),
         ),
-      fresh > 0 &&
+      fresh + moved > 0 &&
         el(
           'button',
           { type: 'button', class: 'solid', onclick: () => void this.takeAll() },
@@ -1054,7 +1060,11 @@ class Panel {
     const set = (headline: string, own: boolean) =>
       this.slides.edit(
         slide.id,
-        ({ own: _, said: __, ...s }) => ({ ...s, headline, ...(own && { own, said: now?.text }) }),
+        ({ own: _, said: __, names: ___, ...s }) => ({
+          ...s,
+          headline,
+          ...(own && { own, said: now?.text }),
+        }),
         'Change the headline',
       )
     const faults = (c: Checked) => c.claims.filter((q) => q.verdict === 'false')
@@ -1136,7 +1146,16 @@ class Panel {
             ),
           ]
         : now?.proof.how
-          ? [el('p', {}, now.proof.how)]
+          ? [
+              because && el('p', {}, because),
+              el('p', {}, now.proof.how),
+              because &&
+                el(
+                  'div',
+                  { class: 'deck-act' },
+                  act('Take the new names', () => void this.takeNew(review), 'solid'),
+                ),
+            ]
           : []),
       ...(slide.texts
         ? [

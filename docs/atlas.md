@@ -33,7 +33,7 @@ The rings also go into the picture, the slide, the deck and the link. The same i
 
 The deck starts with its answer: one or two sentences with the names and the numbers of its slides. When you write your own title on the slide that answers the question, your words are the answer.
 
-After you [update your model](#a-newer-file-of-your-model), the deck tells which of its headlines are not true any more. One click takes the new ones. A title in your own words stays. When CapViz now has a different number for its picture, the slide says **Look**, with the number of before and of now.
+After you [update your model](#a-newer-file-of-your-model), the deck tells which of its headlines are not true any more. One click takes the new ones. It also names the capabilities that are new behind a headline and those that are gone. A title in your own words stays. When CapViz now has a different number for its picture, the slide says **Look**, with the number of before and of now.
 
 A slide shows the level that you see. When this level has more names than a slide can show with 10 points or more, the slide shows a higher level, and Atlas tells you before it makes the file. A template can have less room than the slides on the screen. Then Atlas tells which pictures of your deck have a higher level in the file.
 

@@ -39,7 +39,7 @@ const choosing: readonly (readonly [RegExp, RegExp])[] = [
   ],
   [
     /^(?:more|less|below|under|above|over|beyond|exceed\w*|fewer|higher|lower|bigger|larger|smaller|better|worse)$/,
-    /\b(?:more|less|below|above|at least|at most|low|high|yes|no|same)\b|, and /i,
+    /\b(?:more|less|fewer|higher|lower|below|above|at least|at most|low|high|yes|no|same)\b|, and /i,
   ],
   [
     /^(?:before|after|since|until|till|ago|recent|recently|latest|earliest|first|last|next|previous|soon|later)$/,
@@ -139,8 +139,12 @@ const spoken = 'zero one two three four five six seven eight nine ten eleven twe
 
 /** The question without the words that a filter took. A filter knows each of its words, or there is no filter. */
 export function without(question: string, taken: string): string {
-  const at = taken ? question.indexOf(taken) : -1
-  return at < 0 ? question : question.slice(0, at) + ' ' + question.slice(at + taken.length)
+  // A name can stand between the words, such as in `weak capabilities §0 without a project`.
+  for (const part of taken.split(/§\d/).map((x) => x.trim())) {
+    const at = part ? question.toLowerCase().indexOf(part.toLowerCase()) : -1
+    if (at >= 0) question = question.slice(0, at) + ' ' + question.slice(at + part.length)
+  }
+  return question
 }
 
 /**
@@ -179,7 +183,7 @@ export function leftOver(
   const lower = ` ${split(text).join(' ')} `
   for (const n of names) {
     const { is } = n
-    const own = is.kind === 'item' ? [is.item.name] : [is.node.name, is.node.short]
+    const own = is.kind === 'item' ? [is.item.name] : n.place ? [] : [is.node.name, is.node.short]
     if ([...own, nameOf(n)].some((x) => lower.includes(` ${split(x).join(' ')} `)))
       for (const x of [...own, n.text]) for (const w of split(x)) known.add(stem(w))
   }
@@ -213,7 +217,7 @@ export function leftOver(
     }
     const at = spoken.indexOf(w)
     if (at > 1) {
-      if (!values.includes(at) && fact.proof.rows.length < at) out.push(w)
+      if (!values.includes(at) && !named(at)) out.push(w)
       return
     }
     if (known.has(stem(w)) || said.has(stem(w))) return

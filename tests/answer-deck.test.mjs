@@ -212,8 +212,8 @@ test('a review finds exactly the slides that the new data changes', () => {
     assert.deepEqual([...new Set(reviewDeck(fresh, next).map((r) => r.state))], ['same'], about)
     assert.equal(new Set(fresh.slides.map((s) => s.headline)).size, fresh.slides.length)
     assert.deepEqual(
-      fresh.slides.map(({ headline: _, nth: __, ...s }) => s),
-      deck.slides.map(({ headline: _, nth: __, ...s }) => s),
+      fresh.slides.map(({ headline: _, nth: __, names: ___, ...s }) => s),
+      deck.slides.map(({ headline: _, nth: __, names: ___, ...s }) => s),
     )
   }
   assert.ok(news > 2)
@@ -243,6 +243,39 @@ test('the new number is the number of the plain model', () => {
   assert.equal(review.state, 'changed')
   assert.ok(review.now.text.includes(after))
   assert.ok(review.because.includes(before) && review.because.includes(after), review.because)
+})
+
+test('a review tells each name that is new behind a headline, also when the sentence does not have it', () => {
+  const deck = planDeck(bank, { about: 'invest' })
+  const at = deck.slides.findIndex((s) => s.view === 'orchard')
+  const { headline, names } = deck.slides[at]
+  const hidden = names.filter((n) => !headline.includes(n.split(' ')[0]))
+  assert.ok(names.length > 3 && hidden.length > 1, headline)
+  // The first two that the sentence does not name have no gap now.
+  const gone = hidden.slice(0, 2)
+  const next = changed('retail-bank', (n) => {
+    if (gone.includes(n.name)) n.maturity = n.target
+  })
+  const reviews = reviewDeck(deck, next)
+  const fresh = refreshDeck(deck, next, reviews).slides[at]
+  const come = fresh.names.filter((n) => !names.includes(n))
+  assert.ok(come.length > 0)
+  for (const n of [...gone, ...come])
+    assert.ok(reviews[at].because.includes(n), `${n}: ${reviews[at].because}`)
+  assert.match(reviews[at].because, /new among the \d+ behind this headline\. .* not among them now\.$/)
+  // The same sentence with other names behind it is news too.
+  const old = { ...deck.slides[at], names: [...names.slice(1), 'Old work'] }
+  const [same] = reviewDeck({ ...deck, slides: [old] }, bank)
+  assert.equal(same.state, 'same')
+  assert.equal(
+    same.because,
+    `${names[0]} is new among the ${names.length} behind this headline. Old work is not among them now.`,
+  )
+  const [taken] = refreshDeck({ ...deck, slides: [old] }, bank, [same]).slides
+  assert.deepEqual(taken.names, names)
+  // A deck of an earlier version has no names.
+  const { names: _, ...bare } = deck.slides[at]
+  assert.equal(reviewDeck({ ...deck, slides: [bare] }, bank)[0].because, undefined)
 })
 
 test('a slide that has lost its data is gone, with the reason', () => {

@@ -1,6 +1,7 @@
 import { applyEdits, createAtlas, modelCount, withIds } from '@trohde/capviz'
 import type { Atlas, Edit, ModelInput } from '@trohde/capviz'
 import { dateOf, today } from './dates.js'
+import { isObject } from './file-format.js'
 import { samples } from './samples.js'
 import {
   page,
@@ -78,10 +79,16 @@ export function mergeExtra(
 ): { extra: Record<string, unknown>; both: string[] } {
   const extra: Record<string, unknown> = {}
   const both: string[] = []
+  const ofPicture = 'headlines'
   for (const key of new Set([...Object.keys(mine ?? {}), ...Object.keys(theirs ?? {})])) {
     const [b, m, t] = [base?.[key], mine?.[key], theirs?.[key]]
     const takes = same(m, t) || same(b, t) ? m : same(b, m) ? t : m
     if (takes !== undefined) extra[key] = takes
+    // Each picture has its own headline, so two sides can both have a new one.
+    if (key === ofPicture && isObject(m) && isObject(t)) {
+      extra[key] = mergeExtra(isObject(b) ? b : {}, m, t).extra
+      continue
+    }
     if (!same(m, t) && !same(b, t) && !same(b, m)) both.push(key)
   }
   return { extra, both }

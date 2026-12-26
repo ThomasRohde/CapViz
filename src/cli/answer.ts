@@ -3,7 +3,7 @@ import { careOf, pictureOf, partOf as partFor } from '../answer/deck-scene.js'
 import type { Drawn } from '../answer/deck-scene.js'
 import { isOnly, onlyScene } from '../answer/only.js'
 import { deckBytes } from '../answer/deck.js'
-import { repeats } from '../answer/deck-same.js'
+import { namesBehind, repeats } from '../answer/deck-same.js'
 import { marksFor } from '../answer/marks.js'
 import { deckPage } from '../answer/page.js'
 import { allRows, usualRows } from '../answer/tell.js'
@@ -272,6 +272,7 @@ export async function answer(input: Input): Promise<Result> {
   const first = headlines[one ? 1 : 0] ??
     headlines[0] ?? { text: scene.view.question, nodes: [], proof: { how: '', columns: [], rows: [] } }
   const own = input.text('title')
+  const names = namesBehind(first, scene.atlas)
   const slide: DeckSlide = {
     id: best.view,
     ...look,
@@ -279,6 +280,7 @@ export async function answer(input: Input): Promise<Result> {
     // Without a sentence that is true, the question is the title.
     ...(own === undefined && headlines.length ? {} : { own: true }),
     ...(headlines.indexOf(first) > 0 && { nth: headlines.indexOf(first) }),
+    ...(names && own === undefined && { names }),
   }
   const file =
     out === undefined || kind === undefined

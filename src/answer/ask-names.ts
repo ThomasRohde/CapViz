@@ -60,6 +60,10 @@ export interface Match {
   spellings: string[]
   /** What a person reads about it. */
   text: string
+  /** The part that the question names with it: `Cleaning in Schools`. */
+  place?: Node
+  /** All parts that have a capability with this name at the same level, when the question does not say which one. */
+  twins?: readonly Node[]
 }
 
 /** The role of a set that a word in the question asks for: `the Claims unit` is a unit. */
@@ -176,6 +180,61 @@ export function named(
     for (const i of at) free[i] = ''
   }
   return found.sort((a, b) => a.at[0] - b.at[0])
+}
+
+const above = (node: Node) => {
+  const list: Node[] = []
+  for (let n = node.parent; n; n = n.parent) list.push(n)
+  return list
+}
+/**
+ * Two domains can each have a capability `Cleaning`. `Cleaning in Schools` is the one below `Schools`, and `Cleaning`
+ * alone can be each of them.
+ */
+export function placed(names: readonly Match[], words: readonly Word[], atlas: Atlas): Match[] {
+  const { by } = namesOf(atlas)
+  const same = (node: Node): Node[] => {
+    const stems = [...new Set(stemsOf(node.name))]
+    const like = (by.get(stems[0]) ?? []).filter(
+      (e) => e.is.node && e.stems.length === stems.length && stems.every((s) => e.stems.includes(s)),
+    )
+    return [...new Set([node, ...like.map((e) => e.is.node!)])]
+  }
+  const out: Match[] = []
+  for (let i = 0; i < names.length; i++) {
+    const [one, next] = [names[i], names[i + 1]]
+    if (one.is.kind === 'item' || !one.full) {
+      out.push(one)
+      continue
+    }
+    const all = same(one.is.node)
+    const between = next && words.slice(one.at.at(-1)! + 1, next.at[0]).map((w) => w.text)
+    if (
+      next?.is.node &&
+      next.full &&
+      between?.some((w) => /^(?:in|within|inside|under|of|from)$/.test(w)) &&
+      between.every((w) => /^(?:in|within|inside|under|of|from|the|our|domain|area|group|part)$/.test(w))
+    ) {
+      const places = same(next.is.node)
+      const [node, ...more] = all.filter((n) => above(n).some((p) => places.includes(p)))
+      if (node && !more.length) {
+        const place = above(node).find((p) => places.includes(p))!
+        out.push({
+          ...one,
+          is: { kind: node.children.length ? 'part' : 'capability', node },
+          at: [...one.at, ...next.at],
+          spellings: [],
+          text: `${node.name} in ${place.name}`,
+          place,
+        })
+        i++
+        continue
+      }
+    }
+    const twins = all.filter((n) => n.depth === (one.is.node as Node).depth)
+    out.push(twins.length > 1 ? { ...one, twins } : one)
+  }
+  return out
 }
 
 /** A capability can have a short name too, and both names are the same thing. */

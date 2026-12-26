@@ -54,8 +54,12 @@ function ownersOfSome(
   if (!first) return undefined
   const total = chosen.ids.size
   const of = first.n === total ? `all ${number(total)}` : `${number(first.n)} of the ${number(total)}`
+  const [one] = chosen.ids
   return {
-    text: `${first.t.name} has ${of} capabilities ${chosen.phrase}${more.length ? `, then ${listed(more.slice(0, 2).map((r) => `${r.t.name} ${number(r.n)}`))}` : ''}`,
+    text:
+      total === 1
+        ? `${join(rows.map((r) => r.t.name))} ${more.length ? 'have' : 'has'} the capability ${chosen.phrase}: ${atlas.find(one)!.name}`
+        : `${first.t.name} has ${of} capabilities ${chosen.phrase}${more.length ? `, then ${listed(more.slice(0, 2).map((r) => `${r.t.name} ${number(r.n)}`))}` : ''}`,
     nodes: [...chosen.ids],
     proof: {
       how: `This counts the capabilities at the lowest level for each ${things.one}: ${chosen.says}. The rows have all ${counted(rows.length, things)}.`,

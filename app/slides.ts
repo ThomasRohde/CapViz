@@ -45,12 +45,15 @@ function deckIn(value: unknown): SavedDeck | null {
     let id = text(s.id) || s.view
     if (ids.has(id)) id += '-' + i
     ids.add(id)
-    const { texts, ...rest } = s
+    const { texts, names, ...rest } = s
     const said = Array.isArray(texts) ? texts.filter((t) => text(t)) : undefined
     const headline = text(s.headline) ?? viewOf(s.view)?.question ?? ''
+    const few: Pick<DeckSlide, 'names'> =
+      Array.isArray(names) && names.every((n) => text(n)) ? { names } : {}
     // A slide that is correct stays the same object, so its drawing and its review stay too.
-    const good = id === s.id && headline === s.headline && said?.length === texts?.length
-    return [good ? s : { ...rest, id, headline, ...(said && { texts: said }) }]
+    const good =
+      id === s.id && headline === s.headline && said?.length === texts?.length && !names === !few.names
+    return [good ? s : { ...rest, ...few, id, headline, ...(said && { texts: said }) }]
   })
   return slides.length ? { ...deck, title: text(deck.title) ?? '', slides } : null
 }
@@ -228,7 +231,7 @@ export class Slides {
   get news() {
     return this.slides.flatMap((s) => {
       const r = this.reviews.get(s.id)
-      return r && r.state !== 'same' ? [r] : []
+      return r && (r.state !== 'same' || r.because) ? [r] : []
     })
   }
 
@@ -352,7 +355,7 @@ export async function slideNow(
   if (!scene) return null
   // The person can open another picture while the library loads, so the headline comes first.
   let { headline, own } = current()
-  const { careOf, pictureOf, refreshDeck } = await answers()
+  const { careOf, namesBehind, pictureOf, refreshDeck } = await answers()
   const place = { ...paper, theme: stage.dark ? ('dark' as const) : undefined }
   // A fast person is here before the first headline of the page. A question is no title for a slide.
   if (!headline && stage.scene === scene) ({ headline, own } = current())
@@ -366,9 +369,13 @@ export async function slideNow(
   // With new data, the number of the sentence helps CapViz to find the same one again.
   const { headlines } = pictureOf(atlas, slide, place)
   const nth = own ? 0 : headlines.findIndex((h) => h.text === headline)
+  const names = !own && nth >= 0 ? namesBehind(headlines[nth], atlas) : undefined
   // With an own title, the sentence of CapViz stays beside it, so a new number is not silent.
   const [first] = slide.own
     ? refreshDeck({ version: 1, title: '', slides: [slide] }, atlas).slides
     : [slide]
-  return { slide: { ...first, ...(nth > 0 && { nth }) }, care: careOf(atlas, slide, place) }
+  return {
+    slide: { ...first, ...(nth > 0 && { nth }), ...(names && { names }) },
+    care: careOf(atlas, slide, place),
+  }
 }

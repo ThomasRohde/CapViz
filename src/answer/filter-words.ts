@@ -514,6 +514,23 @@ class Phrase {
     return undefined
   }
 
+  /** The list that has its name here, also one of another kind, such as the pain points or the risks. */
+  private list(i: number): { size: number; role: string; column?: Column } | undefined {
+    const known = this.thing(i)
+    if (known) return known
+    const singular = (s: string) => plain(s).replace(/ies$/, 'y').replace(/s$/, '')
+    for (let size = 3; size > 0; size--) {
+      const w = this.words.slice(i, i + size)
+      const own =
+        w.length === size && !quiet.has(w[0])
+          ? (setOf(this.atlas, w.join(' ')) ??
+            [...this.atlas.sets.values()].find((s) => singular(s.label) === singular(w.join(' '))))
+          : undefined
+      if (own) return { size, role: own.id, column: columnOf(this.atlas, own.id) }
+    }
+    return undefined
+  }
+
   // Attributes
 
   /** The attribute that has its name here, such as `strategic importance` or `spend`. */
@@ -754,13 +771,14 @@ class Phrase {
     const no = this.is(i, 'without|no|lacking|lack|lacks|missing')
     if (no) {
       const at = this.skip(i + no, 'a|an|any|the|its|their|known|clear')
-      const thing = this.thing(at)
+      const thing = this.list(at)
       if (thing && thing.role !== 'domain' && thing.role !== 'in') {
         // The model has no such list, so CapViz does not know who has none.
         if (!thing.column) return undefined
         const end = this.skip(at + thing.size, 'at all|yet|assigned')
-        const verb = this.is(end, verbs[thing.role].does)
-        const other = this.names(at + thing.size, [thing.role])
+        const own = Object.hasOwn(verbs, thing.role)
+        const verb = own ? this.is(end, verbs[thing.role].does) : 0
+        const other = own && this.names(at + thing.size, [thing.role])
         if (other) return undefined
         return nothing(thing.column, end + (verb && this.words[i] === 'no' ? verb : 0))
       }
@@ -825,6 +843,43 @@ class Phrase {
   private ends = (i: number) =>
     this.words[i] === undefined || this.is(i, 'and|but|,|;|capabilities|ones|capability') > 0
 
+  /** `with at least two applications`, `that use more than one system`, `with 3 or more owners` */
+  private several: Reader = (i) => {
+    const done = (end: number, sign: Sign, value: number): Reading | undefined => {
+      const at = this.skip(end, 'different|distinct|separate|of the|of our')
+      const thing = this.list(at)
+      return thing?.column?.set && Number.isInteger(value)
+        ? {
+            size: at + thing.size - i,
+            parts: [{ column: `number of ${thing.column.set.id}`, sign, value: String(value) }],
+          }
+        : undefined
+    }
+    // `Use three applications` and `supported by two systems`
+    const passive = this.done(i)
+    const verb = passive
+      ? passive.size + this.is(i + passive.size, 'by|in')
+      : this.is(i, 'use|uses|using|run on|runs on|rely on|relies on|depend on|depends on|need|needs')
+    const from = i + verb
+    const more = this.is(from, 'several|multiple|various')
+    if (more) return done(from + more, '>', 1)
+    for (const [phrases, sign] of [...signsBefore.slice(0, 4), ['exactly', '='] as [string, Sign]]) {
+      const size = this.is(from, phrases)
+      const value = size ? this.count(from + size) : undefined
+      if (value !== undefined) return done(from + size + 1, sign, value)
+    }
+    const n = this.count(from)
+    if (n === undefined) return undefined
+    for (const [phrases, sign] of signsAfter) {
+      const size = this.is(from + 1, phrases)
+      if (size) return done(from + 1 + size, sign, n)
+    }
+    // `With two applications` is this number, and `the two applications` is no choice.
+    return verb || /^(?:with|have|has|having|only|just)$/.test(this.words[i - 1] ?? '')
+      ? done(from + 1, '=', n)
+      : undefined
+  }
+
   /** `with an owner`, `in a programme` */
   private some: Reader = (i) => {
     const size = this.is(
@@ -837,7 +892,7 @@ class Phrase {
       : done
         ? i + done.size + this.is(i + done.size, 'by a|by an|by any|in a|on a')
         : i
-    const thing = at > i ? this.thing(at) : undefined
+    const thing = at > i ? this.list(at) : undefined
     return thing?.column && (!done || done.role === thing.role) && this.ends(at + thing.size)
       ? { size: at + thing.size - i, parts: [{ column: thing.column.key, sign: '!=', value: '' }] }
       : undefined
@@ -1174,6 +1229,7 @@ class Phrase {
       this.age,
       this.rank,
       this.value,
+      this.several,
       this.name,
       this.some,
       this.adjective,
@@ -1270,6 +1326,30 @@ function joined(atlas: Atlas, parts: readonly Part[]): Part[] | undefined {
   return out
 }
 
+/**
+ * `How many of the 10 most expensive capabilities are weak?` The ten come first, and then the weak ones of them. A
+ * filter always takes its ten as the last thing, so it cannot say this.
+ */
+export function amongIn(question: string): { asks: string; first: string; then: string; taken: string }[] {
+  const m =
+    /^\W*(how many|which|what|are any|is any|do any|(?:what|how much|which) (?:share|part|percentage|percent|proportion)) of (?:the |our |my |all )*(.+?)\W*$/i.exec(
+      question,
+    )
+  if (!m || !/\b(?:\p{L}+est|most|least|top|bottom)\b/iu.test(m[2])) return []
+  return [
+    ...m[2].matchAll(
+      / (?:that |which |who )?(?=(?:are|is|have|has|lie|sit|belong|use|need|run|cost|miss|lack)\b)/gi,
+    ),
+  ]
+    .map((x) => ({
+      asks: m[1].toLowerCase(),
+      taken: m[2],
+      first: m[2].slice(0, x.index),
+      then: m[2].slice(x.index + x[0].length),
+    }))
+    .filter(({ first }) => /\b(?:\p{L}+est|most|least|top|bottom)\b/iu.test(first))
+}
+
 /** The filter in the words of a person, such as `the weak and important ones of Anna`. */
 export function wordsToFilter(words: string, given: Atlas): Filter | undefined {
   const atlas = given.options.level === undefined ? given : given.with({ level: undefined })
@@ -1283,7 +1363,7 @@ export function wordsToFilter(words: string, given: Atlas): Filter | undefined {
   if (/(^|[\s<>=])[-−–]\s*\d/.test(words)) return undefined
   if (/\b(ones|capabilities)\s*,?\s+and\s+(the\s+)?\S+\s+(ones|capabilities)\b/i.test(words))
     return undefined
-  if (needed.test(words)) return undefined
+  if (needed.test(words) || amongIn(words).length) return undefined
   let text = words.normalize('NFC').replace(/[.!?](\s|$)/g, ' , ')
   text = text.replace(turned, (_, kind?: string) => `${kind?.trim() ?? ''} capabilities that `)
   text = text.replace(present, ' ')

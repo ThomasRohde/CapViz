@@ -205,6 +205,21 @@ function inNumbers(column: Column, value: string): string {
     : one(value)
 }
 
+/** `2 or more applications` is better than `number of applications 2 or more`. */
+function countText({ counts }: Column, sign: Sign, v: string | number): string | undefined {
+  if (!counts || typeof v !== 'number') return undefined
+  const things = v === 1 && !/[<=]=$/.test(sign) ? counts[0] : counts[1]
+  return {
+    '=': `${v} ${things}`,
+    '!=': `not ${v} ${things}`,
+    '>': `more than ${v} ${things}`,
+    '>=': `${v} or more ${things}`,
+    '<': `fewer than ${v} ${things}`,
+    '<=': `${v} or fewer ${things}`,
+    '~': undefined,
+  }[sign]
+}
+
 function testOf(atlas: Atlas, { word, sign, value: written }: Piece): Test {
   const column = columnOf(atlas, word)
   const value = sign === '~' ? written : inNumbers(column, written)
@@ -217,7 +232,7 @@ function testOf(atlas: Atlas, { word, sign, value: written }: Piece): Test {
     fits: Test['fits'],
     more: Partial<Test> = {},
   ): Test => ({
-    condition: { column: column.key, sign, value, says },
+    condition: { column: column.key, sign, value, says: countText(column, sign, value) ?? says },
     column,
     fits,
     unknown: (n) =>

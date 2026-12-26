@@ -144,7 +144,7 @@ function withWords(deck: SavedDeck, input: Input): SavedDeck {
     slides: deck.slides.map((slide) => {
       const headline = headlines.get(slide.id)?.at(-1)
       const own = texts.get(slide.id)
-      const { nth: _, said: __, ...rest } = slide
+      const { nth: _, said: __, names: ___, ...rest } = slide
       return {
         ...(headline === undefined ? slide : { ...rest, headline, own: true }),
         ...(own && { texts: own }),
@@ -233,6 +233,8 @@ function reviewed(
           was,
           changed: before.own ? difference(was, is, drawn.scene.atlas) : review.because,
         }),
+        // The headline is the same, and other names stand behind it.
+        ...(old && review.state === 'same' && review.because && { changed: review.because }),
         ...(drawn && { drawn }),
       }
     }),

@@ -41,6 +41,8 @@ export interface Amount {
   parts?: boolean
   /** The amount comes from the list of the things, and not from their capabilities. */
   own?: boolean
+  /** The words of the question that a filter took, for a count of some capabilities. */
+  taken?: string
   of(thing: Thing): number | undefined
   /** The amount without equal parts. */
   full?(thing: Thing): number | undefined
@@ -52,7 +54,7 @@ const calls: Readonly<Record<string, readonly [one: string, more: string, words:
   units: [
     'owner',
     'owners',
-    'owners?|managers?|(?:business |organi[sz]ation(?:al)? )?units?|teams?|departments?|leaders?|persons?',
+    'owners?|managers?|(?:business |organi[sz]ation(?:al)? )?units?|teams?|departments?|leaders?|persons?|people',
   ],
   systems: [
     'system',
@@ -79,9 +81,11 @@ export const roleAsked = (word: string) =>
 const leavesOf = (nodes: readonly Node[]) => [...new Set(nodes.flatMap((n) => n.leaves))]
 
 export function itemsOf(set: ItemSet, atlas: Atlas): Things {
-  const [one, more] = /s$/.test(set.label)
-    ? [singular(set.label), set.label].map(inside)
-    : (calls[set.role ?? ''] ?? [set.label, set.label + 's'].map(inside))
+  // `22 our systems` is no English.
+  const label = set.label.replace(/^(?:our|the|all|my) (?=.)/i, '')
+  const [one, more] = /s$/.test(label)
+    ? [singular(label), label].map(inside)
+    : (calls[set.role ?? ''] ?? [label, label + 's'].map(inside))
   return atlas.memo('things ' + set.id, () => ({
     one,
     more,
