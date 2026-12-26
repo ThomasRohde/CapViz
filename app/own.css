@@ -179,7 +179,7 @@
 .own-tree {
   font: 500 14.5px/1.3 var(--narrow);
 }
-.own-tree ul ul {
+.own-tree ul {
   margin-left: 7px;
   padding-left: 10px;
   border-left: 1px solid var(--page-rule);

@@ -1,8 +1,8 @@
 import { columnKind, isHeading, looksLikeData } from '../model/table.js'
 import { guessRole } from '../model/roles.js'
 import { ModelError } from '../model/types.js'
-import { headingOf } from './units.js'
-import type { Heading } from './units.js'
+import { headingOf } from '../model/units.js'
+import type { Heading } from '../model/units.js'
 import type { Cell } from './amounts.js'
 import type { Sheet } from './xlsx.js'
 

@@ -8,6 +8,8 @@ const stop = (text: string) => text.replace(/\.?$/, '.')
 /** Some examples, first those that are different. */
 function examples(q: Question, all: boolean) {
   const first = q.examples.filter((e, i) => q.examples.findIndex((o) => o.from === e.from) === i)
+  // Names that the sentence already has, such as those of the sheets, look like the heads of an empty table.
+  if (q.examples.every((e) => e.to === undefined && !e.where && q.text.includes(e.from))) return null
   const list = [...first, ...q.examples.filter((e) => !first.includes(e))]
   const some = list
     .slice(0, 3)

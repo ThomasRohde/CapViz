@@ -28,7 +28,7 @@ import type { Moment, Order } from '../model/moments.js'
 import { arePeople, formsOf, namesIn, nobody } from './persons.js'
 import { cut, listed, many, number, topic } from './questions.js'
 import type { Questions } from './questions.js'
-import type { Heading } from './units.js'
+import type { Heading } from '../model/units.js'
 
 /** What a column became. */
 export interface Column {

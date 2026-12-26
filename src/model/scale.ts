@@ -1,4 +1,4 @@
-import { headingOf, unitOf } from '../office/units.js'
+import { headingOf, unitOf } from './units.js'
 import { empty, sameValue } from './match.js'
 import type { BandsInput, MeasureInput } from './types.js'
 

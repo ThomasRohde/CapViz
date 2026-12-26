@@ -1,6 +1,6 @@
 import { blank, nearly } from '../model/table.js'
-import { unitOf } from './units.js'
-import type { Unit } from './units.js'
+import { unitOf } from '../model/units.js'
+import type { Unit } from '../model/units.js'
 
 /** One cell of a table. */
 export interface Cell {

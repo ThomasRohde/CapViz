@@ -546,6 +546,7 @@ button.up-name:hover {
 }
 .up-rate small {
   display: inline-block;
+  margin-left: 12px;
   color: var(--page-hush);
   font-size: 14px;
 }

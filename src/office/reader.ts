@@ -18,7 +18,7 @@ import { familyOf } from './sheets.js'
 import { describe, finish, tellEmpty, tellIds, tellRows } from './tell.js'
 import { ownColumns, treeOf } from './tree.js'
 import type { Tree } from './tree.js'
-import { headingOf } from './units.js'
+import { headingOf } from '../model/units.js'
 import type { Sheet } from './xlsx.js'
 
 export interface ReadOptions extends TableOptions, TableNotes {

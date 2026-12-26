@@ -1,7 +1,7 @@
 import { markOf, median, signsOf } from './amounts.js'
 import type { Amount, Cell, Mark, Signs } from './amounts.js'
 import { put } from '../model/words.js'
-import type { Unit } from './units.js'
+import type { Unit } from '../model/units.js'
 
 type Amounts = readonly (Amount | undefined)[]
 
