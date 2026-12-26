@@ -125,6 +125,8 @@ export class Editor {
 
   private all: Column[] = []
   private columns: Column[] = [nameColumn]
+  /** The user hid, moved or widened a column. */
+  private arranged = false
   private prefs: Prefs = { order: [], hidden: ['f:short', 'f:description'], widths: {} }
   /** The value column on a phone. */
   private beside = ''
@@ -318,6 +320,7 @@ export class Editor {
       draft: null,
       cut: null,
       copied: null,
+      arranged: false,
       heard: null,
       beside: '',
     })
@@ -435,6 +438,7 @@ export class Editor {
   }
   private keepPrefs() {
     // A sample has no place for this. It gets one with its first change.
+    this.arranged = true
     if (this.work.card) this.work.extra.set('columns', this.prefs)
   }
 
@@ -2032,8 +2036,7 @@ export class Editor {
   }
   private save() {
     // The first change of a sample gives it a place for the columns.
-    if (this.work.card && !this.work.extra.get('columns') && Object.keys(this.prefs.widths).length)
-      this.keepPrefs()
+    if (this.arranged && this.work.card && !this.work.extra.get('columns')) this.keepPrefs()
   }
   /** Before a large change, Atlas keeps the model as it is. */
   private safe(count: number, label: string) {

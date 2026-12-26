@@ -8,6 +8,7 @@ import {
   groupsOf,
   isBlank,
   keepCalculated,
+  limitsOf,
   mixed,
   nameKey,
   put,
@@ -431,6 +432,17 @@ function settings(o: ColumnDialog, c: Column) {
       if (scale === undefined) return stop('The scale needs two numbers, the lower one first.', from)
       const limits = pair(amber, top)
       if (limits === undefined) return stop('The two limits need two numbers, the lower one first.', amber)
+      const range = scale ?? (was.domain ? null : limitsOf(c, model))
+      const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+      // Limits that a file brought stay when the user changes only the name.
+      if (limits && range && !(same(limits, bands) && same(scale, was.domain)))
+        if (limits[0] < range[0] || limits[1] > range[1])
+          return stop(
+            range[1] === Infinity
+              ? 'The two limits cannot be below ' + range[0] + '.'
+              : 'The two limits must be in the scale, from ' + range[0] + ' to ' + range[1] + '.',
+            limits[0] < range[0] ? amber : top,
+          )
       if (unit.value.trim() !== (was.unit ?? '')) values.unit = unit.value.trim() || null
       if (sums.value !== m!.aggregate) values.aggregate = sums.value
       if (JSON.stringify(scale) !== JSON.stringify(was.domain ?? null)) values.domain = scale

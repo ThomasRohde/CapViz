@@ -561,6 +561,14 @@ try {
       /^87 of 87 capabilities.*views need this column/,
     )
     await page.locator('.ed-dialog input').first().fill('Health')
+    // Limits outside the scale would give all capabilities the same colour.
+    await page.getByLabel('Amber starts at').fill('15')
+    await page.getByLabel('Green starts at').fill('20')
+    await page.locator('.ed-dialog .solid').click()
+    assert.equal(
+      await page.locator('.ed-says').textContent(),
+      'The two limits must be in the scale, from 1 to 5.',
+    )
     await page.getByLabel('Amber starts at').fill('2.5')
     await page.getByLabel('Green starts at').fill('3,5')
     await page.locator('.ed-dialog .solid').click()
@@ -593,6 +601,32 @@ try {
     await undo(/^Remove the column Maturity$/)
     assert.equal(await value('Market research', 'maturity'), 3)
     await ui.close()
+
+    // What a user hides and moves in a sample stays with the copy that the first change makes.
+    const sample = await start('')
+    const order = () =>
+      sample.page.locator('.ed-head .ed-cell').evaluateAll((l) => l.slice(0, 4).map((x) => x.dataset.col))
+    const act = async (col, label) => {
+      await sample.page.locator('.ed-head [data-col="' + col + '"]').click()
+      await sample.page.getByRole('menuitem', { name: label }).click()
+    }
+    await act('m:target', 'Hide')
+    await act('m:spend', 'Move left')
+    const was = await order()
+    assert.deepEqual(was, ['name', 'm:maturity', 'm:spend', 'm:importance'])
+    await sample.cell('Market research', 'm:maturity').click()
+    await sample.type('5')
+    await sample.keys('Enter')
+    await sample.page.evaluate(() => window.atlasApp.work.flush())
+    await sample.page.reload()
+    await sample.page.waitForSelector('#stage-a svg')
+    await sample.page.evaluate(
+      () => document.getElementById('table').hidden && document.getElementById('table-open').click(),
+    )
+    await sample.page.waitForSelector('.ed-row')
+    assert.equal(await sample.value('Market research', 'maturity'), 5)
+    assert.deepEqual(await order(), was)
+    await sample.close()
   }
 
   // Only the rows that the filter found -----------------------------------------------------------------
