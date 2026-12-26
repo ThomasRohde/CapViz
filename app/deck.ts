@@ -1,8 +1,8 @@
-import { mount, slideSize, toSvg } from '@trohde/capviz'
-import type { Mounted, Scene } from '@trohde/capviz'
+import { drawSlide, mount, toSvg, viewOf } from '@trohde/capviz'
+import type { MountOptions, Mounted, Scene, View } from '@trohde/capviz'
 import type { Checked, DeckSlide, PlanProgress, SavedDeck, SlideReview } from '@trohde/capviz/answers'
 import { el, get, plural, put, toast } from './dom.js'
-import { deckFile, sendPage, sending, templateLine } from './send.js'
+import { deckFile, sendPage, sending, templateLine, templatePaper } from './send.js'
 import { show } from './show.js'
 import { painted, quiet, slideNow, Slides } from './slides.js'
 import type { Shown } from './slides.js'
@@ -450,9 +450,10 @@ class Panel {
         this.parts.live,
       ),
     )
-    void answers().then(({ purposes }) =>
+    void answers().then(({ purposesFor }) =>
       grid.replaceChildren(
-        ...purposes.map((p) =>
+        // A question that the data cannot answer is no choice.
+        ...purposesFor(this.stage.atlas).map((p) =>
           el(
             'button',
             {
@@ -471,7 +472,7 @@ class Panel {
   /** Make a deck for a question, one picture after the other, so the page never stops. */
   private async planFor(about: string, focus?: string, title = about) {
     const turn = ++this.planned
-    const { ask, planDeckSteps } = await answers()
+    const [{ ask, planDeckSteps }, paper] = await Promise.all([answers(), templatePaper()])
     this.word = ''
     try {
       const { atlas } = this.stage
@@ -479,7 +480,7 @@ class Panel {
       this.title = title
       this.sync(true)
       await painted()
-      const steps = planDeckSteps(atlas, { about, focus })
+      const steps = planDeckSteps(atlas, { about, focus, paper })
       let step = steps.next()
       for (; !step.done; step = steps.next()) {
         this.plan = step.value
@@ -664,10 +665,10 @@ class Panel {
     const about = field.value.trim()
     this.word = ''
     try {
-      const { ask, planDeck } = await answers()
+      const [{ ask, planDeck }, paper] = await Promise.all([answers(), templatePaper()])
       const { atlas } = this.stage
       const unknown = ask(about, atlas).unknown ?? []
-      const [slide] = planDeck(atlas, { about, slides: 1 }).slides
+      const [slide] = planDeck(atlas, { about, slides: 1, paper }).slides
       const at = this.slides.has(slide)
       if (unknown.length)
         this.word = `CapViz does not know ${unknown.map((w) => `“${w}”`).join(' and ')}. Look if the slide answers your question.`
@@ -1041,12 +1042,26 @@ class Panel {
       if (!scene) return
       p.label.textContent = scene.view.question
       p.foot.textContent = this.stage.atlas.full.source ?? ''
+      p.picture.parentElement!.classList.toggle('wide', isWide(scene) && shown.texts.length > 0)
       this.view = live(p.picture, this.view, this.stage, slide, shown)
     })
   }
 }
 
-/** Show a slide in a live view: a new one, or the same one, and then each capability moves to its new place. */
+/** The views of slides. A slide has no zoom, so the map shows only the opened part, as in the file. */
+const flat = new Map<string, View>()
+function flatOf(id: string): View {
+  const view = flat.get(id) ?? { ...viewOf(id), sheet: undefined }
+  flat.set(id, view)
+  return view
+}
+/** A picture that is wider than its place beside the sentences has them below it, as in the file. */
+export const isWide = ({ width, height }: Scene) => width / height > 2
+
+/**
+ * Show a slide in a live view: a new one, or the same one, and then each capability moves to its new place. The view
+ * shows the drawing of the file. It draws again only when a person changes a setting in the picture.
+ */
 export function live(
   box: HTMLElement,
   view: Mounted | null,
@@ -1055,23 +1070,37 @@ export function live(
   { scene, over }: Shown,
   motion?: number,
 ): Mounted {
-  const options = {
+  const drawing = scene!
+  const { width, height, values } = drawing
+  const detail = drawing.atlas.options.level ?? ('all' as const)
+  const options: MountOptions = {
     model: stage.atlas,
-    view: slide.view as 'map',
-    params: { ...scene!.values },
+    view: flatOf(slide.view),
+    params: { ...values },
     encode: slide.encode,
     focus: slide.focus ?? null,
-    detail: slide.detail ?? ('auto' as const),
+    detail,
     theme: stage.dark ? ('dark' as const) : ('light' as const),
     over,
+    width,
+    height,
+    sketch: (atlas, _, { params = {}, uid }) =>
+      Object.entries(params).every(([k, v]) => values[k] === v)
+        ? drawing
+        : drawSlide(atlas, drawing.view, {
+            params,
+            encode: slide.encode,
+            detail,
+            theme: options.theme,
+            over,
+            uid,
+          }),
     selected: null,
     highlight: null,
   }
   if (view) return view.update({ ...options, motion: quiet() ? 0 : (motion ?? 800) })
   return mount(box, {
     ...options,
-    // The same size as in the file, so the live picture has the same level and the same names.
-    ...slideSize,
     fit: 'box',
     fonts: 'atlas',
     path: false,
