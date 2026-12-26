@@ -538,7 +538,7 @@ const every = {
       if (/ systems must/.test(h.text)) says(h.text, `${big(items.filter(leaves).length)} systems`)
       return true
     }
-    if (/ supports /.test(h.text)) {
+    if (/ supports /.test(h.text) && !/ that it supports /.test(h.text)) {
       const chosen = items.find((i) => i.id === s.values.system)
       if (chosen) has(h.text, chosen.name)
       const most = chosen ? chosen.nodes.length : top(items.map((i) => i.nodes.length))
@@ -586,10 +586,13 @@ const every = {
     if (own && /%/.test(own[1]) && / of \d+ \w+ have /.test(h.text)) {
       const few = Number(/(\d+) of (\d+) /.exec(h.text)[1])
       has(h.text, `${few} of ${items.length} `)
-      const order = [...items].sort((a, b) => money(b.nodes) - money(a.nodes))
+      // The proof has their names. With two equal ones, each order is right.
+      const order = h.proof.rows.map((r) => items.find((i) => i.name === r.name))
+      const others = items.filter((i) => !order.includes(i)).map((i) => money(i.nodes))
+      assert.ok(least(order.map((i) => money(i.nodes))) >= top([0, ...others]) - 1e-9)
       const got = (k) => money(order.slice(0, k).flatMap((i) => i.nodes)) / money(p.leaves)
       assert.equal(own[1], percent(got(few)))
-      assert.ok(got(few) >= 0.5 && got(few - 1) < 0.5)
+      assert.ok(got(few) >= 0.5 - 1e-9 && got(few - 1) < 0.5)
       return true
     }
     const gap = /([\d.]+)% of the capabilities of (.*?) have a large gap/.exec(h.text)

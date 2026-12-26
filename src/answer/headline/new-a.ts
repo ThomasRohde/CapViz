@@ -735,7 +735,7 @@ const jigsaw: Teller = (t) => {
       ],
       whole: false,
       nodes: wanting,
-      how: `${how} There are ${whole(facts.length)} kinds for ${whole(total)} capabilities, so ${whole(facts.length * total)} facts. ${whole(sum(lost.map((x) => x.nodes.length)))} of them are missing.`,
+      how: `${how} There are ${whole(facts.length)} kinds for ${s.count(total)}, so ${whole(facts.length * total)} facts. ${whole(sum(lost.map((x) => x.nodes.length)))} of them are missing.`,
       columns: ['Missing'],
       rows: missed(wanting),
     },
