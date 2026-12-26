@@ -1783,7 +1783,7 @@ test('one person clears a value, and the other one takes the capability away: a 
 test('a merge gives the same answer from both sides, for each pair of changes', () => {
   const old = {
     name: 'Company',
-    measures: { cost: { label: 'Cost', unit: 'EUR' }, risk: { label: 'Risk', max: 5 } },
+    measures: { cost: { label: 'Cost (EUR)', unit: 'EUR' }, risk: { label: 'Risk', max: 5 } },
     sets: {
       systems: {
         role: 'systems',
@@ -1799,6 +1799,15 @@ test('a merge gives the same answer from both sides, for each pair of changes', 
         items: [
           { id: 'p', name: 'Ann', color: '#ff0000', capabilities: ['a', 'b'] },
           { id: 'q', name: 'Bo', capabilities: ['c'] },
+        ],
+      },
+      // Without ids, a name is all that a thing has.
+      units: {
+        role: 'units',
+        label: 'Teams',
+        items: [
+          { name: 'Sales team', capabilities: ['a'] },
+          { name: 'Risk team', capabilities: ['b', 'c'] },
         ],
       },
     },
@@ -1835,6 +1844,7 @@ test('a merge gives the same answer from both sides, for each pair of changes', 
       m.links.shift()
       sap(m).capabilities.shift()
       ann(m).capabilities.shift()
+      m.sets.units.items.shift()
     },
     'sap: value': (m) => (sap(m).cost = 11),
     'sap: no value': (m) => delete sap(m).cost,
@@ -1856,8 +1866,12 @@ test('a merge gives the same answer from both sides, for each pair of changes', 
     'link: removed': (m) => m.links.shift(),
     'other: link': (m) => m.links.push({ from: 'c', to: 'a' }),
     'risk: label': (m) => (m.measures.risk.label = 'Danger'),
+    'risk: label in capitals': (m) => (m.measures.risk.label = 'RISK'),
+    'cost: label without its unit': (m) => (m.measures.cost.label = 'Cost'),
+    'team: name in capitals': (m) => (m.sets.units.items[0].name = 'Sales Team'),
     'risk: no limit': (m) => delete m.measures.risk.max,
     'systems: label': (m) => (m.sets.systems.label = 'Apps'),
+    'owners: label in capitals': (m) => (m.sets.owners.label = 'OWNERS'),
     'other: name': (m) => (m.name = 'Group'),
     'other: no name': (m) => delete m.name,
   }

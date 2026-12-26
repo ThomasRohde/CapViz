@@ -1602,7 +1602,7 @@ class Planner {
           ...declared,
           ...((renamed || (whole && own?.label)) && { label: heading }),
         } as Record<string, unknown>
-        if (facts.label !== undefined && sameHeading(String(facts.label), label)) delete facts.label
+        if (facts.label !== undefined && this.sameLabel(String(facts.label), label)) delete facts.label
         if (!whole && !known?.new) {
           delete facts.unit
           // The scale of the model is that of all its values.
@@ -1831,7 +1831,7 @@ class Planner {
       const facts = this.options.whole ? { ...blank(own), ...about, items: own.items } : { ...about }
       const heading = about.label === undefined ? label : String(about.label)
       const other = this.columns.some((c) => c.kind === 'set' && c.mine === id && c.file !== id)
-      if (other || sameHeading(heading, label)) delete facts.label
+      if (other || this.sameLabel(heading, label)) delete facts.label
       for (const part of this.split(key('set', id), own, facts, base))
         if (part.any)
           this.push({
@@ -1846,6 +1846,11 @@ class Planner {
       if (onlyNames(id, theirs) && onlyNames(id, own)) this.names(id, label, own, theirs, base)
       else this.items(id, label, own, theirs, base)
     }
+  }
+
+  /** In a file, `Cost` and `Cost (EUR)` are one heading. In a full state, a person wrote each letter of a label. */
+  private sameLabel(a: string, b: string) {
+    return this.options.whole ? a === b : sameHeading(a, b)
   }
 
   /**
@@ -1909,9 +1914,15 @@ class Planner {
         if (Object.keys(extra).length) news.set(name, extra)
         continue
       }
-      const renamed = partner === same && other
-      if (renamed) alias.set(name, was!)
-      const old = base?.items.find((o) => itemKey(o) === itemKey(partner))
+      const had = itemName(partner)
+      // In a full state, `Sales Team` in place of `Sales team` is a new name too.
+      const rewritten = this.options.whole && name !== had && !theirs.items.some((o) => itemName(o) === had)
+      const renamed = (partner === same && other) || rewritten
+      if (renamed) alias.set(name, had)
+      const words = (n: string) => one.get(n) ?? n
+      const old =
+        base?.items.find((o) => itemKey(o) === itemKey(partner)) ??
+        (rewritten ? base?.items.find((o) => words(itemName(o)) === words(had)) : undefined)
       const facts = {
         ...(this.options.whole && blank(factsOf(partner))),
         name: itemName(partner),
