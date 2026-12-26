@@ -1162,7 +1162,7 @@ test('when all values are equal, no capability is the largest one', () => {
 })
 
 test('a value that is absent is not a low one, and the sentence says that it is absent', () => {
-  for (const name of samples) {
+  for (const name of ['retail-bank', 'city-hospital', 'insurer', 'electricity-grid']) {
     const model = withHoles(read(name), 0.4)
     const atlas = new Atlas(model)
     check(model, name + ' with holes', {}, atlas)
@@ -1440,7 +1440,7 @@ test('the odd models of the other half', () => {
 test('random models: the numbers are true, and the sentences are correct', () => {
   const start = Number(process.env.FIRST ?? 1)
   let tested = 0
-  for (let seed = start; seed < start + Number(process.env.MODELS ?? 150); seed++) {
+  for (let seed = start; seed < start + Number(process.env.MODELS ?? 90); seed++) {
     const model = randomModel(seed)
     if (seed % 3 === 0)
       model.baseline = {

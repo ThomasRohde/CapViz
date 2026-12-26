@@ -137,9 +137,13 @@ export class Plain {
    */
   owned(unit, set) {
     const ids = (i) => (i.capabilities ?? []).map((c) => c.capability ?? c)
-    const named = new Set(set.items.flatMap(ids))
-    const near = (n) => this.way(n).findLast((x) => named.has(x.id))?.id
-    return this.leaves.filter((l) => this.ends(l).some((x) => ids(unit).includes(near(x))))
+    this.owners ??= new Map()
+    if (!this.owners.has(set)) {
+      const named = new Set(set.items.flatMap(ids))
+      const near = (n) => this.way(n).findLast((x) => named.has(x.id))?.id
+      this.owners.set(set, new Map(this.leaves.map((l) => [l, new Set(this.ends(l).map(near))])))
+    }
+    return this.leaves.filter((l) => ids(unit).some((id) => this.owners.get(set).get(l).has(id)))
   }
   items(role) {
     const set = Object.entries(this.model.sets ?? {}).find(
