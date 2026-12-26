@@ -516,7 +516,10 @@ test('Balance without a cost above zero says so', () => {
     roots: all.map((cost, i) => ({ id: 'c' + i, name: 'Work ' + i, cost })),
   })
   assert.deepEqual(say(costs(-3, -1, 0), 'balance'), ['No capability has a value above zero for cost.'])
-  assert.match(say(costs(-3, 2, 1), 'balance')[0], /^1 of 3 capabilities takes 67% of the /)
+  const mixed = say(costs(-3, 2, 1), 'balance')
+  assert.match(mixed[0], /^1 of 3 capabilities takes 67% of the /)
+  assert.equal(mixed.at(-1), 'The cost of 1 capability is 0 or less, so the pans do not have it.')
+  assert.match(say(costs(0, 2, 1), 'balance').at(-1), /^The cost of 1 capability is 0, so /)
 })
 
 test('Pulse uses the names that the model gives to its times', () => {
