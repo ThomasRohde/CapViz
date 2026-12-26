@@ -3,96 +3,95 @@ import { test } from 'node:test'
 import { headlines } from '../dist/answers.js'
 import { Atlas, draw } from '../dist/capviz.js'
 import {
-  Plain,
   big,
-  filled,
-  groupWord,
   has,
-  leafWord,
-  many,
+  isEnd,
   mean,
   numbers,
   picture,
-  plural,
   randomModel,
   read,
   samples,
   says,
-  share,
   size,
   sound,
   sum,
   top,
-  topWord,
   viewOf,
 } from './answer-head-plain.mjs'
 import { odd } from './answer-heada-models.mjs'
+import {
+  Own,
+  count,
+  figure,
+  gaps,
+  least,
+  near,
+  percent,
+  placed,
+  same,
+  word,
+} from './answer-heada-plain.mjs'
 
 // The headlines of the families overview, quality and strategy. Each number is computed a second time here, from the
 // plain JSON and in another way than the library does it. The library only gives the picture and the sentence.
 
 const mine = [
-  ...['map', 'deep', 'wordmap', 'periodic', 'patchwork', 'constellations', 'spectrum'],
-  ...['iris', 'spread', 'garden', 'fog', 'ladders', 'circuit'],
+  ...[
+    'map',
+    'deep',
+    'wordmap',
+    'periodic',
+    'patchwork',
+    'constellations',
+    'spectrum',
+    'tenants',
+    'jugglers',
+  ],
+  ...['iris', 'spread', 'garden', 'fog', 'ladders', 'circuit', 'stadium', 'jigsaw'],
   ...['territory', 'relief', 'mobile', 'sealevel', 'receipt', 'fortress', 'orchard', 'autumn', 'balance'],
 ]
 
-const small = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
-const word = (n) => small[n] ?? big(n)
 /** The number of a measure that the picture uses for a channel. */
 const using = (p, s, channel) => {
   const key = s.support.encoding[channel]
   return key === undefined ? undefined : { key, ...p.model.measures[key] }
 }
-/** The numbers of an amount: its own ones, or the ones inside it. A higher amount goes to all below it in equal parts. */
-function amount(p, n, key) {
-  if (filled(n.raw[key])) return n.raw[key]
-  const inside = (x) => (filled(x.raw[key]) ? [x.raw[key]] : x.below.flatMap(inside))
-  const found = n.below.flatMap(inside)
-  if (found.length) return sum(found)
-  const ends = (x) => (x.below.length ? x.below.flatMap(ends) : [x])
-  for (let up = n.up; up; up = up.up)
-    if (filled(up.raw[key])) return (up.raw[key] * ends(n).length) / ends(up).length
-  return undefined
-}
-/** A part in percent, as a sentence writes it. */
-function percent(part, all) {
-  const v = (100 * part) / all
-  if (v > 0 && v < 1) return 'less than 1%'
-  if (v < 100 - 1e-9 && v >= 99.5) return 'more than 99%'
-  return Math.round(v + 1e-9) + '%'
-}
-const near = (a, b, more = 0.051) =>
-  assert.ok(Math.abs(a - b) <= Math.max(more, Math.abs(b) * 0.006), `${a} is not ${b}`)
-/** The place on the scale of a measure, from 0 to 1. */
-const placed = (m, v) => (v - m.domain[0]) / (m.domain[1] - m.domain[0])
-const least = (list) => Math.min(...list)
-/** The capabilities with a value now and a target. */
-const gaps = (p, now, target) =>
-  p.leaves
-    .map((l) => ({ l, a: p.value(l, now.key), b: p.value(l, target.key) }))
-    .filter((x) => x.a !== undefined && x.b !== undefined)
-    .map((x) => ({ ...x, gap: Math.round((x.b - x.a) * 1e9) / 1e9 }))
-/** The number and the word of a sentence: "76 of 87 capabilities", "all 87 capabilities", or "none of the". */
-function part(text, n, all, p) {
-  const w = leafWord(p)
+/** The number and the words of a sentence: "76 of 87 capabilities", "all 87 capabilities", or "none of the". */
+function part(text, n, all, p, words) {
   if (!n) return assert.match(text, /\b(no|none|neither)\b/i)
-  const list = [
-    share(n, all, w, plural(w)),
-    `${big(n)} of ${big(all)} ${plural(w)}`,
-    `${big(n)} of the ${big(all)} ${plural(w)}`,
-  ]
-  if (all > 1 && n === 1) list.push(`only `)
+  const list = [p.part(n, all, words)]
+  // The total says so when some have no value.
+  if (all < p.leaves.length && n < all)
+    list.push(
+      ...['a value', 'both values', 'a known need'].map((x) => `${big(n)} of the ${p.many(all)} with ${x}`),
+    )
+  if (all > 1 && n === 1) list.push('only ')
+  if (n === all) list.push(`each of the ${p.many(n)}`)
   assert.ok(
-    list.some((x) => text.toLowerCase().includes(x)),
+    list.some((x) => text.toLowerCase().includes(x.toLowerCase())),
     `"${text}" must have "${list[0]}"`,
   )
 }
+/** The values of the capabilities that have one. */
+const known = (p, m) => p.leaves.flatMap((l) => p.value(l, m.key) ?? [])
 
 const first = {
   map(p, s, h) {
-    // Above the last level, a domain counts all that are inside it, and the total has the domains too.
-    const all = p.leaves.some((l) => l.below.length) || / on all levels/.test(h.text)
+    const tone = using(p, s, 'color')
+    const said = / the (lowest|highest) /.exec(h.text)
+    if (said) {
+      const values = known(p, tone)
+      const end = said[1] === 'lowest' ? least(values) : top(values)
+      const best = p.leaves.filter((l) => same(p.value(l, tone.key) ?? NaN, end))
+      assert.match(h.text, RegExp(`[:,] ${figure(end).replace('.', '\\.')}( |%|$)`))
+      assert.deepEqual(new Set(h.nodes), new Set(best.map((l) => l.id)))
+      assert.equal(size(h), values.length)
+      if (/^(In [^,]*, )?(all )?[\d,]+ (of|cap)/.test(h.text)) part(h.text, best.length, values.length, p)
+      return
+    }
+    // When the picture hides a level, a domain counts all that are inside it, and the total has the domains too.
+    const all = p.hides || p.deep || / on (all|\d+) levels/.test(h.text)
     const within = (n) => 1 + sum(n.below.map(within))
     const inside = (d) => (all ? within(d) - 1 : p.leaves.filter((l) => p.domain(l) === d).length)
     const counts = p.domains.map((d) => [d, inside(d)])
@@ -106,7 +105,7 @@ const first = {
       return has(h.text, ` ${most} capabilit`)
     }
     if (!/largest/.test(h.text)) return
-    has(h.text, `${p.domains.length} ${plural(topWord(p))}`)
+    has(h.text, `${p.domains.length} ${p.tops[1]}`)
     has(h.text, / each$/.test(h.text) ? ` ${most} ` : `${big(most)} of ${big(total)} capabilities`)
     if (best.length < 4 && best[0]) assert.deepEqual([...h.nodes].sort(), best.sort())
     assert.equal(size(h), p.domains.length)
@@ -127,16 +126,16 @@ const first = {
     const known = gaps(p, now, target)
     const from = weight.domain[0] + 0.75 * (weight.domain[1] - weight.domain[0])
     const important = known.filter((x) => (p.value(x.l, weight.key) ?? -Infinity) >= from - 1e-9)
-    const line = / ([\d.]+) (points?|\w+) or more below/.exec(h.text)
-    if (!line) {
-      // Only one is both. No other one is as far away as the border of the proof.
-      const border = Number(/It counts from ([\d.]+)/.exec(h.proof.how)[1])
-      const [x, ...more] = important.filter((x) => x.gap >= border - 1e-9)
-      assert.equal(more.length, 0)
-      return has(h.text, ` ${Number(x.gap.toFixed(1))} `)
-    }
+    // When the sentence has no place for the border, it is in the proof.
+    const line =
+      / ([\d.]+) (points?|\w+) or more below/.exec(h.text) ?? /It counts from ([\d.]+)/.exec(h.proof.how)
+    const only = /both important and ([\d.]+)|is important and ([\d.]+) /.exec(h.text)
     const n = important.filter((x) => x.gap >= Number(line[1]) - 1e-9).length
     if (!n) return assert.match(h.text, /no important/i)
+    if (only) {
+      assert.equal(n, 1)
+      return has(h.text, ` ${figure(important.find((x) => x.gap >= Number(line[1]) - 1e-9).gap)} `)
+    }
     if (/ are important and /.test(h.text)) part(h.text, n, known.length, p)
     else has(h.text, `${n} important`)
     assert.equal(size(h), n)
@@ -146,7 +145,7 @@ const first = {
     if (!items.length) return
     const item = items.find((i) => i.id === s.values.product) ?? items[0]
     const both = item.nodes.filter((l) => items.some((i) => i !== item && i.nodes.includes(l))).length
-    if (item.nodes.length > 1) has(h.text, many(item.nodes.length, leafWord(p)))
+    if (item.nodes.length > 1) has(h.text, p.many(item.nodes.length))
     const said = / and (\w+|\d+) of them (is|are) (also )?in other/.exec(h.text)?.[1]
     if (said) assert.equal(said === 'none' ? 0 : said === 'all' ? item.nodes.length : Number(said), both)
     assert.equal(size(h), item.nodes.length)
@@ -172,9 +171,10 @@ const first = {
   },
   constellations(p, s, h) {
     const nodes = h.nodes.map((id) => p.all.get(id))
+    // A set that is not close together has no number here.
     if (!/work (closely )?together/.test(h.text)) return
     if (!/ from /.test(h.text)) return part(h.text, size(h), p.leaves.length, p)
-    has(h.text, many(nodes.length, leafWord(p)))
+    has(h.text, p.many(nodes.length))
     // The sentence says from how many domains they come.
     const from = new Set(nodes.map((n) => p.domain(n))).size
     assert.match(h.text, RegExp(` from (${from}|both|all ${from}) `))
@@ -209,9 +209,9 @@ const first = {
     assert.ok(said, 'no other pair shares more')
     assert.equal(size(h), said.both)
     if (/%/.test(h.text)) {
-      has(h.text, `${percent(said.both, said.all)} of their ${plural(leafWord(p))}`)
+      has(h.text, `${percent(said.both, said.all)} of their ${p.more}`)
       has(h.text, `: ${said.both} of ${said.all}`)
-    } else has(h.text, `${said.both} of ${many(said.all, leafWord(p))}`)
+    } else has(h.text, `${said.both} of ${p.many(said.all)}`)
   },
   iris(p, s, h) {
     const list = gaps(p, using(p, s, 'now'), using(p, s, 'target'))
@@ -226,22 +226,23 @@ const first = {
     const n = far.filter((x) => x.gap === most).length
     if (end && n > 1 && n < far.length) has(h.text, ` ${word(n)} are `)
   },
-  spread(p, s, h) {
+  spread(p, s, h, { shown, full }) {
+    // The groups are those of the picture. What is in them comes from the lowest level.
     const m = using(p, s, 'value')
-    const groups = p
-      .groups()
-      .map((g) => p.leaves.filter((l) => p.group(l) === g).flatMap((l) => p.value(l, m.key) ?? []))
-      .map((v) => (v.length > 1 ? top(v) - least(v) : undefined))
-    const known = groups.filter((v) => v !== undefined)
-    if (!known.length || groups.length < 2) return
-    const wide = known.filter((v) => v >= 0.36 * (m.domain[1] - m.domain[0]) - 1e-9).length
-    if (!wide) return assert.match(h.text, /no \w+ has large differences|the same/i)
-    const w = groupWord(p)
-    has(
-      h.text,
-      wide < groups.length ? `${wide} of ${groups.length} ${plural(w)}` : share(wide, wide, w, plural(w)),
-    )
-    near(Number(/up to ([\d.]+)/.exec(h.text)[1]), top(known))
+    const ranges = shown.groups().map((g) => {
+      const values = shown
+        .inside(g)
+        .flatMap(full.lowest)
+        .flatMap((l) => full.value(full.all.get(l.id), m.key) ?? [])
+      return values.length > 1 ? top(values) - least(values) : undefined
+    })
+    const all = ranges.filter((v) => v !== undefined)
+    if (!all.length || ranges.length < 2) return
+    const wide = all.filter((v) => v >= 0.36 * (m.domain[1] - m.domain[0]) - 1e-9).length
+    if (!wide) return assert.match(h.text, /no \w+( \w+)*( at level \d)? has large differences|the same/i)
+    part(h.text, wide, ranges.length, p, shown.groupNames)
+    const most = /up to ([\d.]+)/.exec(h.text)
+    if (most) near(Number(most[1]), top(all))
     assert.equal(size(h), wide)
   },
   garden(p, s, h) {
@@ -265,7 +266,7 @@ const first = {
         counts[i] === most,
         m.key,
       )
-    if (all.length > 1) has(h.text, share(most, all.length, groupWord(p), plural(groupWord(p))))
+    if (all.length > 1) part(h.text, most, all.length, p, p.groupNames)
   },
   fog(p, s, h) {
     const [m, date] = [using(p, s, 'value'), using(p, s, 'assessed')]
@@ -286,7 +287,8 @@ const first = {
     if (list.length < 2) return
     if (!old) return assert.match(h.text, /(both|all) .*less than/i)
     if (old === list.length) return assert.match(h.text, /(both|all [\d,]+) .*(or more|without a date)/i)
-    has(h.text, `${big(old)} of ${big(list.length)} `)
+    has(h.text, `${big(old)} of ${p.end ? 'the ' : ''}${big(list.length)} `)
+    assert.match(h.text, RegExp(` values?${p.end} (is|are|will be) `))
     assert.equal(size(h), old)
   },
   ladders(p, s, h) {
@@ -332,7 +334,7 @@ const first = {
   },
   territory(p, s, h) {
     const m = using(p, s, 'size')
-    const money = (l) => amount(p, l, m.key) ?? 0
+    const money = (l) => p.amount(l, m.key) ?? 0
     const own = p.domains.map((d) => [d, sum(p.leaves.filter((l) => p.domain(l) === d).map(money))])
     const total = sum(own.map((x) => x[1]))
     if (!/%/.test(h.text)) return
@@ -344,28 +346,34 @@ const first = {
   relief(p, s, h) {
     const [m, tone] = [using(p, s, 'height'), using(p, s, 'color')]
     const list = p.leaves
-      .map((l) => [amount(p, l, m.key), p.value(l, tone.key)])
+      .map((l) => [p.amount(l, m.key), p.value(l, tone.key)])
       .filter((x) => x[0] !== undefined && x[1] !== undefined)
-    const line = / below ([\d.,]+)/.exec(h.text)
     const total = sum(list.map((x) => x[0]))
-    // Without a clear border, the sentence is about the ones with the lowest values.
+    // With no weak capability, the sentence is about the largest ones.
+    if (!/border/.test(h.proof.how)) return assert.ok(!/ below /.test(h.text))
+    // The border is the value in the middle, with one decimal. The sentence and its proof have the same one.
     const order = list.map((x) => x[1]).sort((a, b) => a - b)
-    const weak = list.filter((x) =>
-      line ? x[1] < numbers(line[1])[0] - 1e-9 : x[1] < order[Math.floor(order.length / 2)] - 1e-9,
-    )
+    const place = Math.floor(order.length / 2) + 1
+    const border = Number(order[place - 1].toFixed(1))
+    has(h.proof.how, `is ${border}`)
+    has(h.proof.how, ` number ${big(place)}`)
+    const line = / below ([\d.,]+)/.exec(h.text)
+    if (line) assert.equal(numbers(line[1])[0], border)
+    const weak = list.filter((x) => x[1] < border - 1e-9)
     has(h.text, percent(sum(weak.map((x) => x[0])), total))
     assert.equal(size(h), weak.length)
-    // The proof says which number of the sorted list is the border.
-    const [, border, place] = /The border of the picture is ([\d.,]+).* number ([\d,]+)\./.exec(h.proof.how)
-    near(numbers(border)[0], order[numbers(place)[0] - 1])
-    assert.equal(numbers(place)[0], Math.floor(order.length / 2) + 1)
   },
   mobile(p, s, h) {
     const [m, weight] = [using(p, s, 'size'), using(p, s, 'weight')]
-    const [load, fair] = [
-      (l) => amount(p, l, m.key) ?? 0,
-      (l) => Math.max(0.05, p.value(l, weight.key) ?? 0),
-    ]
+    const load = (l) => p.amount(l, m.key) ?? 0
+    // One without an importance has the mean of its group, and then of its domain.
+    const usual = (nodes) => mean(nodes.flatMap((l) => p.value(l, weight.key) ?? []))
+    const near = (l) =>
+      [p.inside(p.group(l)), p.leaves.filter((x) => p.domain(x) === p.domain(l)), p.leaves]
+        .map(usual)
+        .find((v) => !Number.isNaN(v)) ?? 0
+    // Each capability at the lowest level counts one time, so a large group weighs more.
+    const fair = (l) => Math.max(0.05, p.value(l, weight.key) ?? near(l)) * p.lowest(l).length
     const of = (d, f) => sum(p.leaves.filter((l) => p.domain(l) === d).map(f)) / sum(p.leaves.map(f))
     if (!/% .*%/.test(h.text)) return
     const all = p.domains.map((d) => [d, of(d, load), of(d, fair)])
@@ -373,7 +381,7 @@ const first = {
     has(h.text, `${percent(a, 1)} of the`)
     has(h.text, `${percent(b, 1)} of the`)
     const more = all.map((x) => x[1] - x[2])
-    near(a - b, a > b ? top(more) : least(more), 1e-9)
+    assert.ok(same(a - b, a > b ? top(more) : least(more)))
     assert.ok(d)
   },
   sealevel(p, s, h) {
@@ -383,14 +391,17 @@ const first = {
     const n = list.filter((v) => v > Number(s.values.level)).length
     part(h.text, n, list.length, p)
     if (n) assert.equal(size(h), n)
-    has(h.text, `above ${Number(Number(s.values.level).toPrecision(6))}`)
+    // The picture writes one decimal. The sentence does it too, but not when a reader then counts another number.
+    const market = (/ above -/.test(h.text) ? -1 : 1) * numbers(/ above -?([\d.,]+)/.exec(h.text)[1])[0]
+    near(market, Number(s.values.level))
+    assert.equal(list.filter((v) => v > market).length, n)
   },
   receipt(p, s, h) {
     const m = using(p, s, 'cost')
     const items = p.items(s.support.encoding.products)
-    const total = sum(p.leaves.map((l) => amount(p, l, m.key) ?? 0))
+    const total = sum(p.leaves.map((l) => p.amount(l, m.key) ?? 0))
     const paid = items.map((i) =>
-      sum(i.nodes.map((l) => (amount(p, l, m.key) ?? 0) / items.filter((x) => x.nodes.includes(l)).length)),
+      sum(i.nodes.map((l) => (p.amount(l, m.key) ?? 0) / items.filter((x) => x.nodes.includes(l)).length)),
     )
     const most = top(paid)
     if (!/ cost/.test(h.text) || !most) return
@@ -407,14 +418,18 @@ const first = {
     if (!floor) return
     const important = p.leaves.filter((l) => p.value(l, value.key) >= floor - 1e-6)
     const open = important.filter((l) => p.value(l, wall.key) < Number(s.values.limit))
-    has(h.proof.how, `and ${big(important.length)} of ${many(p.leaves.length, leafWord(p))} have that`)
+    if (p.leaves.length > 1)
+      has(
+        h.proof.how,
+        `and ${p.part(important.length, p.leaves.length)} ${important.length === 1 ? 'has' : 'have'} that`,
+      )
     if (!open.length) return assert.match(h.text, /no important/i)
     says(
       h.text,
       /^(In .*, )?\d+ of /.test(h.text)
-        ? `${open.length} of ${important.length} important`
+        ? `${open.length} of ${p.end ? 'the ' : ''}${important.length} important`
         : /^(In .*, )?(both|all) /i.test(h.text)
-          ? share(open.length, important.length, 'important', 'important')
+          ? p.part(open.length, important.length, ['important', 'important'])
           : `${open.length} important`,
     )
     assert.equal(size(h), open.length)
@@ -426,7 +441,7 @@ const first = {
   },
   orchard(p, s, h) {
     const [now, target, weight, cost] = ['now', 'target', 'importance', 'cost'].map((c) => using(p, s, c))
-    const money = (l) => cost && amount(p, l, cost.key)
+    const money = (l) => cost && p.amount(l, cost.key)
     const paid = p.leaves.map(money).filter((v) => v > 0)
     const all = gaps(p, now, target)
       .filter((x) => x.gap > 0)
@@ -443,16 +458,19 @@ const first = {
       h.text,
       `${a >= 0.5 && a < 0.515 && !h.text.includes(percent(a, 1)) ? 'half' : percent(a, 1)} of the estimated value`,
     )
-    has(h.text, `for ${percent(b, 1)} of the effort`)
+    assert.ok(
+      [`for ${percent(b)} of the effort`, `for ${percent(b)} of effort`].some((x) => h.text.includes(x)),
+    )
     const others = / and (\w+) (others?|more)/.exec(h.text)
     if (others) assert.ok([word(some.length - 1), String(some.length - 1)].includes(others[1]))
   },
   autumn(p, s, h) {
     const [m, importance, lead] = ['size', 'importance', 'advantage'].map((c) => using(p, s, c))
-    if (p.leaves.some((l) => l.below.length)) return
-    const needed = new Map(p.leaves.map((l) => [l, 0]))
-    if (s.support.encoding.links !== undefined || p.model.links?.length)
-      for (const l of p.links()) needed.set(l.from, needed.get(l.from) + 1)
+    // The ones that need a capability can be outside the opened part.
+    const needed = new Map(p.leaves.map((l) => [l.id, 0]))
+    if (p.model.links?.length)
+      for (const { from } of new Own(p.model, { level: p.level }).links())
+        if (needed.has(from.id)) needed.set(from.id, needed.get(from.id) + 1)
     const most = top([...needed.values()])
     const hold = p.leaves.flatMap((l) => {
       const parts = [importance, lead].flatMap((x) => {
@@ -460,12 +478,12 @@ const first = {
         return v === undefined ? [] : placed(x, v)
       })
       if (!parts.length) return []
-      if (most) parts.push(Math.sqrt(needed.get(l) / most))
+      if (most) parts.push(Math.sqrt(needed.get(l.id) / most))
       return [[l, Math.round(100 * mean(parts))]]
     })
     const falls = hold.filter((x) => x[1] < Number(s.values.wind)).map((x) => x[0])
-    const total = sum(p.leaves.map((l) => amount(p, l, m.key) ?? 0))
-    const cost = sum(falls.map((l) => amount(p, l, m.key) ?? 0))
+    const total = sum(p.leaves.map((l) => p.amount(l, m.key) ?? 0))
+    const cost = sum(falls.map((l) => p.amount(l, m.key) ?? 0))
     if (!/matters? (the )?least/.test(h.text) || !falls.length || falls.length === p.leaves.length) return
     if (falls.length > 1) has(h.text, `${falls.length} `)
     if (/%/.test(h.text)) has(h.text, percent(cost, total))
@@ -474,23 +492,217 @@ const first = {
   balance(p, s, h) {
     const m = using(p, s, 'size')
     const list = p.leaves
-      .map((l) => amount(p, l, m.key))
+      .map((l) => p.amount(l, m.key))
       .filter((v) => v > 0)
       .sort((a, b) => b - a)
     const total = sum(list)
     const n = size(h)
-    const own = sum(list.slice(0, n)) / total
-    if (n > 1) has(h.text, `${big(n)} of `)
-    if (/ almost half /.test(h.text)) assert.ok(own >= 0.485 && own < 0.5, own)
-    else if (/ half /.test(h.text)) assert.ok(own >= 0.5 - 1e-9 && own < 0.515, own)
-    else has(h.text, percent(own, 1))
+    const own = (k) => sum(list.slice(0, k)) / total
+    if (n > 1) has(h.text, ` ${big(n)} of `.slice(/^\d/.test(h.text) ? 1 : 0))
+    if (/ half /.test(h.text)) assert.ok(Math.abs(own(n) - 0.5) < 0.015, own(n))
+    else has(h.text, percent(own(n), 1))
+    // No other number is nearer to the half, when the user did not choose the number.
+    if (n !== s.params.find((q) => q.key === 'left').default) return assert.equal(n, s.values.left)
+    for (const k of [n - 1, n + 1])
+      if (k > 0 && k <= list.length)
+        assert.ok(Math.abs(own(k) - 0.5) > Math.abs(own(n) - 0.5) - 1e-9, `${k} is nearer than ${n}`)
     assert.equal(h.nodes.length <= n, true)
   },
 }
 
+/** The new views. These look at each headline, because the numbers have one source in the library. */
+const every = {
+  tenants(p, s, h) {
+    const set = p.model.sets[s.support.encoding.systems]
+    const items = p.items(s.support.encoding.systems).filter((i) => !/^(none|manual)$/i.test(i.state ?? ''))
+    const layered = new Set(set.items.map((i) => i.layer)).size > 1
+    const layer = (i) => (layered ? (i.layer ?? '') : '')
+    const on = (l) => items.filter((i) => i.nodes.includes(l))
+    const leaves = (i) => isEnd(i.state) || i.state === 'ended'
+    const n = p.leaves.length
+    if (/ (two|\d+) systems( or more)?( on one layer)?($|,)/.test(h.text) && !/must leave/.test(h.text)) {
+      const most = p.leaves.map((l) =>
+        top([0, ...on(l).map((i) => on(l).filter((x) => layer(x) === layer(i)).length)]),
+      )
+      const many = most.filter((x) => x > 1).length
+      part(h.text, many, n, p)
+      if (many) assert.equal(size(h), many)
+      const said = / has (\d+)( systems on one layer)?$/.exec(h.text)
+      if (said) assert.equal(Number(said[1]), top(most))
+      return true
+    }
+    if (/ then (has|have|lose) /.test(h.text)) {
+      const lost = p.leaves.filter((l) =>
+        on(l).some((i) => leaves(i) && !on(l).some((x) => layer(x) === layer(i) && !leaves(x))),
+      ).length
+      assert.equal(size(h), lost)
+      has(h.text, ` ${p.many(lost)} then `)
+      if (/ systems must/.test(h.text)) says(h.text, `${big(items.filter(leaves).length)} systems`)
+      return true
+    }
+    if (/ supports /.test(h.text) && !/ that it supports /.test(h.text)) {
+      const chosen = items.find((i) => i.id === s.values.system)
+      if (chosen) has(h.text, chosen.name)
+      const most = chosen ? chosen.nodes.length : top(items.map((i) => i.nodes.length))
+      if (most < 3 && chosen) return true
+      part(h.text, most, n, p)
+      if (chosen) return true
+      const best = items.filter((i) => i.nodes.length === most)
+      if (/more than any other/.test(h.text)) assert.equal(best.length, 1)
+      return has(h.text, best[0].name) ?? true
+    }
+    if (/ no known system/.test(h.text)) {
+      const none = p.leaves.filter((l) => !on(l).length).length
+      part(h.text, none, n, p)
+      assert.equal(size(h), none)
+      return true
+    }
+  },
+  jugglers(p, s, h) {
+    const items = p.items(s.support.encoding.units)
+    const cost = using(p, s, 'size')
+    const n = p.leaves.length
+    const money = (nodes) => sum([...new Set(nodes)].map((l) => p.amount(l, cost.key) ?? 0))
+    const most = top(items.map((i) => i.nodes.length))
+    if (/ the most: /.test(h.text) && s.values.load === 'size') {
+      const loads = items.map((i) => money(i.nodes))
+      has(h.text, `: ${figure(top(loads))} of ${figure(money(p.leaves))} `)
+      near(Number(/ ([\d.]+) times the mean/.exec(h.text)?.[1] ?? 1), top(loads) / mean(loads))
+      return true
+    }
+    if (/ the most: /.test(h.text)) {
+      part(h.text, most, n, p)
+      const best = items.filter((i) => i.nodes.length === most)
+      if (best.length === 1) has(h.text, `${best[0].name} has the most`)
+      const times = / ([\d.]+) times the mean/.exec(h.text)
+      if (times) near(Number(times[1]), most / mean(items.map((i) => i.nodes.length)))
+      return true
+    }
+    if (/ more than one$| more than one \w+$/.test(h.text)) {
+      const two = p.leaves.filter((l) => items.filter((i) => i.nodes.includes(l)).length > 1).length
+      if (!/^(In .*, )?each capability .*has more/i.test(h.text)) part(h.text, two, n, p)
+      assert.equal(size(h), two)
+      return true
+    }
+    const own = / have (\S+|less than 1%) of the (known )?[^:]*(: .*)?$/.exec(h.text)
+    if (own && /%/.test(own[1]) && / of \d+ \w+ have /.test(h.text)) {
+      const few = Number(/(\d+) of (\d+) /.exec(h.text)[1])
+      has(h.text, `${few} of ${items.length} `)
+      // The proof has their names. With two equal ones, each order is right.
+      const order = h.proof.rows.map((r) => items.find((i) => i.name === r.name))
+      const others = items.filter((i) => !order.includes(i)).map((i) => money(i.nodes))
+      assert.ok(least(order.map((i) => money(i.nodes))) >= top([0, ...others]) - 1e-9)
+      const got = (k) => money(order.slice(0, k).flatMap((i) => i.nodes)) / money(p.leaves)
+      assert.equal(own[1], percent(got(few)))
+      assert.ok(got(few) >= 0.5 - 1e-9 && got(few - 1) < 0.5)
+      return true
+    }
+    const gap = /([\d.]+)% of the capabilities of (.*?) have a large gap/.exec(h.text)
+    if (gap) {
+      const [now, target] = ['maturity', 'target'].map((role) => p.measure(role))
+      const step = (now.domain[1] - now.domain[0]) / 4
+      const of = (nodes) => {
+        const both = gaps(p, now, target).filter((x) => nodes.includes(x.l))
+        return [both.filter((x) => x.gap >= step - 1e-9).length, both.length]
+      }
+      const item = items.find((i) => i.name === gap[2])
+      const [a, b] = of(item.nodes)
+      assert.equal(gap[1] + '%', percent(a, b))
+      assert.equal(size(h), a)
+      for (const i of items) {
+        const [c, d] = of(i.nodes)
+        if (i !== item && d > 4) assert.ok(c / d < a / b)
+      }
+      const all = / and (\S+) of all/.exec(h.text)
+      if (all) assert.equal(all[1], percent(...of(p.leaves)))
+      return true
+    }
+  },
+  stadium(p, s, h) {
+    if (s.values.show !== undefined && s.values.show !== 'need') return
+    const [now, target, value] = ['value', 'target', 'importance'].map((c) => using(p, s, c))
+    if (!target || !value) return
+    const all = gaps(p, now, target)
+      .map((x) => ({ ...x, value: p.value(x.l, value.key) }))
+      .filter((x) => x.value !== undefined)
+      .map((x) => ({ ...x, need: Math.max(0, x.gap) * x.value }))
+    if (/start with /i.test(h.text)) {
+      // Nobody outside the sentence has a higher need than one in it.
+      const inside = all.filter((x) => h.nodes.includes(x.l.id)).map((x) => x.need)
+      const others = all.filter((x) => !h.nodes.includes(x.l.id)).map((x) => x.need)
+      assert.equal(inside.length, h.nodes.length)
+      assert.ok(least(inside) >= top([0, ...others]) - 1e-6)
+      const more = / and (\d+) more$/.exec(h.text)
+      if (more) assert.equal(Number(more[1]), h.nodes.length - 1)
+      assert.equal(size(h), all.filter((x) => x.need > 1e-9).length)
+      return true
+    }
+    if (/important and more than/.test(h.text)) {
+      const step = Number(/more than ([\d.]+)/.exec(h.text)[1])
+      const from = value.domain[0] + 0.75 * (value.domain[1] - value.domain[0])
+      const bad = all.filter((x) => x.gap > step + 1e-9 && x.value >= from - 1e-9)
+      const said = /has (\d+) of the /.exec(h.text)
+      if (said) {
+        const by = p.domains.map((d) => bad.filter((x) => p.domain(x.l) === d).length)
+        assert.equal(Number(said[1]), top(by))
+        return has(h.text, ` of the ${p.many(bad.length)} `) ?? true
+      }
+      if (/capabilities that are .* are in /.test(h.text)) return has(h.text, p.many(bad.length)) ?? true
+      if (/^(In .*, )?(at .* level.*, )?[\d,]+ capabilit/i.test(h.text))
+        has(h.text, `${big(bad.length)} capabilit`)
+      else part(h.text, bad.length, all.length, p)
+      if (bad.length) assert.equal(size(h), bad.length)
+      return true
+    }
+  },
+  jigsaw(p, s, h) {
+    // A fact of a group is not a fact of the capabilities in it, but its owner and its systems are theirs.
+    const kinds = /The kinds of facts are: (.*?)\. A fact/.exec(h.proof.how)?.[1].split(', ')
+    if (!kinds) return
+    const measures = Object.entries(p.model.measures)
+    const label = (key, m) => (m.label ?? key).toLowerCase()
+    const inSet = (role) => new Set(p.items(role).flatMap((i) => i.nodes))
+    // A link to a capability outside the opened part is a link too.
+    const linked = new Set(new Own(p.model).links().flatMap((l) => [l.from.id, l.to.id]))
+    const [owners, systems] = [inSet('units'), inSet('systems')]
+    const facts = kinds.map((kind) => {
+      if (kind === 'owner') return (l) => owners.has(l)
+      if (kind === 'link') return (l) => linked.has(l.id)
+      if (kind === 'description') return (l) => !!l.raw.description
+      const [key] = measures.find(([key, m]) => label(key, m) === kind.toLowerCase()) ?? []
+      return key ? (l) => p.value(l, key) !== undefined : (l) => systems.has(l)
+    })
+    const n = p.leaves.length
+    const holes = p.leaves.map((l) => facts.filter((f) => !f(l)).length)
+    const share = /knows (\S+) of (?:its|the) facts/.exec(h.text)
+    if (share) {
+      const part = 1 - sum(holes) / (n * facts.length)
+      assert.equal(
+        share[1],
+        part <= 0 ? '0%' : part >= 1 ? '100%' : Math.min(99, Math.max(1, Math.round(part * 100))) + '%',
+      )
+    }
+    const good = holes.filter((x) => !x).length
+    if (new RegExp(` and ${big(good)} capabilit(y has|ies have) (both|all) `).test(h.text)) return true
+    if (/ have (both|all) (\d+ )?kinds/.test(h.text)) part(h.text, good, n, p)
+    return true
+  },
+}
+for (const id of Object.keys(every)) first[id] = every[id]
+
+/** The depth of a level that a sentence names. The words "the lowest level" are for all that is there. */
+const named = (text) =>
+  Number(/^At level (\d)|(?<!groups?) at level (\d)/.exec(text)?.slice(1).join('')) || undefined
+
 /** All pictures of a model that have their data, and their headlines. Returns the number of first headlines tested. */
 function check(model, name, options = {}, atlas = new Atlas(model), ids = mine) {
   let tested = 0
+  const kept = new Map()
+  const at = (level) => {
+    if (!kept.has(level)) kept.set(level, new Own(model, { focus: options.focus, level }))
+    return kept.get(level)
+  }
+  const full = at(undefined)
   for (const id of ids) {
     // A view that cannot draw a model is a fault of the view. tests/answer-deck.test.mjs looks at that.
     let scene
@@ -504,46 +716,40 @@ function check(model, name, options = {}, atlas = new Atlas(model), ids = mine) 
     const list = headlines(scene)
     const where = `${name} ${id} ${JSON.stringify(options)}`
     sound(atlas, scene, list, where)
-    if (!list.length) continue
-    // The sentence counts the last level, unless it names the level that it counts.
-    const [{ text }] = list
-    const up = atlas.full.find(options.focus)?.depth ?? 0
-    const level =
-      Number(/\bat level (\d)/.exec(text)?.[1]) ||
-      (/ subgroups?\b/.test(text) && !groupsOnly.has(id)
-        ? up + 2
-        : / of \d+ groups take /.test(text)
-          ? 2
-          : undefined)
-    const shown =
-      atlas.full.levels.length > 3 && countsShown.has(id)
-        ? top(scene.atlas.leaves.map((l) => atlas.full.find(l.id).depth))
-        : undefined
-    const plain = new Plain(model, { focus: options.focus, level: level ?? shown })
-    try {
-      first[id](plain, scene, list[0])
-      tested++
-    } catch (e) {
-      if (e.constructor.name === 'Unknown') continue
-      e.message = `${where}: "${text}"\n${e.message}`
-      throw e
+    const deepest = top(scene.atlas.leaves.map((l) => full.all.get(l.id).depth))
+    const shown = at(scene.atlas.leaves.some((l) => full.all.get(l.id).below.length) ? deepest : undefined)
+    for (const [i, h] of list.entries()) {
+      const at2 = `${where}: "${h.text}"`
+      // Without a level, a count is of the only one that a reader can mean.
+      if (shown.deep && / capabilities\b/.test(h.text))
+        assert.match(
+          h.text,
+          /\blevel \d|at the lowest level|on \d levels|of [\d,]+ capabilities( each)?$/i,
+          at2,
+        )
+      if (i && !every[id]) continue
+      const level = named(h.text)
+      const plain = level
+        ? at(level + full.root)
+        : countsShown.has(id) && !/ capabilit| the lowest level/i.test(h.text)
+          ? shown
+          : full
+      try {
+        const looked = first[id](plain, scene, h, { shown, full })
+        if (!i || looked) tested++
+      } catch (e) {
+        if (e.constructor.name === 'Unknown') continue
+        e.message = `${at2}\n${e.message}`
+        throw e
+      }
     }
   }
   return tested
 }
-/** The views that compare the groups by all that is in them. */
-const groupsOnly = new Set(['spread', 'garden'])
-/** The views whose first sentence is about the level of the picture. */
+/** The views whose first sentence is about the level of the picture, also when it counts nothing. */
 const countsShown = new Set([
-  'map',
-  'constellations',
-  'garden',
-  'ladders',
-  'mobile',
-  'fortress',
-  'orchard',
-  'autumn',
-  'balance',
+  ...['map', 'constellations', 'garden', 'ladders', 'mobile', 'fortress', 'orchard', 'autumn', 'balance'],
+  ...['tenants', 'jugglers', 'stadium'],
 ])
 
 for (const name of samples)
@@ -596,15 +802,18 @@ test('other settings give other sentences, and they are true too', () => {
   assert.ok(changed > 40, 'only ' + changed + ' settings change the headline')
 })
 
-test('a large model: each sentence counts the last level, or names the one that it counts', () => {
+test('a large model: the numbers are true at each level', () => {
   const model = read('universal-bank')
   const atlas = new Atlas(model)
-  assert.ok(check(model, 'universal-bank', {}, atlas) >= 18)
+  for (const detail of [undefined, 1, 2, 3])
+    assert.ok(check(model, 'universal-bank', { detail }, atlas) >= 26, 'level ' + detail)
   for (const id of ['2', '5', '11']) check(model, 'universal-bank', { focus: id }, atlas)
-  for (const id of mine) {
-    const scene = picture(atlas, id)
-    for (const h of scene ? headlines(scene) : []) assert.ok(!/^At level/.test(h.text), h.text)
-  }
+  check(model, 'universal-bank', { focus: '5', detail: 2 }, atlas)
+})
+
+test('a small model: the numbers are true at a higher level', () => {
+  const model = read('retail-bank')
+  for (const detail of [1, 2, 3]) check(model, 'retail-bank', { detail })
 })
 
 test('a headline takes less than a moment, also for a large model', () => {
@@ -635,4 +844,122 @@ test('random models: the numbers are true, and the sentences are correct', () =>
     check(model, 'random ' + seed)
     if (seed % 5 === 0) for (const d of model.roots) check(model, 'random ' + seed, { focus: d.id })
   }
+})
+
+/** The views of which a headline must tell how much is in the worst band, when the user has own limits. */
+const banded = {
+  map: 'color',
+  deep: 'color',
+  territory: 'color',
+  relief: 'color',
+  spread: 'value',
+  fog: 'value',
+  ladders: 'level',
+}
+const risky = (model) => {
+  const all = (n) => (n.children?.length ? n.children.forEach(all) : (n.risk = 6 - (n.maturity ?? 3)))
+  model.roots.forEach(all)
+  model.measures.risk = { label: 'Risk', role: 'risk', domain: [1, 5] }
+  return model
+}
+for (const [what, { bands, key = 'maturity', option, words }] of Object.entries({
+  limits: { bands: [2.5, 3.5], words: 'red: maturity below 2.5' },
+  names: {
+    bands: [{ below: 2, label: 'Weak' }, { below: 3.5, label: 'On the way' }, { label: 'Good' }],
+    words: 'in the band “Weak”: maturity below 2',
+  },
+  option: { bands: [2, 3.5], option: true, words: 'red: maturity below 2' },
+  'a measure with a high bad end': { bands: [2, 3.5], key: 'risk', words: 'red: risk of 3.5 and more' },
+}))
+  test(`own limits, ${what}: the headlines count the worst band`, () => {
+    for (const name of ['retail-bank', 'universal-bank']) {
+      const model = risky(read(name))
+      if (!option) model.measures[key].bands = bands
+      const atlas = new Atlas(model)
+      const full = new Own(model)
+      const limit = Number(/[\d.]+/.exec(words)[0])
+      const bad = (v) => (key === 'risk' ? v >= limit - 1e-9 : v < limit - 1e-9)
+      const all = full.leaves.map((l) => full.value(l, key)).filter((v) => v !== undefined)
+      const red = full.leaves.filter((l) => bad(full.value(l, key) ?? NaN))
+      for (const [id, channel] of Object.entries(banded))
+        for (const detail of [undefined, 2]) {
+          const options = { detail, encode: { [channel]: key }, ...(option && { bands: { [key]: bands } }) }
+          const scene = picture(atlas, id, options)
+          const list = headlines(scene)
+          const where = `${name} ${id} ${detail}\n${list.map((h) => h.text).join('\n')}`
+          sound(atlas, scene, list, where)
+          if (id === 'territory' || id === 'relief') {
+            const amount = scene.support.encoding[id === 'relief' ? 'height' : 'size']
+            const money = (nodes) => sum(nodes.map((l) => full.amount(l, amount) ?? 0))
+            const text = percent(money(red), money(full.leaves)) + ' of the yearly spend'
+            const h = list.find((h) => h.text.startsWith(text) && h.text.includes(` ${limit}`))
+            assert.ok(h, `${where}\nmust have ${text}`)
+            assert.equal(size(h), red.length)
+          } else {
+            const text = `${full.part(red.length, all.length)} are ${words}`
+            const h = list.find((h) => h.text === text)
+            assert.ok(h, `${where}\nmust have ${text}`)
+            assert.equal(size(h), red.length)
+            // The map answers with its colour first.
+            if (id === 'map') assert.equal(h, list[0])
+          }
+        }
+    }
+  })
+
+/** All numbers of a sentence, also small ones in words, without the number of a level. */
+const said = (text) => {
+  const short = text.replace(/\blevel \d/gi, 'level')
+  const inWords = Array.from({ length: 11 }, (_, i) => i).filter((i) =>
+    RegExp(`\\b${word(i)}\\b`, 'i').test(short),
+  )
+  return new Set([...numbers(short), ...inWords])
+}
+test('the headline about the picture has the numbers of a finding', () => {
+  // These sentences tell the same as the picture. A headline can add a total, the length of a list, an amount next to
+  // its percentage, or the number of equal ones.
+  const added = [
+    /\bof (the )?[\d,]+ (aspects|products|important)/i,
+    / cost [\d.]+ million euro,/,
+    / and \d+ more$/,
+  ]
+  added.push(/ less than 1%/, /, up to [\d.]+ points$/, /\d+ of the (?=.* have the lowest )/)
+  const agree = [
+    'map',
+    'spread',
+    'garden',
+    'ladders',
+    'tenants',
+    'jugglers',
+    'stadium',
+    'jigsaw',
+    'territory',
+  ]
+  agree.push('relief', 'mobile', 'sealevel', 'receipt', 'fortress', 'orchard', 'autumn', 'balance')
+  const wrong = []
+  let tested = 0
+  for (const [name, focus] of [
+    ['retail-bank', 'operations'],
+    ['universal-bank', '5'],
+  ]) {
+    const model = read(name)
+    const atlas = new Atlas(model)
+    for (const options of [{}, { detail: 2 }, { detail: 3 }, { focus }])
+      for (const id of agree) {
+        const scene = picture(atlas, id, options)
+        if (!scene) continue
+        const found = said(scene.findings.map((f) => f.text).join('\n'))
+        const deepest = top(scene.atlas.leaves.map((l) => atlas.full.find(l.id).depth))
+        const h = headlines(scene).find((h) => (named(h.text) ?? deepest) === deepest)
+        if (!h) continue
+        const p = new Own(model, { focus: options.focus, level: deepest })
+        const totals = new Set([p.leaves.length, p.domains.length, p.groups().length])
+        const own = added.reduce((text, r) => text.replace(r, ' '), h.text)
+        const lost = [...said(own)].filter((n) => !found.has(n) && !totals.has(n))
+        if (lost.length) wrong.push(`${name} ${id} ${JSON.stringify(options)}: "${h.text}" has ${lost}`)
+        tested++
+      }
+  }
+  assert.deepEqual(wrong, [])
+  assert.ok(tested > 100, 'only ' + tested)
 })

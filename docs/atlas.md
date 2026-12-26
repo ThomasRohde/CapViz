@@ -8,23 +8,59 @@ Atlas shows one model in all views, in your browser. You need no code and no acc
 - **Tour.** The tour tells the story of one organisation in some stops. Page Down goes to the next stop, and Page Up goes back.
 - **Notes.** Point to a sentence, and the map shows the capabilities that it is about. Select a capability to see its values and its neighbours. **What if it stops?** shows its failure, hour by hour.
 - **Listen.** A voice explains the view in English. In the tour, it tells the story and goes on by itself. No sound starts without a click, and the words are also on the screen.
-- **Table.** Change a value, and the picture changes at once.
-- **Compare.** Two views side by side have the same selection.
-- **Find.** Press `/`, and type a part of a name.
+- **Edit.** A grid with one row for each capability. Change a value, a name or the place in the tree, and the picture changes at once.
+- **Check.** Atlas finds what is wrong or old in the model, and repairs it with one click.
+- **Ask, or find.** Press `/`, and write a question or a part of a name. The answer is a true sentence, and the picture that shows it. See [questions and answers](#questions-and-answers).
+- **Two views side by side.** Select **More**. The two views have the same selection.
+- **Deck.** Collect answers and views, put them in order, and make a PowerPoint file, also in the template of your company.
 - **Export.** SVG, PNG, a poster, a PowerPoint slide or deck, the model as Excel or JSON, or a link.
 - **Code.** The code for exactly what is on the screen.
 
+## Questions and answers
+
+Above each view is a headline: the first thing that the data says. **See the rows** opens the capabilities behind it, with their values and the way to the number. **Change the headline** shows the other true sentences, and you can write your own. Atlas compares your own sentence with the data, and tells you when the data says something else.
+
+| You write                         | You get                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------- |
+| _Where should we invest first?_   | The sentence, the view that shows it, and its rows                                          |
+| _weak and important ones of Anna_ | The list, with a ring on each result in the view. **Save as Excel** takes the list with you |
+| _payment proc_                    | The capability with that name, on any level                                                 |
+| _a deck for the board_            | A complete deck that you can change                                                         |
+
+The rings also go into the picture, the slide, the deck and the link. The same is true for a sentence that you select at the right of the view.
+
+After you [update your model](#a-newer-file-of-your-model), the deck tells which of its headlines are not true any more. One click takes the new ones.
+
 ## Your data
 
-Select **Use your data**, or drop a file on the page. Atlas opens an Excel workbook, an ArchiMate file, CSV and JSON. You can also paste rows from a spreadsheet.
+Select **Use your data**, or drop a file on the page. Atlas opens an Excel workbook, an ArchiMate file, CSV and JSON. You can also paste rows from a spreadsheet, or names with spaces before the lower levels.
 
-- For a workbook, Atlas tells which sheet it reads. You can choose a different one.
-- Atlas shows how many views your data opens, and what the other views need.
-- A note about the data tells where CapViz had to choose, for example between two parents.
+Atlas reads all sheets of a workbook, and it shows what it understood before the map opens:
+
+- **The map.** The number of capabilities on each level, and the tree. A wrong level is easy to see here.
+- **Questions.** When a wrong guess gives a wrong number or a wrong name, Atlas asks. For example, 216 costs are a million times larger than the others, or 48 names of owners look like 12 names in other forms. The most probable answer is chosen already, and each choice shows what it gives, such as the total.
+- **Sheets and columns.** For each one, Atlas tells what it is for. Is something wrong? Choose what it really is, for example "Maturity (to-be)" is the target. Atlas reads the data again at once.
+- **Views.** How many views your data opens, and what the other ones need.
+
+Atlas remembers your answers with the model. When you open the file of the next month, it asks only what is new.
 
 The guide to the model explains the columns of [a sheet](model.md#a-sheet), and what CapViz reads from [Excel](model.md#an-excel-workbook) and [ArchiMate](model.md#an-archimate-file).
 
 The data stays in this browser. Atlas does not send it to a server.
+
+## Change the model
+
+Select **Edit**. The grid stands beside the view, so you see what a change does.
+
+- **Values.** Type in a cell, and press Enter. `2,5` and `2.5` are the same number. A wrong text stays in the cell, with the reason, and the old value stays in the model.
+- **Many cells.** Copy and paste a block between Atlas and Excel. Select many rows, and set one value for all of them.
+- **The tree.** Add, rename, move, merge and remove a capability with the menu of its row, with the keys, or with the mouse. All that belongs to a capability moves with it.
+- **Columns.** Add one, give it another name, or say what it means to the views. For a number, you can give the scale and [the limits for the colours](library.md#limits-for-red-amber-and-green).
+- **Find rows.** Sort by a column, filter it, or show only the rows without a value.
+
+Each change has an undo with Ctrl+Z, also after you close the editor.
+
+**Check** beside the grid lists what a careful colleague would find: missing values, equal names, one owner in two forms, a value outside its scale, a review of long ago, and links that go in a circle. Select a line to see its rows. Many of them have a repair, and you see what it changes before you accept it. When a thing is correct as it is, tell Atlas to leave it out.
 
 ## Your models
 
@@ -63,12 +99,10 @@ An open decision stays open: the next update asks it again. Atlas keeps a versio
 Choose the sample **Universal bank** to try this. It is invented, and it has 3,073 capabilities in five levels.
 
 - **Go in.** Atlas shows the deepest level with readable names. Double-click a capability to open it, and the view shows what is inside. With the keyboard, press Enter two times.
-- **Go back.** The path above the view shows where you are, such as *Universal bank / Payments / Card payments*. Select a name in it, or press Backspace.
+- **Go back.** The path above the view shows where you are, such as _Universal bank / Payments / Card payments_. Select a name in it, or press Backspace.
 - **See more or less.** The buttons + and − beside the path show one level more or less.
-- **Find a name.** Press `/`. The search looks at all levels. Select a result, and Atlas opens the part of the model where it is.
+- **Find a name.** Press `/`. The field looks at all levels. Select a result, and Atlas opens the part of the model where it is.
 - **See all of it.** The [deep map](views.md#deep-map) holds all levels on one sheet. Turn the wheel to zoom in, and more names come.
-
-The table has one row for each capability at the last level of the opened part.
 
 ## PowerPoint
 
@@ -80,24 +114,26 @@ A deck of a large model goes by level. After the map comes one slide for each do
 
 ## A link to a view
 
-The address holds what you see. You can also write it:
+The address holds what you see. For your own model, it stands behind a `#`, so that a browser never sends a name from your model to the website. You can also write an address:
 
-| Key | Example | Meaning |
-|---|---|---|
-| `view` | `view=shockwave` | The id of [a view](views.md) |
-| `with` | `with=territory` | A second view |
-| `model` | `model=city-hospital` | A sample: `retail-bank`, `insurer`, `online-retailer`, `manufacturer`, `telecom-operator`, `electricity-grid`, `city-hospital`, `university`, `universal-bank` or `small-city` |
-| `select` | `select=payment-processing` | The selected capability |
-| `focus` | `focus=payments` | The opened capability. The view shows what is inside |
-| `levels` | `levels=2` | How many levels the view shows. Without it, Atlas selects the level |
-| `theme` | `theme=dark` | `light` or `dark`. Without it, Atlas follows the setting of the computer |
-| `by-…` | `by-size=people` | The attribute for a channel |
-| A parameter | `hours=12` | A parameter of the view |
-| `embed` | `embed=1` | Only the view and its controls, for a frame in another page |
+| Key         | Example                     | Meaning                                                                                                                                                                        |
+| ----------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `view`      | `view=shockwave`            | The id of [a view](views.md)                                                                                                                                                   |
+| `with`      | `with=territory`            | A second view                                                                                                                                                                  |
+| `model`     | `model=city-hospital`       | A sample: `retail-bank`, `insurer`, `online-retailer`, `manufacturer`, `telecom-operator`, `electricity-grid`, `city-hospital`, `university`, `universal-bank` or `small-city` |
+| `select`    | `select=payment-processing` | The selected capability                                                                                                                                                        |
+| `focus`     | `focus=payments`            | The opened capability. The view shows what is inside                                                                                                                           |
+| `levels`    | `levels=2`                  | How many levels the view shows. Without it, Atlas selects the level                                                                                                            |
+| `theme`     | `theme=dark`                | `light` or `dark`. Without it, Atlas follows the setting of the computer                                                                                                       |
+| `by-…`      | `by-size=people`            | The attribute for a channel                                                                                                                                                    |
+| `where`     | `where=maturity<3`          | A filter. The view puts a ring on each result                                                                                                                                  |
+| `finding`   | `finding=2`                 | The second sentence at the right of the view, and a ring on what it is about                                                                                                   |
+| A parameter | `hours=12`                  | A parameter of the view                                                                                                                                                        |
+| `embed`     | `embed=1`                   | Only the view and its controls, for a frame in another page                                                                                                                    |
 
 Example: [what stops in 12 hours when payments fail](https://thomasrohde.github.io/CapViz/atlas/?view=shockwave&capability=payment-processing&hours=12&theme=dark).
 
-A link holds no data. A person who opens your link sees your view, but not your own model. Send them the model as a file. To put your own model in a page of Confluence, SharePoint or Notion, use [this recipe](recipes.md#a-live-view-in-confluence-sharepoint-or-notion).
+A link holds no data. A person who opens a link to your own model gets a page that tells this, and how to get the model. They never see a sample in its place. Send them the model as a file. Atlas also tells you this before it copies such a link. To put your own model in a page of Confluence, SharePoint or Notion, use [this recipe](recipes.md#a-live-view-in-confluence-sharepoint-or-notion).
 
 ## Build your own app
 

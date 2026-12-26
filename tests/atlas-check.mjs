@@ -50,12 +50,12 @@ try {
   assert.equal(await count(page), 2)
   assert.deepEqual(await titles(page), [
     '1 capability has a target below today',
-    '2 dates of Last assessment are more than 24 months old',
+    '16 dates of Last assessment are more than a year old',
   ])
 
   // The pointer marks the capabilities of a finding, and an open finding keeps its marks.
   await page.hover('.check-title >> nth=1')
-  await page.waitForFunction(() => document.querySelectorAll('#stage-a .cv-dim .cv-on').length === 2)
+  await page.waitForFunction(() => document.querySelectorAll('#stage-a .cv-dim .cv-on').length === 16)
   await page.hover('.check-state')
   await page.waitForFunction(() => !document.querySelector('#stage-a .cv-dim'))
   await page.click('.check-title >> nth=0')
@@ -95,15 +95,15 @@ try {
   await page.click('.check-case >> nth=0')
   await page.click('.check-acts >> text=This is correct')
   await page.waitForFunction(() =>
-    /^1 date /.test(document.querySelectorAll('.check-title')[1]?.textContent ?? ''),
+    /^15 dates /.test(document.querySelectorAll('.check-title')[1]?.textContent ?? ''),
   )
-  await page.click('.check-last >> text=This is correct')
+  await page.click('.check-last >> text=All of these are correct')
   await page.waitForFunction(() => document.querySelectorAll('.check-title').length === 1)
   await page.evaluate(() => window.atlasApp.work.flush())
   await visit(page, await page.evaluate(() => window.atlasApp.work.id))
   await check(page)
   assert.equal(await count(page), 1)
-  assert.match(await text(page, '.check-ignored'), /You marked 2 cases as correct or read/)
+  assert.match(await text(page, '.check-ignored'), /You marked 16 cases as correct or read/)
   await page.click('.check-ignored >> text=Show')
   await page.click('.check-ignored >> text=Check it again')
   await page.waitForFunction(() => document.querySelectorAll('.check-title').length === 2)

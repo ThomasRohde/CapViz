@@ -256,6 +256,9 @@ export function compose(
       doubts: doubts(scene.atlas, view, scene.support),
       nodes: mine?.nodes ?? [],
       look: { ...look, focus: look.focus ?? null },
+      ...(s.look.finding !== undefined && {
+        marks: scene.findings[s.look.finding - 1]?.nodes ?? [],
+      }),
       ...(best && { proof: { ...proofOf(best.proof), ...(!mine && { text: best.text }) } }),
       ...(found && {
         marked: {
@@ -448,10 +451,10 @@ export function deckPage(
     // The id is in the address of a slide, so it must name one slide only.
     const id = slide.id && !ids.has(slide.id) ? slide.id : `slide-${i + 1}`
     ids.add(id)
-    const { params, encode, focus, detail, where, headline, texts } = slide
+    const { params, encode, focus, detail, where, finding, headline, texts } = slide
     try {
       const view = viewOf(slide.view as ViewId)
-      const look = { params, encode, focus, detail, where }
+      const look = { params, encode, focus, detail, where, finding }
       // New data can lack a column, the opened part or a value of the filter. Then the picture cannot be there.
       const scene = drawView(given, view, { ...slideSize, params, encode, focus, detail, uid: 'p' })
       if (where !== undefined) filterOf(where, given.with({ focus: focus ?? given.options.focus }))

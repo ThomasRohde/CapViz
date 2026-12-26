@@ -14,7 +14,7 @@ export class Telling extends Data {
     /** The most rows of a proof. A teller can leave the other ones empty. */
     readonly rows = usualRows,
   ) {
-    super(scene.atlas, scene.view, scene.support.encoding)
+    super(scene.atlas, scene.view, scene.support.encoding, scene.bands)
   }
 
   /** The value of a setting, such as the hours of an outage. */

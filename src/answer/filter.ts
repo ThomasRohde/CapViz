@@ -2,11 +2,14 @@ import type { Atlas } from '../model/atlas.js'
 import type { Node } from '../model/types.js'
 import { maybeColumn } from './filter-columns.js'
 import type { Column } from './filter-columns.js'
+import { marksOf } from './filter-marks.js'
 import { sizeIn } from './filter-order.js'
 import { choose, dateText, filterFrom, testsIn, testsOf, withUnit, ranking } from './filter-read.js'
 import type { Test, Tie } from './filter-read.js'
 import { listed, many, number } from './say.js'
-import type { Filter, Found } from './types.js'
+import type { Mark } from '../scene/node.js'
+import type { Scene } from '../scene/frame.js'
+import type { Filter, Found, Look } from './types.js'
 
 export { hidden, marksOf } from './filter-marks.js'
 export { wordsToFilter } from './filter-words.js'
@@ -189,4 +192,14 @@ export function find(filter: Filter, given: Atlas): Found {
     unknown: leaves.filter((n) => tests.some((t) => t.unknown(n))).length,
     ...(help && { help }),
   }
+}
+
+/** The marks on top of the picture of a look: the capabilities of a sentence, or else the ones that a filter finds. */
+export function marksFor(
+  { where, finding }: Pick<Look, 'where' | 'finding'>,
+  atlas: Atlas,
+): ((scene: Scene) => Mark[]) | undefined {
+  if (finding !== undefined)
+    return (scene) => marksOf(scene.findings[finding - 1]?.nodes ?? [], atlas)(scene)
+  return where === undefined ? undefined : marksOf(find(filterOf(where, atlas), atlas).ids, atlas)
 }

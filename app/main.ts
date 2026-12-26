@@ -1,24 +1,27 @@
 import { mergeModels, mount, overview, viewOf, views } from '@trohde/capviz'
 import type { Atlas, Channel, Detail, ModelInput, Mounted, Scene, View } from '@trohde/capviz'
 import { questions } from './ask.js'
+import { away } from './away.js'
 import { Check } from './check.js'
 import { decks } from './deck.js'
-import { el, get, light, toast } from './dom.js'
+import { el, get, toast } from './dom.js'
 import { Editor } from './editor.js'
 import { Line } from './line.js'
 import { Notes } from './notes.js'
 import { Own } from './own.js'
+import type { About } from './own.js'
 import { Rail } from './rail.js'
 import { samples } from './samples.js'
 import { SharedFiles } from './shared-file.js'
+import type { Handle } from './shared-file.js'
 import { Shelf } from './shelf.js'
 import { Side } from './side.js'
-import { answers } from './stage.js'
-import type { Stage } from './stage.js'
+import { why } from './source.js'
+import { answers, answersNow } from './stage.js'
+import type { Room, Stage } from './stage.js'
 import { emptyBin, store } from './store.js'
-import type { Card } from './store.js'
 import { Code, files } from './share.js'
-import { encodingOf, readAddress, writeAddress } from './state.js'
+import { encodingOf, inAddress, knownColumns, readAddress, writeAddress } from './state.js'
 import { Tour } from './tour.js'
 import { Update } from './update.js'
 import { Versions, inText } from './versions.js'
@@ -26,7 +29,7 @@ import type { Looking } from './versions.js'
 import { Work, safeMerge } from './work.js'
 import type { Change } from './work.js'
 
-const embed = new URLSearchParams(location.search).get('embed') === '1'
+const embed = inAddress().get('embed') === '1'
 document.body.classList.toggle('embed', embed)
 
 let state = readAddress()
@@ -53,7 +56,14 @@ let second: Mounted | null = null
 let thumbs = 0
 /** The filter whose capabilities have a mark in the view, such as `maturity<3`. */
 let where = new URLSearchParams(location.search).get('where')
+/** The sentence beside the view that a person chose: its number from 1. Its capabilities have the marks then. */
+let finding = Number(new URLSearchParams(location.search).get('finding')) || null
+/** The words of that sentence. In another picture they are different, and then the choice is over. */
+let chosen = ''
+/** The marks on the screen. The files get the same ones. */
+let over: Parameters<Mounted['update']>[0]['over']
 const hearers: (() => void)[] = []
+const markers: (() => void)[] = []
 /** An earlier version on the screen, in the place of the model. Nobody can change it. */
 let old: Atlas | null = null
 
@@ -127,6 +137,12 @@ const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const rail = new Rail((view) => go(view))
 const notes = new Notes({
   select,
+  choose(n) {
+    finding = n
+    chosen = (n && first.scene?.findings[n - 1]?.text) || ''
+    void mark()
+    address()
+  },
   highlight: (ids) => {
     first.update({ highlight: ids })
     second?.update({ highlight: ids })
@@ -141,8 +157,12 @@ const notes = new Notes({
 const table = new Editor(work, (id) => select(id))
 /** The grid paints first, so that a large view does not stop the keys. Without the editor, the view draws at once. */
 const soon = (name: string, job: () => void) => (table.open ? table.later.run(name, job) : job())
-const own = new Own((data) => {
-  if (!live.given(data)) create(data, { at: Date.now() }).catch(() => {})
+const own = new Own({
+  take: (file) => void take(file),
+  // Pasted text can also be a file of Atlas.
+  done: async (data, about) => {
+    if (!live.given(data)) await create(data, about)
+  },
 })
 const line = new Line()
 const live = new SharedFiles(work, line, {
@@ -151,26 +171,55 @@ const live = new SharedFiles(work, line, {
     return change(id)
   },
   say: (text) => (shelf.shown ? shelf.say(text + '.') : toast(text)),
-  // The dialog for all other files takes a file that the user drops.
-  other: (file) => {
-    shelf.close()
-    const dataTransfer = new DataTransfer()
-    dataTransfer.items.add(file)
-    dispatchEvent(new DragEvent('drop', { dataTransfer, cancelable: true }))
-  },
+  take,
 })
 const shelf = new Shelf(work, live, {
   open: change,
   start: async (data, origin) => {
-    await create(data, origin, true)
+    await create(data, { origin, root: true })
     editor(true)
   },
   dark: () => state.dark,
 })
 const update = new Update(work, {
-  own: () => own.show(),
+  own: (file, plan) => (file ? void own.take(file, plan) : own.show()),
+  take: (file) => void take(file),
   show: () => go('redline'),
 })
+
+/**
+ * The one way for each file: a drop, "Choose a file" and the list of models. A file of Atlas opens itself. With a model
+ * of the user, another file is probably the next version of it. All others make a new model.
+ */
+async function take(file: File, handle: Handle | null = null) {
+  const place = () => (work.card && !own.open ? update : own)
+  try {
+    if (await live.take(file, handle)) {
+      // The model of the file is open now, and no dialog must hide it.
+      own.close()
+      update.close()
+      return
+    }
+  } catch (error) {
+    // The sentence stands where the user is.
+    if (shelf.shown) shelf.say(why(error))
+    else place().fail(file.name, error)
+    return
+  }
+  shelf.close()
+  await place().take(file)
+}
+for (const type of ['dragover', 'drop'] as const)
+  addEventListener(type, (e) => {
+    const data = e.dataTransfer
+    if (embed || !data?.types.includes('Files')) return
+    e.preventDefault()
+    const file = data.files[0]
+    if (type === 'dragover' || !file) return
+    if (data.files.length > 1) toast('Atlas opens one file at a time. This is ' + file.name)
+    void live.wayTo(data.items[0], file.name).then((handle) => take(file, handle))
+  })
+
 const tour = new Tour({
   ready: () => rail.ready,
   go: (view, params) => {
@@ -193,6 +242,7 @@ const shared = () => ({
     encode: encodingOf(state, first.view),
     focus: state.focus,
     detail: detail(),
+    over,
   },
   encode: (view: View) => encodingOf(state, view),
   file: old ? null : (samples.find((s) => s.id === state.model)?.file ?? null),
@@ -254,17 +304,26 @@ function drawn(scene: Scene | null) {
   // During the first drawing the handle is not ready yet.
   queueMicrotask(() => {
     head(scene)
-    notes.show(atlas, first.atlas, scene, state.select)
+    const says = finding && scene?.findings[finding - 1]?.text
+    if (finding && scene && (!says || (chosen && says !== chosen))) {
+      finding = null
+      void mark()
+      address()
+    } else chosen = says || ''
+    notes.show(atlas, first.atlas, scene, state.select, finding)
     for (const f of hearers) f()
   })
 }
 
 function address(push = false) {
   if (embed) return
-  const url = writeAddress(state, state.params) + (where ? '&where=' + encodeURIComponent(where) : '')
+  const url =
+    writeAddress(state, state.params) +
+    (where ? '&where=' + encodeURIComponent(where) : '') +
+    (finding ? '&finding=' + finding : '')
   if (state.model === work.id) work.memo({ last: url.slice(1) })
-  if (push) history.pushState(null, '', url)
-  else history.replaceState(null, '', url)
+  if (push) history.pushState(null, '', location.pathname + url)
+  else history.replaceState(null, '', location.pathname + url)
 }
 
 function pictures(wait = 700) {
@@ -328,6 +387,9 @@ function go(view: string, params: Record<string, string | number> = {}, push = t
   }
   state.view = view
   state.params = params
+  // The sentence belongs to the last picture.
+  finding = null
+  over = marks()
   first.update({
     ...look(view, !!second),
     view,
@@ -335,6 +397,7 @@ function go(view: string, params: Record<string, string | number> = {}, push = t
     encode: encodingOf(state, viewOf(view)),
     selected: state.select,
     highlight: null,
+    over,
   })
   rail.mark(view)
   address(push)
@@ -346,9 +409,17 @@ function select(id: string | null, fromView = false) {
   if (!fromView && id) first.reveal(id)
   else if (!fromView) first.select(null)
   second?.select(id)
-  notes.show(atlas, first.atlas, first.scene, id)
+  notes.show(atlas, first.atlas, first.scene, id, finding)
   table.show(id)
   address()
+}
+
+const enterers: ((room: Room) => void)[] = []
+/** One large thing at a time: the view, the editor or the deck. The others close before it opens. */
+function enter(room: Room) {
+  if (room !== 'editor' && table.open) editor(false)
+  if (room !== 'view' && second) compare(null)
+  for (const f of enterers) f(room)
 }
 
 /** Beside the editor, the view of a large model does not move. Each picture of a movement would hold up the keys. */
@@ -356,6 +427,7 @@ const pace = () => (quiet() || atlas.full.total > 500 ? 0 : 450)
 /** The editor, with the view or a panel beside it. */
 const side = new Side(editor)
 function editor(on: boolean) {
+  if (on) enter('editor')
   if (on && old) lookAt(null)
   document.body.classList.toggle('editing', on)
   const was = table.open
@@ -369,7 +441,7 @@ new Versions(work, side, line, {
   look: lookAt,
   redline: () => {
     // The difference needs the full width.
-    if (side.editing) editor(false)
+    enter('view')
     go('redline')
     scrollTo(0, 0)
   },
@@ -378,7 +450,7 @@ new Versions(work, side, line, {
 })
 /** Show an earlier version in all parts of the page, or the model again. The editor closes, because it changes the model. */
 function lookAt(v: Parameters<Looking['look']>[0]) {
-  if (v && side.editing) editor(false)
+  if (v) enter('view')
   if (v) scrollTo(0, 0)
   old = v && work.atlasOf(v.model)
   model = v?.model ?? work.model
@@ -446,14 +518,14 @@ async function change(id: string) {
     return
   }
   // A model of the user opens with the view that it had the last time.
-  if (work.card?.last) state.view = readAddress('?' + work.card.last).view
+  if (work.card?.last) state.view = readAddress(new URLSearchParams(work.card.last)).view
   arrived()
 }
 
 /** Keep a new model of the user, and show it. */
-async function create(data: ModelInput, origin: NonNullable<Card['origin']>, root?: boolean) {
+async function create(data: ModelInput, about: About) {
   try {
-    await work.create(data, { origin, root })
+    await work.create(data, about)
   } catch (error) {
     toast(error instanceof Error ? error.message : String(error))
     throw error
@@ -466,7 +538,7 @@ async function create(data: ModelInput, origin: NonNullable<Card['origin']>, roo
 /** Another model is open. The view starts at its top. */
 function arrived() {
   state = { ...state, model: work.id, select: null, focus: null, level: null, params: {}, encode: {} }
-  where = null
+  where = finding = null
   void mark()
   renew()
 }
@@ -545,7 +617,7 @@ get('more').addEventListener('click', (e) => {
 get<HTMLSelectElement>('depth').addEventListener('change', (e) =>
   leveled(Number((e.target as HTMLSelectElement).value) || 'auto'),
 )
-get('own-open').addEventListener('click', () => (work.card ? void update.choose() : own.show()))
+get('own-open').addEventListener('click', () => (work.card ? update.choose() : own.show()))
 get('tour-open').addEventListener('click', () => (tour.open ? tour.close() : tour.start()))
 get('table-open').addEventListener('click', () => editor(!table.open))
 get('theme').addEventListener('click', () => {
@@ -586,7 +658,12 @@ function fillSecond() {
       second?.update({ view: state.second, encode: encodingOf(state, viewOf(state.second)) })
       address()
     })
-    box.append(el('div', { class: 'second-pick' }, pick))
+    const close = el(
+      'button',
+      { type: 'button', 'aria-label': 'Close the second view', onclick: () => compare(null) },
+      '×',
+    )
+    box.append(el('div', { class: 'second-pick' }, pick, close))
   }
   pick.replaceChildren(...rail.ready.map((id) => new Option(viewOf(id).title, id)))
   if (state.second && !rail.ready.includes(state.second)) {
@@ -600,7 +677,6 @@ function compare(view: string | null) {
   state.second = view
   const box = get('stage-b')
   box.hidden = !view
-  get('stages').classList.toggle('two', !!view)
   document.body.classList.toggle('pair', !!view)
   first.update({ ...look(state.view, !!view), motion: 0 })
   if (!view) {
@@ -636,6 +712,7 @@ function compare(view: string | null) {
 }
 get('compare').addEventListener('click', () => {
   if (second) return compare(null)
+  enter('view')
   const pairs: Record<string, string> = {
     map: 'territory',
     territory: 'iris',
@@ -648,78 +725,7 @@ get('compare').addEventListener('click', () => {
   compare(rail.ready.includes(wish) ? wish : (rail.ready.find((v) => v !== state.view) ?? 'map'))
 })
 
-// Find --------------------------------------------------------------------------------------------
-
-const find = get<HTMLDialogElement>('find')
-light(find)
-function openFind() {
-  const list = el('ul', {})
-  const run = () => {
-    const hits = atlas.search(input.value, 60)
-    const many = atlas.levels.length > 2
-    list.replaceChildren(
-      ...hits.map((hit) =>
-        el(
-          'li',
-          {},
-          el(
-            'button',
-            { type: 'button', onclick: () => pick(hit.id) },
-            hit.name,
-            el(
-              'span',
-              {},
-              [...(many ? ['Level ' + hit.level] : []), hit.path.join(' / ')].filter(Boolean).join(' · '),
-            ),
-          ),
-        ),
-      ),
-      ...(hits.length
-        ? []
-        : [
-            el(
-              'li',
-              { class: 'nothing' },
-              input.value.trim()
-                ? 'No capability has this name'
-                : 'Type a part of a name. The search looks at all ' +
-                    atlas.nodes.length.toLocaleString('en-GB') +
-                    ' capabilities.',
-            ),
-          ]),
-    )
-  }
-  const pick = (id: string) => {
-    find.close()
-    select(id)
-  }
-  const input = el('input', {
-    type: 'search',
-    'aria-label': 'Name of a capability',
-    placeholder: 'Find a capability',
-    oninput: run,
-  })
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') list.querySelector('button')?.click()
-    if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      list.querySelector('button')?.focus()
-    }
-  })
-  list.addEventListener('keydown', (e) => {
-    const all = [...list.querySelectorAll('button')]
-    const at = all.indexOf(document.activeElement as HTMLButtonElement)
-    const to = e.key === 'ArrowDown' ? at + 1 : e.key === 'ArrowUp' ? at - 1 : NaN
-    if (Number.isNaN(to)) return
-    e.preventDefault()
-    ;(all[to] ?? input).focus()
-  })
-  find.replaceChildren(input, list)
-  run()
-  find.showModal()
-  input.focus()
-}
-get('find-open').addEventListener('click', openFind)
+// The keys ------------------------------------------------------------------------------------------
 
 addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement
@@ -738,8 +744,7 @@ addEventListener('keydown', (e) => {
     return
   }
   if (e.ctrlKey || e.metaKey || e.altKey || t.closest('input, select, textarea, dialog')) return
-  if (e.key === '/') openFind()
-  else if (e.key === ']' || e.key === '[') {
+  if (e.key === ']' || e.key === '[') {
     const list = rail.ready
     const at = list.indexOf(state.view)
     go(list[(at + (e.key === ']' ? 1 : -1) + list.length) % list.length])
@@ -752,8 +757,15 @@ addEventListener('popstate', () => {
   const before = state.model
   state = readAddress()
   where = new URLSearchParams(location.search).get('where')
+  finding = Number(new URLSearchParams(location.search).get('finding')) || null
+  chosen = ''
   void (async () => {
-    if (state.model !== before) await work.open((await work.find(state.model)) ?? samples[0].id)
+    if (state.model !== before) {
+      const id = await work.find(state.model)
+      // The user removed this model. The start of the page tells that.
+      if (!id) return location.reload()
+      await work.open(id)
+    }
     check()
     first.update({
       ...look(state.view, !!second),
@@ -778,22 +790,30 @@ addEventListener('popstate', () => {
 function check() {
   if (state.focus && !atlas.find(state.focus)?.children.length) state.focus = null
   if (state.select && !atlas.find(state.select)) state.select = null
+  const [lost] = knownColumns(state, atlas)
+  if (lost && !embed) toast('This model has no column ' + lost + ', so the view shows its usual data.')
 }
 
 // The question, the headline and the deck -----------------------------------------------------------
 
-/** Draw the marks of the filter, or take them away. */
+/** The marks of the chosen sentence or of the filter. Undefined when the library is not here yet. */
+function marks() {
+  const library = answersNow()
+  if (!library || !(where || finding)) return undefined
+  try {
+    return library.marksFor({ where: where ?? undefined, finding: finding ?? undefined }, atlas)
+  } catch (error) {
+    where = null
+    toast(error instanceof Error ? error.message : String(error))
+    return undefined
+  }
+}
+/** Draw the marks, or take them away. */
 async function mark() {
-  let over: Parameters<Mounted['update']>[0]['over']
-  if (where)
-    try {
-      const { filterOf, find, marksOf } = await answers()
-      if (where) over = marksOf(find(filterOf(where, atlas), atlas).ids, atlas)
-    } catch (error) {
-      where = null
-      toast(error instanceof Error ? error.message : String(error))
-    }
-  first?.update({ over, motion: 0 })
+  if ((where || finding) && !answersNow()) await answers()
+  const had = over
+  over = marks()
+  if (over || had) first?.update({ over, motion: 0 })
 }
 
 const stage: Stage = {
@@ -819,15 +839,21 @@ const stage: Stage = {
       ...(state.focus && { focus: state.focus }),
       ...(state.level && { detail: state.level }),
       ...(where && { where }),
+      ...(finding && { finding }),
     }
   },
   show(wish) {
+    enter('view')
     state.view = wish.view
     state.params = { ...wish.params }
     state.encode[wish.view] = { ...(wish.encode as Record<string, string>) }
     state.focus = wish.focus ?? null
     state.level = typeof wish.detail === 'number' ? wish.detail : null
-    const marks = wish.where ?? null
+    where = wish.where ?? null
+    finding = wish.finding ?? null
+    chosen = ''
+    over = marks()
+    for (const f of markers) f()
     first.update({
       ...look(wish.view, !!second),
       view: wish.view,
@@ -837,22 +863,30 @@ const stage: Stage = {
       detail: detail(),
       selected: state.select,
       highlight: null,
+      over,
     })
-    if (marks !== where) {
-      where = marks
-      void mark()
-    }
+    // Without the library, the marks come a moment later.
+    if ((where || finding) && !answersNow()) void mark()
     rail.mark(wish.view)
     levels()
     address(true)
   },
   mark(text) {
+    if (text) enter('view')
     where = text
+    finding = null
+    for (const f of markers) f()
     void mark()
     address(true)
   },
   highlight: (ids) => first.update({ highlight: ids }),
-  select: (id) => select(id),
+  select(id) {
+    if (document.body.classList.contains('decking')) enter('view')
+    select(id)
+  },
+  enter,
+  entered: (f) => void enterers.push(f),
+  marked: (f) => void markers.push(f),
   on: (f) => void hearers.push(f),
 }
 
@@ -861,15 +895,17 @@ const stage: Stage = {
 async function open() {
   document.documentElement.dataset.theme = theme()
   // Without a model or a view in the address, the user goes on where he was. A link always wins.
-  const plain = new URLSearchParams(location.search)
+  const plain = inAddress()
   const card = !embed && !plain.has('model') && !plain.has('view') ? await work.latest() : null
   if (card) {
-    const last = readAddress('?' + (card.last ?? ''))
+    const last = readAddress(new URLSearchParams(card.last ?? ''))
     state = { ...last, model: card.id, dark: plain.has('theme') || !card.last ? state.dark : last.dark }
     document.documentElement.dataset.theme = theme()
   }
   const wanted = state.model
   const found = await work.find(wanted)
+  // A link can come from a person whose data is only in their own browser.
+  if (!found && /^(own|m-.*)$/.test(wanted)) return away(embed)
   try {
     await work.open(found ?? samples[0].id)
   } catch (error) {
@@ -878,16 +914,13 @@ async function open() {
   }
   state.model = work.id
   if (!found) {
-    // A link can come from a person who looked at data that is only in their own browser.
-    const why = /^(own|m-.*)$/.test(wanted)
-      ? 'This link is for data that is only in the browser of its sender. Ask for the model file, and open it with Use your data.'
-      : 'There is no model with the name ' + wanted + '.'
     state = { ...state, select: null, focus: null, level: null, params: {}, encode: {} }
-    if (!embed) toast(why + ' This is the ' + samples[0].name.toLowerCase() + '.')
+    if (!embed)
+      toast(`There is no model with the name ${wanted}. This is the ${samples[0].name.toLowerCase()}.`)
   }
   check()
   start()
-  if (where) void mark()
+  if (where || finding) void mark()
   window.atlasApp = {
     view: () => first,
     go,

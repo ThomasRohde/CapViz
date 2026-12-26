@@ -60,6 +60,8 @@ export interface Look {
   detail?: Detail
   /** Mark the capabilities that a filter finds, such as `maturity<3 and owners=Anna Berg`. */
   where?: string
+  /** Mark the capabilities of this sentence in the findings of the picture, in place of the filter. 1 is the first one. */
+  finding?: number
 }
 
 /** One view that can answer a question. */

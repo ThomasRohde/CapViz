@@ -13,15 +13,18 @@
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="work.css" />
     <link rel="stylesheet" href="answers.css" />
+    <link rel="stylesheet" href="deck.css" />
     <link rel="stylesheet" href="editor.css" />
     <link rel="stylesheet" href="check.css" />
+    <link rel="stylesheet" href="own.css" />
     <link rel="stylesheet" href="update.css" />
     <link rel="stylesheet" href="shelf.css" />
     <script type="importmap">
       {
         "imports": {
           "@trohde/capviz": "../lib/capviz.js",
-          "@trohde/capviz/answers": "../lib/answers.js"
+          "@trohde/capviz/answers": "../lib/answers.js",
+          "@trohde/capviz/headlines": "../lib/answer/headline.js"
         }
       }
     </script>
@@ -56,9 +59,7 @@
         ><select id="depth"></select
       ></label>
       <span class="grow" id="ask-place"></span>
-      <button type="button" id="find-open">Find <kbd>/</kbd></button>
       <button type="button" id="table-open" aria-pressed="false">Edit</button>
-      <button type="button" id="compare" aria-pressed="false">Compare</button>
       <span id="deck-place"></span>
       <button type="button" id="share-open" popovertarget="share">Export</button>
       <button type="button" id="more-open" popovertarget="more">More</button>
@@ -106,16 +107,19 @@
         ><button type="button" data-file="model">JSON</button>
       </div>
       <hr />
-      <button type="button" data-file="link">Copy the link</button>
+      <button type="button" data-file="link" aria-describedby="share-link">Copy the link</button>
+      <p class="menu-note" id="share-link" hidden>
+        It works only in this browser, for you. For other people, use Page to send.
+      </p>
       <button type="button" class="menu-small" data-file="deck">PowerPoint with all views</button>
     </div>
     <div id="more" popover class="menu">
+      <button type="button" id="compare" aria-pressed="false">Two views side by side</button>
       <button type="button" id="tour-open">Tour</button>
       <button type="button" id="theme" aria-pressed="false">Dark</button>
       <button type="button" id="code-open">Code for this view</button>
     </div>
     <dialog id="shelf" class="shelf" aria-labelledby="shelf-title"></dialog>
-    <dialog id="find" class="find" aria-label="Find a capability"></dialog>
     <dialog id="own" class="own" aria-labelledby="own-title"></dialog>
     <dialog id="send" class="send" aria-labelledby="send-title"></dialog>
     <dialog id="update" class="update" aria-labelledby="update-title"></dialog>

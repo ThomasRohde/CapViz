@@ -1,15 +1,23 @@
 import { viewOf } from '@trohde/capviz'
+import type { Hit } from '@trohde/capviz'
 import type { Asked, Look } from '@trohde/capviz/answers'
 import { el, get, plural } from './dom.js'
 import { headline, promise } from './headline.js'
 import { filtering } from './list.js'
+import { painted } from './slides.js'
+import { answers, orders } from './stage.js'
 import type { Stage } from './stage.js'
 import { ideas, load, Thinker } from './think.js'
 import type { Message, Reply, Short } from './think.js'
 
 /** One line below the question field. */
 interface Row {
-  look: Look
+  /** The picture that it opens. */
+  look?: Look
+  /** Or the capability that it opens. */
+  id?: string
+  /** Or the words that a new deck is about. */
+  deck?: string
   /** Open the list too. */
   where?: string
   element: HTMLElement
@@ -25,7 +33,17 @@ const looks = ({ view, params, encode, focus, detail, where }: Look): Look => ({
   ...(where && { where }),
 })
 
-/** The question field in the bar. A person asks in own words, and gets the views that answer, with their answers. */
+/** The words that a person sees in the empty field, for a wide, a narrow and a very narrow one. */
+const hints: [least: number, text: string][] = [
+  [215, 'Ask, or find a capability'],
+  [105, 'Ask or find'],
+  [0, 'Ask'],
+]
+
+/**
+ * The question field in the bar. A person asks in own words, and gets the views that answer, with their answers. The
+ * same field finds a capability by its name.
+ */
 class Asking {
   private readonly input: HTMLInputElement
   private readonly list = el('ul', { id: 'ask-list', role: 'listbox', 'aria-label': 'Answers' })
@@ -34,6 +52,10 @@ class Asking {
   private readonly panel: HTMLElement
   private readonly filter
   private rows: Row[] = []
+  /** The capabilities whose names have the words of the question. */
+  private names: Hit[] = []
+  /** The words are a name or its beginning, so the names come before the answers. */
+  private named = false
   private active = -1
   private turn = 0
   /** The question of the answers on the screen. While a person types, it is an older one. */
@@ -57,8 +79,8 @@ class Asking {
       role: 'combobox',
       autocomplete: 'off',
       enterkeyhint: 'go',
-      placeholder: 'Ask about your model',
-      'aria-label': 'Ask about your model',
+      placeholder: hints[0][1],
+      'aria-label': 'Ask a question, or find a capability',
       'aria-expanded': 'false',
       'aria-controls': 'ask-list',
       'aria-autocomplete': 'list',
@@ -87,7 +109,7 @@ class Asking {
     const box = el(
       'div',
       { class: 'ask-box' },
-      el('div', { class: 'ask-field' }, this.input, wipe, el('kbd', { 'aria-hidden': 'true' }, '?')),
+      el('div', { class: 'ask-field' }, this.input, wipe, el('kbd', { 'aria-hidden': 'true' }, '/')),
       this.panel,
       this.live,
     )
@@ -96,7 +118,7 @@ class Asking {
     // In a narrow window, a part of the words would say nothing.
     new ResizeObserver(() => {
       const wide = this.input.clientWidth
-      this.input.placeholder = wide > 180 ? 'Ask about your model' : wide > 130 ? 'Ask a question' : 'Ask'
+      this.input.placeholder = hints.find(([least]) => wide >= least)![1]
     }).observe(this.input)
     // The library for the questions starts when a person comes near.
     box.addEventListener('pointerenter', () => this.brain(), { once: true })
@@ -119,7 +141,7 @@ class Asking {
       if (!box.contains(e.relatedTarget as Node | null)) this.close()
     })
     addEventListener('keydown', (e) => {
-      if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey) return
+      if (!['/', '?'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey) return
       if ((e.target as HTMLElement).closest('input, select, textarea, dialog')) return
       e.preventDefault()
       this.input.focus()
@@ -146,6 +168,8 @@ class Asking {
   /** The worker finds the answers and draws them, so that the page stays quick with a large model. */
   private brain() {
     if (this.send) return
+    // An answer needs its rows and its marks in the page too.
+    void answers()
     const waiting: Message[] = []
     /** Some browsers and some pages do not permit a worker. Then the page does the work in idle moments. */
     const here = async () => {
@@ -183,7 +207,7 @@ class Asking {
     const { atlas, work, scene, dark } = this.stage
     if (this.sent !== atlas) {
       this.sent = atlas
-      this.send!({ model: work.model })
+      this.send!({ model: work.model, options: atlas.options })
     }
     // The same size as the picture on the screen gives the same level, and so the same numbers.
     const wide = scene && !matchMedia('(max-width: 860px)').matches
@@ -193,7 +217,7 @@ class Asking {
 
   private hear(reply: Reply) {
     if (reply.turn !== this.turn) return
-    if (reply.kind === 'asked') this.answers(reply.asked, reply.list)
+    if (reply.kind === 'asked') this.answers(reply.asked, reply.list, reply.deck)
     else if (reply.kind === 'idea') this.idea(reply.at, reply)
     else if (reply.kind === 'done') this.end()
     else {
@@ -252,8 +276,20 @@ class Asking {
   private ask() {
     const question = this.input.value.trim()
     this.list.setAttribute('aria-busy', 'true')
-    if (question) this.wish(question)
-    else {
+    this.names = this.stage.atlas.search(question, 60)
+    this.named = this.names.length > 0 && (question.includes(' ') || begins(this.names[0].name, question))
+    if (question) {
+      // The page finds the names, so they come before the worker has the answers.
+      if (this.named) {
+        this.start()
+        this.found()
+        this.answered = question
+        this.mark(0, false)
+        this.speak()
+        if (this.eager) return this.choose(0)
+      }
+      this.wish(question)
+    } else {
       this.answered = ''
       this.start(el('p', {}, 'Questions that your data can answer'))
       this.wait(ideas)
@@ -299,6 +335,53 @@ class Asking {
     else this.list.append(row.element)
   }
 
+  /** A new deck about the question. */
+  private offer(deck: string) {
+    this.add({
+      deck,
+      element: el(
+        'li',
+        { class: 'ask-row found', role: 'option', 'aria-selected': 'false', 'data-deck': deck },
+        el('span', { class: 'ask-shot ask-count', 'aria-hidden': 'true' }, el('i'), el('i'), el('i')),
+        el(
+          'span',
+          { class: 'ask-words' },
+          el('b', { class: 'ask-line' }, 'Make a deck: ' + deck),
+          el('span', {}, 'About six slides with their headlines, as PowerPoint or as a page'),
+        ),
+      ),
+    })
+  }
+
+  /** The capabilities with these words in their names. */
+  private found() {
+    const { names, named } = this
+    const count = named ? 5 : 3
+    for (const { id, name, path, level } of names.slice(0, count))
+      this.add({
+        id,
+        element: el(
+          'li',
+          { class: 'ask-row name', role: 'option', 'aria-selected': 'false', 'data-find': id },
+          el(
+            'span',
+            { class: 'ask-words' },
+            el('b', { class: 'ask-line' }, name),
+            el('span', {}, ['Level ' + level, path.join(' / ')].filter(Boolean).join(' · ')),
+          ),
+        ),
+      })
+    const more = names.length - count
+    if (more > 0)
+      this.list.append(
+        el(
+          'li',
+          { class: 'ask-more', role: 'presentation' },
+          `${more + count === 60 ? 'Many' : more} more ${more === 1 ? 'name has' : 'names have'} these words. Type more to find them.`,
+        ),
+      )
+  }
+
   private idea(at: number, { idea }: Extract<Reply, { kind: 'idea' }>) {
     const element = el(
       'li',
@@ -316,15 +399,21 @@ class Asking {
   }
 
   /** The answers to the words of the person. */
-  private answers(asked: Asked, list?: Short) {
+  private answers(asked: Asked, list?: Short, deck?: string) {
     const { about, unknown, answers, together } = asked
     this.answered = asked.question
     const words = [...new Set(about.filter((a) => !list || a.kind !== 'data').map((a) => a.text))]
-    const nothing = !answers.length && !list
+    const { named } = this
+    const nothing = !answers.length && !list && !this.names.length && !deck
+    // A person can be at a name already.
+    const at = named ? Math.max(0, this.active) : 0
     this.start(
       words.length > 0 &&
+        !named &&
+        !deck &&
         el('p', {}, 'About ', ...words.flatMap((w, i) => [i > 0 && ', ', el('b', {}, w)])),
       !!unknown?.length &&
+        !named &&
         el(
           'p',
           {},
@@ -354,6 +443,8 @@ class Asking {
       this.wish()
       return
     }
+    if (deck) this.offer(deck)
+    if (named) this.found()
     // The map shows the marks best. So the line of the list opens it, and it is not an answer of its own.
     const map = list ? answers.findIndex((a) => a.view === 'map') : -1
     if (list) {
@@ -410,7 +501,8 @@ class Asking {
       this.places.set(at, element)
       this.add({ look: looks(a), element })
     }
-    this.mark(0, false)
+    if (!named) this.found()
+    this.mark(at, false)
     this.speak()
     if (this.eager && asked.question === this.input.value.trim()) this.choose(0)
   }
@@ -471,21 +563,41 @@ class Asking {
     }
   }
 
-  private choose(at: number) {
+  private async choose(at: number) {
     const row = this.rows[at]
     if (!row) return
-    const { look, where } = row
+    const { look, where, id, deck } = row
     const { stage } = this
     this.close()
     this.input.blur()
+    // The list goes away at once, and then the picture comes.
+    await painted()
+    if (id) {
+      this.input.value = ''
+      stage.select(id)
+    }
+    if (deck) {
+      this.input.value = ''
+      orders.deck?.(deck)
+    }
+    if (!look) return
     this.opened = look.view
     // The answer that a person chose stays the headline, also when the picture has marks.
     const { question } = row.element.dataset
     if (question) promise(row.element.querySelector('.ask-line')!.textContent!)
+    // The list takes a part of the width, so the picture has its new size from the beginning.
+    if (where) {
+      document.body.classList.add('with-rows')
+      this.filter.expect()
+    }
     stage.show(look.detail === 'all' ? { ...look, detail: stage.atlas.levels.length } : look)
-    if (where) this.filter.open(where)
+    // The next Tab goes to the rows behind the answer, and a screen reader says the answer.
+    if (!where) document.querySelector<HTMLElement>('.headline')!.focus({ preventScroll: true })
   }
 }
+
+const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+const begins = (name: string, words: string) => plain(name).startsWith(plain(words))
 
 /** The question field in the bar, the headline above the view, and the list of a filter. */
 export function questions(stage: Stage) {

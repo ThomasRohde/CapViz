@@ -747,7 +747,7 @@ export class Context extends Data {
 export const lower = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s)
 
 /** The limits of a band in words: "below 2", "2 to 3.5" or "3.5 and more". */
-function limitText(band: Band, m: Bound) {
+export function limitText(band: Band, m: Bound) {
   if (band.from === undefined)
     return band.below === undefined ? 'all values' : 'below ' + m.text(band.below)
   return band.below === undefined
@@ -755,7 +755,7 @@ function limitText(band: Band, m: Bound) {
     : decimal(band.from) + ' to ' + m.text(band.below)
 }
 /** "is red", or the label that the model gives: "are in the band Weak". */
-function are(value: number, bands: readonly Band[]) {
+export function are(value: number, bands: readonly Band[]) {
   const { label, named } = bands.find((b) => b.worst)!
   return (value === 1 ? 'is ' : 'are ') + (named ? 'in the band “' + label + '”' : label.toLowerCase())
 }

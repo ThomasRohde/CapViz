@@ -37,7 +37,11 @@ try {
     return page
   }
   const page = await open()
-  const at = (key) => new URL(page.url()).searchParams.get(key)
+  // The address of a sample is after the `?`, and the one of a model of the user after the `#`.
+  const at = (key) => {
+    const { search, hash } = new URL(page.url())
+    return new URLSearchParams(search + '&' + hash.slice(1)).get(key)
+  }
   const text = (q) => page.locator(q).first().textContent()
   const view = async (id) => {
     await page.waitForFunction((id) => window.atlasApp?.view().view.id === id, id)
@@ -112,16 +116,39 @@ try {
   await page.unroute('**/models/*.json')
   await page.keyboard.press('/')
   await page.keyboard.type('sanctions')
+  await page.waitForSelector('.ask-row[data-find=sanctions][aria-selected=true]')
   await page.keyboard.press('Enter')
   assert.match(await text('#notes h2.name'), /Sanctions/)
   assert.equal(at('select'), 'sanctions')
+  // The key that chooses a capability does not press the button that opened the search.
+  await page.focus('#own-open')
+  await page.keyboard.press('/')
+  await page.keyboard.type('pricing')
+  await page.keyboard.press('Enter')
+  assert.match(await text('#notes h2.name'), /pricing/i)
+  assert.equal(await page.locator('dialog[open]').count(), 0)
+
+  // An address with a column that is not there shows the usual one. Almost the same name is enough.
+  await page.goto(base + 'atlas/?view=map&by-color=no-such-column&theme=light')
+  await view('map')
+  await page.waitForSelector('text=This model has no column no-such-column')
+  assert.equal(at('by-color'), null)
+  await page.goto(base + 'atlas/?view=map&by-color=strategic-importance&theme=light')
+  await view('map')
+  assert.equal(await page.evaluate(() => window.atlasApp.view().scene.support.encoding.color), 'importance')
 
   // Two views share the selection.
+  await page.click('#more-open')
   await page.click('#compare')
   await page.waitForSelector('#stage-b svg')
+  // Both views have the same half of the page.
+  const halves = await page.evaluate(() =>
+    ['#stage-a', '#stage-b', '.plate'].map((q) => document.querySelector(q).getBoundingClientRect().width),
+  )
+  assert.ok(Math.abs(halves[0] - halves[1]) < 2 && halves[0] > 0.42 * halves[2], halves.join())
   await page.click('#stage-b [data-cap="pricing"]')
   assert.equal(at('select'), 'pricing')
-  await page.click('#compare')
+  await page.click('.second-pick button')
   assert.equal(at('with'), null)
 
   // A change in the table changes the picture.
@@ -222,15 +249,21 @@ try {
       },
       [name, readFileSync('tests/files/' + name, 'base64')],
     )
-  await drop('harbour.xlsx')
-  await page.waitForSelector('#own >> text=5 capabilities in 2 domains')
-  assert.equal(await page.locator('.file-sheet select').inputValue(), 'Capabilities')
-  assert.match(await text('.file-sheet p'), /CapViz read this sheet/)
-  await page.selectOption('.file-sheet select', 'Coded')
-  await page.waitForSelector('#own >> text=3 capabilities in 2 domains')
+  // The page has a model of the user, so a file first says if it is a newer version of that model.
+  const other = async (name) => {
+    await drop(name)
+    await page.click('#update [data-way="new"]')
+  }
+  await other('harbour.xlsx')
+  await page.waitForSelector('#own >> text=10 capabilities on 3 levels, 2 domains')
+  await page.selectOption('[aria-label="What the sheet Coded is for"]', 'capabilities')
+  await page.waitForSelector('#own .count:not(:text("10 capabilities"))')
+  await page.click('text=Undo my changes')
+  await page.waitForSelector('#own >> text=10 capabilities on 3 levels, 2 domains')
+  // With the dialog open, another file takes the place of this one.
   await drop('harbour-exchange.xml')
-  await page.waitForSelector('#own >> text=4 capabilities in 2 domains')
-  assert.match(await text('.file-rows'), /Timetable Planning/)
+  await page.waitForSelector('#own >> text=6 capabilities on 2 levels, 2 domains')
+  assert.match(await text('#own .own-tree'), /Timetable Planning/)
   await page.click('text=Show my map')
   await page.waitForFunction(() => window.atlasApp.view().atlas.name === 'Harbour Ferries')
 

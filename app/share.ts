@@ -21,6 +21,8 @@ let fonts: Promise<string> | null = null
 let busy = false
 
 export function files(now: () => Shared) {
+  // A person must know what the link can do before the person sends it.
+  get('share').addEventListener('beforetoggle', () => (get('share-link').hidden = !!now().file))
   get('share').addEventListener('click', (e) => {
     const kind = (e.target as HTMLElement).closest<HTMLElement>('[data-file]')?.dataset.file
     if (!kind) return
@@ -61,9 +63,7 @@ async function run(kind: string, shared: Shared) {
   if (kind === 'link')
     return copy(
       location.href,
-      file
-        ? 'The link is on the clipboard'
-        : 'The link is on the clipboard, but it works only in this browser. For other people, use Page to send',
+      file ? 'The link is on the clipboard' : 'The link is on the clipboard. It works only in this browser',
     )
   const base = fileName(atlas.name + ' ' + handle.view.title + (kind.startsWith('poster') ? ' poster' : ''))
   if (kind === 'model')

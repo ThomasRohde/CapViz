@@ -90,22 +90,42 @@ export class Plain {
   rows = new Map()
   isGroup = (g) => g.below.length > 0 && g.depth < this.level
   groups = () => [...new Set(this.leaves.map((l) => this.group(l)))]
-  /** The value of a leaf: its own one, the mean of all below it, or the one above it. */
+  /** All capabilities at the lowest level of the model in this one, also when the picture hides them. */
+  ends = (n) => (n.below.length ? n.below.flatMap(this.ends) : [n])
+  /**
+   * The value that each capability at the lowest level has: the highest one between this capability and that one, and
+   * without one, the nearest above. So a group has one mean, whatever level the picture shows.
+   */
+  each(n, key) {
+    const own = (list) => list.find((x) => filled(x.raw[key]))
+    return this.ends(n).flatMap((e) => {
+      const way = this.way(e)
+      const at = way.indexOf(n)
+      const from = own(way.slice(at)) ?? own(way.slice(0, at).reverse())
+      return from ? [{ from, v: from.raw[key] }] : []
+    })
+  }
+  /** One value for some of them: the mean of numbers and of lists, and the most frequent word. */
+  one(list) {
+    if (!list.length) return undefined
+    if (typeof list[0] === 'number') return mean(list)
+    if (Array.isArray(list[0])) return list[0].map((_, i) => mean(list.map((v) => v[i])))
+    const n = (v) => list.filter((x) => x === v).length
+    return [...new Set(list)].sort((a, b) => n(b) - n(a))[0]
+  }
   value(n, key) {
     if (filled(n.raw[key])) return n.raw[key]
-    const found = []
-    const walk = (x) => (filled(x.raw[key]) ? found.push(x.raw[key]) : x.below.forEach(walk))
-    n.below.forEach(walk)
-    if (found.length) return typeof found[0] === 'number' ? mean(found) : found
-    for (let up = n.up; up; up = up.up) if (filled(up.raw[key])) return up.raw[key]
-    return undefined
+    return this.one(this.each(n, key).map((x) => x.v))
   }
-  /** The value of a group: its own one, or the mean of its leaves. */
+  /** Money of a capability: a value above some capabilities is divided between them. */
+  money = (n, key) => sum(this.each(n, key).map((x) => x.v / this.ends(x.from).length))
+  /** The value of a group: its own one, or one for all that is in it. */
   mean(g, key) {
-    if (this.isGroup(g) && filled(g.raw[key])) return g.raw[key]
-    const own = this.leaves.filter((l) => this.group(l) === g).map((l) => this.value(l, key))
-    const list = own.filter((v) => v !== undefined)
-    return list.length ? mean(list) : undefined
+    if (this.isGroup(g)) return this.value(g, key)
+    const own = this.leaves.filter((l) => this.group(l) === g)
+    return own.length === 1
+      ? this.value(own[0], key)
+      : this.one(own.flatMap((l) => this.each(l, key).map((x) => x.v)))
   }
   measure(role) {
     const [key, m] = Object.entries(this.model.measures ?? {}).find(([, m]) => m.role === role) ?? []
@@ -125,6 +145,19 @@ export class Plain {
       })
       .filter((i) => i.nodes.length)
   }
+  /** The deepest level that some names of the data have. Undefined when no name has others inside it. */
+  depthOf(ids) {
+    const found = [...ids].flatMap((id) => this.all.get(id) ?? [])
+    return found.some((n) => n.below.length) ? top(found.map((n) => n.depth)) : undefined
+  }
+  /** The full model at the level where the links are. A chain goes through all of it, also outside an open part. */
+  wired() {
+    const level = this.depthOf((this.model.links ?? []).flatMap((l) => [l.from, l.to]))
+    return (this.wires ??= new Plain(this.model, { level }))
+  }
+  /** The same capability in this tree, or the one above it that the picture shows. Undefined outside the part. */
+  seen = (n) => this.way(this.all.get(n.id)).find((x) => this.shown.has(x))
+  isInside = (n) => !this.focus || this.way(this.all.get(n.id)).includes(this.focus)
   /** Each pair of leaves with a link, once, with the shortest delay. */
   links() {
     const out = new Map()
@@ -155,12 +188,12 @@ export const numbers = (text) =>
 export const size = (h) => h.proof.rows.length + (h.proof.more ?? 0)
 export const has = (text, part) => assert.ok(text.includes(part), `"${text}" must have "${part}"`)
 export const words = { 1: 'the only', 2: 'both' }
-/** `5 of 9 domains`, `all 9 domains`, `both domains`, or `the only domain`. */
-export const share = (n, all, one, many = one + 's') =>
+/** `5 of 9 domains`, `36 of the 90 groups at level 2`, `all 9 domains`, `both domains`, or `the only domain`. */
+export const share = (n, all, one, many = plural(one)) =>
   n < all
-    ? `${n} of ${all} ${many}`
+    ? `${big(n)} of ${/ at /.test(many) ? 'the ' : ''}${big(all)} ${many}`
     : all > 2
-      ? `all ${all} ${many}`
+      ? `all ${big(all)} ${many}`
       : `${words[all]} ${all > 1 ? many : one}`
 /** A number as the sentences write it. */
 export const big = (n) => n.toLocaleString('en-GB')
@@ -168,44 +201,44 @@ export const lower = (s) => s[0].toLowerCase() + s.slice(1)
 /** True when a sentence has a part, also at its start. */
 export const says = (text, part) => has(lower(text).replace(/^(in|at) .*?, /, '') + '\n' + text, part)
 
-export const isEnd = (state) => /^end(\W*of.*)?$|unsupported|retire/i.test(state ?? '')
-export const isOld = (state) => /age|old|limited/i.test(state ?? '')
-/**
- * What the capabilities of a level are called. The full model has domains and then groups. An open part has groups and
- * then subgroups. A deeper level has its number.
- */
-export function wordAt(p, depth) {
-  const level = depth - p.shift
-  if (level === 1) {
-    const inside = p.domains.filter((d) => d.below.length)
-    if (!inside.length) return 'capability'
-    return !p.focus ? 'domain' : inside.length === p.domains.length ? 'group' : 'part'
-  }
-  if (level === 2) return p.focus ? 'subgroup' : 'group'
-  return 'capability at level ' + depth
+export const isEnd = (state) => /^end(ed|\W*of.*)?$|unsupported|retire/i.test(state ?? '')
+export const isOld = (state) => /age|old|limited|^ending|deprecated|expir|extended/i.test(state ?? '')
+/** The number of a level: the top of the model is level 1, also when one capability above it is hidden. */
+export const levelOf = (p, depth) => depth - (p.focus ? 0 : p.shift)
+const deepest = (p) => top(p.domains.flatMap(p.ends).map((e) => levelOf(p, e.depth)))
+/** With more than three levels, a name on each level is a capability, and a count says at which level. */
+export const isDeep = (p) => deepest(p) > 3
+/** What the parts at the top of the picture are called. A list has only capabilities. */
+export const topWord = (p) => {
+  const inside = p.domains.filter((d) => d.below.length)
+  if (!inside.length) return 'capability'
+  return !p.focus ? 'domain' : inside.length === p.domains.length && !isDeep(p) ? 'group' : 'part'
 }
-export const topWord = (p) => wordAt(p, p.shift + 1)
-/** The word for a leaf. One that stands for others has the word of its level. */
-export const leafWord = (p) =>
-  p.leaves.some((l) => l.below.length) ? wordAt(p, top(p.leaves.map((l) => l.depth))) : 'capability'
-/** A row that has two capabilities without a group is no group. */
+/** The word for a leaf. One that stands for others has its level, and in a deep model, each count has one. */
+export const leafWord = (p) => {
+  if (p.leaves.some((l) => l.below.length))
+    return 'capability at level ' + levelOf(p, top(p.leaves.map((l) => l.depth)))
+  const flat = p.domains.every((d) => !d.below.length)
+  return isDeep(p) && !flat ? 'capability at the lowest level' : 'capability'
+}
+/** In a picture with groups, a domain without a group stands beside them. */
 export const groupWord = (p) => {
   const groups = p.groups()
   if (!groups.some((g) => p.isGroup(g))) return topWord(p)
-  const own = (g) => p.leaves.filter((l) => p.group(l) === g)
-  const loose = ([l, ...more]) =>
-    more.length && p.leaves.some((x) => p.domain(x) === p.domain(l) && p.isGroup(p.group(x)))
-  return groups.some((g) => !p.isGroup(g) && loose(own(g))) ? 'part' : wordAt(p, p.shift + 2)
+  const all = groups.every((g) => p.isGroup(g))
+  if (p.focus && isDeep(p) && !all) return 'capability'
+  const word = all || p.focus ? 'group' : 'domain or group'
+  const depths = new Set(groups.map((g) => (p.isGroup(g) ? g.depth : 0)))
+  return isDeep(p) && all && depths.size === 1 ? `group at level ${levelOf(p, [...depths][0])}` : word
 }
-export const plural = (w) => w.replace(/^(other )?\w+/, (x) => x.replace(/y$/, 'ie') + 's')
-/** What a link of the picture is called. */
-export const linkWord = (p) => {
-  const word = leafWord(p)
-  if (!p.leaves.some((l) => l.below.length)) return 'dependency'
-  return /at level/.test(word) ? word.replace('capability', 'dependency') : word + ' dependency'
-}
-export const links = (word) => word.replace('dependency', 'dependencies')
-export const many = (n, word) => `${n} ${n === 1 ? word : plural(word)}`
+export const plural = (w) =>
+  w === 'domain or group'
+    ? 'domains and groups'
+    : w.replace(/^(other )?\w+/, (x) => x.replace(/y$/, 'ie') + 's')
+/** A link of the model has one word, at each level of the picture. */
+export const linkWord = () => 'link'
+export const links = (word) => word + 's'
+export const many = (n, word) => `${big(n)} ${n === 1 ? word : plural(word)}`
 export const manyLinks = (n, word) => `${n} ${n === 1 ? word : links(word)}`
 
 export const few = 90
@@ -220,7 +253,7 @@ export function sound(atlas, scene, list, where) {
     assert.ok(!/NaN|undefined|null|Infinity|\[object|  | ,|,,/.test(all), at + '\n' + all)
     // One of something has no plural, and more than one has one.
     assert.ok(
-      !/(^|[^\w.,-])1 (other )?(capabilities|groups|domains|parts|subgroups|dependencies|links|units|systems|programmes|steps|gaps|days|hours|weeks|copies|cuts|storms|loops|changes|journeys|rows)\b/.test(
+      !/(^|[^\w.,-])1 (other )?(capabilities|groups|domains|parts|subgroups|dependencies|links|goals|projects|repairs|pairs|others|units|systems|programmes|steps|gaps|days|hours|weeks|copies|cuts|storms|loops|changes|journeys|rows)\b/.test(
         all,
       ),
       at + '\n' + all,
@@ -250,7 +283,9 @@ export function sound(atlas, scene, list, where) {
     if (/more than any other/.test(h.text)) {
       const k = h.proof.rows[0].values.findIndex((v) => typeof v === 'number')
       const named = h.proof.rows.filter((r) => h.text.includes(r.name)).length
-      const each = /are each| each,/.test(h.text) ? named || h.nodes.length : 1
+      const each = /are each| each,/.test(h.text)
+        ? named || Number(/^(?:In .*?, )?(\d+) /.exec(h.text)?.[1] ?? h.nodes.length)
+        : 1
       const [a, b] = [h.proof.rows[0], h.proof.rows[each]].map((r) => r?.values[k])
       if (each < 4 && k >= 0 && b !== undefined)
         assert.ok(a > b, at + ' is not true for ' + a + ' and ' + b)

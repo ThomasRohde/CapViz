@@ -48,6 +48,12 @@ try {
     return page
   }
   const ready = (page) => page.waitForFunction(() => window.atlasApp?.view().scene)
+  const download = async (page, does) => {
+    const [file] = await Promise.all([page.waitForEvent('download'), does()])
+    const path = folder + file.suggestedFilename()
+    await file.saveAs(path)
+    return path
+  }
   const saved = (page) =>
     page.waitForFunction(() => {
       const { work } = window.atlasApp
@@ -436,6 +442,92 @@ try {
   assert.equal(await nameOf(tab, 'pricing'), 'In a hurry')
   await tab.close()
 
+  // 7. A browser that cannot write to files: a download and an open -----------------------------------
+  const plainFiles = async () => {
+    const plain = async () =>
+      computer({}, () => {
+        delete window.showSaveFilePicker
+        delete window.showOpenFilePicker
+      })
+    const [fox, safari] = [await plain(), await plain()]
+    const left = await open(fox, '?view=map')
+    await rename(left, 'pricing', 'Sent')
+    await saved(left)
+    await shelf(left)
+    assert.match(
+      await left.locator('.sh-safe').innerText(),
+      /This browser cannot write to a file by itself/,
+    )
+    const name = await left.evaluate(() => window.atlasApp.work.name)
+    const sent = await download(left, () => menu(left, name, 'Download the file for another computer'))
+    assert.match(sent, /\.capviz\.json$/)
+    const right = await open(safari)
+    const choose = async (page, path) => {
+      await shelf(page)
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.click('.sh-head >> text=Open a file'),
+      ])
+      await chooser.setFiles(path)
+    }
+    await choose(right, sent)
+    await named(right, 'pricing', 'Sent')
+    // The answer comes back the same way, and Atlas knows the last common state.
+    await rename(right, 'pricing', 'Answered')
+    await saved(right)
+    await shelf(right)
+    const back = await download(right, () => menu(right, name, 'Download the file for another computer'))
+    await left.keyboard.press('Escape')
+    await choose(left, back)
+    await named(left, 'pricing', 'Answered')
+    assert.equal(await left.locator('.two').count(), 0)
+    await safari.close()
+  }
+
+  // 9. A store that refuses, and a full store --------------------------------------------------------
+  const noRoom = async () => {
+    const private_ = await computer({}, () => {
+      IDBFactory.prototype.open = () => {
+        throw new DOMException('No', 'SecurityError')
+      }
+    })
+    const secret = await open(private_, '?view=map')
+    await rename(secret, 'pricing', 'Only here')
+    await secret.waitForSelector('#line >> text=This browser does not let Atlas store data')
+    assert.equal(await state(secret), 'Not saved')
+    await download(secret, () => secret.click('text=Save it as a file'))
+    await shelf(secret)
+    assert.match(await secret.locator('.sh-safe').innerText(), /What you see here goes away with this page/)
+    await private_.close()
+
+    const full = await open(await computer(), '?view=map')
+    await rename(full, 'pricing', 'First')
+    await saved(full)
+    await full.evaluate(() => {
+      window.realPut = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function () {
+        throw new DOMException('Full', 'QuotaExceededError')
+      }
+    })
+    await rename(full, 'pricing', 'Second')
+    await full.waitForSelector('#line >> text=The browser did not store your last change')
+    assert.equal(await state(full), 'Not saved')
+    const rescued = await download(full, () => full.click('text=Save it as a file'))
+    assert.equal(createAtlas(JSON.parse(readFileSync(rescued, 'utf8'))).find('pricing').name, 'Second')
+    await full.evaluate(() => (IDBObjectStore.prototype.put = window.realPut))
+    await full.click('text=Try again')
+    await full.waitForSelector('#line', { state: 'hidden' })
+    assert.equal(await state(full), 'Saved')
+    await full.reload()
+    await ready(full)
+    assert.equal(await nameOf(full, 'pricing'), 'Second')
+  }
+
+  // These two have their own computers, so they run beside the long part with the files.
+  const beside = Promise.all([plainFiles(), noRoom()])
+  // A fault there comes at the end of this part.
+  beside.catch(() => undefined)
+
   // 6. A model in a file, and two computers ---------------------------------------------------------
   const other = await computer()
   /** What OneDrive does: bring the file to the other computer. */
@@ -684,48 +776,7 @@ try {
   await stays(click, 'Saved in the file')
   await asks.close()
 
-  // 7. A browser that cannot write to files: a download and an open -----------------------------------
-  const plain = async () =>
-    computer({}, () => {
-      delete window.showSaveFilePicker
-      delete window.showOpenFilePicker
-    })
-  const [fox, safari] = [await plain(), await plain()]
-  const left = await open(fox, '?view=map')
-  await rename(left, 'pricing', 'Sent')
-  await saved(left)
-  await shelf(left)
-  assert.match(await left.locator('.sh-safe').innerText(), /This browser cannot write to a file by itself/)
-  const name = await left.evaluate(() => window.atlasApp.work.name)
-  const download = async (page, does) => {
-    const [file] = await Promise.all([page.waitForEvent('download'), does()])
-    const path = folder + file.suggestedFilename()
-    await file.saveAs(path)
-    return path
-  }
-  const sent = await download(left, () => menu(left, name, 'Download the file for another computer'))
-  assert.match(sent, /\.capviz\.json$/)
-  const right = await open(safari)
-  const choose = async (page, path) => {
-    await shelf(page)
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      page.click('.sh-head >> text=Open a file'),
-    ])
-    await chooser.setFiles(path)
-  }
-  await choose(right, sent)
-  await named(right, 'pricing', 'Sent')
-  // The answer comes back the same way, and Atlas knows the last common state.
-  await rename(right, 'pricing', 'Answered')
-  await saved(right)
-  await shelf(right)
-  const back = await download(right, () => menu(right, name, 'Download the file for another computer'))
-  await left.keyboard.press('Escape')
-  await choose(left, back)
-  await named(left, 'pricing', 'Answered')
-  assert.equal(await left.locator('.two').count(), 0)
-  await safari.close()
+  await beside
 
   // 8. The backup -----------------------------------------------------------------------------------
   await shelf(page)
@@ -767,12 +818,19 @@ try {
 
   // A broken file changes nothing, and a good model beside a bad one still comes back.
   const good = readFileSync(backup, 'utf8')
-  await drop(home, 'capviz-atlas-backup-1.json', good.slice(0, 5000))
-  await shows(home, 'The file is not complete')
-  await drop(home, 'capviz-atlas-backup-2.json', good.replace('"version":1', '"version":9'))
-  await shows(home, 'A newer version of Atlas made this file')
-  await drop(home, 'nothing.capviz.json', '')
-  await shows(home, 'The file is empty')
+  // The sentence stays until the user closes it.
+  const fails = async (name, text, says) => {
+    await drop(home, name, text)
+    await home.waitForSelector('#update .fault >> text=' + says)
+    await home.keyboard.press('Escape')
+  }
+  await fails('capviz-atlas-backup-1.json', good.slice(0, 5000), 'The file is not complete')
+  await fails(
+    'capviz-atlas-backup-2.json',
+    good.replace('"version":1', '"version":9'),
+    'A newer version of Atlas made this file',
+  )
+  await fails('nothing.capviz.json', '', 'The file is empty')
   await drop(
     home,
     'half.json',
@@ -813,47 +871,11 @@ try {
   await home.click('.sh-head >> text=Open a file')
   await home.waitForSelector('.sh-said >> text=The file is not complete')
   await home.keyboard.press('Escape')
-  // A normal model still goes to the dialog for all files.
+  // A normal model goes to the same place as each other file: first the question if it is a newer version.
   await drop(home, 'names.json', '{"name":"Names","roots":[{"name":"A"},{"name":"B"}]}')
+  await home.click('#update [data-way="new"]')
   await home.waitForSelector('#own[open] >> text=2 capabilities')
   await empty.close()
-
-  // 9. A store that refuses, and a full store --------------------------------------------------------
-  const private_ = await computer({}, () => {
-    IDBFactory.prototype.open = () => {
-      throw new DOMException('No', 'SecurityError')
-    }
-  })
-  const secret = await open(private_, '?view=map')
-  await rename(secret, 'pricing', 'Only here')
-  await secret.waitForSelector('#line >> text=This browser does not let Atlas store data')
-  assert.equal(await state(secret), 'Not saved')
-  await download(secret, () => secret.click('text=Save it as a file'))
-  await shelf(secret)
-  assert.match(await secret.locator('.sh-safe').innerText(), /What you see here goes away with this page/)
-  await private_.close()
-
-  const full = await open(await computer(), '?view=map')
-  await rename(full, 'pricing', 'First')
-  await saved(full)
-  await full.evaluate(() => {
-    window.realPut = IDBObjectStore.prototype.put
-    IDBObjectStore.prototype.put = function () {
-      throw new DOMException('Full', 'QuotaExceededError')
-    }
-  })
-  await rename(full, 'pricing', 'Second')
-  await full.waitForSelector('#line >> text=The browser did not store your last change')
-  assert.equal(await state(full), 'Not saved')
-  const rescued = await download(full, () => full.click('text=Save it as a file'))
-  assert.equal(createAtlas(JSON.parse(readFileSync(rescued, 'utf8'))).find('pricing').name, 'Second')
-  await full.evaluate(() => (IDBObjectStore.prototype.put = window.realPut))
-  await full.click('text=Try again')
-  await full.waitForSelector('#line', { state: 'hidden' })
-  assert.equal(await state(full), 'Saved')
-  await full.reload()
-  await ready(full)
-  assert.equal(await nameOf(full, 'pricing'), 'Second')
 
   // 10. Forty models, a large one, and their time ----------------------------------------------------
   const busy = await open(await computer(), '?model=universal-bank&view=map')

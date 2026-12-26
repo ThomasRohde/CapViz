@@ -1007,3 +1007,117 @@ test('a column in millions with only large values, a total beside its parts, and
     ['SAP', 'Visa Debit', 'Oracle, Inc.'],
   )
 })
+
+test('a group with a new name or place in its own row only does not become two groups', async () => {
+  const input = JSON.parse(await readFile(new URL('../models/retail-bank.json', import.meta.url), 'utf8'))
+  const { readWorkbook } = await import('../dist/capviz.js')
+  const before = createAtlas(input)
+  const sheets = await readWorkbook(await toWorkbookBytes(input))
+  const main = sheets.find((s) => s.rows[0].includes('ID'))
+  const [id, one, two] = ['ID', 'L1', 'L2'].map((n) => main.rows[0].indexOf(n))
+  const group = before.nodes.find((n) => n.depth === 2 && n.children.length > 1)
+  const other = before.domains.at(-1)
+  const kids = (model, of = group.id) =>
+    createAtlas(model)
+      .find(of)
+      .children.map((c) => c.id)
+  const want = group.children.map((c) => c.id)
+  // The same in a file that CapViz made, and in one without the sheets that tell what all is.
+  for (const own of [true, false]) {
+    const changed = (change) => {
+      const rows = main.rows.map((r) => [...r])
+      rows.forEach((r, y) => y && change(r))
+      return own ? sheets.map((s) => (s === main ? { ...s, rows } : s)) : [{ ...main, rows }]
+    }
+    const renamed = changed((r) => r[id] === group.id && (r[two] = 'Another name'))
+    const { model, asked } = await read(renamed)
+    assert.equal(createAtlas(model).full.total, before.full.total)
+    assert.equal(createAtlas(model).find(group.id).name, 'Another name')
+    assert.deepEqual(kids(model), want)
+    assert.equal(asked['tree:stray'].count, 1)
+    assert.match(asked['tree:stray'].examples[0].to, /Another name$/)
+    const back = await read(renamed, { plan: { answers: { 'tree:stray': 'below' } } })
+    assert.equal(createAtlas(back.model).find(group.id).name, group.name)
+    assert.deepEqual(kids(back.model), want)
+
+    const moved = await read(changed((r) => r[id] === group.id && (r[one] = other.name)))
+    assert.equal(createAtlas(moved.model).find(group.id).parent.id, other.id)
+    assert.deepEqual(kids(moved.model), want)
+
+    // All rows say the same, so there is no question.
+    const all = await read(changed((r) => r[two] === group.name && (r[two] = 'Another name')))
+    assert.equal(createAtlas(all.model).find(group.id).name, 'Another name')
+    assert.equal(all.asked['tree:stray'], undefined)
+
+    // A new group without a row of its own is new, and CapViz says so.
+    const last = group.children.at(-1).id
+    const fresh = await read(changed((r) => r[id] === last && (r[two] = 'A new group')))
+    assert.equal(createAtlas(fresh.model).full.total, before.full.total + 1)
+    assert.equal(fresh.asked['tree:alone'].examples[0].from, 'A new group')
+  }
+})
+
+test('`Total Plan` on the first level is a total, and `Total rewards` with capabilities below it is not', async () => {
+  const head = ['Level 1', 'Level 2', 'Cost']
+  const { model, asked } = await read(
+    sheet('Map', [
+      head,
+      ['Sales', 'Pricing', 4],
+      ['Sales', 'Quotes', 3],
+      ['Service', 'Claims', 2],
+      ['Total Plan', '', 9],
+    ]),
+  )
+  assert.deepEqual(
+    model.roots.map((r) => r.name),
+    ['Sales', 'Service'],
+  )
+  assert.equal(asked['rows:total'].count, 1)
+  const kept = await read(
+    sheet('Map', [
+      head,
+      ['Total rewards', 'Pay', 4],
+      ['Total rewards', 'Bonus', 3],
+      ['Service', 'Claims', 2],
+    ]),
+  )
+  assert.equal(kept.model.roots[0].name, 'Total rewards')
+  assert.equal(kept.model.roots[0].children.length, 2)
+})
+
+test('a column with several names in a cell is a list, also when CapViz does not know its name', async () => {
+  const { model, reading } = await read(
+    sheet('Map', [
+      ['Domain', 'Capability', 'Pain points', 'Comments', 'Policy'],
+      ['Sales', 'Pricing', 'Late data; High cost', 'This is fine; but look again', 'P1'],
+      ['Sales', 'Discounts', 'High cost', 'A second look', 'P1'],
+      ['Sales', 'Quotes', 'Late data', '', 'P2'],
+      ['Service', 'Claims', 'Manual work; Late data', 'One remark; two remarks', 'P2'],
+      ['Service', 'Returns', 'Manual work', '', 'P1'],
+    ]),
+  )
+  const use = Object.fromEntries(reading.columns.map((c) => [c.name, c.use]))
+  assert.deepEqual([use['Pain points'], use.Comments, use.Policy], ['items', 'text', 'category'])
+  assert.deepEqual(
+    model.sets['pain-points'].items.map((i) => i.name),
+    ['Late data', 'High cost', 'Manual work'],
+  )
+})
+
+test('a person can read words with an order as a number that no view knows', async () => {
+  const plan = { columns: { Map: { Importance: { use: 'number', role: '' } } } }
+  const { model } = await read(
+    sheet('Map', [
+      ['Domain', 'Capability', 'Importance'],
+      ['Sales', 'Pricing', 'Low'],
+      ['Sales', 'Quotes', 'High'],
+      ['Service', 'Claims', 'Medium'],
+    ]),
+    { plan },
+  )
+  assert.deepEqual(
+    leaves(model).map((n) => n.Importance),
+    [1, 3, 2],
+  )
+  assert.ok(!createAtlas(model).measures.get('Importance').role)
+})

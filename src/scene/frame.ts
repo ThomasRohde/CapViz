@@ -79,6 +79,8 @@ export interface Scene {
   params: Param[]
   /** The value of each parameter after defaults and limits. */
   values: Record<string, string | number>
+  /** The own limits for red, amber and green that the host gave for this drawing. */
+  bands?: Bands
 }
 
 export class MissingDataError extends ModelError {
@@ -389,6 +391,7 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
     support: s,
     params,
     values: v,
+    ...(options.bands && { bands: options.bands }),
   }
   const over = options.over?.(scene)
   if (over?.length) marks.push(g({ class: 'cv-over', 'pointer-events': 'none' }, ...over))

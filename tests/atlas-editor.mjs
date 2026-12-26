@@ -33,7 +33,8 @@ try {
     await page.waitForSelector('#stage-a svg')
     if (model) {
       await page.evaluate((m) => window.atlasApp.work.create(m), model)
-      await page.goto(base + '?model=own')
+      // The plain address opens the last model of the user.
+      await page.goto(base)
       await page.waitForSelector('#stage-a svg')
     }
     await page.evaluate(() => document.getElementById('table-open').click())
@@ -253,7 +254,9 @@ try {
     // The selection goes both ways.
     await cell('Market research').click()
     await page.waitForFunction(
-      () => new URLSearchParams(location.search).get('select') === 'market-research',
+      () =>
+        new URLSearchParams(location.search + '&' + location.hash.slice(1)).get('select') ===
+        'market-research',
     )
     await page.click('#stage-a [data-cap="pricing"]')
     await page.waitForFunction(() => document.querySelector('.ed-row.at')?.dataset.id === 'pricing')

@@ -546,7 +546,7 @@ function dates(look: Look): Draft[] {
   const late = all.slice(cut)
   const today = given ?? day(all[cut - 1])
   const age = (n: Node) => toMonths(today) - toMonths(value(n))
-  const old = all.slice(0, cut).filter((n) => age(n) > 24)
+  const old = all.slice(0, cut).filter((n) => age(n) > 12)
   return [
     {
       code: 'date-future',
@@ -589,7 +589,7 @@ function dates(look: Look): Draft[] {
         fixes: [],
       })),
       title: (n) =>
-        many(n, 'date of ' + m.label + ' is', 'dates of ' + m.label + ' are') + ' more than 24 months old',
+        many(n, 'date of ' + m.label + ' is', 'dates of ' + m.label + ' are') + ' more than a year old',
       why:
         'Counted from ' +
         today +

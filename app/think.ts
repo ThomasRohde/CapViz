@@ -1,4 +1,4 @@
-import type { Detail, Encoding, ModelInput } from '@trohde/capviz'
+import type { AtlasOptions, Detail, Encoding, ModelInput } from '@trohde/capviz'
 import type { Asked, Found, Suggestion } from '@trohde/capviz/answers'
 
 type Base = typeof import('@trohde/capviz')
@@ -15,14 +15,15 @@ export interface Wish {
 /** What a filter finds, without its long list. */
 export type Short = Pick<Found, 'filter' | 'of' | 'unknown' | 'help'> & { count: number }
 /** The parts of a reply. They come one after the other, because each picture takes some time. */
-export type Reply = { turn: number } & (
-  | { kind: 'asked'; asked: Asked; list?: Short }
-  | { kind: 'idea'; at: number; idea: Suggestion }
-  | { kind: 'headline'; at: number; text: string }
-  | { kind: 'picture'; at: number; svg: string; ground: string }
-  | { kind: 'done' }
-)
-export type Message = { model: ModelInput } | Wish
+export type Reply = { turn: number } &
+  /** `deck`: the person wants a deck, and this is its question. */
+  (| { kind: 'asked'; asked: Asked; list?: Short; deck?: string }
+    | { kind: 'idea'; at: number; idea: Suggestion }
+    | { kind: 'headline'; at: number; text: string }
+    | { kind: 'picture'; at: number; svg: string; ground: string }
+    | { kind: 'done' }
+  )
+export type Message = { model: ModelInput; options?: AtlasOptions } | Wish
 
 interface Setting {
   view: string
@@ -43,6 +44,7 @@ export const ideas = 6
 export class Thinker {
   private atlas: ReturnType<Base['createAtlas']> | undefined
   private model: ModelInput | undefined
+  private options: AtlasOptions | undefined
   private work: Iterator<unknown> | undefined
   private busy = false
   /** The ideas for this model. A person comes back to them many times. */
@@ -58,6 +60,7 @@ export class Thinker {
   hear(message: Message) {
     if ('model' in message) {
       this.model = message.model
+      this.options = message.options
       this.atlas = undefined
       this.known = []
       this.more = undefined
@@ -87,19 +90,20 @@ export class Thinker {
   }
 
   private get all() {
-    return (this.atlas ??= this.base.createAtlas(this.model!))
+    return (this.atlas ??= this.base.createAtlas(this.model!, this.options))
   }
 
   private *answers({ turn, size, dark }: Wish, question: string): Generator {
     const atlas = this.all
-    const { ask, filterOf, find } = this.library
+    const { ask, filterOf, find, questionIn } = this.library
     const asked = ask(question, atlas)
     let list: Short | undefined
     if (asked.where) {
       const { filter, of, unknown, help, ids } = find(filterOf(asked.where, atlas), atlas)
       list = { filter, of, unknown, help, count: ids.length }
     }
-    this.say({ turn, kind: 'asked', asked, list })
+    const deck = /\b(decks?|slides|presentations?|powerpoint)\b/i.test(question) ? questionIn(question) : ''
+    this.say({ turn, kind: 'asked', asked, list, ...(deck && deck !== question && { deck }) })
     yield
     for (const [at, answer] of asked.answers.entries())
       if (answer.ready) {
@@ -136,10 +140,9 @@ export class Thinker {
     dark: boolean,
     headline: boolean,
   ) {
-    const { filterOf, find, headlines, marksOf } = this.library
+    const { headlines, marksFor } = this.library
     const atlas = this.all
     try {
-      const over = where ? marksOf(find(filterOf(where, atlas), atlas).ids, atlas) : undefined
       const scene = this.base.draw(atlas, this.base.viewOf(view), {
         ...size,
         theme: dark ? 'dark' : 'light',
@@ -148,7 +151,7 @@ export class Thinker {
         encode,
         focus,
         detail,
-        over,
+        over: marksFor({ where }, atlas),
       })
       if (headline) this.say({ turn, kind: 'headline', at, text: headlines(scene)[0]?.text ?? '' })
       this.say({ turn, kind: 'picture', at, svg: this.base.toSvg(scene), ground: scene.ground })
