@@ -208,3 +208,53 @@ test('a pasted part of a sheet keeps all names, their levels and their values', 
     ],
   )
 })
+
+test('a drawing waits only as long as the last one took, and one slow drawing does not slow the others', async () => {
+  // A clock that this test moves, in place of the one of the browser.
+  let time = 0
+  let due = []
+  const set = (job, ms) => {
+    due.push({ job, at: time + ms })
+    return due.at(-1)
+  }
+  const stop = (it) => (due = due.filter((d) => d !== it))
+  const { performance, clearTimeout } = globalThis
+  Object.assign(globalThis, {
+    window: { setTimeout: set },
+    clearTimeout: stop,
+    requestAnimationFrame: (job) => set(job, 16),
+    cancelAnimationFrame: stop,
+  })
+  Object.defineProperty(globalThis, 'performance', { value: { now: () => time }, configurable: true })
+  try {
+    const { Later } = await import('../dist/atlas/editor-later.js')
+    let key
+    const later = new Later({ addEventListener: (type, job) => type === 'keydown' && (key = job) })
+    /** Press a key, ask for a drawing that takes `ms`, and see how long it waited. */
+    const wait = (ms) => {
+      key()
+      const from = time
+      let began = -1
+      later.run('draw', () => {
+        began = time - from
+        time += ms
+      })
+      while (began < 0) {
+        due.sort((a, b) => a.at - b.at)
+        const next = due.shift()
+        time = Math.max(time, next.at)
+        next.job()
+      }
+      time += 5000
+      return began
+    }
+    assert.ok(wait(900) < 50, 'the first one comes at once')
+    assert.ok(wait(300) <= 920)
+    const after = [wait(300), wait(300), wait(20), wait(20)]
+    assert.ok(after[0] <= 320 && after[1] <= 320, `${after}`)
+    assert.ok(after[3] < 50, `a fast drawing does not wait: ${after}`)
+  } finally {
+    globalThis.clearTimeout = clearTimeout
+    Object.defineProperty(globalThis, 'performance', { value: performance, configurable: true })
+  }
+})

@@ -341,7 +341,7 @@ export class Editor {
     const had = this.grid.contains(document.activeElement)
     this.seen = this.work.atlas
     this.sheet = sheet
-    if (!old) this.later.pause = sheet.nodes.length > 500 ? 500 : 0
+    if (!old) this.later.first = sheet.nodes.length > 500 ? 500 : 0
     if (old) {
       // A new capability is there for the user, also when a filter would not find it. After an undo, the list has what
       // it had before.
