@@ -904,6 +904,25 @@ test('a slide without room for all names still tells how many are missing', () =
   assert.equal(last, `And ${(1995 + 9 - (shown.length - 1)).toLocaleString('en-GB')} more.`)
 })
 
+test('a word that stands for zero finds the zero', async () => {
+  const measures = { rating: { label: 'Rating', categories: { 0: 'Absent', 1: 'Present' } } }
+  const roots = [
+    { name: 'Sales', rating: 0 },
+    { name: 'Risk', rating: 1 },
+  ]
+  write('zero.json', JSON.stringify({ measures, roots }))
+  for (const [where, name] of [
+    ['rating=Absent', 'Sales'],
+    ['rating<=Absent', 'Sales'],
+    ['rating=0', 'Sales'],
+    ['rating!=Absent', 'Risk'],
+    ['rating>Absent', 'Risk'],
+  ]) {
+    const { rows } = await json('query', 'zero.json', '--where', where)
+    assert.deepEqual([where, ...rows.map((r) => r.name)], [where, name])
+  }
+})
+
 test('words such as Low and High stay words, and an old name of a column still finds it', async () => {
   const rows = [
     'Domain,Capability,Risk,Importance,Cost EUR,Owner',

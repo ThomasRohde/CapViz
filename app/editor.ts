@@ -45,7 +45,14 @@ import {
 import type { Column, Condition, Filter, Order, Row } from './editor-data.js'
 import { linkForm } from './editor-links.js'
 import type { Links, Way } from './editor-links.js'
-import { columnDialog, conditionPanel, pasteDialog, phoneSheet, swatches } from './editor-dialogs.js'
+import {
+  columnDialog,
+  conditionPanel,
+  pasteDialog,
+  phoneSheet,
+  renamePanel,
+  swatches,
+} from './editor-dialogs.js'
 import { Later } from './editor-later.js'
 import {
   addLines,
@@ -58,7 +65,7 @@ import {
   writeCells,
 } from './editor-paste.js'
 import type { Pasted } from './editor-paste.js'
-import { ask, marked, menu, panel, Suggest } from './editor-parts.js'
+import { ask, marked, menu, panel, released, Suggest } from './editor-parts.js'
 import type { Item } from './editor-parts.js'
 import type { Work } from './work.js'
 
@@ -1338,6 +1345,10 @@ export class Editor {
               ...(many
                 ? [{ label: 'Copy the first value down', hint: ctrl + 'D', run: () => this.down() }]
                 : []),
+              ...this.namesHere(n, c).map((name) => ({
+                label: 'Rename ' + short(name) + ' everywhere…',
+                run: () => this.renameAll(c, name),
+              })),
             ]
           : []),
         {
@@ -1361,6 +1372,30 @@ export class Editor {
         { label: 'Remove', hint: values ? undefined : 'Delete', line: true, run: () => this.remove() },
       ],
       at,
+      () => this.focus(),
+    )
+  }
+  /** The names in a cell of owners, systems and so on. More than three make a long menu. */
+  private namesHere(n: CapabilityNode, c: Column) {
+    const names = c.kind === 'set' ? this.sheet!.shown(c, n).value : undefined
+    return Array.isArray(names) ? (names as string[]).slice(0, 3) : []
+  }
+  /** One name of a list gets another name, at all capabilities. A name that is there already takes the place. */
+  private renameAll(c: Column, name: string) {
+    const items = this.work.atlas.input.sets?.[c.id]?.items ?? []
+    const item = items.find((i) => (i.name ?? i.id) === name)
+    if (!item) return
+    const count = item.capabilities?.length ?? 0
+    const close = panel(
+      'Rename ' + name + ' everywhere',
+      renamePanel(name, count, this.sheet!.known(c), (next) => {
+        close()
+        const edits: Edit[] = [{ do: 'item', set: c.id, item: item.id ?? name, values: { name: next } }]
+        if (this.change(edits, 'Rename ' + short(name) + ' to ' + short(next) + ' everywhere'))
+          this.say(capabilities(count) + (count === 1 ? ' has' : ' have') + ' the name ' + next + ' now')
+        this.after()
+      }),
+      this.at()!.getBoundingClientRect(),
       () => this.focus(),
     )
   }
@@ -1773,11 +1808,11 @@ export class Editor {
     e.preventDefault()
     this.finish()
     const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined
-    if (head) return this.headMenu(this.columns.find((c) => c.key === col)!, at)
+    if (head) return released(() => this.headMenu(this.columns.find((c) => c.key === col)!, at))
     if (id === null) return
     if (!this.picked.has(id)) this.to(id, col)
     else if (col !== this.col && this.picked.size === 1) this.to(id, col)
-    this.rowMenu(at ?? this.at()!.getBoundingClientRect(), col === 'name')
+    released(() => this.rowMenu(at ?? this.at()!.getBoundingClientRect(), col === 'name'))
   }
 
   // Write in a cell ----------------------------------------------------------------------------------
@@ -2298,7 +2333,11 @@ export class Editor {
     const label = 'Remove ' + this.withAll(ids)
     this.safe(gone, label)
     if (next) this.put(next, this.col)
-    if (this.change(edits, label)) this.say(label.replace('Remove', 'Removed'), '. Undo brings it back')
+    if (this.change(edits, label))
+      this.say(
+        [label.replace('Remove', 'Removed'), amounts(sheet, this.sheet!)].filter(Boolean).join('. '),
+        '. Undo brings it back',
+      )
     if (this.sheet!.blank) {
       this.placeDraft({ parent: null, at: 0 })
       this.write('')
@@ -2439,7 +2478,7 @@ export class Editor {
           ' own',
       outside && capabilities(outside) + ' would go outside ' + limits![0] + ' to ' + limits![1],
       self && 'A capability cannot need itself',
-      ids.size > nodes.length && keepCalculated(ids.size - nodes.length),
+      ids.size > nodes.length && keepCalculated(ids.size - nodes.length, c),
       c.type === 'number' && twoWays(text, value),
     ].filter(Boolean)
     if (!edits.length) return toast('Nothing changed. ' + skipped.join('. '))

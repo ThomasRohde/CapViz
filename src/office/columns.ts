@@ -19,6 +19,8 @@ import type { MeasureInput } from '../model/types.js'
 import { plain, put } from '../model/words.js'
 import { amountOf, isEmpty, markOfTexts, median, splitOf } from './amounts.js'
 import type { Amount, Cell, Mark } from './amounts.js'
+import { readAs, waysOf } from './ways.js'
+import type { Full } from './ways.js'
 import { cellOf } from './grid.js'
 import type { Table } from './grid.js'
 import { momentOf } from '../model/moments.js'
@@ -26,7 +28,7 @@ import type { Moment, Order } from '../model/moments.js'
 import { arePeople, formsOf, namesIn, nobody } from './persons.js'
 import { cut, listed, many, number, topic } from './questions.js'
 import type { Questions } from './questions.js'
-import type { Heading } from './units.js'
+import type { Heading } from '../model/units.js'
 
 /** What a column became. */
 export interface Column {
@@ -835,10 +837,7 @@ export class Reader {
   ): Column | undefined {
     const { ask, who, total, note } = this.scope
     const { heading: h, role } = base
-    const own = markOfTexts(cells.filter((c) => c.typed).map((c) => c.text))
-    const parse = (mark: Mark | undefined) =>
-      cells.map((c) => (c.text && !isEmpty(c.text) ? amountOf(c, mark) : undefined))
-    let read = parse(own ?? this.markOfSheet())
+    let read = cells.map((c) => (c.text && !isEmpty(c.text) ? amountOf(c) : undefined))
     // A word after a number is a unit when all numbers have the same one: `12 FTE`.
     const after = new Set(read.flatMap((a) => (a?.word ? [a.word.toLowerCase()] : [])))
     const word = after.size === 1 && h.about.currency === undefined ? [...after][0] : undefined
@@ -853,6 +852,11 @@ export class Reader {
     const about = this.about(x)
     const adds = (values: Numbers) => (sum ? { gives: 'Total ' + number(total(values)) + unit(' ') } : {})
 
+    // `1,200` can be 1200 or 1.2. The clear numbers in the same column tell which one it is.
+    const { ways, full } = waysOf(read, cells, h.about, () => this.markOfSheet())
+    const told = Math.min(...ways.flatMap((w) => w.rows))
+    for (const w of ways) read = readAs(read, w.rows, w.large)
+
     // The unit of the column. An amount with a unit of its own, such as `€ 0.28m`, changes to it.
     const sized = read.filter((a): a is Amount => !!a?.size)
     const bare = read.filter((a): a is Amount => !!a && !a.size)
@@ -863,7 +867,8 @@ export class Reader {
       else {
         const middle = median(sized.map((a) => Math.log10(Math.abs(a.value * a.size!) || 1)))
         const plainly = median(bare.map((a) => Math.log10(Math.abs(a.value) || 1)))
-        const near = (s: number) => Math.abs(plainly + Math.log10(s) - middle)
+        // Without a word about it, the numbers are probably not in thousands.
+        const near = (s: number) => Math.abs(plainly + Math.log10(s) - middle) + (s > 1 ? 1 : 0)
         size = [1, 1e3, 1e6, 1e9].sort((a, b) => near(a) - near(b))[0]
       }
     }
@@ -878,70 +883,49 @@ export class Reader {
           (word && word !== role && word !== h.base.toLowerCase() ? word : undefined))
     const unit = (before = '') => (text ? before + text : '')
 
-    /** The larger or the smaller number of a text with two meanings. */
-    const pick = (a: Amount, large: boolean) =>
-      a.other === undefined || Math.abs(a.value) > Math.abs(a.other) === large ? a.value : a.other
-    const change = (large?: boolean) =>
-      read.map((a) => {
-        if (!a) return undefined
-        const value = large === undefined ? a.value : pick(a, large)
-        return a.size ? (value * a.size) / (size ?? 1) : value
-      })
-    let values = change()
-
-    // `1,200` can be 1200 or 1.2. Clear numbers in the same column tell which one it is.
-    const double = read.flatMap((a, i) => (a?.other !== undefined ? [i] : []))
-    let told = -1
-    if (double.length) {
-      const clear = values
-        .filter((v, i) => v && read[i]!.other === undefined)
-        .map((v) => Math.log10(Math.abs(v!)))
-      const middle = clear.length ? median(clear) : undefined
-      const [thousands, decimals] = [change(true), change(false)]
-      const [i] = double
-      const far = (v: number) =>
-        middle === undefined ? 0 : Math.abs(Math.log10(Math.abs(v) || 1) - middle)
-      const [large, small] = [far(thousands[i]!), far(decimals[i]!)]
-      const marked = own ?? this.markOfSheet()
-      let guess = (marked ? Math.abs(read[i]!.value) > Math.abs(read[i]!.other!) : large <= small)
-        ? 'thousands'
-        : 'decimals'
-      // Nobody writes the zero at the end of 1.200, so a sign that says so is not sure.
-      const doubt = guess === 'decimals' && double.some((k) => /[.,]\d\d0\D*$/.test(cells[k].text))
-      const near = middle !== undefined && (guess === 'thousands' ? small - large : large - small) > 1
-      if (!own || doubt) {
-        const say = (list: Numbers) => `${cells[i].text} is ${number(list[i]!)}`
-        guess = ask.add(
-          {
-            id: this.id(key, 'thousands'),
-            ...about,
-            weight: near ? 'tell' : 'ask',
-            text: `${many(double.length, 'value')} in ${cut(key)} can mean two numbers, such as ${cells[i].text}`,
-            examples: double.slice(0, 5).map((k) => ({
-              from: cells[k].text,
-              to: number((guess === 'thousands' ? thousands : decimals)[k]!),
-              where: who(k),
-            })),
-            count: double.length,
-            choices: [
-              {
-                id: 'thousands',
-                label: 'The sign stands between the thousands: ' + say(thousands),
-                ...adds(thousands),
-              },
-              {
-                id: 'decimals',
-                label: 'The sign stands before the decimals: ' + say(decimals),
-                ...adds(decimals),
-              },
-            ],
-          },
-          guess,
-        )
-      }
-      values = guess === 'thousands' ? thousands : decimals
-      told = i
+    const change = (list: typeof read): Numbers =>
+      list.map((a) => a && (a.size ? (a.value * a.size) / (size ?? 1) : a.value))
+    for (const { rows, size: own, sign, large, weight } of ways) {
+      if (!weight) continue
+      const both = [true, false].map((l) => readAs(read, rows, l))
+      const [thousands, decimals] = both.map(change)
+      const [i] = rows
+      const say = (list: Numbers) => `${cells[i].text} is ${number(list[i]!, 3)}`
+      const chosen = ask.add(
+        {
+          id: this.id(
+            key,
+            'thousands' +
+              (own ? '-' + ({ 1e3: 'k', 1e6: 'm' }[own] ?? 'bn') : '') +
+              (sign === '.' ? '-point' : ''),
+          ),
+          ...about,
+          weight,
+          text: `${many(rows.length, 'value')} in ${cut(key)} can mean two numbers, such as ${cells[i].text}`,
+          examples: rows.slice(0, 5).map((k) => ({
+            from: cells[k].text,
+            to: number((large ? thousands : decimals)[k]!, 3),
+            where: who(k),
+          })),
+          count: rows.length,
+          choices: [
+            {
+              id: 'thousands',
+              label: 'The sign stands between the thousands: ' + say(thousands),
+              ...adds(thousands),
+            },
+            {
+              id: 'decimals',
+              label: 'The sign stands before the decimals: ' + say(decimals),
+              ...adds(decimals),
+            },
+          ],
+        },
+        large ? 'thousands' : 'decimals',
+      )
+      read = both[chosen === 'thousands' ? 0 : 1]
     }
+    let values = change(read)
 
     // Two currencies have no sum.
     const others = read.flatMap((a, i) => (a?.currency && currency && a.currency !== currency ? [i] : []))
@@ -991,7 +975,7 @@ export class Reader {
       if (chosen === 'hundred') values = hundred
     }
 
-    values = this.sizes(x, key, cells, read, values, { size, sum, unit: unit(' ') })
+    values = this.sizes(x, key, cells, read, values, { size, sum, unit: unit(' '), full })
     if (sum) values = this.levels(x, key, values, unit(' '))
     this.lost(x, cells, read, 'number')
     values = values.map((v) => (v === undefined ? undefined : round(v)))
@@ -1032,15 +1016,21 @@ export class Reader {
     cells: readonly Cell[],
     read: readonly (Amount | undefined)[],
     values: Numbers,
-    { size, sum, unit }: { size: number | undefined; sum: boolean; unit: string },
+    { size, sum, unit, full }: { size: number | undefined; sum: boolean; unit: string; full?: Full },
   ): (number | undefined)[] {
     const { ask, who, total, agree } = this.scope
     const places = values.flatMap((v, i) => (v !== undefined && !read[i]!.size ? [i] : []))
     const sized = values.flatMap((v, i) => (v !== undefined && read[i]!.size ? [i] : []))
-    const found = splitOf(
+    let found = splitOf(
       places.map((i) => values[i]!),
       sized.map((i) => values[i]!),
     )
+    // A currency without a size tells more than the distance between the numbers.
+    const euros = full && size && (full.likely || !found) ? new Set(full.rows) : undefined
+    if (euros) {
+      const large = places.flatMap((i, k) => (euros.has(i) ? [k] : []))
+      found = { factor: size!, large, small: places.flatMap((i, k) => (euros.has(i) ? [] : [k])) }
+    }
     const example = (i: number, to: number) => ({
       from: cells[i].text,
       to: number(to),
@@ -1061,7 +1051,11 @@ export class Reader {
     const usual = (list: readonly number[]) => median(list.map((i) => Math.abs(values[i]!)))
     const impossible = (list: readonly number[]) =>
       sum && size !== undefined && size > 1 && list.length > 0 && usual(list) * size >= 1e10
-    if (size && !sized.length && impossible(found ? found.small.map((k) => places[k]) : places)) {
+    if (
+      size &&
+      !sized.length &&
+      ((euros && !found!.small.length) || impossible(found ? found.small.map((k) => places[k]) : places))
+    ) {
       const [i] = places
       const less = values.map((v) => (v === undefined ? undefined : round(v / size)))
       const chosen = ask.add(
@@ -1114,7 +1108,7 @@ export class Reader {
     // The most values are correct, also when the heading names another unit: one typing mistake must not change all the
     // others. Only amounts of ten billion each show that the heading is not about them.
     const absurd = impossible(large)
-    const down = absurd || large.length <= small.length + sized.length
+    const down = absurd || !!euros || (large.length > 0 && large.length <= small.length + sized.length)
     const wrong = down ? large : small
     if (!wrong.length) return [...values]
     const set = new Set(wrong)
@@ -1127,7 +1121,7 @@ export class Reader {
     const [changed, kept] = [same, values].map((list) => (sum ? agree(x, list).good : 0))
     const step = down ? (size ?? 1) / factor : (size ?? 1) * factor
     const units = (down && size === factor) || sized.some((i) => read[i]!.size === step)
-    const few = absurd || wrong.length < places.length - wrong.length + sized.length
+    const few = absurd || !large.length || wrong.length < places.length - wrong.length + sized.length
     const share = (list: readonly number[], test: (i: number) => boolean) =>
       list.filter(test).length / Math.max(1, list.length)
     const others = down ? small : large
@@ -1142,7 +1136,7 @@ export class Reader {
         share(large, decimals) === 0 &&
         share(small, decimals) >= 0.8)
     const proof = changed === kept ? few && (units || written) : changed > kept
-    const guess = proof ? 'same' : 'as-is'
+    const guess = (euros ? full!.likely : proof) ? 'same' : 'as-is'
     const [i] = wrong
     const times = factor === 1e3 ? 'a thousand' : 'a million'
     const chosen = ask.add(
@@ -1151,7 +1145,9 @@ export class Reader {
         ...this.about(x),
         weight: 'ask',
         text:
-          `${many(wrong.length, 'value')} in ${cut(key)} ${verb(wrong.length, 'is', 'are')} about ${times} times ${down ? 'larger' : 'smaller'} than the others, such as ${cells[i].text}` +
+          (euros
+            ? `${many(wrong.length, 'value')} in ${cut(key)} ${verb(wrong.length, 'has', 'have')} only a currency, such as ${cells[i].text}, and the heading says${unit}`
+            : `${many(wrong.length, 'value')} in ${cut(key)} ${verb(wrong.length, 'is', 'are')} about ${times} times ${down ? 'larger' : 'smaller'} than the others, such as ${cells[i].text}`) +
           (sized.length
             ? `. ${number(sized.length)} more ${verb(sized.length, 'has a unit of its own', 'have a unit of their own')}, such as ${cells[sized[0]].text}`
             : ''),
@@ -1163,12 +1159,12 @@ export class Reader {
         choices: [
           {
             id: 'same',
-            label: `Read them in the unit of the others: ${cells[i].text} is ${number(same[i]!)}`,
+            label: `${euros ? 'Read them as full amounts' : 'Read them in the unit of the others'}: ${cells[i].text} is ${number(same[i]!)}${euros ? unit : ''}`,
             ...gives(same),
           },
           {
             id: 'as-is',
-            label: `Read the number as it is: ${cells[i].text} is ${number(values[i]!)}`,
+            label: `Read the number as it is: ${cells[i].text} is ${number(values[i]!)}${euros ? unit : ''}`,
             ...gives(values),
           },
           { id: 'empty', label: 'Leave them empty', ...gives(empty) },

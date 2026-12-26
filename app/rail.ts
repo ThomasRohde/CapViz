@@ -4,6 +4,7 @@ import type { Atlas, Support, View } from '@trohde/capviz'
 import { el, get, plural } from './dom.js'
 import { small } from './pictures.js'
 import type { Order, Picture } from './pictures.js'
+import type { Guard } from './guard.js'
 
 const idle: (f: () => void) => void =
   'requestIdleCallback' in window
@@ -32,7 +33,10 @@ export class Rail {
   private current = ''
   private readonly wall = get('wall')
 
-  constructor(private readonly open: (view: string) => void) {
+  constructor(
+    private readonly open: (view: string) => void,
+    private readonly guard: Guard,
+  ) {
     get('wall-open').addEventListener('click', () => this.showWall(this.wall.hidden))
     addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !this.wall.hidden) this.showWall(false)
@@ -70,7 +74,15 @@ export class Rail {
       const { input: model, options } = atlas
       painter.postMessage({ model, options, dark, turn: this.turn } satisfies Order)
       this.draw = (view) => painter.postMessage({ view: view.id } satisfies Order)
-    } else this.draw = (view) => this.put(small(base, atlas, view.id, dark))
+    } else
+      this.draw = (view) => {
+        // The pictures draw each view. After one that stopped the page, only the user opens another one.
+        if (this.guard.careful) return
+        this.guard.begin(view.id)
+        const picture = small(base, atlas, view.id, dark)
+        this.guard.end()
+        this.put(picture)
+      }
     this.old = new Set(this.ready)
     this.list()
     this.soon()

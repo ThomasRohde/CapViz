@@ -757,3 +757,51 @@ test('3,000 different owners do not stop the page', () => {
   assert.ok(found.cases.some((c) => c.ids.includes('c7') && c.ids.includes('c2')))
   assert.ok(time < 4000, Math.round(time) + ' ms')
 })
+
+test('a repair of the tree keeps the total of each amount, also when a group has its own', () => {
+  // These change a value, or take away what is there two times. Their texts say so.
+  const count = new Set(['far-value', 'outlier', 'outside-scale', 'sum-differs', 'text-in-numbers', 'copy'])
+  const planted = {
+    measures: { cost: { role: 'cost', aggregate: 'sum' } },
+    sets: { apps: { role: 'systems', items: [{ name: 'Mail', capabilities: ['f1'] }] } },
+    roots: [
+      {
+        id: 'f',
+        name: 'Finance',
+        cost: 100,
+        children: [
+          { id: 'f1', name: 'Closing', cost: 44, children: [{ id: 'f11', name: 'Reporting', cost: 42 }] },
+          { id: 'f2', name: 'Tax', children: [{ id: 'f21', name: 'Filing', cost: 5 }] },
+          { id: 'f3', name: 'Treasury', children: [{ id: 'f31', name: 'Treasury', cost: 7 }] },
+        ],
+      },
+      {
+        id: 's',
+        name: 'Sales',
+        children: [
+          { id: 's1', name: 'Pricing', cost: 3 },
+          { id: 's2', name: 'SAP system', cost: 4 },
+          { id: 's3', name: 'Mail', cost: 6 },
+        ],
+      },
+    ],
+  }
+  let tried = 0
+  for (const [name, model] of [['planted', planted], ...samples]) {
+    const sums = [...createAtlas(model).full.measures.values()].filter((m) => m.aggregate === 'sum')
+    const totals = (m) => sums.map((s) => Math.round((createAtlas(m).full.overall(s) ?? 0) * 1e6) / 1e6)
+    const before = totals(model)
+    for (const found of checkModel(model)) {
+      if (count.has(found.code) || found.code === 'same-name-here') continue
+      for (const fix of [...found.fixes, ...found.cases.slice(0, 5).flatMap((c) => c.fixes)]) {
+        if (fix.edits.every((e) => e.do !== 'remove' && e.do !== 'merge' && e.do !== 'move')) continue
+        tried++
+        assert.deepEqual(totals(applyEdits(model, fix.edits)), before, name + ': ' + fix.label)
+      }
+    }
+  }
+  assert.ok(tried > 8, 'tried ' + tried)
+  const sap = find(planted, 'not-a-capability').cases.find((c) => c.ids[0] === 's2').fixes[0]
+  assert.match(sap.label, /take it out of the map\. Its Cost stays in Sales$/)
+  assert.equal(applyEdits(planted, sap.edits).roots[1].cost, 13)
+})

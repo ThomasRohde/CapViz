@@ -39,6 +39,7 @@ import { Tour } from './tour.js'
 import { Update } from './update.js'
 import { Versions, inText } from './versions.js'
 import type { Looking } from './versions.js'
+import { Guard } from './guard.js'
 import { Missing, Work, safeMerge } from './work.js'
 import type { Change } from './work.js'
 
@@ -152,7 +153,8 @@ function look(view: string, two = false) {
 }
 const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-const rail = new Rail((view) => go(view))
+const guard = new Guard(() => (work.card ? work.id : null))
+const rail = new Rail((view) => go(view), guard)
 const notes = new Notes({
   select,
   choose(n) {
@@ -366,6 +368,7 @@ function pictures(wait = 700) {
 }
 
 function start() {
+  guard.begin(state.view)
   first = mount(get('stage-a'), {
     model: atlas,
     view: state.view,
@@ -432,6 +435,7 @@ function go(view: string, params: Record<string, string | number> = {}, push = t
   asked = null
   if (led) led.asked = null
   over = marks()
+  guard.begin(view)
   first.update({
     ...look(view, !!second),
     ...drawing(),
@@ -554,6 +558,7 @@ function redraw() {
   const ready = overview(part(), [first.view], () => encodingOf(state, first.view))[0].ready
   void mark()
   const now = { model: atlas, focus: state.focus, selected: state.select, motion: pace() }
+  guard.begin(ready ? state.view : 'map')
   if (ready) first.update(now)
   else {
     state.view = 'map'
@@ -649,12 +654,40 @@ function missing(wanted: string, card: Card | null) {
   })
 }
 
+/** A view that stopped the page with this model does not come again by itself. */
+function another() {
+  const { view } = state
+  if (!guard.stops(view)) return
+  const next = overview(part()).find((s) => s.ready && !guard.stops(s.view))
+  if (!next) return
+  state.view = next.view
+  toast(
+    viewOf(view).title +
+      ' did not finish with this model the last time. You see ' +
+      viewOf(next.view).title +
+      ' in its place.',
+  )
+}
+/** The last start did not finish. The user sees all models, and can choose. */
+async function stopped(name: string) {
+  await shelf.show()
+  shelf.say(
+    'The last time, Atlas stopped when it drew ' +
+      name +
+      ' as ' +
+      viewOf(guard.left!.view).title +
+      '. Your model is safe. When you open it, you see it in another view.',
+  )
+}
+
 /** Show a new model in all parts of the page. */
 function renew() {
   tour.close()
   rail.show(part(), state.dark, state.view)
   // A view that cannot show the new model gives way to the map.
   if (!rail.ready.includes(state.view)) state.view = 'map'
+  another()
+  guard.begin(state.view)
   first.update({
     ...look(state.view, !!second),
     model: atlas,
@@ -1086,8 +1119,11 @@ async function open() {
   }
   const wanted = state.model
   let lost: Missing | null = null
+  let halted: Card | undefined
   try {
-    await work.open((await work.find(wanted)) ?? wanted).catch(async (error) => {
+    const id = (await work.find(wanted)) ?? wanted
+    if (!embed && guard.left?.model === id) halted = (await work.list()).find((c) => c.id === id)
+    await work.open(halted ? samples[0].id : id).catch(async (error) => {
       if (!(error instanceof Missing)) throw error
       lost = error
       // A link can come from a person whose data is only in their own browser. Then no other map may take its place.
@@ -1104,7 +1140,9 @@ async function open() {
     state = atTop(state)
     missing(wanted, (lost as Missing).card)
   }
+  if (halted) state = { ...atTop(state), view: 'map' }
   check()
+  another()
   start()
   if (marked()) void mark()
   window.atlasApp = {
@@ -1124,6 +1162,7 @@ async function open() {
   if (state.second) compare(state.second)
   address()
   void emptyBin().catch(() => {})
+  if (halted) void stopped(halted.name)
 }
 void open()
 

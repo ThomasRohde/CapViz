@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
-import { applyEdits } from '../dist/capviz.js'
+import { applyEdits, fromTable, parseTable, withIds } from '../dist/capviz.js'
 
 // The review of a newer file, in a real browser: "What changed? Take it, and keep my own changes."
 const server = spawn(process.execPath, ['tools/serve.mjs'], {
@@ -465,6 +465,95 @@ try {
   assert.equal(await text(months, '.up-lead'), '1 changed value in february.csv')
   assert.match(await text(months, '.up-answers'), /Cost is divided by 1,000, as for january\.csv/)
   await months.keyboard.press('Escape')
+
+  // A part of the model in another currency and on another scale: two questions, and the keyboard answers them. The
+  // units are true after each answer, also for the values that the file does not have.
+  const water = (scale, unit, domains, value, grade, more = []) =>
+    [
+      `Domain;Capability;Maturity (1-${scale});Cost (${unit} m)`,
+      ...Array.from({ length: 24 }, (_, i) => [`Area ${i % 4}`, `Part ${i}`, grade(i), value(i)])
+        .filter((_, i) => i % 4 < domains)
+        .map((r) => r.join(';')),
+      ...more,
+    ].join('\n')
+  const [cost0, grade0] = [(i) => i / 4 + 1, (i) => 1 + (i % 5)]
+  const crowns = (i) => Math.round(cost0(i) * 746) / 100
+  const first = withIds(fromTable(parseTable(water(5, 'EUR', 4, cost0, grade0))))
+  await create(months, { ...first, name: 'Water' })
+  await edit(months, [
+    { do: 'add', capability: { id: 'own', name: 'Own', Maturity: 4 }, parent: first.roots[3].id },
+  ])
+  const state = () =>
+    months.evaluate(() => {
+      const { measures, roots } = window.atlasApp.work.model
+      const all = roots.flatMap((r) => r.children)
+      const of = (name) => all.find((n) => n.name === name) ?? {}
+      return {
+        units: [measures.Maturity.domain[1], measures.Cost.unit],
+        own: of('Own').Maturity,
+        part3: [of('Part 3').Maturity, of('Part 3').Cost],
+        part4: [of('Part 4').Maturity, of('Part 4').Cost],
+        fresh: [of('Fresh').Maturity, of('Fresh').Cost],
+        cost: Math.round(all.reduce((a, n) => a + (n.Cost ?? 0), 0) * 100) / 100,
+      }
+    })
+  const start = await state()
+  assert.deepEqual(start.units, [5, 'EUR m'])
+  await update(
+    csv(
+      'part.csv',
+      water(10, 'DKK', 2, crowns, (i) => 2 * grade0(i)),
+    ),
+  )
+  assert.equal(await text(months, '.up-lead'), '2 decisions for you in part.csv')
+  assert.match(
+    await text(months, '.up-ask'),
+    /Maturity has the scale 1 to 10 in the file, and 1 to 5 in the model\.Part 0 has 1 in the model, and 2 in/,
+  )
+  await months.keyboard.press('1')
+  assert.match(await text(months, '.up-ask'), /Cost is in DKK m in the file, and in EUR m in the model/)
+  const rate = months.locator('.up-rate input')
+  assert.equal(await rate.inputValue(), '7.46')
+  await rate.fill('')
+  await rate.press('Enter')
+  assert.equal(await rate.getAttribute('aria-invalid'), 'true')
+  await rate.pressSequentially('7,46')
+  assert.match(await text(months, '.up-pick'), /Part 0: 7\.46 DKK m becomes 1 EUR m/)
+  await rate.press('Enter')
+  assert.equal(await text(months, '.up-lead'), 'Nothing new in part.csv')
+  assert.match(
+    await text(months, '.up-answers'),
+    /Maturity is divided by 2, from the scale 1 to 10 to the scale 1 to 5\..*Cost is divided by 7\.46, from DKK m to EUR m\./,
+  )
+  await months.click('#up-take')
+  await months.waitForFunction(() =>
+    /kept your choices/.test(document.querySelector('#update h2').textContent),
+  )
+  await months.keyboard.press('Escape')
+  assert.deepEqual(await state(), start)
+
+  // The next month knows both answers. The user can still take the other one: the full model gets the unit.
+  const later = water(10, 'DKK', 2, crowns, (i) => (i === 4 ? 6 : 2 * grade0(i)), ['Area 0;Fresh;8;14.92'])
+  await update(csv('later.csv', later))
+  assert.equal(await text(months, '.up-lead'), '1 new and 1 changed value in later.csv')
+  assert.match(await text(months, '.up-answers'), /as for part\.csv\..*as for part\.csv\./)
+  await months.locator('.up-answers li', { hasText: 'Cost' }).locator('button').click()
+  assert.match(await text(months, '.up-ask'), /18 other values|12 other values/)
+  await months.keyboard.press('3')
+  assert.match(await text(months, '.up-answers'), /Cost is in DKK m now, in the full model/)
+  await months.waitForFunction(() =>
+    /EUR m.*DKK m.*another unit/.test(document.querySelector('[data-total=Cost]').textContent),
+  )
+  await months.click('#up-take')
+  assert.match(await text(months, 'pre'), /Cost: [\d,.]+ EUR m, now [\d,.]+ DKK m/)
+  await months.keyboard.press('Escape')
+  const crown = await state()
+  assert.deepEqual(
+    [crown.units, crown.own, crown.part4, crown.fresh],
+    [[5, 'DKK m'], 4, [3, 14.92], [4, 14.92]],
+  )
+  assert.deepEqual(crown.part3, [start.part3[0], 13.055])
+  assert.ok(Math.abs(crown.cost - start.cost * 7.46 - 14.92) < 0.1, crown.cost + ' DKK m')
 
   // A model that never had a file does not talk about one.
   await months.evaluate(

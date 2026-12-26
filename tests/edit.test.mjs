@@ -171,6 +171,39 @@ test('a move changes the own amounts above it, so that the total stays', () => {
   assert.equal(cost(applyEdits(model, [{ do: 'move', id: 'a1', parent: 'b', add: ['cost'] }]), 'a'), 1)
 })
 
+test('a removed capability takes its cost out of the groups that have their own', () => {
+  const bank = {
+    roots: [
+      {
+        id: 'risk',
+        name: 'Risk',
+        cost: 60,
+        maturity: 3,
+        children: [
+          { id: 'fraud', name: 'Fraud', cost: 20, maturity: 2 },
+          { id: 'credit', name: 'Credit', children: [{ id: 'limits', name: 'Limits', cost: 15 }] },
+        ],
+      },
+    ],
+  }
+  const [remove, keep] = [
+    { do: 'remove', id: 'credit' },
+    { do: 'remove', id: 'credit', add: [] },
+  ]
+  assert.equal(applyEdits(bank, [remove]).roots[0].cost, 45)
+  assert.equal(applyEdits(bank, [remove]).roots[0].maturity, 3, 'a mean is no sum')
+  assert.equal(applyEdits(bank, [keep]).roots[0].cost, 60)
+  // What the model says about an attribute counts more than its name.
+  const mean = { ...bank, measures: { cost: { aggregate: 'mean' } } }
+  assert.equal(applyEdits(mean, [remove]).roots[0].cost, 60)
+  // A move and a removal give the same as a removal.
+  const there = applyEdits({ roots: [...bank.roots, { id: 'x', name: 'X' }] }, [
+    { do: 'move', id: 'credit', parent: 'x', add: ['cost'] },
+    { do: 'remove', id: 'x' },
+  ])
+  assert.equal(there.roots[0].cost, 45)
+})
+
 test('links and owners', () => {
   assert.equal(edit({ do: 'link', from: 'a1', to: 'b1', values: { delay: 8 } }).links[0].delay, 8)
   assert.equal(edit({ do: 'link', from: 'a21', to: 'a1' }).links.length, 4)

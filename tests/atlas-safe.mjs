@@ -407,9 +407,52 @@ try {
   const bare = (list) => list.map((t) => t.replace('Open now. ', ''))
   assert.deepEqual(bare(await texts(other)), bare(before))
 
+  // 9. A drawing that does not end ------------------------------------------------------------------------
+  {
+    const context = await computer()
+    const page = await open(context)
+    await rename(page, 'pricing', 'Prices')
+    await saved(page)
+    // A note stands in the browser as long as a view draws.
+    const note = await page.evaluate(() => {
+      window.atlasApp.go('iris')
+      return localStorage.getItem('capviz-atlas-drawing')
+    })
+    const { model, view } = JSON.parse(note)
+    assert.deepEqual([model, view], [(await workOf(page))[0], 'iris'])
+    await page.waitForFunction(() => !localStorage.getItem('capviz-atlas-drawing'))
+    await page.close()
+    // The browser ended the page during a drawing. The next start shows the models and not the same drawing again.
+    const start = await context.newPage()
+    await start.goto(base + 'favicon.svg').catch(() => {})
+    await start.evaluate(
+      (text) => localStorage.setItem('capviz-atlas-drawing', text),
+      JSON.stringify({ ...JSON.parse(note), at: Date.now() - 60000 }),
+    )
+    await start.close()
+    const next = await open(context)
+    await said(next, 'The last time, Atlas stopped when it drew Retail bank as Iris.')
+    assert.equal(await next.locator('#model-name').textContent(), 'Retail bank')
+    assert.notEqual((await workOf(next))[0], model)
+    await next.locator('.sh-mine .sh-open').first().click()
+    await next.waitForFunction((id) => window.atlasApp.work.id === id, model)
+    await next.waitForFunction(() =>
+      /^Iris did not finish/.test(document.querySelector('#toast').textContent),
+    )
+    assert.notEqual(await next.evaluate(() => window.atlasApp.view().view.id), 'iris')
+    assert.equal(await nameOf(next, 'pricing'), 'Prices')
+    // The user can still ask for the view. When it is ready, all is as before.
+    await next.evaluate(() => window.atlasApp.go('iris'))
+    await next.waitForFunction(() => localStorage.getItem('capviz-atlas-slow') === '[]')
+    await again(next)
+    assert.equal(await next.evaluate(() => window.atlasApp.view().view.id), 'iris')
+    assert.equal(await next.locator('dialog[open]').count(), 0)
+    await context.close()
+  }
+
   assert.deepEqual(errors, [])
   console.log(
-    'Atlas loses no work: quick reloads, a full disk, a private window, two tabs, the bin and Back pass',
+    'Atlas loses no work: quick reloads, a full disk, a private window, two tabs, the bin, Back and a drawing without an end pass',
   )
 } catch (error) {
   for (const [i, page] of (b?.contexts() ?? []).flatMap((c) => c.pages()).entries())

@@ -24,6 +24,39 @@ export * from './index.js'
 export * from './base.js'
 export { defineCapView } from './dom/element.js'
 export { Mounted, mount } from './dom/all.js'
+// The tools that change, check and update a model. A page that only shows one does not load them, so they are not in base.
+export { checkKey, checkModel } from './model/check.js'
+export type {
+  CheckCase,
+  CheckCode,
+  CheckFinding,
+  CheckFix,
+  CheckLevel,
+  CheckOptions,
+  CheckPlace,
+  CheckStep,
+} from './model/check.js'
+export { dateIn, isoDay, today } from './model/dates.js'
+export { applyEdits, withIds } from './model/edit.js'
+export type { Edit } from './model/edit.js'
+export { matchModels, sameNames } from './model/match.js'
+export type { MatchOptions, MatchReason, Matches, Pair, PairAnswer } from './model/match.js'
+export { applyPlan, mergeModels, nextBase, planEdits, planUpdate, withNeeds } from './model/update.js'
+export type {
+  ChangeKind,
+  HoldReason,
+  Merged,
+  PlaceName,
+  PlanColumn,
+  PlannedChange,
+  PlanQuestion,
+  PlanScope,
+  ScaleQuestion,
+  UpdateChoice,
+  UpdateOptions,
+  UpdatePlan,
+} from './model/update.js'
+export type { UnitAnswer, UnitWay } from './model/scale.js'
 export { slideSize } from './office/size.js'
 export type { ArchimateOptions } from './office/archimate.js'
 export type { WorkbookOutput } from './office/book.js'

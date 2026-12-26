@@ -59,7 +59,8 @@ Select **Edit**. The grid stands beside the view, so you see what a change does.
 
 - **Values.** Type in a cell, and press Enter. `2,5` and `2.5` are the same number. A wrong text stays in the cell, with the reason, and the old value stays in the model.
 - **Many cells.** Copy and paste a block between Atlas and Excel. Select many rows, and set one value for all of them.
-- **The tree.** Add, rename, move, merge and remove a capability with the menu of its row, with the keys, or with the mouse. All that belongs to a capability moves with it.
+- **The tree.** Add, rename, move, merge and remove a capability with the menu of its row, with the keys, or with the mouse. All that belongs to a capability moves with it. When you remove one, its cost goes out of the groups that have their own cost, and Atlas says so.
+- **Names.** To give one owner or one system another name at all capabilities, open the menu of its cell and select **Rename … everywhere**. A name that is there already makes one of the two. For many rows, **to only** also changes the groups that you selected and that have an owner of their own.
 - **Links.** The columns **Needs** and **Supplies** have the links between capabilities. Write a name, and a delay behind it when there is one, such as `Identity (4 h)`.
 - **Columns.** Add one, give it another name, or say what it means to the views. For a number, you can give the scale and [the limits for the colours](library.md#limits-for-red-amber-and-green).
 - **Find rows.** Sort by a column, filter it, or show only the rows without a value.
@@ -92,6 +93,8 @@ Atlas stores each change in this browser, at the latest two seconds after it. It
 
 When the browser has no more room, Atlas removes the pictures of the models and then the oldest versions that it kept by itself, but only as many as necessary, and it tells you. When that is not enough, your changes stay in the page, and Atlas asks you to save the model as a file.
 
+When a drawing did not finish and you closed the page, the next start shows the list of your models. The model that you had opens in another view.
+
 The browser can delete the data of a site, for example when the disk is full. **Download a backup of all models** makes one file with all models and all versions, but without the models in the bin. **Open a file** reads it back, and it never replaces a model that you have.
 
 ### One model, two computers
@@ -115,7 +118,7 @@ When your own model is open, select **Update**, or drop the newer file on the pa
 - **You choose.** Each group and each change has a tick. Open a group to see its changes with their place.
 - **The date.** The model gets the date of the new file. You can change it. For a list, or a file with a part of the model, the date stays. Atlas tells you when a file is older than the model.
 - **A part of the model.** A file with one domain, with some columns, or with only names and values changes only what it talks about. An empty cell does not remove a value. You can also paste the ratings from a workshop.
-- **No wrong totals.** When a column has another unit than before, Atlas asks. It can divide the values for you, and it knows the answer in the next month.
+- **No wrong totals.** When a column has another currency, size or scale than the model, Atlas asks before a value of it comes in. It shows one capability as an example, and you can type the rate between two currencies. Atlas converts the values, or it changes the full model to the new unit, or it leaves the column out. It knows the answer in the next month.
 - **You can correct the reading.** Open **How Atlas reads the columns** to give a column another meaning. When rows have no name, Atlas cannot read them. Then it does not remove what is not in the file, unless you tick it.
 
 An open decision stays open: the next update asks it again. You can close the review and go on later with the same file, because your decisions stay until you close the page. Atlas keeps a version from before and one from after the update, and undo brings the model back. At the end, you get a text for a mail.

@@ -525,6 +525,31 @@ button.up-name:hover {
   gap: 8px;
   margin-top: 8px;
 }
+/* How much of the one currency is one of the other */
+.up-rate {
+  display: block;
+  margin-top: 8px;
+  font: 500 15px/1.4 var(--narrow);
+}
+.up-rate input {
+  width: 110px;
+  height: 34px;
+  margin: 0 4px;
+  padding: 0 10px;
+  border: 1px solid var(--page-rule);
+  border-radius: 6px;
+  background: none;
+  font-variant-numeric: tabular-nums;
+}
+.up-rate input[aria-invalid] {
+  border-color: var(--accent);
+}
+.up-rate small {
+  display: inline-block;
+  margin-left: 12px;
+  color: var(--page-hush);
+  font-size: 14px;
+}
 .up-pick {
   display: flex;
   flex-direction: column;

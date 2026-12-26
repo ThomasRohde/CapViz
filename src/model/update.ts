@@ -6,6 +6,18 @@ import type { Edit } from './edit.js'
 import { empty, flat, get, group, matcher, pathOf, sameValue } from './match.js'
 import type { Flat, MatchReason, Matches, PairAnswer, Spot } from './match.js'
 import { guessRole, setRoles } from './roles.js'
+import {
+  back,
+  bandsIn,
+  between,
+  convert,
+  decimalsOf,
+  near,
+  unitFrom,
+  waysBetween,
+  bareHeading,
+} from './scale.js'
+import type { Unit, UnitAnswer, UnitWay } from './scale.js'
 import type {
   CapabilityInput,
   ItemInput,
@@ -112,20 +124,40 @@ export type PlanQuestion =
     }
   /** A large part of the model is not in the file. Did it go? The answer is to take `changes`, or not. */
   | { key: string; kind: 'gone'; mine: PlaceName; count: number; changes: string[] }
+  | ScaleQuestion
+
+/**
+ * A column has another unit or another scale than in the model, or its numbers tell that it has one. The answer goes
+ * to `units`. Another way is to take `changes`: then the full column of the model gets the unit of the file.
+ */
+export interface ScaleQuestion {
+  key: string
+  kind: 'scale'
+  /** The attribute of the model. */
+  column: string
+  label: string
+  /** How many times larger the numbers are in the file: the one in the middle. */
+  factor: number
+  /** The unit or the scale in the model and in the file, such as `EUR m`, `1 to 5` or `%`. */
+  mine?: string
+  theirs?: string
+  /** Nothing in the file says that it is another one. Only the numbers tell it. */
+  quiet?: boolean
+  /** How a value of the file gets the unit of the model. Without it, only a person knows that. */
+  way?: UnitWay
   /**
-   * All numbers of a column are much larger or smaller than before. The answer is to take `changes`, or not, or to
-   * give the factor in `units`. `mine` and `theirs` are the units, when both have one and they are not the same.
+   * What a person must say when there is no `way`: how much `theirs` is one `mine`, such as 7.46 DKK for one EUR.
+   * That times `size` is `by` in the answer. `guess` is what the numbers tell, when almost all of them agree.
    */
-  | {
-      key: string
-      kind: 'scale'
-      column: string
-      label: string
-      factor: number
-      mine?: string
-      theirs?: string
-      changes: string[]
-    }
+  rate?: { mine?: string; theirs?: string; size: number; guess?: number }
+  /** Most numbers are the same in both, so perhaps only the heading is another one. */
+  same?: boolean
+  /** One capability with its value in the model and in the file. */
+  example?: { name: string; mine?: number; theirs: number }
+  /** The number of values in the model that the file does not give. They change too when the unit of the model does. */
+  left: number
+  changes: string[]
+}
 
 /** What part of the model the file talks about. */
 export interface PlanScope {
@@ -173,6 +205,8 @@ export interface UpdatePlan {
   file: ModelInput
   /** The ids that the file has for capabilities that have another id in the model. Give them to the next plan. */
   codes: Record<string, string>
+  /** The answers about units and scales that count for this file. Give them to the next plan, and it does not ask. */
+  units: Record<string, number | UnitAnswer>
   /** The order of the children in the file, for each parent. */
   order: Record<string, string[]>
 }
@@ -196,10 +230,10 @@ export interface UpdateOptions {
   /** The same for the sets of the file, such as the owners. */
   sets?: Readonly<Record<string, string | null>>
   /**
-   * For a column of the file in another unit, the number that CapViz divides its values by. Then they have the
-   * unit of the model.
+   * For a column of the file in another unit or on another scale, the answer to the question about it. A number divides
+   * the values of the file, and then they have the unit of the model.
    */
-  units?: Readonly<Record<string, number>>
+  units?: Readonly<Record<string, number | UnitAnswer>>
   /** The number of rows that the reader left out, for example those without a name. Then nothing goes by itself. */
   unread?: number
   /**
@@ -318,6 +352,23 @@ function placesIn(list: readonly string[], order: readonly string[]) {
   return out
 }
 
+/** On these, a number has its meaning only together with its scale. */
+const marks = ['maturity', 'target', 'importance', 'partner']
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const has = (f: Flat, k: string) => f.all.some((s) => isNumber(get(s.input, k)))
+
+/** A column with another unit or another scale than in the model. */
+interface Other {
+  ask: Omit<ScaleQuestion, 'changes'>
+  answer?: UnitAnswer
+  /** From the file to the model, when the model takes the unit of the file. */
+  way?: UnitWay
+  /** What the model says about the column then. */
+  to: Record<string, unknown>
+  /** The number of decimals in the file. */
+  common: number
+}
+
 class Planner {
   readonly mine: Flat
   readonly theirs: Flat
@@ -347,6 +398,9 @@ class Planner {
   private readonly setKeys = new Map<string, string>()
   /** Columns of the last file that the person removed from the model. */
   private readonly without = new Set<string>()
+  /** The open questions about a unit, and the columns where the model takes the unit of the file. */
+  private readonly others = new Map<string, Other>()
+  private readonly units: UpdatePlan['units'] = {}
 
   constructor(
     mine: ModelInput,
@@ -354,7 +408,7 @@ class Planner {
     private readonly options: UpdateOptions,
   ) {
     this.mine = flat(mine, options.codes)
-    this.theirs = flat(inUnits(theirs, options.units))
+    this.theirs = flat(theirs)
     this.match = matcher(this.mine, this.theirs, options)
     this.old = this.match.old
     this.to = this.match.all.to
@@ -368,6 +422,7 @@ class Planner {
     this.scoped()
     if (this.scope.kind === 'list') this.old = undefined
     this.columned()
+    this.settle()
     const { file, order } = this.translate()
     this.structure(order)
     this.values()
@@ -381,12 +436,14 @@ class Planner {
       based: !!this.old,
       scope: this.scope,
       changes: this.changes,
-      questions: this.questions,
+      // A question about a full column comes before one about a capability.
+      questions: this.questions.sort((a, b) => Number(b.kind === 'scale') - Number(a.kind === 'scale')),
       notes: this.notes,
       columns: this.columns,
       ids: this.match.all.ids,
       file,
       codes: this.match.all.ids === 'none' ? {} : Object.fromEntries(codes),
+      units: this.units,
       order: Object.fromEntries(order),
     }
   }
@@ -576,7 +633,7 @@ class Planner {
     const p = t.parent!
     if (p === top.theirs || !p.parent) {
       const id = this.idOf.get(top.theirs)!
-      if (!m || m.parent === top.mine) return id
+      if (!m || m.parent === top.mine || this.options.whole) return id
       // A part of a model often starts at a lower level. Only a file that has the old parent tells about a move.
       const known = m.parent && this.to.has(m.parent)
       const full = top.mine.children.filter((d) => this.to.has(d)).length >= top.mine.children.length / 2
@@ -614,7 +671,8 @@ class Planner {
       return false
     })
     const role = (k: string, m?: MeasureInput) => m?.role ?? guessRole(k, m?.label)
-    const words = (k: string, m?: MeasureInput) => new Set([plain(k), plain(labelOf(k, m))])
+    const words = (k: string, m?: MeasureInput) =>
+      new Set([k, labelOf(k, m), bareHeading(m?.label ?? k)].map(plain))
     const steps: ((k: string) => string | undefined)[] = [
       (k) => (own.has(k) ? k : undefined),
       (k) => {
@@ -633,18 +691,24 @@ class Planner {
         if (this.scope.kind === 'list') return same[0]
         let hit = 0,
           all = 0
+        const times: number[] = []
         for (const [m, t] of this.to) {
           const x = get(m.input, same[0]),
             y = get(t.input, k)
           if (empty(x) || empty(y)) continue
           all++
           if (sameValue(x, y)) hit++
+          else if (isNumber(x) && isNumber(y) && x && y) times.push(y / x)
         }
-        return same.length === 1 && all > 2 && hit > all / 2 ? same[0] : undefined
+        // Or all of them are the same number of times larger, in another unit.
+        const middle = times.sort((x, y) => x - y)[times.length >> 1]
+        const close = times.filter((x) => Math.abs(x / middle - 1) < 0.03).length
+        return same.length === 1 && all > 2 && Math.max(hit, close) > all / 2 ? same[0] : undefined
       },
     ]
     let left = open
-    for (const find of steps)
+    // Two states of one model have the same names for the same things. Equal words are then another attribute.
+    for (const find of options.exact ? steps.slice(0, 1) : steps)
       left = left.filter((k) => {
         const m = find(k)
         if (m === undefined || used.has(m)) return true
@@ -717,6 +781,274 @@ class Planner {
           ' of the model ' +
           (mine.model.links.length === 1 ? 'stays' : 'stay'),
       )
+  }
+
+  // Units and scales ----------------------------------------------------------------------------------
+
+  /**
+   * A number says nothing without its unit. So a column in another one comes in after an answer, and before it no
+   * value of it does. The answer of the last file counts for the same two units.
+   */
+  private settle() {
+    const { exact, whole } = this.options
+    for (const [k, col] of [...this.keys]) {
+      const given = get(this.options.units, k)
+      if (typeof given === 'number') {
+        if (!(given > 0) || !Number.isFinite(given)) continue
+        this.units[k] = given
+        this.converted(k, col, { by: given })
+      }
+      if (typeof given === 'number' || ((exact || whole) && !given)) continue
+      const other = this.other(k, col, given)
+      if (!other) continue
+      const { ask, answer, to } = other
+      const { mine, theirs, quiet } = ask
+      const way = answer?.do === 'take' ? other.way : (wayOf(answer) ?? ask.way)
+      if (answer)
+        this.units[k] = {
+          do: answer.do,
+          ...way,
+          ...(mine && { mine }),
+          ...(theirs && { theirs }),
+          ...(quiet && { quiet }),
+        }
+      const last = get(this.old?.model.measures, col)
+      // The person changed the unit of the model since the last file, and the file still has the old one.
+      if (way && theirs && unitFrom(last, last?.label ?? col).text === theirs)
+        for (const s of this.old!.all) {
+          const v = get(s.input, col)
+          if (!isNumber(v)) continue
+          const m = this.mine.byId.get(s.id)
+          const now = m && get(m.input, col)
+          const same = isNumber(now) && near(back(now, way), v, other.common)
+          s.input = { ...s.input, [col]: same ? now : convert(v, way) }
+        }
+      if (answer?.do === 'leave') this.keys.delete(k)
+      else if (answer?.do === 'convert') this.converted(k, col, way!, ask)
+      // Without a unit, a value that comes in as it is, is a value like all others.
+      else if (!answer || way || Object.keys(to).length) this.others.set(col, other)
+    }
+  }
+
+  /** The column of the file, with its values in the unit of the model. What the model has is not changed by rounding. */
+  private converted(k: string, col: string, way: UnitWay, ask?: Other['ask']) {
+    const { theirs, old } = this
+    const own = get(this.mine.model.measures, col)
+    const low = unitFrom(undefined, ask?.mine).scale?.[0]
+    const common = decimalsOf(theirs.all.flatMap((t) => get(t.input, k)).filter(isNumber))
+    for (const t of theirs.all) {
+      const v = get(t.input, k)
+      if (!isNumber(v)) continue
+      const m = this.from.get(t)
+      const known = [m, m && old?.byId.get(m.id)].map((s) => s && get(s.input, col))
+      const same = known.find((x) => isNumber(x) && near(back(x, way), v, common))
+      t.input = { ...t.input, [k]: same ?? convert(v, way, low) }
+    }
+    const declared = get(theirs.model.measures, k)
+    if (!declared) return
+    const { unit: _, domain: __, limit: ___, bands: ____, ...rest } = declared
+    const now = {
+      ...rest,
+      ...(own?.unit && { unit: own.unit }),
+      ...(own?.domain && { domain: own.domain }),
+    }
+    theirs.model = { ...theirs.model, measures: { ...theirs.model.measures, [k]: now } }
+  }
+
+  /** What is different between the numbers of a column in the model and in the file, when they have not one unit. */
+  private other(k: string, col: string, given: UnitAnswer | undefined): Other | undefined {
+    const { mine, theirs, columns, options } = this
+    const values = theirs.all.map((t) => get(t.input, k)).filter(isNumber)
+    if (columns.some((c) => c.file === k && c.kind === 'attribute' && c.new)) return undefined
+    if (!values.length || !has(mine, col)) return undefined
+    const own = get(mine.model.measures, col),
+      declared = get(theirs.model.measures, k)
+    const common = decimalsOf(values)
+    // The domain of an amount is only the length of an axis.
+    const axis = !!(own?.domain || declared?.domain) && this.guess(col)?.aggregate === 'sum'
+    const unit = (m: MeasureInput | undefined, id: string) =>
+      unitFrom(axis ? { ...m, domain: undefined } : m, m?.label ?? id)
+    let a = unit(own, col),
+      b = unit(declared, k)
+    if (options.exact) {
+      if (!b.text && given?.theirs) b = unitFrom({ unit: given.theirs }, given.theirs)
+      return this.made(k, col, a, b, common, { way: wayOf(given), answer: given })
+    }
+    const guess = a.text ? undefined : this.guess(col)
+    const guessed = !!guess && marks.includes(guess.role ?? '')
+    if (guessed) a = unitFrom({ domain: guess.domain })
+
+    // What the pairs tell.
+    const pairs: { m: Spot; now: number; next: number }[] = []
+    let equal = 0
+    for (const [m, t] of this.to) {
+      const now = get(m.input, col),
+        next = get(t.input, k)
+      if (!m.parent || !t.parent || !isNumber(now) || !isNumber(next) || (!now && !next)) continue
+      pairs.push({ m, now, next })
+      if (sameValue(now, next)) equal++
+    }
+    const hits = ({ by, plus = 0 }: UnitWay) =>
+      pairs.filter((p) => near((p.now - plus) * by, p.next, common)).length
+    const best = (ways: UnitWay[]) => ways.reduce((x, y) => (hits(y) > hits(x) ? y : x))
+    const both = pairs.filter((p) => p.now > 0 && p.next > 0)
+    const middle = both.map((p) => p.next / p.now).sort((x, y) => x - y)[both.length >> 1] as
+      | number
+      | undefined
+    const close = both.filter(
+      (p) => near(p.now * middle!, p.next, common) || Math.abs(p.next / p.now / middle! - 1) < 0.03,
+    )
+    const steady = close.length >= both.length * 0.8 && new Set(close.map((p) => p.now)).size > 1
+    const sum = (f: (p: (typeof pairs)[number]) => number) => close.reduce((x, p) => x + f(p), 0)
+    // The shortest number that gives all of them: 7.46, and not 7.4593.
+    const rate = () => {
+      const full = sum((p) => p.next) / sum((p) => p.now)
+      const all = Math.max(1, hits({ by: full }))
+      return [2, 3, 4, 5].map((n) => Number(full.toPrecision(n))).find((by) => hits({ by }) >= all) ?? full
+    }
+
+    let kind = between(a, b)
+    let way: UnitWay | undefined
+    let quiet = false
+    const same = pairs.length > 2 && equal * 2 >= pairs.length
+    if (kind === 'words') kind = pairs.length && equal * 2 >= pairs.length ? 'same' : 'rate'
+    if (a.scale && b.scale) {
+      const ways = waysBetween(b.scale, a.scale)
+      way = same ? ways[0] : best(ways)
+      // 0 to 5 and 1 to 5 are the same for all values that both can have.
+      const low = a.scale[0]
+      if (kind === 'same' && (hits(way) > equal || (!guessed && values.some((v) => v < low))))
+        kind = 'scale'
+      if (kind === 'scale' && guessed && equal > hits(way)) kind = 'same'
+    }
+    if (kind === 'size') way = { by: a.size! / b.size! }
+    if (kind === 'same' || kind === 'unknown') {
+      const before = given?.quiet && given.do !== 'take' ? wayOf(given) : undefined
+      const many = both.length - equal > both.length * 0.8 && both.length - equal > 4
+      const far = many && (middle! >= 50 || middle! <= 0.02)
+      const other = many && steady && (middle! >= 1.5 || middle! <= 1 / 1.5)
+      const top = b.scale ? undefined : a.scale?.[1]
+      const above = top === undefined ? 0 : values.filter((v) => v > top).length
+      const over = above > 1 && above >= values.length * 0.1 && (!pairs.length || equal * 2 < pairs.length)
+      const again = before && hits(before) >= equal && !(equal && hits(before) === equal)
+      if (!far && !other && !over && !again) return undefined
+      quiet = true
+      way = undefined
+      const power = 10 ** Math.round(Math.log10(middle ?? 1))
+      if (a.scale) {
+        const high = values.reduce((x, y) => Math.max(x, y))
+        const next = other ? a.scale[1] * middle! : NaN
+        const near = Math.abs(Math.round(next) / next - 1) < 0.05 ? [Math.round(next)] : []
+        const end = [...near, 10, 100].find((v) => v >= high && v !== a.scale![1])
+        b = end ? unitFrom({ domain: [end === 100 ? 0 : a.scale[0], end] }) : {}
+        if (b.scale) way = best(waysBetween(b.scale, a.scale))
+      } else if (far && Math.abs(middle! / power - 1) < 0.05) {
+        way = { by: power }
+        // A thousand times EUR m is EUR k.
+        const size = { 1: '', 1e3: ' k', 1e6: ' m', 1e9: ' bn' }[(a.size ?? 0) / power]
+        if (!b.text || b.text === a.text) b = size === undefined || !a.sure ? {} : { text: a.what + size }
+      } else if (b.text === a.text) b = {}
+      if (before && hits(before) >= (way ? hits(way) : 0)) {
+        way = before
+        b = given!.theirs ? unitFrom({ unit: given!.theirs }, given!.theirs) : {}
+        // Without one number that tells it, the person must say it again.
+        if (!hits(before)) given = undefined
+      } else if (before) given = undefined
+    }
+    if (kind === 'scale' && !way) return undefined
+    return this.made(k, col, a, b, common, {
+      way,
+      answer: given,
+      quiet,
+      factor: middle,
+      same: same && !quiet,
+      guess: !way && !same && close.length > Math.max(2, both.length * 0.6) ? rate() : undefined,
+      example:
+        both.find((p) => !p.m.children.length && (!way || near(back(p.now, way), p.next, common))) ??
+        both[0],
+    })
+  }
+
+  private made(
+    k: string,
+    col: string,
+    a: Unit,
+    b: Unit,
+    common: number,
+    found: {
+      way?: UnitWay
+      answer?: UnitAnswer
+      quiet?: boolean
+      factor?: number
+      same?: boolean
+      guess?: number
+      example?: { m: Spot; now: number; next: number }
+    },
+  ): Other {
+    const { way, quiet, same, example } = found
+    const own = get(this.mine.model.measures, col),
+      declared = get(this.theirs.model.measures, k)
+    const label = labelOf(col, own ?? declared)
+    const spot = example ? undefined : this.theirs.all.find((t) => isNumber(get(t.input, k)))
+    const money = a.money && b.money
+    const size = money ? a.size! / b.size! : 1
+    const given = found.guess && Number((found.guess / size).toPrecision(6))
+    const ask: Other['ask'] = {
+      key: key('scale', col),
+      kind: 'scale',
+      column: col,
+      label,
+      factor: found.factor ?? way?.by ?? 1,
+      ...(a.text && { mine: a.text }),
+      ...(b.text && { theirs: b.text }),
+      ...(quiet && { quiet }),
+      ...(way
+        ? { way }
+        : {
+            rate: {
+              ...(a.text && b.text && { mine: money ? a.what : a.text, theirs: money ? b.what : b.text }),
+              size,
+              ...(given && { guess: given }),
+            },
+          }),
+      ...(same && { same }),
+      ...((example || spot) && {
+        example: example
+          ? { name: example.m.name, mine: example.now, theirs: example.next }
+          : { name: spot!.name, theirs: get(spot!.input, k) as number },
+      }),
+      left: this.mine.all.filter((m) => {
+        const t = this.to.get(m)
+        return isNumber(get(m.input, col)) && !(t && isNumber(get(t.input, k)))
+      }).length,
+    }
+    let { answer } = found
+    if (!this.options.exact && answer) {
+      const known =
+        answer.do === 'leave' || !!way || answer.by! > 0 || (answer.do === 'take' && (!b.text || !ask.left))
+      // The same question next month is news when the numbers were right.
+      const again = answer.quiet && answer.do === 'take'
+      if (answer.mine !== ask.mine || answer.theirs !== ask.theirs || !known || again) answer = undefined
+    }
+    const take = wayOf(answer) ?? (same ? { by: 1 } : way)
+    // The model says what is true for all its values when they have the unit of the file.
+    const turn = (v: number) => back(v, take!)
+    const facts: Record<string, unknown> = {}
+    if (b.text) {
+      facts.unit =
+        b.scale && b.what !== '%' ? declared?.unit : quiet || !declared?.unit ? b.text : declared.unit
+      // A heading with the old unit in it is not true any more.
+      const name = own?.label ?? col
+      if (bareHeading(name) !== name) facts.label = declared?.label ?? bareHeading(name)
+      if (b.scale) facts.domain = [...b.scale]
+      else if (own?.domain) facts.domain = take && own.domain.map(turn)
+      if (own?.bands) facts.bands = declared?.bands ?? (take && bandsIn(own.bands, turn))
+      if (isNumber(own?.limit)) facts.limit = declared?.limit ?? (take && turn(own.limit))
+    }
+    const to = Object.fromEntries(
+      Object.entries(facts).filter(([f, v]) => !sameValue(v, get({ ...own }, f))),
+    )
+    return { ask, answer, way: take, to, common }
   }
 
   /** The list of the model with other words above it, such as `Accountable` for `Capability owner`. */
@@ -941,7 +1273,9 @@ class Planner {
       const back = this.dropped.has(id)
       const values = this.valuesOf(t)
       // Something that the person removed, and that the file changed since then, is a decision.
-      const says = base ? this.since(base, t.name, home, values) : []
+      // In a full state, a value that is not there any more is a change too.
+      const now = this.options.whole ? { ...blank(base?.input ?? {}), ...values } : values
+      const says = base ? this.since(base, t.name, home, now) : []
       this.push(
         {
           key: key('added', id),
@@ -999,7 +1333,8 @@ class Planner {
             name: m.name,
             path: pathOf(m),
             ...(says.length && { says }),
-            edits: [{ do: 'remove', id: m.id }],
+            // The file has the amounts of the groups itself.
+            edits: [{ do: 'remove', id: m.id, add: [] }],
             needs: m.children.map((c) => key(to.has(c) ? 'moved' : 'removed', c.id)),
             by: old ? (base ? (says.length ? 'both' : 'file') : 'you') : 'file',
           },
@@ -1092,7 +1427,9 @@ class Planner {
         if (now.length < 2 || now.every((id, i) => id === file[i])) continue
         const b = old?.byId.get(m.id) ?? (m === top.mine ? old?.top : undefined)
         const last = b?.children.map((c) => c.id).filter((id) => known.has(id))
-        const by = !last || last.length < now.length || last.join('\n') === now.join('\n') ? 'file' : 'you'
+        const was = last && last.length === now.length ? last.join('\n') : undefined
+        const by =
+          was === undefined || was === now.join('\n') ? 'file' : was === file.join('\n') ? 'you' : 'both'
         this.push(
           {
             key: key('order', m.id),
@@ -1132,19 +1469,36 @@ class Planner {
     if (guests.length) out.push('Now with ' + listed(guests.map((c) => c.name)) + ' in it')
     const before = this.ties.old.get(base.id)
     const more = [...(now ?? [])].filter(([k]) => !before?.has(k))
-    if (more.length) out.push('Now with ' + listed(more.map(([, text]) => text)))
+    if (more.length) out.push('Now with ' + listed(more.map(([, tie]) => tie.text)))
+    // The values of one step, such as the cost of a system on this capability. A file does not have to tell them all.
+    for (const [k, tie] of now ?? []) {
+      const last = before?.get(k)?.facts
+      if (!last || sameValue(last, tie.facts)) continue
+      const says = tie.facts.flatMap((facts, i) => {
+        const had = last[i] ?? {}
+        const all = own || this.options.whole ? { ...blank(had), ...facts } : facts
+        const other = Object.entries(all).filter(([f, v]) => !sameValue(get(had, f), v))
+        return said(had, Object.fromEntries(other))
+      })
+      if (says.length) out.push(tie.text + ': ' + listed(says))
+    }
     return out
   }
   /** The things of all sets and the links on each capability. */
   private get ties() {
     const read = (f: Flat, id = (s: string) => s, set = (s: string) => s) => {
-      const out = new Map<string, Map<string, string>>()
-      const add = (id: string, k: string, text: string) =>
-        out.set(id, (out.get(id) ?? new Map<string, string>()).set(k, text))
+      const out = new Map<string, Map<string, Tie>>()
+      const add = (id: string, k: string, text: string, facts?: Record<string, unknown>) => {
+        const ties = out.get(id) ?? new Map<string, Tie>()
+        out.set(
+          id,
+          ties.set(k, { text, facts: [...(ties.get(k)?.facts ?? []), ...(facts ? [facts] : [])] }),
+        )
+      }
       for (const [k, s] of Object.entries(f.model.sets ?? {}))
         for (const it of s.items ?? [])
           for (const c of it.capabilities ?? [])
-            add(target(c), key(set(k), itemKey(it)), itemName(it) + ' in ' + setLabel(k, s))
+            add(target(c), key(set(k), itemKey(it)), itemName(it) + ' in ' + setLabel(k, s), stepFacts(c))
       for (const l of f.model.links ?? []) {
         const { from, to, ...facts } = l
         const k = key(id(from), id(to), JSON.stringify(facts))
@@ -1163,19 +1517,16 @@ class Planner {
       ),
     })
   }
-  private tied?: Record<'mine' | 'old' | 'theirs', Map<string, Map<string, string>>>
+  private tied?: Record<'mine' | 'old' | 'theirs', Map<string, Map<string, Tie>>>
 
   /** What an atlas of the model says about an attribute. */
   private guess(col: string) {
     return (this.atlas ??= createAtlas(this.mine.model)).measures.get(col)
   }
   private atlas?: Atlas
-  private divided(k: string) {
-    return get(this.options.units, k) !== undefined
-  }
   private values() {
     const { mine, old, to } = this
-    const { whole } = this.options
+    const { whole, exact } = this.options
     const all = this.scope.kind === 'all'
     const measures = mine.model.measures,
       given = this.theirs.model.measures
@@ -1187,8 +1538,23 @@ class Planner {
       const label = labelOf(col, own ?? (known && !known.new ? undefined : declared))
       let needs: string[] = []
       /** The unit in the file, when it is not that of the model. It belongs to the values, so it comes with them. */
-      const other = !whole && !known?.new && !empty(declared?.unit) && !sameValue(declared!.unit, own?.unit)
-      const unit = other ? declared!.unit : undefined
+      const other = this.others.get(col)
+      const open = !!other && !other.answer
+      const [ours, said] = [unitFrom(own), unitFrom(declared)]
+      // `EUR m` and `million euro` are one unit, and `EUR m` says more than `m`.
+      const alike = between(ours, said) === 'same' && !!ours.what === !!said.what
+      // A heading above empty cells says nothing about the values of the model.
+      const bare = has(mine, col) && !has(this.theirs, k)
+      const unit =
+        !whole &&
+        !other &&
+        !known?.new &&
+        !empty(declared?.unit) &&
+        !sameValue(declared!.unit, own?.unit) &&
+        !alike &&
+        !bare
+          ? declared!.unit
+          : undefined
       const about = { kind: 'attribute' as const, id: col, name: label, path: [], column: col, label }
       // The other side removed the column. What the person did in it since then is a decision.
       if (whole && own && !uses(this.theirs, k)) {
@@ -1239,14 +1605,20 @@ class Planner {
           ...((renamed || (whole && own?.label)) && { label: heading }),
         } as Record<string, unknown>
         if (facts.label !== undefined && sameHeading(String(facts.label), label)) delete facts.label
-        if (unit) delete facts.unit
+        if (!whole && !known?.new) {
+          delete facts.unit
+          // The scale of the model is that of all its values.
+          if (other || bare || (ours.scale && said.scale && has(mine, col))) delete facts.domain
+          if (other) for (const f of ['bands', 'limit']) delete facts[f]
+        }
         // An export writes out what the model leaves open, such as the type. That is not a change.
         if (!whole)
           for (const f of ['type', 'role', 'aggregate'] as const)
             if (own?.[f] === undefined && facts[f] === this.guess(col)?.[f]) delete facts[f]
         // The heading of a file with one domain is not the name of the column for all the others.
         if (!all) delete facts.label
-        if (this.divided(k) && /[€$£%]|\b[A-Z]{3}\b/.test(String(facts.label ?? ''))) delete facts.label
+        if ((other || get(this.units, k)) && /[€$£%]|\b[A-Z]{3}\b|\d/.test(String(facts.label ?? '')))
+          delete facts.label
         for (const part of this.split(
           key('attribute', col),
           fact(own),
@@ -1273,17 +1645,25 @@ class Planner {
             })
       }
       const changes: PlannedChange[] = []
-      const factors: number[] = []
-      let waits: { ask?: string } = {}
-      let both = 0
+      // The model gets the unit of the file, and with it all its values. The others are then compared in that unit.
+      const unitKey = key('attribute', col, 'unit')
+      const { way } = other ?? {}
+      const can = !other || exact || !!way || !Object.keys(other.to).length || !other.ask.left
+      const turned = other && (way || Object.keys(other.to).length > 0)
+      if (turned) needs = [...needs, unitKey]
+      const up = (v: unknown, next: unknown) => {
+        if (!way || !isNumber(v)) return v
+        const out = back(v, way)
+        return isNumber(next) && near(out, next, other!.common) ? next : out
+      }
       for (const [m, t] of to) {
         if (!t.parent || !m.parent) continue
-        const now = get(m.input, col),
-          next = get(t.input, k)
-        if (typeof now === 'number' && typeof next === 'number' && now > 0 && next > 0) both++
+        const next = get(t.input, k)
+        const now = up(get(m.input, col), next)
         if (sameValue(now, next)) continue
-        const last = get(old?.byId.get(m.id)?.input, col)
+        const last = up(get(old?.byId.get(m.id)?.input, col), next)
         const none = empty(next)
+        const from = open ? get(m.input, col) : now
         changes.push(
           this.push(
             {
@@ -1294,39 +1674,33 @@ class Planner {
               path: pathOf(m),
               column: col,
               label,
-              from: empty(now) ? undefined : now,
+              from: empty(from) ? undefined : from,
               to: none ? undefined : next,
               ...(old && !sameValue(last, now) && { was: empty(last) ? undefined : last }),
-              edits: [{ do: 'set', id: m.id, values: { [col]: none ? null : next } }],
-              needs,
-              by: this.without.has(col) ? 'you' : this.by(now, next, last),
+              edits: none || can ? [{ do: 'set', id: m.id, values: { [col]: none ? null : next } }] : [],
+              needs: none ? [] : needs,
+              // Without a way between the units, nobody can tell who changed it.
+              by: this.without.has(col)
+                ? 'you'
+                : other && !way && !none
+                  ? 'file'
+                  : this.by(now, next, last),
             },
             none ? 'empty' : undefined,
           ),
         )
-        if (typeof now === 'number' && typeof next === 'number' && now > 0 && next > 0)
-          factors.push(next / now)
       }
-      // A file in euros after a file in millions gives a wrong total that nobody sees.
-      factors.sort((a, b) => a - b)
-      const middle = factors[factors.length >> 1]
-      if (
-        !this.options.whole &&
-        factors.length >= (unit && own?.unit ? 1 : 5) &&
-        factors.length > both * 0.8 &&
-        (middle >= 50 || middle <= 0.02)
-      ) {
-        const ask = key('scale', col)
-        // Also those that the person changed: a value in another unit is no conflict of its own.
-        const mine = changes.filter((c) => c.hold !== 'empty')
-        for (const c of mine) Object.assign(c, { take: false, hold: 'question', ask })
-        // A new capability comes without its value until the person decides.
+      if (other) {
+        const ask = open ? { ask: other.ask.key } : {}
+        const waits = changes.filter((c) => c.hold !== 'empty' && c.hold !== 'yours')
+        if (open) for (const c of waits) Object.assign(c, { take: false, hold: 'question', ...ask })
+        // A new capability gets its value apart, because the value waits for the unit.
         for (const c of this.changes.filter((x) => x.kind === 'added')) {
           const add = c.edits[0] as Edit & { do: 'add' }
           const { [col]: to, ...rest } = add.capability
           if (typeof to !== 'number') continue
           c.edits = [{ ...add, capability: rest as unknown as CapabilityInput }, ...c.edits.slice(1)]
-          mine.push(
+          waits.push(
             this.push({
               key: key('value', c.id, col),
               kind: 'value',
@@ -1336,40 +1710,64 @@ class Planner {
               column: col,
               label,
               to,
-              edits: [{ do: 'set', id: c.id, values: { [col]: to } }],
+              edits: can ? [{ do: 'set', id: c.id, values: { [col]: to } }] : [],
               needs: [c.key, ...needs],
               by: c.by,
-              ask,
+              ...ask,
             }),
           )
         }
-        if (mine.length)
-          this.questions.push({
-            key: ask,
-            kind: 'scale',
-            column: col,
-            label,
-            factor: middle,
-            ...(unit && own?.unit && { mine: own.unit, theirs: unit }),
-            changes: [...mine.map((c) => c.key), ...(unit && all ? [key('attribute', col, 'unit')] : [])],
+        if (turned) {
+          const next = (m: Spot) => {
+            const t = to.get(m)
+            return t && get(t.input, k)
+          }
+          const sets = mine.all.flatMap((m): Edit[] => {
+            const v = get(m.input, col)
+            const x = up(v, next(m))
+            return sameValue(v, x) ? [] : [{ do: 'set', id: m.id, values: { [col]: x } }]
           })
-        waits = { ask }
+          const change = this.push({
+            ...about,
+            key: unitKey,
+            from: Object.fromEntries(
+              Object.keys(other.to).map((f) => [f, get({ ...own } as Record<string, unknown>, f)]),
+            ),
+            to: other.to,
+            ...(sets.length && {
+              says: [
+                count(sets.length, 'value') +
+                  ' of the model ' +
+                  (sets.length === 1 ? 'changes' : 'change') +
+                  ' with it',
+              ],
+            }),
+            edits: can
+              ? [{ do: 'measure', id: col, values: nulls(other.to) as MeasureInput }, ...sets]
+              : [],
+            // Without a way, a part of the values cannot come without the others.
+            needs: way ? [] : waits.filter((c) => c.by === 'file').map((c) => c.key),
+            ...ask,
+          })
+          waits.unshift(change)
+        }
+        if (open)
+          this.questions.push({
+            ...other.ask,
+            changes: waits.filter((c) => c.by === 'file').map((c) => c.key),
+          })
       }
       if (!unit) continue
       // The other parts of the model have their values in the unit of the model.
-      if (all)
-        this.push(
-          {
-            ...about,
-            key: key('attribute', col, 'unit'),
-            from: { unit: own?.unit },
-            to: { unit },
-            edits: [{ do: 'measure', id: col, values: { unit } }],
-            by: this.by(own?.unit, unit, last?.unit),
-            ...waits,
-          },
-          'ask' in waits ? 'question' : undefined,
-        )
+      if (all || !has(mine, col))
+        this.push({
+          ...about,
+          key: key('attribute', col, 'unit'),
+          from: { unit: own?.unit },
+          to: { unit },
+          edits: [{ do: 'measure', id: col, values: { unit } }],
+          by: this.by(own?.unit, unit, last?.unit),
+        })
       else
         this.notes.push(
           label +
@@ -1669,20 +2067,32 @@ class Planner {
       pairs.set(it, o)
       return true
     }
+    // Two full states of one model have the same ids, so another id is another thing, also with the same name.
+    const states = this.options.exact && whole
+    const had = new Set((base ?? []).flatMap((b) => (b.id === undefined ? [] : [String(b.id)])))
+    const apart = (a: ItemInput, b: ItemInput) =>
+      states &&
+      a.id !== undefined &&
+      b.id !== undefined &&
+      a.id !== b.id &&
+      (had.has(String(a.id)) || had.has(String(b.id)))
     for (const it of theirs) {
       const o = it.id === undefined ? undefined : byId.get(String(it.id))
-      if (o && word(o) === word(it)) join(it, o)
+      if (o && (states || word(o) === word(it))) join(it, o)
     }
     for (const it of theirs)
       if (!pairs.has(it))
         join(
           it,
-          byName.get(word(it))?.find((o) => left.has(o)),
+          byName.get(word(it))?.find((o) => left.has(o) && !apart(it, o)),
         )
     for (const it of theirs) if (!pairs.has(it) && it.id !== undefined) join(it, byId.get(String(it.id)))
     const byKey = new Map((base ?? []).map((b) => [itemKey(b), b])),
       byWord = new Map((base ?? []).map((b) => [word(b), b]))
-    const wasOf = (o: ItemInput) => byKey.get(itemKey(o)) ?? byWord.get(word(o))
+    const wasOf = (o: ItemInput) => {
+      const same = byWord.get(word(o))
+      return byKey.get(itemKey(o)) ?? (same && !apart(o, same) ? same : undefined)
+    }
     const ids = new Set(own.items.map(itemKey))
     const about = { kind: 'item' as const, path: [], column: id, label }
     for (const it of theirs) {
@@ -1798,8 +2208,18 @@ class Planner {
       const m = now.get(id),
         f = next.get(id),
         o = old.get(id)
-      if (m === undefined) return o === undefined ? f : undefined
-      if (f === undefined) return !this.spoken(id) || o === undefined ? m : undefined
+      // One side took it away. That is a decision when the other side gave it another value.
+      if (m === undefined) {
+        if (o === undefined) return f
+        if (f === undefined || sameValue(f, o)) return undefined
+        clash = true
+        return f
+      }
+      if (f === undefined) {
+        if (!this.spoken(id) || o === undefined) return m
+        if (!sameValue(m, o)) clash = true
+        return undefined
+      }
       if (sameValue(m, f) || sameValue(f, o)) return m
       if (!sameValue(m, o)) clash = true
       return f
@@ -1984,32 +2404,9 @@ class Planner {
   }
 }
 
-/** The file, with some columns in the unit of the model. What the file says about the unit is not true then. */
-function inUnits(model: ModelInput, units: UpdateOptions['units'] = {}): ModelInput {
-  const all = Object.entries(units).filter(([, by]) => by > 0 && Number.isFinite(by))
-  if (!all.length) return model
-  const change = (n: CapabilityInput): CapabilityInput => {
-    const next = all.flatMap(([k, by]) => {
-      const v = get(n, k)
-      return typeof v === 'number' ? [[k, v / by]] : []
-    })
-    return {
-      ...n,
-      ...(Object.fromEntries(next) as Record<string, number>),
-      ...(n.children && { children: n.children.map(change) }),
-    }
-  }
-  const { capabilities, tree, ...rest } = model
-  const measures = Object.fromEntries(
-    Object.entries(model.measures ?? {}).map(([k, m]) => {
-      if (!all.some(([u]) => u === k)) return [k, m]
-      const { unit: _, domain: __, limit: ___, bands: ____, ...own } = m
-      return [k, own]
-    }),
-  )
-  const roots = (model.roots ?? capabilities ?? (tree ? [tree] : [])).map(change)
-  return { ...rest, ...(model.measures && { measures }), roots }
-}
+/** The way that a person gave in an answer. */
+const wayOf = (a: UnitAnswer | undefined): UnitWay | undefined =>
+  a?.by && a.by > 0 && Number.isFinite(a.by) ? { by: a.by, ...(a.plus && { plus: a.plus }) } : undefined
 
 const short = (v: unknown) => (empty(v) ? 'empty' : typeof v === 'object' ? 'other values' : String(v))
 /** Short sentences about new values of a thing. */
@@ -2026,6 +2423,16 @@ const nulls = (o: Readonly<Record<string, unknown>>) =>
   Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v ?? null]))
 
 type Steps = readonly (string | StepInput)[]
+/** One thing or link on a capability: its words, and the values of each step there. */
+interface Tie {
+  text: string
+  facts: Record<string, unknown>[]
+}
+const stepFacts = (c: string | StepInput): Record<string, unknown> => {
+  if (typeof c === 'string') return {}
+  const { capability: _, ...facts } = c
+  return facts
+}
 /** What a thing says about itself, without its id and its capabilities. */
 const factsOf = ({ id: _, capabilities: __, ...facts }: ItemInput): Record<string, unknown> => facts
 
@@ -2268,7 +2675,19 @@ export function planEdits(mine: ModelInput, plan: UpdatePlan, choice: UpdateChoi
     }
   // A thing without an id has only its name, so the new names come last. The lists then use the new names.
   const last = (e: (typeof items)[number]) => (!e.values ? 0 : 'name' in e.values ? 2 : 1)
-  edits.push(...items.sort((a, b) => last(a) - last(b)))
+  items.sort((a, b) => last(a) - last(b))
+  // Two things can swap their names. An existing name makes one thing of two, so the name must be free first.
+  const renamed = new Map(items.flatMap((e) => (last(e) === 2 ? [[key(e.set, e.item), e]] : [])))
+  for (const e of [...renamed.values()]) {
+    const all = get(mine.sets, e.set)?.items ?? []
+    const wanted = nameKey(String(e.values!.name))
+    const holder = all.find((i) => nameKey(itemName(i)) === wanted && itemKey(i) !== e.item)
+    if (holder?.id === undefined || !renamed.has(key(e.set, String(holder.id)))) continue
+    const free = { name: itemName(holder) + ' ' + String(holder.id) }
+    const at = items.findIndex((i) => last(i) === 2)
+    items.splice(at, 0, { do: 'item', set: e.set, item: String(holder.id), values: free })
+  }
+  edits.push(...items)
   const named = new Map(
     of('item').flatMap((c) => {
       const name = (c.to as { name?: string } | undefined)?.name
@@ -2348,7 +2767,29 @@ export function nextBase(
         open.add(c.kind === 'added' || c.kind === 'removed' ? c.id : c.key)
   }
   const waits = (c: PlannedChange) => open.has(c.id) || open.has(c.key) || open.has(key(c.key, 'both'))
-  const next = planUpdate(base, plan.file, { exact: true })
+  // The base has the same unit as the model, or its values are not those that the person had.
+  const units: Record<string, UnitAnswer> = {}
+  const no = (col: string) => choices !== 'all' && choices.get(key('attribute', col, 'unit')) === false
+  for (const { kind, file, mine } of plan.columns) {
+    const a = kind === 'attribute' ? get(plan.units, file) : undefined
+    if (typeof a !== 'object') continue
+    const m = get(base.measures, mine)
+    if (a.do === 'take') units[mine] = no(mine) ? { ...a, do: 'leave' } : a
+    else if (a.do === 'convert' && a.theirs && unitFrom(m, m?.label ?? mine).text === a.theirs)
+      units[mine] = { do: 'take', by: 1 / a.by!, ...(a.plus && { plus: -a.plus * a.by! }), theirs: a.mine }
+  }
+  for (const q of plan.questions)
+    if (q.kind === 'scale') {
+      const takes = choices === 'all' || q.changes.some((k) => choices.get(k))
+      const { mine, theirs, way, same } = q
+      units[q.column] = {
+        do: takes && !no(q.column) ? 'take' : 'leave',
+        ...(same ? { by: 1 } : way),
+        ...(mine && { mine }),
+        ...(theirs && { theirs }),
+      }
+    }
+  const next = planUpdate(base, plan.file, { exact: true, units })
   const said = next.changes.filter(
     (c) =>
       c.hold !== 'outside' &&
