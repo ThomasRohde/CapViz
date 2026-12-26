@@ -27,6 +27,7 @@ import { copy, el, get, painted, plural, toast } from './dom.js'
 import { optionsFor, sheetUses, valueOf } from './meaning.js'
 import { samples } from './samples.js'
 import { Source, pasted, topQuestion, why } from './source.js'
+import { same as equal } from './store.js'
 import type { Work } from './work.js'
 
 /** Where a newer state of the model comes from. */
@@ -154,6 +155,8 @@ interface Total {
 /** A review that the user closed. It can go on later. */
 interface Session {
   model: string
+  /** What CapViz read first. The same file has the same model, so it opens the same review. */
+  first: ModelInput
   theirs: ModelInput
   origin: Origin
   answers: PairAnswer[]
@@ -186,6 +189,8 @@ export class Update {
   private view: Mounted | null = null
   private timer = 0
   private busy = false
+  /** The number of the last file. The answer for an earlier one comes too late. */
+  private turn = 0
   /** The map goes to a capability of the list, and it does not filter the list. */
   private finding = false
   /** The controls that follow a tick, without a new drawing of the list. */
@@ -206,10 +211,14 @@ export class Update {
   ) {
     this.dialog.tabIndex = -1
     this.dialog.addEventListener('close', () => this.clear())
+    this.dialog.addEventListener('cancel', () => this.leave())
     this.dialog.addEventListener('keydown', (e) => this.key(e))
   }
 
   private clear() {
+    // A new file can open the dialog again before this event comes.
+    if (this.dialog.open) return
+    this.turn++
     this.session?.done(false)
     clearTimeout(this.timer)
     this.view?.destroy()
@@ -263,13 +272,13 @@ export class Update {
         way(
           'go-on',
           'Go on with ' + last.origin.origin,
-          'You closed this review before the end. Your decisions are still here.',
+          'You closed this review before the end.' + (this.made ? ' Your decisions are still here.' : ''),
           () => void this.start(last),
         ),
       way(
         'file',
         'Open a newer file of this model',
-        'Atlas shows what changed since the last file. You choose what comes in, and your own changes stay.',
+        'Atlas shows each change. You choose what comes in, and your own changes stay.',
         () => pick.click(),
       ),
       way(
@@ -298,8 +307,9 @@ export class Update {
       try {
         if (!area.value.trim())
           throw new Error('There are no rows yet. Copy them in Excel, and paste them here')
+        const turn = ++this.turn
         const source = await Source.open(area.value)
-        void this.review(source.model, { origin: source.file, source })
+        if (turn === this.turn) void this.review(source.model, { origin: source.file, source })
       } catch (error) {
         fault.textContent = why(error)
         area.focus()
@@ -341,6 +351,7 @@ export class Update {
   async take(file: File) {
     if (this.busy) return
     const { work } = this
+    const turn = ++this.turn
     this.small('Atlas reads ' + file.name)
     await painted()
     let source: Source
@@ -348,20 +359,31 @@ export class Update {
       // The user already decided how to read the last file.
       source = await Source.open(file, work.card?.plan)
     } catch (error) {
-      if (this.dialog.open) this.fail(file.name, error)
+      if (turn === this.turn) this.fail(file.name, error)
       return
     }
-    // The user closed the dialog while the file was open.
-    if (!this.dialog.open) return
+    // The user closed the dialog, or another file came, while Atlas read this one.
+    if (turn !== this.turn) return
     const { model } = source
     const origin = { origin: source.file, source }
     const { same, of } = sameNames(work.model, model)
     const near = same >= of * 0.3
     const list = work.atlas.full.levels.length > 1 && !model.roots?.some((r) => r.children?.length)
+    const last = this.session
+    const again =
+      last?.model === work.id &&
+      !last.origin.base &&
+      this.made &&
+      equal(last.first, model) &&
+      way('go-on', 'Go on with this file', 'Your decisions from before are still here.', () => {
+        void this.start(last)
+      })
     const update = way(
       'file',
       list && near ? 'Take its values into ' + work.name : 'Update ' + work.name + ' with this file',
-      'You see each change before anything happens.',
+      again
+        ? 'Start again, without your decisions from before.'
+        : 'You see each change before anything happens.',
       () => void this.review(model, origin),
     )
     const other = way(
@@ -374,7 +396,7 @@ export class Update {
         this.go.own(file, near ? work.card?.plan : undefined)
       },
     )
-    const ways = near ? [update, other] : [other, update]
+    const ways = [...(again ? [again] : []), ...(near ? [update, other] : [other, update])]
     ways[0].classList.add('first')
     const looks = near
       ? (list ? 'a list of capabilities of ' : 'a newer version of ') + work.name
@@ -401,6 +423,7 @@ export class Update {
     return new Promise((done) => {
       void this.start({
         model: this.work.id,
+        first: theirs,
         theirs,
         origin,
         answers: [],
@@ -478,7 +501,9 @@ export class Update {
       // Before the first update, the last file is the one that made the model.
       const first = (await work.versions()).filter((v) => v.why === 'import').at(-1)
       const model = first && (await work.body(first.id))
-      if (model) return { model, name: work.card?.origin?.file ?? 'the first file', at: first.at }
+      const { file, kind } = work.card?.origin ?? {}
+      // After an undo, the name of the update is still there, but the model is from before it.
+      if (model) return { model, name: (kind !== 'update' && file) || 'its first version', at: first.at }
       const sample = samples.find((s) => s.name === work.card?.origin?.sample)
       if (!sample) return null
       const r = await fetch(new URL(sample.file, document.baseURI))
@@ -576,13 +601,13 @@ export class Update {
   private get isBase() {
     return this.plan.scope.kind !== 'list' && !this.session!.origin.base
   }
-  /** The user decided something that the next update must know, also when no change comes in. */
-  private get chose() {
+  /** The user decided something in this review. */
+  private get made() {
     const { session, base, plan } = this
-    const { touched, answers } = session!
-    if (!this.isBase) return false
+    if (!session) return false
+    const { touched, answers } = session
     const more = (part: 'columns' | 'sets' | 'units') =>
-      Object.entries(session![part]).some(([k, v]) => base?.[part]?.[k] !== v)
+      Object.entries(session[part]).some(([k, v]) => base?.[part]?.[k] !== v)
     return (
       answers.length > 0 ||
       plan.changes.some((c) => touched.has(c.key)) ||
@@ -590,6 +615,15 @@ export class Update {
       more('sets') ||
       more('units')
     )
+  }
+
+  /** The next update must know the choices, also when no change comes in. */
+  private get chose() {
+    return this.isBase && this.made
+  }
+  /** The user closes the review, perhaps by mistake. */
+  private leave() {
+    if (this.view && this.made) toast('Atlas keeps your decisions. Select Update to go on.')
   }
 
   private answer(given: PairAnswer[]) {
@@ -799,7 +833,7 @@ export class Update {
     const was =
       c.was === undefined
         ? null
-        : 'In the last file: ' + (c.kind === 'moved' ? path(c.was) : none(c.was) ? 'empty' : word(c.was))
+        : 'Before: ' + (c.kind === 'moved' ? path(c.was) : none(c.was) ? 'empty' : word(c.was))
     const about = c.label ?? (c.kind === 'moved' ? 'its place' : c.kind === 'renamed' ? 'its name' : '')
     const on = () => this.taken.has(c.key)
     const choose = (take: boolean) => () => {
@@ -933,7 +967,7 @@ export class Update {
       list.filter((c) => c.by === 'you'),
       {
         about:
-          'Here your model is different from the last file, and the file did not change. So your model stays as it is. Tick the box to go back to the file.',
+          'You changed these, and the file did not. So your model stays as it is. Tick the box to go back to the file.',
       },
     )
     return out
@@ -1650,7 +1684,7 @@ export class Update {
           el('h2', { id: 'update-title' }, 'Update ' + this.work.name),
           swap,
           el('div', { class: 'up-do' }, wait, take),
-          button('Close', () => this.dialog.close(), { class: 'up-close' }),
+          button('Close', () => (this.leave(), this.dialog.close()), { class: 'up-close' }),
         ),
         el('div', { class: 'up-body' }, this.list, map),
       )

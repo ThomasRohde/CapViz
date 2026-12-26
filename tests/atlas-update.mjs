@@ -140,7 +140,7 @@ try {
   )
   assert.match(
     asks.find((t) => t.startsWith('Automated')),
-    /In the last file: 3[\s\S]*Your change\s*1[\s\S]*3\.5/,
+    /Before: 3[\s\S]*Your change\s*1[\s\S]*3\.5/,
   )
   const order = await page
     .locator('.up-ask')
@@ -365,6 +365,59 @@ try {
   assert.deepEqual((await counts()).slice(0, 2), ['second.json, as it came: 9', 'second.json: 10'])
   await update(json('third.json', shop({ c00: 2, c01: 4 }, ['c13'])))
   assert.equal(await text(months, '.up-lead'), '1 changed value in third.json')
+
+  // Escape closes the review, and not the decisions. The same file goes on with them, and another file does not.
+  const focus = () => months.evaluate(() => document.activeElement.id)
+  const fourth = shop({ c00: 3, c01: 5, c02: 6 }, ['c13'])
+  await months.click('.up-close')
+  await update(json('fourth.json', fourth))
+  assert.equal(await text(months, '.up-lead'), '2 changed values and 1 decision for you in fourth.json')
+  await months.locator('.up-pick', { hasText: 'The file' }).click()
+  await months.click('[data-group="value:x"] .up-open')
+  await months.locator('[data-group="value:x"] li input').first().click()
+  assert.equal(await text(months, '#up-take'), 'Take 2 changes')
+  await months.keyboard.press('Escape')
+  await months.waitForSelector('#update:not([open])', { state: 'attached' })
+  assert.match(await months.locator('#toast').textContent(), /Atlas keeps your decisions/)
+  assert.equal(await focus(), 'own-open')
+  await file(months, json('fourth (1).json', fourth))
+  assert.equal(await months.locator('.up-way.first').getAttribute('data-way'), 'go-on')
+  await months.click('.up-way.first')
+  await review(months)
+  assert.equal(await text(months, '#up-take'), 'Take 2 changes')
+  await months.keyboard.press('Escape')
+  await file(months, json('fifth.json', shop({ c00: 4 }, ['c13'])))
+  assert.equal(await months.locator('.up-way.first').getAttribute('data-way'), 'file')
+  await months.keyboard.press('Escape')
+
+  // When two files come at almost the same time, the last one is the one that the user sees.
+  const rows = 'Capability,Cost\nSales quotes,4\nSales orders,4\n'
+  await months.evaluate(
+    ([large, rows]) => {
+      for (const [name, content] of [
+        ['old.json', large],
+        ['new.csv', rows],
+      ]) {
+        const dataTransfer = new DataTransfer()
+        dataTransfer.items.add(new File([content], name))
+        document.body.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true }))
+      }
+    },
+    [JSON.stringify(december), rows],
+  )
+  await months.waitForSelector('#update .up-way.first')
+  await months.waitForTimeout(2500)
+  assert.equal(await text(months, 'h2'), 'new.csv')
+  await months.keyboard.press('Escape')
+
+  // A model that never had a file does not talk about one.
+  await months.evaluate(
+    (m) => window.atlasApp.work.create(m, { origin: { kind: 'empty', at: 1 } }),
+    shop({}),
+  )
+  await update(json('second.json', second))
+  assert.match(await text(months, '.up-list'), /with the model and with its first version of \d+ \w+ \d+\./)
+  await months.close()
 
   // The copy of another person. What it does not have is gone, and the answer tells if the user took it.
   const phone = await open({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
