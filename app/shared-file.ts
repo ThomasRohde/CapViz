@@ -955,16 +955,7 @@ export class SharedFiles {
     else if (work.room)
       told = {
         text: work.room,
-        does: [
-          backup,
-          [
-            'Close',
-            () => {
-              work.room = null
-              this.tellLine()
-            },
-          ],
-        ],
+        does: [backup, ['Close', () => work.read()]],
       }
     line.tell('store', told)
     const look = (label: string) => [label, () => void this.sync()] as const

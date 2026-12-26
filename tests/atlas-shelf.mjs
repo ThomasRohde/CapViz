@@ -248,7 +248,10 @@ try {
   await ready(page)
   await shelf(page)
   await page.click('.sh-bin summary')
-  assert.match(await page.locator('.sh-bin li').innerText(), /Harbour\s+1 capability\. It goes away in 30 days/)
+  assert.match(
+    await page.locator('.sh-bin li').innerText(),
+    /Harbour\s+1 capability\. It goes away in 30 days/,
+  )
   await page.click('text=Take it back')
   await page.waitForSelector('.sh-mine >> text=Harbour')
   await page.keyboard.press('Escape')

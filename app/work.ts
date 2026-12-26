@@ -165,6 +165,7 @@ export class Work {
   private readonly held = new Map<string, Held>()
   /** What Atlas did to get room in a full browser, for the user. */
   room: string | null = null
+  private cut = 0
   /** The browser refused the last change because it has no more room. */
   full = false
   /** The number of models that the user wanted to open. Only the last one opens. */
@@ -411,7 +412,8 @@ export class Work {
     const model = withIds(input)
     const atlas = this.build(model)
     const step = Math.abs(atlas.full.total - this.atlas.full.total)
-    if (reason === 'update' || edits >= large.edits || step >= large.capabilities)
+    // The first change of a sample keeps the sample as a version, large or not.
+    if (this.card && (reason === 'update' || edits >= large.edits || step >= large.capabilities))
       this.guard('Before: ' + label)
     const last = this.past.at(-1)
     const now = Date.now()
@@ -546,13 +548,20 @@ export class Work {
       this.tell()
     }
   }
+  /** The user read what Atlas did to get room. */
+  read() {
+    this.cut = 0
+    this.room = null
+    this.tell()
+  }
   /** Write, also when the browser is full. The user hears what went away for it. */
   private fit<T>(write: () => Promise<T>): Promise<T> {
     return withRoom(write, (n) => {
+      this.cut += n
       this.room =
-        'This browser has no more room. To store your work, Atlas removed the ' +
-        (n === 1 ? 'oldest version' : n.toLocaleString('en-GB') + ' oldest versions') +
-        ' that it kept by itself.'
+        'This browser has no more room. To store your work, Atlas removed ' +
+        (this.cut === 1 ? 'one version' : this.cut.toLocaleString('en-GB') + ' versions') +
+        ' that it kept by itself, the oldest first.'
       this.turn++
     })
   }

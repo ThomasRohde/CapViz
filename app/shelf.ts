@@ -618,7 +618,7 @@ export class Shelf {
             const usual = () =>
               row.replaceChildren(
                 el('b', {}, c.name),
-                el('span', {}, c.size + '. It goes away in ' + plural(left, 'day')),
+                el('span', {}, c.size + '. It goes away in ' + plural(left, 'day') + '.'),
                 el(
                   'button',
                   {
