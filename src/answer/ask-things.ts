@@ -80,6 +80,36 @@ export const roleAsked = (word: string) =>
 
 const leavesOf = (nodes: readonly Node[]) => [...new Set(nodes.flatMap((n) => n.leaves))]
 
+/** Some data has no list of owners, but a column with an own name, such as `Accountable person`. */
+export const peopleIn = (atlas: Atlas): ItemSet | undefined =>
+  atlas.memo('owners in a column', () => {
+    if ([...atlas.sets.values()].some((s) => s.role === 'units' && s.items.length)) return undefined
+    const column = [...atlas.measures.values()].find(
+      (m) =>
+        m.type === 'category' &&
+        /\b(?:owners?|accountable|responsible|managers?|ejer|ansvarlig)\b/i.test(m.label),
+    )
+    if (!column) return undefined
+    const by = new Map<string, Node[]>()
+    for (const n of atlas.leaves) {
+      const v = atlas.value(column, n)
+      if (typeof v === 'string' && v.trim()) by.set(v.trim(), [...(by.get(v.trim()) ?? []), n])
+    }
+    const items = [...by].map(
+      ([name, nodes], index): Item => ({ id: name, name, index, steps: [], nodes, data: {} }),
+    )
+    if (!items.length) return undefined
+    return {
+      id: column.id,
+      label: column.label,
+      role: 'units',
+      items,
+      layers: [],
+      periods: [],
+      dated: false,
+    }
+  })
+
 export function itemsOf(set: ItemSet, atlas: Atlas): Things {
   // `22 our systems` is no English.
   const label = set.label.replace(/^(?:our|the|all|my) (?=.)/i, '')

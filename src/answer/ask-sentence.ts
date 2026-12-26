@@ -31,11 +31,16 @@ export const dates = new RegExp(
   `\\b(before|until|till|by|after|since|from|in|during|within)(?: the)?(?: (end|start|beginning) of)?(?: the)?` +
     `(?: (${monthNames.join('|')})| q([1-4])| (first|second|third|fourth|last) quarter(?: of)?| (first|second) half(?: of)?)?(?: (20\\d\\d)|(?: (this|next) year))\\b`,
 )
+/** `Before 26 December 2026`, and `after December 26, 2026`. */
+const days = new RegExp(
+  `\\b(before|until|till|by|after|since|from|on)(?: the)? ` +
+    `(?:(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${monthNames.join('|')})|(${monthNames.join('|')}) (\\d{1,2})(?:st|nd|rd|th)?) (20\\d\\d)\\b`,
+)
 /** `Soon` is in the next twelve months, and the sentence says so. */
 const ahead = new RegExp(
   `\\b(?:within(?: the (?:next|coming))?|(?:in|during|over) the (?:next|coming)) (?:(an?|${count}|twelve) )?(months?|years?)\\b|\\bsoon\\b`,
 )
-export const hasTime = (text: string) => dates.test(text) || ahead.test(text)
+export const hasTime = (text: string) => days.test(text) || dates.test(text) || ahead.test(text)
 export const limits = new RegExp(
   '\\b(below|under|less than|lower than|fewer than|smaller than|cheaper than|at most|up to|above|over|more than|' +
     'higher than|greater than|larger than|bigger than|at least|<=?|>=?)( eur| euro| dkk| usd)? ' +
@@ -159,8 +164,19 @@ export function limitIn(s: Sentence, a: Amount, unit: string): Limit | undefined
   }[kind]
 }
 
+const monthName = (at: number) => {
+  const [name] = monthNames[at].split('|')
+  return name[0].toUpperCase() + name.slice(1)
+}
+export interface Time {
+  from: number
+  to: number
+  says: string
+  /** The question names a day, and not only a month. */
+  day?: boolean
+}
 /** `Before the end of 2027`, as months since the year 0. */
-export function timeIn(s: Sentence, atlas: Atlas): { from: number; to: number; says: string } | undefined {
+export function timeIn(s: Sentence, atlas: Atlas): Time | undefined {
   const now = atlas.today()
   const next = s.take(ahead)
   if (next) {
@@ -171,9 +187,22 @@ export function timeIn(s: Sentence, atlas: Atlas): { from: number; to: number; s
       ? { from: now, to: now + all, says: `in the next ${all === 1 ? 'month' : `${all} months`}` }
       : undefined
   }
+  const on = s.take(days)
+  if (on) {
+    const [, word, day, month, first, second, year] = on
+    const at = monthNames.findIndex((n) => n.split('|').includes(month ?? first))
+    const from = Number(year) * 12 + at + (Number(day ?? second) - 1) / 31
+    // The next day, without the small error of a sum of parts.
+    const next = from + 1 / 31 - 1e-9
+    const says = `${word} ${Number(day ?? second)} ${monthName(at)} ${year}`
+    if (word === 'before') return { from: -Infinity, to: from - 1e-9, says, day: true }
+    if (/until|till|by/.test(word)) return { from: -Infinity, to: next, says, day: true }
+    if (word === 'after') return { from: next, to: Infinity, says, day: true }
+    return { from: from - 1e-9, to: word === 'on' ? next : Infinity, says, day: true }
+  }
   const m = s.take(dates)
   if (!m) return undefined
-  const [, word, edge, named, q, ordinal, half, digitsOfYear, relative] = m
+  const [, word, edge, monthOf, q, ordinal, half, digitsOfYear, relative] = m
   const year = digitsOfYear
     ? Number(digitsOfYear)
     : now === undefined
@@ -185,14 +214,14 @@ export function timeIn(s: Sentence, atlas: Atlas): { from: number; to: number; s
     : ordinal
       ? { first: 1, second: 2, third: 3, fourth: 4, last: 4 }[ordinal]!
       : undefined
-  const at = named
-    ? monthNames.findIndex((n) => n.split('|').includes(named) || n.startsWith(named))
+  const at = monthOf
+    ? monthNames.findIndex((n) => n.split('|').includes(monthOf) || n.startsWith(monthOf))
     : quarter
       ? (quarter - 1) * 3
       : half === 'second'
         ? 6
         : 0
-  const size = named ? 1 : quarter ? 3 : half ? 6 : 12
+  const size = monthOf ? 1 : quarter ? 3 : half ? 6 : 12
   let [from, to] = [year * 12 + at, year * 12 + at + size]
   if (edge === 'end') from = to
   else if (edge) to = from

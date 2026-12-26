@@ -348,7 +348,10 @@ const byRole = (atlas: Atlas, role: string): Column | undefined => {
 }
 function namesIn(atlas: Atlas, word: string): Names | undefined {
   return atlas.memo('filter words ' + word, () => {
-    const column = word === 'domain' || word === 'in' ? columnOf(atlas, word) : byRole(atlas, word)
+    const column =
+      word === 'domain' || word === 'in' || atlas.sets.has(word)
+        ? columnOf(atlas, word)
+        : byRole(atlas, word)
     if (!column) return undefined
     const groups = atlas.full.nodes.filter((n) => n.children.length)
     const own =
@@ -1234,6 +1237,20 @@ class Phrase {
     if (on) return grown(on, this.names(i + on, looks.on))
     return undefined
   }
+  /** `with the risk Ransomware attack`: a name behind the word for its list, also for a list of an own kind. */
+  private named: Reader = (i) => {
+    const lead = this.is(
+      i,
+      'with|has|have|having|face|faces|facing|share|shares|in|on|under|for|behind|support|supports|serve|serves|help|helps|' +
+        'touched by|affected by|hit by|exposed to|part of',
+    )
+    const at = this.skip(i + lead, 'the|our|a|an')
+    const list = this.list(at)
+    if (!list || /^(?:domain|in|units)$/.test(list.role) || !this.nameIn(at + list.size, list.role, false))
+      return undefined
+    const found = this.names(at + list.size, [list.role])
+    return found && { size: at + list.size - i + found.size, parts: found.parts }
+  }
   /** `the Payments capabilities`, `the ones to eliminate` */
   private bare: Reader = (i) => {
     const found = this.names(i, looks.bare)
@@ -1262,6 +1279,7 @@ class Phrase {
       this.rank,
       this.value,
       this.several,
+      this.named,
       this.name,
       this.some,
       this.adjective,

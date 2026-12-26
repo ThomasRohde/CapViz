@@ -110,14 +110,17 @@ function setFact(atlas: Atlas, word: string, words: string): Headline | undefine
   const column = maybeColumn(atlas, word)
   if (!column || (column.kind !== 'set' && column.kind !== 'words')) return undefined
   const set: ItemSet | undefined = column.set
+  // A part of the model has only the things with a capability in it, and the complete model has all of them.
+  const whole = atlas.options.focus === undefined
   const rows = set
-    ? set.items.filter((i) => i.nodes.length).map((i) => ({ name: i.name, count: i.nodes.length }))
+    ? set.items.filter((i) => whole || i.nodes.length).map((i) => ({ name: i.name, count: i.nodes.length }))
     : [...namesOf(atlas, column).values()].map((name) => ({
         name,
         count: atlas.leaves.filter((n) => column.of(n) === name).length,
       }))
-  if (!rows.length) return undefined
+  if (!rows.some((r) => r.count)) return undefined
   rows.sort((a, b) => b.count - a.count)
+  const idle = rows.filter((r) => !r.count).length
   // `34 technology` is no text, so a list with a name in the singular gets the usual word for it.
   const plural = set && /s$/.test(set.label) ? inside(set.label) : words + 's'
   const one = rows.length === 1
@@ -125,7 +128,7 @@ function setFact(atlas: Atlas, word: string, words: string): Headline | undefine
     text: `The model has ${number(rows.length)} ${one ? words : plural}${rows.length < 5 ? `: ${listed(rows.map((r) => r.name))}` : ''}`,
     nodes: [],
     proof: {
-      how: `These are all names in ${column.title} that have a capability.`,
+      how: `These are all names in ${column.title}${idle ? `. ${number(idle)} of them ${idle === 1 ? 'has' : 'have'} no capability` : ' that have a capability'}.`,
       columns: ['Capabilities'],
       rows: rows.map((r) => ({ name: r.name, values: [r.count] })),
     },

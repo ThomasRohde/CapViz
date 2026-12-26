@@ -29,6 +29,14 @@ const things: readonly Thing[] = [
     list: true,
   },
   {
+    // `Who makes SAP?` The name of a thing is a dash here.
+    asked: /\bwho (?:makes?|made|sells?|sold|suppl(?:y|ies|ied)|provides?|provided|built) (?:the |our )?-/i,
+    name: 'vendors',
+    label: /partner|vendor|supplier|third.?part|provider/i,
+    list: true,
+  },
+  { asked: /\bsponsor(?:s|ed|ing)?\b/i, name: 'sponsors', label: /sponsor/i, list: true },
+  {
     // `Which goal is at risk?` asks for a weak part, and not for a list of risks.
     asked: /(?<!\bat )\b(?:risks?|risky|riskier|riskiest)\b/i,
     name: 'risks',

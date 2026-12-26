@@ -18,7 +18,7 @@ interface Entry {
 interface Index {
   /** The names that have a word. */
   by: Map<string, Entry[]>
-  /** All words of the names, in full. */
+  /** All words of the names, the columns and their values, in full. */
   words: string[]
 }
 
@@ -45,6 +45,14 @@ export function namesOf(atlas: Atlas): Index {
     }
     for (const set of all.sets.values())
       for (const item of set.items) if (item.nodes.length) add({ kind: 'item', item, set }, item.name)
+    // `Severity` is a column, and no wrong spelling of the value `Security`.
+    const told = [...all.sets.values()].flatMap((set) =>
+      set.items.flatMap((i) =>
+        Object.entries(i.data).flatMap(([k, v]) => (typeof v === 'string' && v.length < 40 ? [k, v] : [k])),
+      ),
+    )
+    for (const text of new Set([...told, ...[...all.measures.values()].map((m) => m.label)]))
+      for (const w of split(text)) if (w.length > 4) words.add(w)
     return { by, words: [...words] }
   })
 }

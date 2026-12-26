@@ -4,7 +4,7 @@ import type { Match } from './ask-names.js'
 import { chosenBy } from './ask-part.js'
 import { nameOf, plain, Sentence, verbs, isClear } from './ask-sentence.js'
 import { article, join, lookOf } from './ask-table.js'
-import { capabilitiesOf, counted, itemsOf, lowestOf, wordsOf, writtenIn } from './ask-things.js'
+import { capabilitiesOf, counted, itemsOf, lowestOf, peopleIn, wordsOf, writtenIn } from './ask-things.js'
 import { listed, many, number, partText } from './say.js'
 import type { Fact } from './types.js'
 
@@ -13,7 +13,6 @@ import type { Fact } from './types.js'
 const duty = '(?:accountable|responsible|own\\w*|in charge|look\\w* after|manag\\w+|leads?|runs?)'
 const ownersIn = (atlas: Atlas) =>
   [...atlas.sets.values()].find((s) => s.role === 'units' && s.items.length)
-
 /** The owners of one thing of the model, or the capabilities that have none. */
 export function ownerFact(
   question: string,
@@ -22,15 +21,20 @@ export function ownerFact(
   atlas: Atlas,
   full: readonly string[],
 ): (Fact & { lacks?: string; taken?: string }) | undefined {
-  const set = ownersIn(atlas)
-  if (!set || !names.every(isClear)) return undefined
+  const set = ownersIn(atlas) ?? peopleIn(atlas)
+  if (!set) return undefined
   const text = plain(question, names, raw, [...full])
   if (names.some((_, k) => !text.includes(`§${k}`))) return undefined
-  return (
-    ownerless(question, text, names, atlas) ??
-    ownersOf(question, text, names, set, atlas) ??
-    ownersOfSome(question, set, atlas)
-  )
+  const clear = names.every(isClear)
+  // `Who looks after the runway?` The answer has the complete name, such as `Runway management`.
+  const told = clear || names.length === 1 ? ownersOf(question, text, names, set, atlas) : undefined
+  // The picture shows a column as a colour, and not as a list.
+  if (!atlas.sets.has(set.id)) {
+    const found = told ?? (clear ? ownersOfSome(question, set, atlas) : undefined)
+    return found && { ...found, look: { ...found.look!, encode: { color: set.id } } }
+  }
+  if (!clear) return told
+  return ownerless(question, text, names, atlas) ?? told ?? ownersOfSome(question, set, atlas)
 }
 
 /** `Who owns the weak ones in Payments?` The capabilities are a choice, and each owner has some of them. */

@@ -1,0 +1,264 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { ask, checkHeadline, notUsed, pictureOf, reviewDeck } from '../dist/answers.js'
+import { createAtlas, draw } from '../dist/capviz.js'
+
+// The lists of an airport, small enough to work out each answer by hand. One system, one risk and one objective have no
+// capability, and one system has no date.
+const c = (id, name, Maturity, Cost, Boss) => ({ id, name, Maturity, Cost, 'Accountable person': Boss })
+const input = {
+  name: 'Airport',
+  asOf: '2026-12-26',
+  measures: { Cost: { label: 'Run cost', unit: 'EUR m', role: 'cost', aggregate: 'sum' } },
+  roots: [
+    {
+      id: 'A',
+      name: 'Airside',
+      children: [c('a1', 'Runway care', 2, 10, 'Ida Holm'), c('a2', 'Stand planning', 4, 20, 'Ida Holm')],
+    },
+    {
+      id: 'B',
+      name: 'Baggage',
+      children: [c('b1', 'Sorting', 3, 30, 'Per Lind'), c('b2', 'Tracing', 1, 40, 'Per Lind')],
+    },
+    { id: 'C', name: 'Third-party risk', children: [c('c1', 'Supplier checks', 5, 5, 'Eva Kjær')] },
+    { id: 'D', name: 'Digital', children: [c('d1', 'Service desk', 2, 50, 'Eva Kjær')] },
+  ],
+  sets: {
+    applications: {
+      label: 'Applications',
+      role: 'systems',
+      items: [
+        {
+          name: 'BagTrace',
+          Vendor: 'Norrland',
+          state: 'Invest',
+          end: '2030-12-31',
+          capabilities: ['b1', 'b2'],
+        },
+        {
+          name: 'SortMaster',
+          Vendor: 'Pellucid',
+          state: 'Eliminate',
+          end: '2026-12-10',
+          capabilities: ['b1'],
+        },
+        { name: 'ChargeCalc', Vendor: 'Norrland', state: 'Migrate', capabilities: ['c1'] },
+        {
+          name: 'Old Fax Gateway',
+          Vendor: 'In-house',
+          state: 'Eliminate',
+          end: '2024-12-31',
+          capabilities: [],
+        },
+      ],
+    },
+    projects: {
+      label: 'Projects',
+      role: 'programmes',
+      items: [
+        {
+          name: 'New baggage hall',
+          Sponsor: 'Oskar Dam',
+          start: '2025-03-01',
+          end: '2028-05-31',
+          capabilities: ['b1'],
+        },
+        {
+          name: 'Winter ready',
+          Sponsor: 'Ida Holm',
+          start: '2025-05-01',
+          end: '2026-12-10',
+          capabilities: ['a1'],
+        },
+        {
+          name: 'Clear signs',
+          Sponsor: 'Ida Holm',
+          start: '2026-12-26',
+          end: '2026-12',
+          capabilities: ['a2'],
+        },
+        {
+          name: 'Cyber lift',
+          Sponsor: 'Eva Kjær',
+          start: '2026-12-27',
+          end: '2027-05-31',
+          capabilities: ['d1'],
+        },
+      ],
+    },
+    risks: {
+      label: 'Risks',
+      items: [
+        { name: 'Ransomware attack', Category: 'Security', Severity: 'High', capabilities: ['d1', 'c1'] },
+        { name: 'Sorter breakdown', Category: 'Operations', Severity: 'High', capabilities: ['b1'] },
+        { name: 'Bird strike', Category: 'Operations', Severity: 'Low', capabilities: ['a1'] },
+        { name: 'Pandemic', Category: 'Security', Severity: 'Low', capabilities: [] },
+      ],
+    },
+    objectives: {
+      label: 'Objectives',
+      role: 'goals',
+      items: [
+        {
+          name: 'No bag left behind',
+          Owner: 'Per Lind',
+          Measure: 'Bags lost per 1,000',
+          capabilities: ['b2'],
+        },
+        {
+          name: 'Be a good neighbour',
+          Owner: 'Ida Holm',
+          Measure: 'Complaints in a year',
+          capabilities: [],
+        },
+      ],
+    },
+  },
+}
+const atlas = createAtlas(input)
+const says = (question, on = atlas) => ask(question, on).fact?.text
+
+test('a question for a column of a list gets the value of this item', () => {
+  for (const [question, answer] of [
+    ['Who sponsors the New baggage hall?', 'The sponsor of New baggage hall is Oskar Dam'],
+    [
+      'Who sponsors the baggage hall project and when is it done?',
+      'The sponsor of New baggage hall is Oskar Dam, and it ends on 31 May 2028',
+    ],
+    ['Which vendor makes BagTrace?', 'The vendor of BagTrace is Norrland'],
+    ['Who makes BagTrace?', 'The vendor of BagTrace is Norrland'],
+    ['What is the severity of Ransomware attack?', 'The severity of Ransomware attack is High'],
+    ['Who owns the objective No bag left behind?', 'The owner of No bag left behind is Per Lind'],
+    ['When does the support of BagTrace end?', 'BagTrace has its end of support on 31 December 2030'],
+    // It is in no capability, and it is in the list.
+    ['What is the state of Old Fax Gateway?', 'The state of Old Fax Gateway is Eliminate'],
+  ])
+    assert.equal(says(question), answer)
+  // `Severity` is a column here, and no wrong spelling of the category `Security`.
+  assert.equal(
+    says('Which risks have a high severity?'),
+    '2 of the 4 risks have severity High: Ransomware attack and Sorter breakdown',
+  )
+})
+
+test('a list counts all that is in it, also what has no capability', () => {
+  assert.equal(
+    says('How many applications do we have?'),
+    'The model has 4 applications: BagTrace, SortMaster, ChargeCalc and Old Fax Gateway',
+  )
+  assert.match(
+    ask('How many applications do we have?', atlas).fact.proof.how,
+    /1 of them has no capability/,
+  )
+  assert.match(says('How many objectives do we have?'), /^The model has 2 objectives/)
+})
+
+test('what is over, what runs and what starts later goes to the day of the data', () => {
+  for (const [question, answer] of [
+    [
+      'Which projects are finished already?',
+      '1 of the 4 projects ends before 26 December 2026: Winter ready',
+    ],
+    ['Which projects have ended?', '1 of the 4 projects ends before 26 December 2026: Winter ready'],
+    // A project that starts today has started, and one that ends in December runs to its last day.
+    [
+      'Which projects have started?',
+      '3 of the 4 projects start by 26 December 2026: New baggage hall, Winter ready and Clear signs',
+    ],
+    ['Which projects have not started?', '1 of the 4 projects starts after 26 December 2026: Cyber lift'],
+    [
+      'Which projects are running now?',
+      '2 of the 4 projects run on 26 December 2026: Clear signs and New baggage hall',
+    ],
+    [
+      'Which systems are already out of support?',
+      '2 of the 3 applications with a date have their end of support by 26 December 2026: Old Fax Gateway and SortMaster',
+    ],
+    [
+      'Which projects end before 11 December 2026?',
+      '1 of the 4 projects ends before 11 December 2026: Winter ready',
+    ],
+    [
+      'Which projects end after the 1st of June 2027?',
+      '1 of the 4 projects ends after 1 June 2027: New baggage hall',
+    ],
+  ])
+    assert.equal(says(question), answer)
+  // Without a date of the data, nobody can say what is over.
+  const { asOf: _, ...undated } = input
+  const { fact, lacks } = ask('Which projects are finished already?', createAtlas(undated))
+  assert.equal(fact, undefined)
+  assert.match(lacks, /does not say from which date it is, so CapViz cannot read “are finished already”/)
+})
+
+test('the second and the third one have their place, and the ones before them', () => {
+  assert.equal(
+    says('What is the third most expensive domain?'),
+    'Airside has the third highest run cost of the 4 domains: 30 EUR m, behind Baggage with 70 EUR m and Digital with 50 EUR m',
+  )
+  assert.equal(
+    says('Which domain has the 2nd lowest cost?'),
+    'Airside has the second lowest run cost of the 4 domains: 30 EUR m, behind Third-party risk with 5 EUR m',
+  )
+  assert.match(ask('Which domain has the seventh highest cost?', atlas).lacks, /“seventh highest”/)
+  // The name of a domain stays a name.
+  assert.match(says('What does Third-party risk cost?'), /^Third-party risk has 5 EUR m/)
+})
+
+test('a word for its list tells which capabilities a question wants', () => {
+  const ids = (question) => ask(question, atlas).where
+  assert.match(ids('Which capabilities have the risk Ransomware attack?'), /Ransomware attack/)
+  assert.match(ids('Which capabilities support the objective No bag left behind?'), /No bag left behind/)
+  assert.match(
+    ids('Which weak capabilities have the risk Ransomware attack?'),
+    /aturity.*Ransomware attack/,
+  )
+})
+
+test('a column with the names of the owners answers who, as a list of owners does', () => {
+  for (const [question, answer] of [
+    ['Who looks after the runway?', 'The owner of Runway care is Ida Holm'],
+    ['Who owns Baggage?', 'The owner of all 2 capabilities in Baggage is Per Lind'],
+    ['Who has the most cost?', 'Per Lind has the highest run cost of the 3 owners: 70 EUR m'],
+    ['Who owns the least cost?', 'Ida Holm has the lowest run cost of the 3 owners: 30 EUR m'],
+  ])
+    assert.equal(says(question), answer)
+  assert.equal(pictureOf(atlas, ask('Who owns Baggage?', atlas).fact.look).scene.width > 0, true)
+})
+
+test('a picture without the name that a question wants is only near to it', () => {
+  // Nobody has a name for the capabilities now, so no picture can tell it.
+  const { sets, ...rest } = structuredClone(input)
+  for (const d of rest.roots) for (const n of d.children) delete n['Accountable person']
+  const bare = createAtlas({ ...rest, sets: { applications: sets.applications, risks: sets.risks } })
+  for (const question of ['Who looks after Airside?', 'Who has the most capabilities?']) {
+    const { answers, fact, lacks, where } = ask(question, bare)
+    assert.equal(fact ?? where, undefined, question)
+    const answer = answers.find((x) => x.ready)
+    if (lacks || !answer) continue
+    const [headline] = pictureOf(bare, answer).headlines
+    assert.match(
+      notUsed(question, headline, answer, bare),
+      /^Who (?:looks after|has the most)/,
+      headline.text,
+    )
+  }
+  assert.match(ask('Who sponsors Airside?', bare).lacks, /nothing about sponsors/)
+})
+
+test('the headline of an item is no false headline, and its slide stays the same', () => {
+  for (const question of [
+    'Who sponsors the New baggage hall?',
+    'Which projects are finished already?',
+    'Which systems are already out of support?',
+    'What is the third most expensive domain?',
+    'How many applications do we have?',
+  ]) {
+    const { fact } = ask(question, atlas)
+    const { claims } = checkHeadline(fact.text, draw(atlas, 'map'))
+    assert.ok(!claims.some((x) => x.verdict === 'false'), fact.text)
+    const deck = { version: 1, title: 'T', slides: [{ id: 's', headline: fact.text, ...fact.look }] }
+    assert.equal(reviewDeck(deck, atlas)[0].state, 'same', question)
+  }
+})

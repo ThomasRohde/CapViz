@@ -1,6 +1,7 @@
 import type { Atlas } from '../model/atlas.js'
 import type { ItemSet, Measure } from '../model/types.js'
-import { nameOf } from './ask-sentence.js'
+import { monthNames, nameOf } from './ask-sentence.js'
+import { placeText } from './ask-everyday.js'
 import type { Match } from './ask-names.js'
 import { wordsOf } from './ask-things.js'
 import { ideasOf, isQuiet, spelled, split, stem } from './ask-words.js'
@@ -53,7 +54,10 @@ const choosing: readonly (readonly [RegExp, RegExp])[] = [
 /** These are right for some facts only: `The average per domain` is no ranking, and nobody sells an application. */
 const needs: readonly (readonly [RegExp, RegExp])[] = [
   [/^(?:average|mean|typical|median)$/, /\bmean\b/i],
-  [/^(?:sell|sells|selling|sold|offer|offers|make|makes|making|produce|produces)$/, /\bproducts?\b/i],
+  [
+    /^(?:sell|sells|selling|sold|offer|offers|make|makes|making|produce|produces)$/,
+    /\b(?:products?|vendors?|suppliers?)\b/i,
+  ],
   [/^(?:people|persons?)$/, /\b(?:owners?|units?|people|staff|fte|teams?|departments?|managers?)\b/i],
   [/^(?:times?|days?)$/, /\b(?:time|days?|months?|hours?|before|after|(?:in|since) 20\d\d|review\w*)\b/i],
   [/^(?:able|move|moves|moving|help|helps|play|plays|call|calls|present|feel|hear)$/, /$^/],
@@ -204,6 +208,14 @@ export function leftOver(
     .flatMap(([w, own]) => (own ?? w).split(' '))
     .filter((w) => !said.has(stem(w)) && !/^(?:is|on|in|of|up|be)$/.test(w))
   all.forEach((w, i) => {
+    const [, place] = /^(\d+)(?:st|nd|rd|th)$/.exec(w) ?? []
+    if (place) {
+      // `The 1st of July` is a day.
+      const day = all[i + 1] === 'of' || monthNames.some((m) => m.split('|').includes(all[i + 1]))
+      if (!fact.text.includes(` ${placeText(Number(place))} `) && !(day && values.includes(Number(place))))
+        out.push(w)
+      return
+    }
     if (digit.test(w)) {
       const v = Number(w.replace('%', '').replace(',', '.'))
       // An amount for a year is an amount of now, when the column does not tell another year.
@@ -260,7 +272,12 @@ export function leftOver(
 }
 
 /** The words that CapViz did not use, as the person wrote them, from the first one to the last one. */
-export function unusedText(question: string, plain: string, left: readonly string[]): string {
+export function unusedText(question: string, plain: string, unused: readonly string[]): string {
+  // `The 3rd most expensive` is `the third most expensive` in the words of the person.
+  const left = unused.map((w) => {
+    const place = /^\d+(?=(?:st|nd|rd|th)$)/.test(w) ? placeText(parseInt(w, 10)) : w
+    return new RegExp(`\\b${place}\\b`, 'i').test(question) ? place : w
+  })
   const at = (text: string, some = false) => {
     const words = [...text.matchAll(/[\p{L}\p{N}'’%-]+/gu)]
     const places = words.flatMap((m, i) => (left.includes(m[0].toLowerCase()) ? [i] : []))
@@ -268,7 +285,8 @@ export function unusedText(question: string, plain: string, left: readonly strin
     if ((found.size < left.length && !some) || !places.length) return undefined
     const [first, end] = [words[places[0]], places.at(-1)!]
     // `3 days` is easier to read than `3`.
-    const last = (digit.test(words[end][0]) && words[end + 1]) || words[end]
+    const counts = /^\d|^(?:second|third|(?:four|fif|six|seven|eigh|nin|ten)th)$/i
+    const last = (counts.test(words[end][0]) && words[end + 1]) || words[end]
     return text.slice(first.index, last.index + last[0].length)
   }
   return at(question) ?? at(plain) ?? at(question, true) ?? left.join(' ')

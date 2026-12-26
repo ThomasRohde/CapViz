@@ -11,10 +11,11 @@ import type { Word } from './ask-words.js'
 import { isIdeaOf } from './suggest.js'
 import { countIn, hoursIn, levelIn, monthIn, named, namesOf, placed, withLeft } from './ask-names.js'
 import type { Match } from './ask-names.js'
-import { everyday, inData } from './ask-everyday.js'
+import { everyday, inData, sinceToday } from './ask-everyday.js'
 import { factIn, failureFact } from './ask-facts.js'
 import { chooses, isJudging, leftOver, unusedText, without } from './ask-guard.js'
 import { lacksIn } from './ask-lacks.js'
+import { itemFact } from './ask-item.js'
 import { ownerFact } from './ask-owner.js'
 import { amongFact, bestFact, partFact, shareFact } from './ask-part.js'
 import { tableFact } from './ask-table.js'
@@ -492,6 +493,7 @@ function factFor(
     () => failureFact(plain, u.names, atlas),
     () => amongFact(plain, atlas),
     () => shareFact(plain, atlas),
+    () => (out ? undefined : itemFact(plain, u.names, raw, atlas, full)),
     () => (out ? undefined : ownerFact(plain, u.names, raw, atlas, full)),
     () => (out ? undefined : tableFact(plain, u.names, raw, atlas, full)),
     () => partFact(plain, atlas),
@@ -508,7 +510,7 @@ function factFor(
     const { taken = '', lacks, asked = plain, text, nodes, proof, look } = found
     const rest = leftOver(without(asked, taken), u.names, found, atlas, full)
     if (!rest.length)
-      return { fact: { text, nodes, proof, look: { ...look, asked: question } }, lacks, sure: i < 5 }
+      return { fact: { text, nodes, proof, look: { ...look, asked: question } }, lacks, sure: i < 6 }
     left ??= rest
   }
   return { left }
@@ -683,6 +685,9 @@ function openIn(
       ) ?? [])
   if (soon && [...atlas.sets.values()].some((s) => s.dated))
     return `Your data does not say from which date it is, so CapViz cannot read “${soon}”. Write a year, such as 2027.`
+  const past = atlas.today() ? undefined : sinceToday(plain, atlas)
+  if (past)
+    return `Your data does not say from which date it is, so CapViz cannot read “${past.trim()}”. Write a date, such as “before 1 June 2027”.`
   if (told?.left)
     return `CapViz has no number for this question. It cannot use these words with the number: “${unusedText(question, plain, told.left)}”.`
   const count = new RegExp(
@@ -741,6 +746,27 @@ const roleOfWord: Readonly<Record<string, string>> = {
   costly: 'cost',
   cheap: 'cost',
 }
+/** A question for the name of a person, a team or a company. */
+const duty =
+  /\b(?:who|whose) (?:(?:is|are|does|do|should|must|can|the|our) )*(?:own\w*|looks? after|responsible|accountable|in charge|sponsor\w*|manage\w*|leads?|runs?|answers? for|decides?|pays?|makes?|supplies|sells|boss|contact|ha(?:s|ve) the (?:most|least|highest|lowest))\b/i
+/** All names of people, teams and companies in the data. */
+const peopleOf = (atlas: Atlas): readonly string[] =>
+  atlas.memo('people', () => {
+    const label =
+      /owner|accountable|responsible|sponsor|manager|leader|person|vendor|supplier|ejer|ansvarlig/i
+    const text = (v: unknown) => (typeof v === 'string' && v.trim().length > 1 ? [v.trim()] : [])
+    const sets = [...atlas.sets.values()].flatMap((s) => [
+      ...(s.role === 'units' ? s.items.map((i) => i.name) : []),
+      ...s.items.flatMap((i) => Object.entries(i.data).flatMap(([k, v]) => (label.test(k) ? text(v) : []))),
+    ])
+    const columns = [...atlas.measures.values()].filter((m) => m.type === 'category' && label.test(m.label))
+    return [
+      ...new Set([
+        ...sets,
+        ...columns.flatMap((m) => atlas.leaves.flatMap((n) => text(atlas.value(m, n)))),
+      ]),
+    ]
+  })
 /**
  * The words of a question that the headline of a picture is not about. A picture answers the question of its view, and
  * that is often only near to the question of the person. Nothing means that the headline is about all of it.
@@ -763,6 +789,14 @@ export function notUsed(
       !not &&
       (is.kind === 'item' ? opened.some((o) => o.endsWith(is.item.id)) : opened.includes(is.node.id)),
   )
+  // `Who looks after the runway?` wants a name, and a picture of its work has none.
+  const wanted = duty.exec(plain)?.[0]
+  if (
+    wanted &&
+    !peopleOf(atlas).some((p) => said.text.includes(p)) &&
+    !/\b(?:no|nobody)\b/i.test(said.text)
+  )
+    return duty.exec(question)?.[0] ?? wanted
   const text = [said.text, view.question, ...names.map(nameOf)].join('. ')
   const left = leftOver(plain, u.names, { ...said, text }, atlas, namesOf(atlas).words)
   const ends = (w: string) => new RegExp(`\\b${w}\\s*(?:[^\\p{L}\\s]|$|and\\b|or\\b)`, 'iu').test(plain)

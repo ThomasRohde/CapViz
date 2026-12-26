@@ -179,12 +179,15 @@ test('the columns of the other sheets are amounts and dates', () => {
   assert.equal(says('How many vendors do we have?'), 'The 3 applications have 2 vendors: Xeno and Yard')
   // Tango has no date, so nobody can say that its support ends later.
   const ends = ask('Which applications run out of support before the end of 2027?', atlas).fact
-  assert.equal(ends.text, '1 of the 2 applications has its end of support before the end of 2027: Orbit')
+  assert.equal(
+    ends.text,
+    '1 of the 2 applications with a date has its end of support before the end of 2027: Orbit',
+  )
   assert.match(ends.proof.how, /1 application has no date/)
   assert.deepEqual(ends.proof.rows, [{ name: 'Orbit', values: ['1 May 2027', 3] }])
   assert.equal(
     says('Which applications run out of support before 2027?'),
-    'None of the 2 applications has its end of support before 2027',
+    'None of the 2 applications with a date has its end of support before 2027',
   )
   assert.equal(
     says('Which projects run in 2027 and what do they touch?'),

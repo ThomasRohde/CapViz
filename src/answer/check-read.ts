@@ -1589,10 +1589,15 @@ export class Reader {
         `(?:we|there) (?:have |be |run )?(?<q>${N}) (?<u>U\\d+)(?: in total| total)?`,
         (m) => {
           const [q, u] = [m.one('q')!.quantity!, m.one('u')!]
-          const n = world.full.sets.get(u.set!)?.items.filter((i) => i.nodes.length).length
-          if (!n) return undefined
-          const because = `The number of ${this.written(this.at(u))} in the model is ${number(n)}.`
-          const ok = agrees(q, n, true)
+          const items = world.full.sets.get(u.set!)?.items ?? []
+          const [n, used] = [items.length, items.filter((i) => i.nodes.length).length]
+          if (!used) return undefined
+          const idle = n - used
+          // A person can count an application without a capability or leave it out.
+          const because =
+            `The number of ${this.written(this.at(u))} in the model is ${number(n)}` +
+            (idle ? `, and ${number(idle)} of them ${idle === 1 ? 'has' : 'have'} no capability.` : '.')
+          const ok = agrees(q, n, true) || agrees(q, used, true)
           return [
             this.claim(q.at, {
               verdict: ok ? 'true' : 'false',

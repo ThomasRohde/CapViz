@@ -1,7 +1,9 @@
+import { isMonth } from '../model/atlas.js'
 import type { Atlas } from '../model/atlas.js'
 import type { ItemSet, Measure, Node } from '../model/types.js'
 import { namesOf } from './ask-names.js'
 import type { Match } from './ask-names.js'
+import { placeText } from './ask-everyday.js'
 import { phraseOf } from './ask-part.js'
 import {
   amountOfWord,
@@ -22,7 +24,7 @@ import {
   timeIn,
   verbs,
 } from './ask-sentence.js'
-import type { Limit } from './ask-sentence.js'
+import type { Limit, Time } from './ask-sentence.js'
 import {
   capabilitiesOf,
   columnsOfItems,
@@ -42,6 +44,7 @@ import {
   givenAbove,
   ownAmount,
   partsOf,
+  peopleIn,
   sharedOf,
   wordsOf,
   writtenIn,
@@ -89,8 +92,9 @@ interface Kind {
 }
 /** What the question can compare: the domains, the capabilities of a level, the lists. */
 function kindsOf(atlas: Atlas, node: Node | undefined): Kind[] {
+  const people = peopleIn(atlas)
   return [
-    ...[...atlas.sets.values()]
+    ...[...atlas.sets.values(), ...(people ? [people] : [])]
       .filter((s) => s.items.length)
       .flatMap((s) => [
         { things: itemsOf(s, atlas), words: wordsOf(s) },
@@ -446,6 +450,39 @@ function ranked(question: string, table: Table, way: 1 | -1, wanted: number): To
   }
 }
 
+/** `The third most expensive domain`, with the ones before it. */
+function atPlace(question: string, table: Table, way: 1 | -1, nth: number): Told | undefined {
+  const { things, amount: a, place } = table
+  const rows = [...table.rows].sort((x, y) => way * (y.v - x.v) || x.thing.name.localeCompare(y.thing.name))
+  const at = rows[nth - 1]
+  if (!at || byShare(things, a)) return undefined
+  const same = rows.filter((r) => near(r.v, at.v))
+  const before = rows.filter((r) => way * (r.v - at.v) > 0 && !near(r.v, at.v))
+  if (!before.length || same.length > 5) return undefined
+  const where = place ? ` ${place.node ? 'in' : 'of'} ${place.name}` : ''
+  const adjective = a.kind === 'count' ? (way > 0 ? 'most' : 'fewest') : way > 0 ? 'highest' : 'lowest'
+  const says = (r: (typeof rows)[number]) => a.says(round(r.v))
+  const on = same.map((r) => r.thing)
+  const work = byWork(things, a) ? 'The capabilities of ' : ''
+  const behind = before.slice(-3)
+  const more = before.length - behind.length
+  const others =
+    more > 0
+      ? `behind ${number(before.length)} others`
+      : `behind ${join(behind.map((r) => `${r.thing.name} with ${says(r)}`))}`
+  const proof = proofOf({ ...table, rows })
+  return {
+    text:
+      `${work}${join(on.map((t) => t.name))} ${on.length === 1 && !work ? 'has' : 'have'} the ${placeText(before.length + 1)} ${adjective} ${a.label}` +
+      ` of the ${counted(rows.length, things)}${where}: ${says(at)}${on.length > 1 ? ' each' : ''}, ${others}`,
+    nodes: nodesOfThings(on),
+    proof: { ...proof, how: `${proof.how} The rows have all ${counted(rows.length, things)}.` },
+    look: lookOf(question, table, on),
+    lacks: lackOfCost(things, a),
+    ...(a.taken && { taken: a.taken }),
+  }
+}
+
 /** The things of a table on one side of a limit. */
 function within(question: string, table: Table, limit: Limit): Told {
   const { things, amount: a, place } = table
@@ -475,6 +512,17 @@ function within(question: string, table: Table, limit: Limit): Told {
   }
 }
 
+/** Is the date of a thing in this time? For a project that runs, some day of it is enough. */
+function isIn(t: Thing, set: ItemSet, time: Time, kind: 'start' | 'end' | 'run'): boolean {
+  const [start, end] = [dateOf(set, 'start')?.of(t), dateOf(set, 'end')?.of(t)]
+  if (kind === 'start') return start !== undefined && start >= time.from && start < time.to
+  if (end === undefined) return false
+  // A project that ends in a month without a day lasts to the end of this month.
+  const last = time.day && set.role !== 'systems' && isMonth(dateIn(t, 'end')) ? end + 1 - 1 / 31 : end
+  // The last month of a project is a month in which it runs.
+  return last >= time.from && (kind === 'run' ? (start ?? -Infinity) : last) < time.to
+}
+
 /** The things with their start or their end in a time, such as the projects that end in 2027. */
 function timed(s: Sentence, things: Things, atlas: Atlas): Things | undefined {
   const { set } = things
@@ -484,13 +532,7 @@ function timed(s: Sentence, things: Things, atlas: Atlas): Things | undefined {
   const [start, end] = [dateOf(set, 'start'), dateOf(set, 'end')]
   const by = kind === 'start' ? start : end
   if (!time || !kind || !by || (kind === 'run' && !start)) return undefined
-  const list = things.list.filter((t) => {
-    const v = by.of(t)
-    if (v === undefined) return false
-    return kind === 'run'
-      ? (start!.of(t) ?? -Infinity) < time.to && v >= time.from
-      : v >= time.from && v < time.to
-  })
+  const list = things.list.filter((t) => isIn(t, set, time, kind))
   const does =
     set.role === 'systems' ? ['has its end of support', 'have their end of support'] : [`${kind}s`, kind]
   return {
@@ -555,14 +597,7 @@ function dated(
   if (!by || (kind === 'run' && !start)) return undefined
   const list = pool ? only(things.list, pool) : things.list
   const known = list.filter((t) => by.of(t) !== undefined)
-  const rows = known
-    .filter((t) => {
-      const v = by.of(t)!
-      // The last month of a project is a month in which it runs.
-      if (kind === 'run') return (start!.of(t) ?? -Infinity) < time.to && v >= time.from
-      return v >= time.from && v < time.to
-    })
-    .sort((x, y) => by.of(x)! - by.of(y)!)
+  const rows = known.filter((t) => isIn(t, set, time, kind)).sort((x, y) => by.of(x)! - by.of(y)!)
   const n = rows.length
   const one = (n || 1) === 1
   const does = { start: one ? 'starts' : 'start', end: one ? 'ends' : 'end', run: one ? 'runs' : 'run' }[
@@ -574,7 +609,7 @@ function dated(
   const without = list.length - known.length
   const amount = capabilitiesOf(pool)
   return {
-    text: `${n || 'None'} of the ${counted(known.length, things)}${where} ${verb} ${time.says}${n > 0 && n < 5 ? `: ${join(rows.map((t) => t.name))}` : ''}`,
+    text: `${n || 'None'} of the ${counted(known.length, things)}${without ? ' with a date' : ''}${where} ${verb} ${time.says}${n > 0 && n < 5 ? `: ${join(rows.map((t) => t.name))}` : ''}`,
     nodes: nodesOfThings(rows),
     proof: {
       how:
@@ -1444,14 +1479,20 @@ function factOfTable(
       ),
     )
   const sup = superlative.exec(s.text)
-  if (sup) s.text = s.text.replace(sup[0], ' ^ ').replace(/\s+/g, ' ').trim()
+  // `The 3rd most expensive domain` has two before it.
+  const nth = sup ? Number(/(?:^| )(\d+)(?:nd|rd|th) $/.exec(s.text.slice(0, sup.index))?.[1] ?? 1) : 1
+  if (sup)
+    s.text = s.text
+      .replace(nth > 1 ? new RegExp(`\\b${nth}(?:nd|rd|th) ${sup[0]}`) : sup[0], ' ^ ')
+      .replace(/\s+/g, ' ')
+      .trim()
   // `The average budget per project` is one number for all of them, and no ranking.
   if (!sup && !limits.test(s.text) && s.has(/\b(?:average|mean)\b/) && s.has(/\b(?:per|by|each|every)\b/)) {
     const mean = overall(question, start(), kinds, atlas)
     if (mean && !name) return mean
   }
   if (sup && name && /^(?:is|are|does|do|has|have)\b/.test(s.text))
-    return isFirst(question, s, name, sup, kindsOf(atlas, undefined), atlas)
+    return nth > 1 ? undefined : isFirst(question, s, name, sup, kindsOf(atlas, undefined), atlas)
   const things = thingsIn(s, kinds, atlas)
   if (!things || (!sup && /\bhow many\b/.test(text) && !limits.test(text) && !hasTime(text))) {
     if (sup) return undefined
@@ -1466,6 +1507,7 @@ function factOfTable(
   }
   if (!things.list.length) return undefined
   const { wish, way, wanted } = wishIn(sup)
+  if (wish && way && things.one !== 'capability' && s.has(/\^ capability\b/) && nth > 1) return undefined
   if (wish && way && things.one !== 'capability' && s.has(/\^ capability\b/))
     return holder(
       question,
@@ -1529,6 +1571,7 @@ function factOfTable(
   }
   if (!rows.length) return undefined
   if (bound) return within(question, table, bound)
+  if (nth > 1) return atPlace(question, table, way ?? 1, nth)
   const [, some] = new RegExp(`\\b(?:which|what)(?: are)?(?: the| our)? (${count})\\b`).exec(text) ?? []
   return ranked(question, table, way ?? 1, amountOfWord(wanted ?? some) ?? 1)
 }

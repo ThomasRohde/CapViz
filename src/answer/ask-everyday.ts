@@ -236,6 +236,11 @@ const say: readonly Rule[] = [
   ],
   [/\bdo we (?:pay|give|owe)(?: to)?\b/gi, 'do we pay'],
   [/\b(?:set|sets|setting) us back\b/gi, 'cost'],
+  // Nobody owns a cost, so `Who owns the most cost?` is about the capabilities behind it.
+  [
+    /\b(who|which (?:of (?:our|the) )?(?:owners?|managers?|people|persons?|teams?|units?|departments?|leaders?)) (?:owns?|(?:is|are) (?:responsible|accountable) for|(?:is|are) in charge of|looks? after|manages?|runs?|controls?|answers? for) (?:the )?(most|least|highest|largest|biggest|lowest|smallest) (?:of (?:our|the) )?(?=(?:\p{L}+ )?(?:costs?|spend|spending|money|budgets?)\b)/giu,
+    '$1 has the $2 ',
+  ],
   // What the customer sees.
   [
     /\b(?:the |our )?(?:customers?|clients?) (?:(?:do|does|can|will) )?(?:not|never) (?:ever )?(?:see|sees|notice|notices)\b/gi,
@@ -260,7 +265,7 @@ const say: readonly Rule[] = [
   ],
   [/\b(last|been|were|was) (?:looked at|checked|gone over)\b/gi, '$1 reviewed'],
   [
-    /\b(?:lose|loses|losing|run|runs|running) (?:out of )?(?:(?:their|its|the|all) )*(?:(?:vendor|supplier) )?support\b/gi,
+    /\b(?:lose|loses|losing|run|runs|running|end|ends|stop|stops) (?:out of )?(?:(?:their|its|the|all) )*(?:(?:vendor|supplier) )?support\b/gi,
     'go out of support',
   ],
   [
@@ -295,32 +300,91 @@ const projects = /\b(?:projects?|programmes?|programs?|initiatives?)\b/i
 const named = 'January February March April May June July August September October November December'.split(
   ' ',
 )
-type Moment = readonly [RegExp, (now: number, month: (n: number) => string) => string]
-/** `The projects that have started` are the ones that start before the next month. */
+/** The date of the data in words. */
+interface Today {
+  /** `before 26 December 2026` */
+  before: string
+  /** `by 26 December 2026`, so this day counts too. */
+  by: string
+  after: string
+  on: string
+  /** `after 25 December 2026`, so today counts too. */
+  still: string
+}
+function todayOf(atlas: Atlas): Today {
+  const today = atlas.today()
+  const now = Math.floor(today)
+  const day = Math.round((today - now) * 31) + 1
+  const text = (back: number) => {
+    const d = new Date(Date.UTC(Math.floor(now / 12), now % 12, day - back))
+    return `${d.getUTCDate()} ${named[d.getUTCMonth()]} ${d.getUTCFullYear()}`
+  }
+  const at = text(0)
+  return {
+    before: `before ${at}`,
+    by: `by ${at}`,
+    after: `after ${at}`,
+    on: `on ${at}`,
+    still: `after ${text(1)}`,
+  }
+}
+
+type Moment = readonly [RegExp, (now: Today) => string]
+/** `The projects that have started` are the ones that start by today. */
 const moments: readonly Moment[] = [
   [
     /\b(?:have|has|are|is|did|do) not (?:yet )?(?:started|begun|begin|start)(?: yet)?\b/gi,
-    (now, month) => `start after ${month(now)}`,
+    (now) => `start ${now.after}`,
   ],
   [
-    /\b(?:have|has|are|is|did|do) not (?:yet )?(?:finished|completed|delivered|done|ended|closed)(?: yet)?\b/gi,
-    (now, month) => `end after ${month(now - 1)}`,
+    /\b(?:have|has|are|is|did|do) not (?:yet )?(?:been )?(?:finished|completed|delivered|done|ended|closed)(?: yet)?\b/gi,
+    (now) => `end ${now.still}`,
   ],
   [
-    /\b(?:(?:have|has|are|is|did) (?:we |already )*(?:started|begun|begin|start))\b(?! (?:before|after|in|since|by|on)\b)/gi,
-    (now, month) => `start before ${month(now + 1)}`,
+    /\b(?:(?:have|has|are|is|did) (?:we |already )*(?:started|begun|begin|start))\b(?: already)?(?! (?:before|after|in|since|by|on)\b)/gi,
+    (now) => `start ${now.by}`,
   ],
   [
-    /\b(?:(?:have|has|are|is|did) (?:we |already )*(?:finished|completed|delivered|done|ended|closed|finish|complete|deliver))\b(?! (?:before|after|in|since|by|on)\b)/gi,
-    (now, month) => `end before ${month(now)}`,
+    /\b(?:(?:have|has|are|is|did) (?:we |already |now |been )*(?:finished|completed|delivered|done|ended|over|closed|finish|complete|deliver))\b(?: already| now)?(?! (?:before|after|in|since|by|on)\b)/gi,
+    (now) => `end ${now.before}`,
   ],
+  // `Which projects ended?`
+  [/\b(?:already )?(?:finished|completed|ended)(?: already)?(?=\W*$)/gi, (now) => `end ${now.before}`],
   [
     /\b(?:are |is |do we )?(?:currently |already )?(?:run|running|active|ongoing|under way|underway|going on|in progress)(?: (?:right now|now|at the moment|today|currently|at present))*(?=\W*$)/gi,
-    (now, month) => `run in ${month(now)}`,
+    (now) => `run ${now.on}`,
   ],
 ]
+/** `The applications that are out of support` lost it by today. */
+const unsupported =
+  /\b(?:(?:are|is|run|runs|running) (?:(?:already|now|currently|today) )*(?:out of|without) (?:(?:their|its|any|vendor|supplier) )*support|(?:are|is) (?:(?:already|now|currently) )*(?:no longer|not) supported(?: any ?more)?|have (?:already )?(?:go|gone|lost|run) (?:out of )?(?:(?:their|its|vendor|supplier) )*support)(?: (?:already|now|today|right now|at the moment))*(?=\W*$)/gi
+
+const outOfSupport: readonly Moment[] = [[unsupported, (now) => `go out of support ${now.by}`]]
+const momentsIn = (text: string, atlas: Atlas): readonly Moment[] => {
+  const dated = (role: string) => [...atlas.sets.values()].some((s) => s.role === role && s.dated)
+  return [
+    ...(projects.test(text) && dated('programmes') ? moments : []),
+    ...(systems.test(text) && dated('systems') ? outOfSupport : []),
+  ]
+}
+/** The words such as `finished already`, which nobody can count without the date of the data. */
+export const sinceToday = (text: string, atlas: Atlas): string | undefined =>
+  momentsIn(text, atlas)
+    .map(([re]) => text.match(re)?.[0])
+    .find(Boolean)
 /** `Before summer 2027` is before June. */
 const summer = /\b(before|by|until|after) (?:the |next )?summer(?: (?:of )?(20\d\d))?\b/gi
+
+/** `The third most expensive domain` has no `Third-party risk` in it, so it becomes `the 3rd most expensive domain`. */
+const places = 'first second third fourth fifth sixth seventh eighth ninth tenth'.split(' ')
+const ordinals = '1st 2nd 3rd 4th 5th 6th 7th 8th 9th 10th'.split(' ')
+const later = new RegExp(
+  `\\b(${places.slice(1).join('|')})[ -](?=(?:most|least|fewest|highest|lowest|largest|biggest|greatest|smallest|` +
+    'weakest|strongest|worst|best|poorest|cheapest|costliest|dearest|priciest)\\b)',
+  'gi',
+)
+/** `third` for 3. */
+export const placeText = (n: number) => places[n - 1] ?? `${n}th`
 
 const relative =
   /(\b(?:since|than|from|to|with|of|before|after|until|by|the end of|the start of) )?(?:\b(?:in|during) )?\b(last|this|next) year\b/gi
@@ -344,6 +408,7 @@ export function everyday(question: string, atlas?: Atlas): string {
   )
   if (!named?.some((n) => text.toLowerCase().includes(n))) text = text.replace(app, 'application$1')
   text = text.replace(before, '')
+  text = text.replace(later, (_, word: string) => ordinals[places.indexOf(word.toLowerCase())] + ' ')
   for (const [from, to] of say) text = text.replace(from, to)
   // `Anna Bergs capabilities` are those of Anna Berg.
   for (const set of atlas?.sets.values() ?? [])
@@ -384,12 +449,11 @@ export function inData(text: string, atlas: Atlas): string {
   if (ageing) text = text.replace(old, String(ageing))
   const today = atlas.today()
   if (!today) return text
-  const month = (n: number) => `${named[((n % 12) + 12) % 12]} ${Math.floor(n / 12)}`
   const now = Math.floor(today)
-  if (projects.test(text)) for (const [re, to] of moments) text = text.replace(re, to(now, month))
+  for (const [re, to] of momentsIn(text, atlas)) text = text.replace(re, to(todayOf(atlas)))
   // `How many projects does Payments have running?`
   text = text.replace(
-    /\bhow many (\p{L}+) (?:does|do|has|have) (.+?) (?:have )?((?:run|start|end) (?:in|before|after) \p{L}+ \d{4})/giu,
+    /\bhow many (\p{L}+) (?:does|do|has|have) (.+?) (?:have )?((?:run|start|end) (?:in|on|by|before|after) (?:\d+ )?\p{L}+ \d{4})/giu,
     'how many $1 in $2 $3',
   )
   text = text.replace(summer, (_, word: string, y?: string) => {

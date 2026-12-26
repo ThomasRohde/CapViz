@@ -472,7 +472,7 @@ test('a word that no answer uses is in the answer of CapViz', () => {
   for (const [question, word] of [
     ['Which domain has the most expensive weak capabilities?', 'weak'],
     ['Which owners work in Payments and Risk and compliance?', 'Payments'],
-    ['What is the second most expensive domain?', 'second'],
+    ['Is Payments the second most expensive domain?', 'second'],
   ]) {
     const { fact, where, lacks = '', unknown = [] } = ask(question, bank)
     assert.equal(fact ?? where, undefined, question)
