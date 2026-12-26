@@ -109,7 +109,7 @@ export function flat(given: ModelInput, codes: Readonly<Record<string, string>> 
     const id = String(input.id)
     const s: Spot = {
       id,
-      code: Object.hasOwn(codes, id) ? codes[id] : id,
+      code: get(codes, id) ?? id,
       name: input.name.trim().replace(/\s+/g, ' '),
       key: nameKey(input.name) || input.name.trim(),
       input,
@@ -143,6 +143,9 @@ export const pathOf = (s: Spot) => {
   return path
 }
 
+/** A key comes from a file, and `constructor` is a name as good as another one. */
+export const get = <T>(o: Readonly<Record<string, T>> | undefined, k: string): T | undefined =>
+  o && Object.hasOwn(o, k) ? o[k] : undefined
 export const empty = (v: unknown) =>
   v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)
 /** Two values that say the same. Spaces at the ends and rounding of a computer do not count. */
@@ -242,7 +245,7 @@ class Evidence {
       if (m === undefined || notValues.has(k)) return []
       const count = own.get(m)!
       // A column in another unit has no value in common, and that says nothing about one capability.
-      const given = theirs.all.flatMap((s) => (empty(s.input[k]) ? [] : [wordOf(s.input[k])]))
+      const given = theirs.all.flatMap((s) => (empty(get(s.input, k)) ? [] : [wordOf(s.input[k])]))
       if (given.filter((v) => count.has(v)).length < given.length * 0.1) return []
       return [[m, k, count, [...count.values()].reduce((a, b) => a + b, 0)]]
     })
@@ -270,8 +273,8 @@ class Evidence {
       } else bits -= 2.5
     }
     for (const [a, b, count, of] of this.columns) {
-      const x = m.input[a],
-        y = t.input[b]
+      const x = get(m.input, a),
+        y = get(t.input, b)
       if (empty(x) || empty(y)) continue
       note(sameValue(x, y), count.get(wordOf(x)) ?? 1, of)
     }

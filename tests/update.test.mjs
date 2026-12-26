@@ -1197,6 +1197,68 @@ test('a table that comes back from Excel has only the changes of the person in i
   )
 })
 
+test('a key of a file can be any word, also one that each object of JavaScript has', () => {
+  const words = ['toString', 'valueOf', 'constructor', '__proto__', 'hasOwnProperty']
+  const plainWords = ['kaa', 'kbb', 'kcc', 'kdd', 'kee']
+  const model = ([a, b, c, d, e], step) =>
+    JSON.parse(
+      JSON.stringify({
+        name: 'Shop',
+        measures: 'M',
+        sets: 'S',
+        roots: [
+          {
+            id: a,
+            name: 'Sales',
+            children: [{ id: b, name: 'Quotes' }, step > 0 && { id: 'new', name: 'Returns' }],
+          },
+          {
+            id: 'risk',
+            name: 'Risk',
+            children: [
+              step < 1 && { id: 'old', name: 'Audit' },
+              { id: d, name: step > 0 ? 'Limits' : 'Limit' },
+            ],
+          },
+        ].map((r) => ({ ...r, children: r.children.filter(Boolean) })),
+      })
+        .replace(`"id":"${b}"`, `"id":"${b}","${c}":${step < 0 ? 5 : 3 + step},"${e}":"x${step}"`)
+        .replace('"measures":"M"', `"measures":{"${c}":{"label":"Cost"}}`)
+        .replace(
+          '"sets":"S"',
+          `"sets":{"${d}":{"label":"Owner","role":"units","items":[{"id":"${a}","name":"Ann","capabilities":["${step > 0 ? d : b}"]}]}` +
+            (step > 0 ? `,"${c}":{"items":[{"id":"${b}","name":"CRM","capabilities":["${b}"]}]}` : '') +
+            '}',
+        ),
+    )
+  const run = (names) => {
+    const [base, mine, theirs] = [0, -1, 1].map((step) => model(names, step))
+    const plan = planUpdate(mine, theirs, { base })
+    const whole = mergeModels(base, mine, theirs)
+    const all = {
+      ...{ plan, merged: whole.model, says: whole.conflicts },
+      ...{ next: applyPlan(mine, plan, 'all'), base: nextBase(base, plan) },
+      // Without ids and with another unit, other steps look for the columns.
+      loose: planUpdate(mine, JSON.parse(JSON.stringify(theirs).replace(/"id":"[^"]*",/g, '')), { base })
+        .changes.length,
+      units: applyPlan(
+        mine,
+        planUpdate(mine, theirs, { base, units: Object.fromEntries([[names[2], 1000]]) }),
+        'all',
+      ),
+    }
+    let text = JSON.stringify(all)
+    // A label has a space before each capital letter.
+    names.forEach(
+      (n, i) => (text = text.replaceAll(new RegExp(n.replace(/([A-Z])/g, ' ?$1'), 'gi'), plainWords[i])),
+    )
+    return text
+  }
+  const [got, want] = [run(words), run(plainWords)]
+  assert.ok(want.includes('Returns') && want.includes('CRM'))
+  assert.equal(got, want)
+})
+
 test('a list with another heading is the same list when most of its names are the same', () => {
   const people = ['Lucas Meyer', 'Anna Berg', 'Bo Lund']
   const model = (owners, change = (n) => n) => ({

@@ -3,7 +3,7 @@ import { createAtlas } from './atlas.js'
 import type { Atlas } from './atlas.js'
 import { applyEdits, withIds } from './edit.js'
 import type { Edit } from './edit.js'
-import { empty, flat, group, matcher, pathOf, sameValue } from './match.js'
+import { empty, flat, get, group, matcher, pathOf, sameValue } from './match.js'
 import type { Flat, MatchReason, Matches, PairAnswer, Spot } from './match.js'
 import { guessRole, setRoles } from './roles.js'
 import type {
@@ -236,10 +236,6 @@ const listed = (names: readonly string[]) =>
 const key = (...parts: string[]) => parts.join('\n')
 const itemKey = (it: ItemInput) => String(it.id ?? it.name)
 const itemName = (it: ItemInput) => String(it.name ?? it.id ?? '')
-/** A key comes from a file, and `constructor` is a name as good as another one. */
-const get = <T>(o: Readonly<Record<string, T>> | undefined, k: string): T | undefined =>
-  o && Object.hasOwn(o, k) ? o[k] : undefined
-const dict = <T>(): Record<string, T> => Object.create(null) as Record<string, T>
 /** The label that an atlas gives to an attribute without one. */
 const labelOf = (id: string, m?: MeasureInput) =>
   m?.label ??
@@ -356,9 +352,7 @@ class Planner {
     this.about()
     this.tangles()
     this.doubts()
-    const codes: Record<string, string> = {}
-    if (this.match.all.ids !== 'none')
-      for (const [t, id] of this.idOf) if (t.parent && id && t.id !== id) codes[id] = t.id
+    const codes = [...this.idOf].flatMap(([t, id]) => (t.parent && id && t.id !== id ? [[id, t.id]] : []))
     this.plan = {
       based: !!this.old,
       scope: this.scope,
@@ -368,8 +362,8 @@ class Planner {
       columns: this.columns,
       ids: this.match.all.ids,
       file,
-      codes,
-      order,
+      codes: this.match.all.ids === 'none' ? {} : Object.fromEntries(codes),
+      order: Object.fromEntries(order),
     }
   }
   readonly plan: UpdatePlan
@@ -584,7 +578,7 @@ class Planner {
         kind: 'attribute',
         file: k,
         mine: m,
-        label: labelOf(m, measures[m] ?? given[k]),
+        label: labelOf(m, get(measures, m) ?? get(given, k)),
         new: isNew,
       })
     }
@@ -600,22 +594,24 @@ class Planner {
     const steps: ((k: string) => string | undefined)[] = [
       (k) => (own.has(k) ? k : undefined),
       (k) => {
-        const w = words(k, given[k])
-        return [...own.keys()].find((m) => !used.has(m) && [...words(m, measures[m])].some((x) => w.has(x)))
+        const w = words(k, get(given, k))
+        return [...own.keys()].find(
+          (m) => !used.has(m) && [...words(m, get(measures, m))].some((x) => w.has(x)),
+        )
       },
       (k) => {
-        const r = role(k, given[k])
+        const r = role(k, get(given, k))
         if (!r) return undefined
-        const same = [...own.keys()].filter((m) => role(m, measures[m]) === r)
+        const same = [...own.keys()].filter((m) => role(m, get(measures, m)) === r)
         if (!same.length || used.has(same[0])) return undefined
-        if ([...other.keys()].filter((o) => role(o, given[o]) === r).length > 1) return undefined
+        if ([...other.keys()].filter((o) => role(o, get(given, o)) === r).length > 1) return undefined
         // A list of a workshop has its own words. In a full file, the values must also be the same.
         if (this.scope.kind === 'list') return same[0]
         let hit = 0,
           all = 0
         for (const [m, t] of this.to) {
-          const x = m.input[same[0]],
-            y = t.input[k]
+          const x = get(m.input, same[0]),
+            y = get(t.input, k)
           if (empty(x) || empty(y)) continue
           all++
           if (sameValue(x, y)) hit++
@@ -678,7 +674,7 @@ class Planner {
     if (lost.length)
       this.notes.push(
         'The file has no column for ' +
-          listed(lost.map(([k]) => labelOf(k, measures[k]))) +
+          listed(lost.map(([k]) => labelOf(k, get(measures, k)))) +
           '. ' +
           (lost.reduce((a, [, n]) => a + n, 0) === 1 ? 'This value stays' : 'These values stay'),
       )
@@ -733,50 +729,52 @@ class Planner {
   /** The file, with the ids, the attributes and the sets of the model. */
   private translate() {
     const { theirs, idOf } = this
-    const order: Record<string, string[]> = {}
+    const order = new Map<string, string[]>()
     const top = this.match.all.top
     const copy = (t: Spot): CapabilityInput => {
       const id = idOf.get(t)!
       const out: Record<string, unknown> = { id, name: t.name, ...this.valuesOf(t) }
       if (t.children.length) {
-        order[id] = t.children.map((c) => idOf.get(c)!)
+        order.set(
+          id,
+          t.children.map((c) => idOf.get(c)!),
+        )
         out.children = t.children.map(copy)
       }
       return out as unknown as CapabilityInput
     }
     let roots = top.theirs.children.map(copy)
     if (top.mine.parent) roots = [{ ...top.mine.input, id: top.mine.id, children: roots }]
-    order[top.mine.id] = top.theirs.children.map((c) => idOf.get(c)!)
+    order.set(
+      top.mine.id,
+      top.theirs.children.map((c) => idOf.get(c)!),
+    )
     const at = (id: string) => {
       const t = theirs.byId.get(id)
       return t ? idOf.get(t)! : id
     }
     const step = (c: string | StepInput) =>
       typeof c === 'string' ? at(c) : { ...c, capability: at(c.capability) }
-    const sets: Record<string, SetInput> = {}
-    for (const [id, s] of Object.entries(theirs.model.sets ?? {})) {
-      const to = this.setKeys.get(id)
-      if (to)
-        sets[to] = {
-          ...s,
-          items: s.items.map((it) =>
-            Array.isArray(it.capabilities) ? { ...it, capabilities: it.capabilities.map(step) } : it,
-          ),
-        }
-    }
-    const measures: Record<string, MeasureInput> = {}
-    for (const [k, m] of Object.entries(theirs.model.measures ?? {})) {
-      const to = this.keys.get(k)
-      if (to) measures[to] = m
-    }
+    const withOwn = <T>(o: Readonly<Record<string, T>> | undefined, keys: ReadonlyMap<string, string>) =>
+      Object.entries(o ?? {}).flatMap(([k, v]) => (keys.has(k) ? [[keys.get(k)!, v] as const] : []))
+    const sets = withOwn(theirs.model.sets, this.setKeys).map(([to, s]): [string, SetInput] => [
+      to,
+      {
+        ...s,
+        items: s.items.map((it) =>
+          Array.isArray(it.capabilities) ? { ...it, capabilities: it.capabilities.map(step) } : it,
+        ),
+      },
+    ])
+    const measures = withOwn(theirs.model.measures, this.keys)
     const links = Array.isArray(theirs.model.links)
       ? theirs.model.links.map((l): LinkInput => ({ ...l, from: at(l.from), to: at(l.to) }))
       : undefined
     const rest = Object.fromEntries(Object.entries(theirs.model).filter(([k]) => !apart.has(k)))
     const file: ModelInput = {
       ...rest,
-      ...(Object.keys(measures).length ? { measures } : {}),
-      ...(Object.keys(sets).length ? { sets } : {}),
+      ...(measures.length ? { measures: Object.fromEntries(measures) } : {}),
+      ...(sets.length ? { sets: Object.fromEntries(sets) } : {}),
       roots,
       ...(links ? { links } : {}),
     }
@@ -844,15 +842,14 @@ class Planner {
 
   /** The values of a capability of the file, under the attributes of the model. */
   private valuesOf(t: Spot) {
-    const out: Record<string, unknown> = {}
-    for (const [k, v] of Object.entries(t.input)) {
+    const out = Object.entries(t.input).flatMap(([k, v]) => {
       const m = this.keys.get(k)
-      if (m !== undefined && !empty(v) && !this.without.has(m)) out[m] = v
-    }
-    return out
+      return m !== undefined && !empty(v) && !this.without.has(m) ? [[m, v] as const] : []
+    })
+    return Object.fromEntries(out)
   }
 
-  private structure(order: Record<string, string[]>) {
+  private structure(order: Map<string, string[]>) {
     const { mine, old, to, from, idOf } = this
     const top = this.match.all.top
     const all = this.scope.kind !== 'list'
@@ -886,7 +883,7 @@ class Planner {
     // New capabilities, and those that the person removed.
     const lists = [...this.setKeys].flatMap(([k, to]) => {
       const set = this.theirs.model.sets![k]
-      const own = mine.model.sets?.[to]
+      const own = get(mine.model.sets, to)
       return own && onlyNames(to, set) && onlyNames(to, own) ? [{ to, on: namesOn(set) }] : []
     })
     for (const [id, { m, t, home }] of placed) {
@@ -1046,11 +1043,11 @@ class Planner {
           for (const c of t.children) {
             const id = idOf.get(c)!
             if (from.get(c)?.parent !== m || !pulled(c)) continue
-            const others = order[m.id].filter((x) => x !== id)
+            const others = order.get(m.id)!.filter((x) => x !== id)
             others.splice(placeIn(others, list, id), 0, id)
-            order[m.id] = others
+            order.set(m.id, others)
           }
-        const file = order[m.id].filter((id) => mine.byId.get(id)?.parent === m)
+        const file = order.get(m.id)!.filter((id) => mine.byId.get(id)?.parent === m)
         const known = new Set(file)
         const now = m.children.map((c) => c.id).filter((id) => known.has(id))
         if (now.length < 2 || now.every((id, i) => id === file[i])) continue
@@ -1080,8 +1077,10 @@ class Planner {
     const out = base.name === name ? [] : ['Name: ' + base.name + ' to ' + name]
     if ((base.parent?.id ?? '') !== home) out.push('It has another place')
     for (const [k, v] of Object.entries(values))
-      if (!tree.has(k) && !sameValue(base.input[k], v))
-        out.push(labelOf(k, mine.model.measures?.[k]) + ': ' + short(base.input[k]) + ' to ' + short(v))
+      if (!tree.has(k) && !sameValue(get(base.input, k), v))
+        out.push(
+          labelOf(k, get(mine.model.measures, k)) + ': ' + short(get(base.input, k)) + ' to ' + short(v),
+        )
     const now = own ? this.ties.mine.get(base.id) : this.ties.theirs.get(this.spotOf.get(base.id)!.id)
     // The person put something in this group.
     const guests = !own
@@ -1861,7 +1860,7 @@ class Planner {
       : this.theirs.model
     for (const [k, v] of Object.entries(model)) {
       if (apart.has(k) || (empty(v) && !this.options.whole)) continue
-      const now = this.mine.model[k]
+      const now = get(this.mine.model, k)
       if (sameValue(now, v)) continue
       this.push(
         {
@@ -1873,7 +1872,7 @@ class Planner {
           from: now,
           to: v,
           edits: [{ do: 'about', values: { [k]: v } }],
-          by: this.by(now, v, this.old?.model[k]),
+          by: this.by(now, v, get(this.old?.model, k)),
         },
         this.options.whole
           ? undefined
@@ -1946,13 +1945,15 @@ function inUnits(model: ModelInput, units: UpdateOptions['units'] = {}): ModelIn
   const all = Object.entries(units).filter(([, by]) => by > 0 && Number.isFinite(by))
   if (!all.length) return model
   const change = (n: CapabilityInput): CapabilityInput => {
-    const next: Record<string, unknown> = { ...n }
-    for (const [k, by] of all) {
+    const next = all.flatMap(([k, by]) => {
       const v = get(n, k)
-      if (typeof v === 'number') next[k] = v / by
+      return typeof v === 'number' ? [[k, v / by]] : []
+    })
+    return {
+      ...n,
+      ...(Object.fromEntries(next) as Record<string, number>),
+      ...(n.children && { children: n.children.map(change) }),
     }
-    if (n.children) next.children = n.children.map(change)
-    return next as unknown as CapabilityInput
   }
   const { capabilities, tree, ...rest } = model
   const measures = Object.fromEntries(
@@ -1972,7 +1973,7 @@ const said = (before: Record<string, unknown>, values: Record<string, unknown>) 
   Object.keys(values).map((f) =>
     typeof values[f] === 'object'
       ? labelOf(f) + ' has other values'
-      : labelOf(f) + ': ' + short(before[f]) + ' to ' + short(values[f]),
+      : labelOf(f) + ': ' + short(get(before, f)) + ' to ' + short(values[f]),
   )
 const blank = (o: object): Record<string, unknown> =>
   Object.fromEntries(Object.keys(o).map((k) => [k, undefined]))
@@ -2175,7 +2176,7 @@ export function planEdits(mine: ModelInput, plan: UpdatePlan, choice: UpdateChoi
   const down = (id: string) => {
     const here = kids.get(id) ?? []
     kids.set(id, here)
-    const order = plan.order[id] ?? []
+    const order = get(plan.order, id) ?? []
     const rank = new Map(order.map((x, i) => [x, i]))
     const mineNow = coming.get(id) ?? []
     mineNow.sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
@@ -2240,7 +2241,7 @@ export function planEdits(mine: ModelInput, plan: UpdatePlan, choice: UpdateChoi
     // The other items must be as they are after all edits until now.
     const now = applyEdits(mine, edits)
     for (const [set, more] of sets) {
-      const had = now.sets?.[set]?.items ?? []
+      const had = get(now.sets, set)?.items ?? []
       edits.push({ do: 'define', set, values: { items: [...had, ...more] } })
     }
   }
@@ -2249,7 +2250,7 @@ export function planEdits(mine: ModelInput, plan: UpdatePlan, choice: UpdateChoi
   const gone = new Set(of('removed').map((c) => c.id))
   for (const c of of('order')) {
     const now = (kids.get(c.id) ?? []).filter((id) => !gone.has(id))
-    edits.push(...sorted(c.id, now, plan.order[c.id] ?? []))
+    edits.push(...sorted(c.id, now, get(plan.order, c.id) ?? []))
   }
   return edits
 }
