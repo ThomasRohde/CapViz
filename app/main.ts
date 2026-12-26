@@ -566,6 +566,7 @@ function redraw() {
   }
   second?.update(now)
 }
+const renewed = 'Another tab deleted this model. With your change, it is a new model in this browser'
 work.watch(() => {
   // The first change of a sample makes a copy of it, with its own address.
   if (state.model !== work.id && work.adopted) {
@@ -573,7 +574,7 @@ work.watch(() => {
     address()
     toast(
       work.adopted === 'deleted'
-        ? 'Another tab deleted this model. With your change, it is a new model in this browser'
+        ? renewed
         : 'This is now your own copy of the sample' + (store.lasting ? '. Atlas keeps your changes' : ''),
     )
   }
@@ -1145,6 +1146,8 @@ async function open() {
     missing(wanted, (lost as Missing).card)
   }
   if (halted) state = { ...atTop(state), view: 'map' }
+  // The last change of a page came after the deletion of its model, and then the page closed.
+  if (!embed && wanted !== 'own' && work.id !== wanted && !lost && !halted) toast(renewed)
   check()
   another()
   start()

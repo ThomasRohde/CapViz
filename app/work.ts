@@ -247,6 +247,8 @@ export class Work {
 
   /** The model that the home page or an old Atlas handed over. */
   private handed: string | undefined
+  /** The new id of a model that another tab deleted. A page that closed too fast still has the old one in its address. */
+  private readonly renewed = new Map<string, string>()
   /** What Atlas has to do one time before it looks for a model. */
   private ready() {
     return (this.rescued ??= (async () => {
@@ -275,6 +277,8 @@ export class Work {
     if (samples.some((s) => s.id === id) || this.held.has(id)) return id
     // The home page hands over a model with this name. In a link of another person, it is not a model of this user.
     if (id === 'own') return this.handed ?? null
+    const next = this.renewed.get(id)
+    if (next) return next
     const card = await store.get<Card>('cards', id)
     return card && !card.gone ? id : null
   }
@@ -666,7 +670,9 @@ export class Work {
     const { id } = card
     const now = this.card === card
     this.forget(id)
-    Object.assign(card, { id: newId('m'), made: Date.now(), dropped: undefined, against: undefined })
+    const next = newId('m')
+    this.renewed.set(id, next)
+    Object.assign(card, { id: next, made: Date.now(), dropped: undefined, against: undefined })
     Object.assign(card, { rev: undefined, wrote: undefined })
     if (now) Object.assign(this, { id: card.id, common: null, lost: false, adopted: 'deleted' })
     // The versions from the time after the deletion belong to the new model.
