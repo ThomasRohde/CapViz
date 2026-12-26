@@ -405,8 +405,9 @@ const sealevel: Teller = (t) => {
   const p = s.part(high.all.length, all.length)
   const names = high.all.map((x) => x.node)
   return drafts(t, [
-    about(s),
+    // The capabilities of the picture first, as in its own sentence.
     !s.drawn && about(now),
+    about(s),
     all.length > high.all.length && {
       text:
         names.length < 3

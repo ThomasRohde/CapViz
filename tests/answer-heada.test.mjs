@@ -843,3 +843,117 @@ test('random models: the numbers are true, and the sentences are correct', () =>
     if (seed % 5 === 0) for (const d of model.roots) check(model, 'random ' + seed, { focus: d.id })
   }
 })
+
+/** The views of which a headline must tell how much is in the worst band, when the user has own limits. */
+const banded = {
+  map: 'color',
+  deep: 'color',
+  territory: 'color',
+  relief: 'color',
+  spread: 'value',
+  fog: 'value',
+  ladders: 'level',
+}
+const risky = (model) => {
+  const all = (n) => (n.children?.length ? n.children.forEach(all) : (n.risk = 6 - (n.maturity ?? 3)))
+  model.roots.forEach(all)
+  model.measures.risk = { label: 'Risk', role: 'risk', domain: [1, 5] }
+  return model
+}
+for (const [what, { bands, key = 'maturity', option, words }] of Object.entries({
+  limits: { bands: [2.5, 3.5], words: 'red: maturity below 2.5' },
+  names: {
+    bands: [{ below: 2, label: 'Weak' }, { below: 3.5, label: 'On the way' }, { label: 'Good' }],
+    words: 'in the band “Weak”: maturity below 2',
+  },
+  option: { bands: [2, 3.5], option: true, words: 'red: maturity below 2' },
+  'a measure with a high bad end': { bands: [2, 3.5], key: 'risk', words: 'red: risk of 3.5 and more' },
+}))
+  test(`own limits, ${what}: the headlines count the worst band`, () => {
+    for (const name of ['retail-bank', 'universal-bank']) {
+      const model = risky(read(name))
+      if (!option) model.measures[key].bands = bands
+      const atlas = new Atlas(model)
+      const full = new Own(model)
+      const limit = Number(/[\d.]+/.exec(words)[0])
+      const bad = (v) => (key === 'risk' ? v >= limit - 1e-9 : v < limit - 1e-9)
+      const all = full.leaves.map((l) => full.value(l, key)).filter((v) => v !== undefined)
+      const red = full.leaves.filter((l) => bad(full.value(l, key) ?? NaN))
+      for (const [id, channel] of Object.entries(banded))
+        for (const detail of [undefined, 2]) {
+          const options = { detail, encode: { [channel]: key }, ...(option && { bands: { [key]: bands } }) }
+          const scene = picture(atlas, id, options)
+          const list = headlines(scene)
+          const where = `${name} ${id} ${detail}\n${list.map((h) => h.text).join('\n')}`
+          sound(atlas, scene, list, where)
+          if (id === 'territory' || id === 'relief') {
+            const amount = scene.support.encoding[id === 'relief' ? 'height' : 'size']
+            const money = (nodes) => sum(nodes.map((l) => full.amount(l, amount) ?? 0))
+            const text = percent(money(red), money(full.leaves)) + ' of the yearly spend'
+            const h = list.find((h) => h.text.startsWith(text) && h.text.includes(` ${limit}`))
+            assert.ok(h, `${where}\nmust have ${text}`)
+            assert.equal(size(h), red.length)
+          } else {
+            const text = `${full.part(red.length, all.length)} are ${words}`
+            const h = list.find((h) => h.text === text)
+            assert.ok(h, `${where}\nmust have ${text}`)
+            assert.equal(size(h), red.length)
+            // The map answers with its colour first.
+            if (id === 'map') assert.equal(h, list[0])
+          }
+        }
+    }
+  })
+
+/** All numbers of a sentence, also small ones in words, without the number of a level. */
+const said = (text) => {
+  const short = text.replace(/\blevel \d/gi, 'level')
+  const inWords = Array.from({ length: 11 }, (_, i) => i).filter((i) =>
+    RegExp(`\\b${word(i)}\\b`, 'i').test(short),
+  )
+  return new Set([...numbers(short), ...inWords])
+}
+test('the headline about the picture has the numbers of a finding', () => {
+  // These sentences tell the same as the picture. A headline can add a total, the length of a list, an amount next to
+  // its percentage, or the number of equal ones.
+  const added = [/ of [\d,]+ (aspects|products|important)/, / cost [\d.]+ million euro,/, / and \d+ more$/]
+  added.push(/ less than 1%/, /, up to [\d.]+ points$/, /\d+ of the (?=.* have the lowest )/)
+  const agree = [
+    'map',
+    'spread',
+    'garden',
+    'ladders',
+    'tenants',
+    'jugglers',
+    'stadium',
+    'jigsaw',
+    'territory',
+  ]
+  agree.push('relief', 'mobile', 'sealevel', 'receipt', 'fortress', 'orchard', 'autumn', 'balance')
+  const wrong = []
+  let tested = 0
+  for (const [name, focus] of [
+    ['retail-bank', 'operations'],
+    ['universal-bank', '5'],
+  ]) {
+    const model = read(name)
+    const atlas = new Atlas(model)
+    for (const options of [{}, { detail: 2 }, { detail: 3 }, { focus }])
+      for (const id of agree) {
+        const scene = picture(atlas, id, options)
+        if (!scene) continue
+        const found = said(scene.findings.map((f) => f.text).join('\n'))
+        const deepest = top(scene.atlas.leaves.map((l) => atlas.full.find(l.id).depth))
+        const h = headlines(scene).find((h) => (named(h.text) ?? deepest) === deepest)
+        if (!h) continue
+        const p = new Own(model, { focus: options.focus, level: deepest })
+        const totals = new Set([p.leaves.length, p.domains.length, p.groups().length])
+        const own = added.reduce((text, r) => text.replace(r, ' '), h.text)
+        const lost = [...said(own)].filter((n) => !found.has(n) && !totals.has(n))
+        if (lost.length) wrong.push(`${name} ${id} ${JSON.stringify(options)}: "${h.text}" has ${lost}`)
+        tested++
+      }
+  }
+  assert.deepEqual(wrong, [])
+  assert.ok(tested > 100, 'only ' + tested)
+})
