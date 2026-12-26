@@ -713,7 +713,7 @@ test('the title above the list is the name of the organisation, and a note is no
   const said = await text('deck', 'march.csv', '--about', 'save')
   assert.match(said, new RegExp(`^${name}\\. [A-Z]`, 'm'))
   write('april.csv', `Contact: Ann Berg,,,\n${list}`)
-  assert.match(await text('deck', 'april.csv', '--about', 'save'), /^april: /m)
+  assert.match(await text('deck', 'april.csv', '--about', 'save'), /^april\. /m)
 })
 
 test('a question in plain words finds the view, also for one domain', async () => {

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { extname } from 'node:path'
 import { pictureOf } from '../answer/deck-scene.js'
 import type { Drawn } from '../answer/deck-scene.js'
+import { named } from '../answer/deck-plan.js'
 import { ask, questionIn } from '../answer/ask.js'
 import { deckBytes, planDeck, purposes, purposesFor, refreshDeck, reviewDeckSteps } from '../answer/deck.js'
 import { difference, modelOf, otherModel } from '../answer/deck-same.js'
@@ -60,10 +61,11 @@ function saved(path: string, atlas: Atlas, style: Style): { deck: SavedDeck; not
   }
   const { version, subtitle, model, names } = deck
   const renamed = (text: string) => (model ? text.replace(model, () => name) : text)
+  const [, about] = subtitle && model ? subtitle.split(model + ': ') : []
   const old: SavedDeck = {
     version,
     title: renamed(String(deck.title ?? '')),
-    ...(subtitle && { subtitle: renamed(subtitle) }),
+    ...(subtitle && { subtitle: about ? named(name, about) : renamed(subtitle) }),
     slides: deck.slides.map((s) => ({ ...s, id: s.id || s.view })),
   }
   const known = Array.isArray(names) ? { name: model ?? '', names: names.map(String) } : undefined

@@ -243,6 +243,10 @@ function wanted(model: Atlas, { about, focus, paper }: PlanOptions) {
   return { story, title, part, parts }
 }
 
+/** `Bank: what the deck is about`. The name `Bank: business capability model` has a colon of its own. */
+export const named = (name: string, text: string) =>
+  name.includes(':') ? `${name}. ${text[0].toUpperCase()}${text.slice(1)}` : `${name}: ${text}`
+
 /** What the deck is about, below its title. It names the slides that carry the story, and no number. */
 function subtitleOf(model: Atlas, { story, part, parts }: ReturnType<typeof wanted>) {
   const name = part.name === model.name ? model.name : `${part.name} in ${model.name}`
@@ -255,9 +259,7 @@ function subtitleOf(model: Atlas, { story, part, parts }: ReturnType<typeof want
     const tells = made
       .filter((p) => told.includes(p))
       .map((p) => (cost ? p.tells! : p.tells!.replace(/money goes/, 'people work')))
-    const text = listed([...new Set(tells)])
-    // `Universal bank: business capability model` has a colon of its own.
-    return name.includes(':') ? `${name}. ${text[0].toUpperCase()}${text.slice(1)}` : `${name}: ${text}`
+    return named(name, listed([...new Set(tells)]))
   }
   // A deck that does not answer its question must say so, and tell what the model needs.
   const hint = parts

@@ -55,7 +55,7 @@ function sentences({ sheets, sheet }: Opened): string[] {
 
 /** The name that a person wrote above the list. Without it, the name of the file is the name of the model. */
 function heading({ sheets, sheet }: Opened): string | undefined {
-  const rows = sheets?.find((s) => s.name === sheet)?.rows ?? []
+  const rows = sheets?.find((s) => s.name === (sheet ?? ''))?.rows ?? []
   const top = rows.map((r) => r.filter((v) => v.trim())).find((r) => r.length)
   const text =
     top?.length === 1 && rows.some((r) => r.filter((v) => v.trim()).length > 1) ? top[0].trim() : ''
