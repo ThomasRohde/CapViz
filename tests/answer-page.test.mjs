@@ -70,7 +70,7 @@ test('each picture from the file is the same as the picture of the sender', () =
 test('a page counts from the day of the sender when the model has no date', () => {
   const { asOf: _, ...undated } = structuredClone(bank)
   const size = { width: 1000, height: 592, uid: 'x' }
-  // An app gives the day of today. A month is the latest date of the data in it, and a text that is no date counts not.
+  // An app gives the day of today. A month is the last day of it, and a text that is no date counts not.
   const cases = [
     [undated, '2028-01-01'],
     [undated, '2026-06-15'],

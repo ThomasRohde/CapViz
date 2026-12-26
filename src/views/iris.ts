@@ -2,7 +2,7 @@ import { levelEnd, shareOf, allLevels } from '../model/count.js'
 import { circle, line, path } from '../scene/node.js'
 import { polar, ring } from '../scene/geometry.js'
 import { At, insideOf, namesOf } from './inside.js'
-import { halo, known, lower, panel, ticks } from './parts.js'
+import { halo, known, lower, panel, roundGap, ticks } from './parts.js'
 import { decimal, defineView, list } from './view.js'
 import type { Node } from '../model/types.js'
 import type { Context } from './view.js'
@@ -246,7 +246,7 @@ export const iris = defineView({
       )
     const single = largestInside(c)
     if (single) c.find(single.text, single.nodes)
-    const done = gaps.filter((q) => q.gap <= 0)
+    const done = gaps.filter((q) => roundGap(q.gap) <= 0)
     if (done.length)
       c.find(
         shareOf(c.atlas, done.length, gaps.length) +

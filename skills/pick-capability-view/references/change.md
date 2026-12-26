@@ -139,7 +139,7 @@
 
 ## `regatta`: Regatta
 
-**How do we get from today to the target, step by step?** Each boat is a capability. Its bow is at the maturity now, and its flag is the target. A buoy is the end of a project. We assume that the projects share a gap equally. Limp sails and dashed lines have no project.
+**How do we get from today to the target, step by step?** Each boat is a capability. Its bow is at the maturity now, and its flag is the target. A buoy is the end of a project. We assume that the projects share a gap equally and close it day by day. Limp sails and dashed lines have no project.
 
 - **For whom.** For the owner of a roadmap. Use it to ask if the projects are sufficient to reach the target, and when.
 - **Needs.** Maturity: `maturity`. Target: `target`.

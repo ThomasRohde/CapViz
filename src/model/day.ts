@@ -1,4 +1,4 @@
-import { isDate, isMonth, toMonths } from './atlas.js'
+import { isDate, toMonths } from './atlas.js'
 import type { Atlas } from './atlas.js'
 
 /**
@@ -6,11 +6,10 @@ import type { Atlas } from './atlas.js'
  * An age counts from it, and a programme has ended or not.
  */
 export function dayOf({ full, options }: Atlas): string | undefined {
-  const now = isDate(options.now) ? options.now : undefined
-  if (now && !isMonth(now)) return now
+  if (isDate(options.now)) return options.now
   const all = [...full.measures.values()]
     .filter((m) => m.type === 'date')
     .flatMap((m) => full.nodes.map((n) => n.data[m.id]))
-    .filter((v): v is string => isDate(v) && v.startsWith(now ?? ''))
-  return all.length ? all.reduce((a, b) => (toMonths(b) > toMonths(a) ? b : a)) : now
+    .filter((v): v is string => isDate(v))
+  return all.length ? all.reduce((a, b) => (toMonths(b) > toMonths(a) ? b : a)) : undefined
 }

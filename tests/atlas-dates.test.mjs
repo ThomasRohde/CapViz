@@ -75,7 +75,7 @@ test('the version in the sheet is the day from which CapViz counts the age of a 
     [],
     ['Name', 'Parent', 'Maturity', 'Last review'],
     ['Sales', '', '', ''],
-    // The last review in November is on day 21, so this is the day from which the ages count.
+    // The ages count from the last day of November, so the first two are more than a year old.
     ['Quotes', 'Sales', '2', '2024-11-20'],
     ['Orders', 'Sales', '3', '2024-11-25'],
     ['Claims', 'Sales', '4', '2025-11-21'],
@@ -83,5 +83,5 @@ test('the version in the sheet is the day from which CapViz counts the age of a 
   const model = await fromWorkbook([{ name: 'Capabilities', rows }])
   // The day of the computer is much later, and it changes nothing.
   const atlas = createAtlas(model, { now: '2026-12-26' })
-  assert.match(headlines(draw(atlas, 'fog'))[0].text, /1 of (the )?3 /)
+  assert.match(headlines(draw(atlas, 'fog'))[0].text, /2 of (the )?3 /)
 })

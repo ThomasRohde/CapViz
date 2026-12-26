@@ -31,6 +31,12 @@ export function toMonths(date: string) {
   return y * 12 + (m - 1) + ((d || 1) - 1) / 31
 }
 
+/** The day of a model. One with only a month, such as `2026-11`, has the values of the last day of that month. */
+function dayNumber(asOf: string) {
+  const [y, m] = asOf.split('-').map(Number)
+  return toMonths(isMonth(asOf) ? asOf + '-' + new Date(Date.UTC(y, m, 0)).getUTCDate() : asOf)
+}
+
 export interface AtlasOptions {
   /** Show only what is below this capability. */
   focus?: string
@@ -40,6 +46,13 @@ export interface AtlasOptions {
   root?: boolean
   /** The date of today, such as `2026-12-26`. A model without `asOf` counts its ages from this date. */
   now?: string
+}
+
+/** The value of today and the target of a node, from the same parts. */
+export interface Pair {
+  now: number
+  target: number
+  part: [number, number]
 }
 
 /** A capability that a search finds. It can be at a level that is not visible now. */
@@ -918,7 +931,7 @@ export class Atlas {
     const { type, aggregate } = m
     const numbers = values.filter((v): v is [number, number] => typeof v[0] === 'number')
     if (type === 'number') return numbers.length ? combine[aggregate](numbers) : undefined
-    if (type === 'date') return combine.mean(values.map(([v, w]) => [toMonths(String(v)), w]))
+    if (type === 'date') return combine.mean(values.map(([v, w]) => [this.moment(String(v)), w]))
     if (type === 'series') {
       const lists = values as [number[], number][]
       const n = Math.max(...lists.map(([l]) => l.length))
@@ -968,13 +981,24 @@ export class Atlas {
    * values. The mean of all values and the mean of all targets can come from different parts, so they do not tell it.
    */
   gap(now: Measure, target: Measure, node: Node): number | undefined {
-    return this.memo(['gap', now.id, target.id, node.id].join('\n'), () => {
+    const both = this.pair(now, target, node)
+    return both && both.target - both.now
+  }
+
+  /**
+   * The value of today and the target of a node. For a group, they are the means of its lowest parts that have both.
+   * `part` tells how many capabilities at the lowest level these are, of all that the group has.
+   */
+  pair(now: Measure, target: Measure, node: Node): Pair | undefined {
+    return this.memo(['pair', now.id, target.id, node.id].join('\n'), () => {
+      const nodes = node.implicit ? node.leaves : [node]
+      const all = nodes.reduce((a, n) => a + this.raw.get(n.id)!.ends, 0)
       if (now.aggregate !== 'mean' || target.aggregate !== 'mean') {
         const [a, b] = [this.number(now, node), this.number(target, node)]
-        return a === undefined || b === undefined ? undefined : b - a
+        return a === undefined || b === undefined ? undefined : { now: a, target: b, part: [all, all] }
       }
-      const found: [number, number][] = []
-      for (const n of node.implicit ? node.leaves : [node]) {
+      const found: [number, number, number][] = []
+      for (const n of nodes) {
         const raw = this.raw.get(n.id)!
         /** The value of the nearest capability above this one. It applies to each part without an own value. */
         const [upper, higher] = [now, target].map((m) => {
@@ -988,12 +1012,14 @@ export class Atlas {
             if (!given(a)) a = upper
             if (!given(b)) b = higher
           }
-          if (typeof a === 'number' && typeof b === 'number') found.push([b - a, r.ends])
+          if (typeof a === 'number' && typeof b === 'number') found.push([a, b, r.ends])
           else r.children.forEach((p) => walk(p, a, b))
         }
         walk(raw, undefined, undefined)
       }
-      return found.length ? combine.mean(found) : undefined
+      const mean = (k: 0 | 1) => combine.mean(found.map((f) => [f[k], f[2]]))
+      const known = found.reduce((a, f) => a + f[2], 0)
+      return found.length ? { now: mean(0), target: mean(1), part: [known, all] } : undefined
     })
   }
 
@@ -1005,25 +1031,36 @@ export class Atlas {
 
   private numeric(m: Measure, v: unknown): number | undefined {
     if (m.type === 'date' && v !== undefined)
-      return Math.max(0, this.today() - (typeof v === 'number' ? v : toMonths(String(v))))
+      // Rounded, because 11.999999 months are not yet a year for a limit of 12.
+      return Math.max(0, +(this.today() - (typeof v === 'number' ? v : this.moment(String(v)))).toFixed(6))
     return typeof v === 'number' && Number.isFinite(v) ? v : undefined
   }
 
+  /** The date that the model has, or else the option `now`. */
+  private get given() {
+    return [this.input.asOf, this.options.now].find(isDate)
+  }
+
+  /** A date of a capability in months. From one month to another, both without a day, the age has only full months. */
+  private moment(date: string) {
+    const late = isMonth(date) && isMonth(this.given ?? '') ? this.today() % 1 : 0
+    return toMonths(date) + late
+  }
+
   /**
-   * The date of the model in months since year 0. Without `asOf`, it is the option `now`, and without that the latest
-   * date in the data. A date with only a month, such as `Version November 2026`, is the latest date of the data in it.
+   * The day of the model in months since year 0. When `asOf` has only a month, it is the last day of that month: a
+   * project that ended on 23 November has ended in a model of November. Without `asOf`, it is the option `now`, and
+   * without that the latest date in the data.
    */
   today() {
     return this.memo('today', () => {
-      const given = [this.input.asOf, this.options.now].find(isDate)
-      if (given && !isMonth(given)) return toMonths(given)
+      if (this.given) return dayNumber(this.given)
       let last = 0
       for (const m of this.measures.values())
         if (m.type === 'date')
           for (const r of this.raw.values())
-            if (isDate(r.input[m.id]) && (r.input[m.id] as string).startsWith(given ?? ''))
-              last = Math.max(last, toMonths(r.input[m.id] as string))
-      return last || (given ? toMonths(given) : 0)
+            if (isDate(r.input[m.id])) last = Math.max(last, toMonths(r.input[m.id] as string))
+      return last
     })
   }
 
@@ -1058,24 +1095,37 @@ export class Atlas {
   }
 
   /**
-   * The capabilities that a node needs, and those that need it, each with the shortest delay. They stand where the
-   * model has the link, so one of them can be a group. A link of the group above the node counts too, and a link
-   * between two parts of the node does not.
+   * The links of a node: `into` has one for each capability that it needs, and `out` has one for each that needs it.
+   * The other end stands where the model has the link, so it can be a group. The end of the node is the node itself,
+   * a part of it, or a group above it. A link between two parts of the node is not one of its links.
    */
-  partners(node: Node): { needs: Map<Node, number | undefined>; neededBy: Map<Node, number | undefined> } {
+  linksOf(node: Node): { into: Link[]; out: Link[] } {
     const mine = (n: Node) =>
       node.implicit ? node.leaves.includes(n) || within(node, n) : within(n, node) || within(node, n)
-    const [needs, neededBy] = [new Map<Node, number | undefined>(), new Map<Node, number | undefined>()]
-    const add = (to: Map<Node, number | undefined>, n: Node, delay: number | undefined) =>
-      to.set(n, to.has(n) ? Math.min(to.get(n) ?? Infinity, delay ?? Infinity) : delay)
-    for (const { from, to, delay } of this.written) {
-      const [a, b] = [mine(from), mine(to)]
-      if (b && !a) add(needs, from, delay)
-      if (a && !b) add(neededBy, to, delay)
+    const [into, out] = [new Map<Node, Link>(), new Map<Node, Link>()]
+    const add = (to: Map<Node, Link>, n: Node, l: Link) => {
+      const old = to.get(n)
+      if (!old) to.set(n, { ...l })
+      else {
+        old.weight += l.weight
+        if (l.delay !== undefined) old.delay = Math.min(old.delay ?? Infinity, l.delay)
+      }
     }
-    for (const side of [needs, neededBy])
-      for (const [n, delay] of side) if (delay === Infinity) side.set(n, undefined)
-    return { needs, neededBy }
+    for (const l of this.written) {
+      const [a, b] = [mine(l.from), mine(l.to)]
+      if (b && !a) add(into, l.from, l)
+      if (a && !b) add(out, l.to, l)
+    }
+    return { into: [...into.values()], out: [...out.values()] }
+  }
+
+  /** The capabilities that a node needs, and those that need it, each with the shortest delay: see `linksOf`. */
+  partners(node: Node): { needs: Map<Node, number | undefined>; neededBy: Map<Node, number | undefined> } {
+    const { into, out } = this.linksOf(node)
+    return {
+      needs: new Map(into.map((l) => [l.from, l.delay])),
+      neededBy: new Map(out.map((l) => [l.to, l.delay])),
+    }
   }
 
   /**

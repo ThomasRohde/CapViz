@@ -76,7 +76,7 @@ const ownersOf = (data: Data, item: Item): Owners => {
   const units = data.set('units')
   if (!units) return () => []
   return atlas.memo(
-    ['owners at the table', units.id, data.set('programmes')!.id, item.id].join('\n'),
+    ['owners at the table', units.id, data.set('programmes')!.id, item.id, data.has('links')].join('\n'),
     () => {
       const has = full.memo('owned ' + units.id, () =>
         full.sets.get(units.id)!.items.map((u) => new Set(u.nodes)),

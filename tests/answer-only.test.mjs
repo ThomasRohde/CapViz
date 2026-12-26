@@ -86,7 +86,7 @@ test('an age counts from the latest date of the complete data, also in a picture
   const dated = (name, reviewed) => ({ id: name.toLowerCase(), name, reviewed })
   for (const [asOf, months] of [
     [undefined, 83],
-    ['2026-12', 83],
+    ['2026-12', 84],
     ['2027-01-15', 84],
   ]) {
     const all = createAtlas({

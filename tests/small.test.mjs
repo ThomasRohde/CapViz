@@ -101,3 +101,16 @@ test('a view that needs more room is made larger, and shown smaller', () => {
   draw(model, view, { width: 1000, height: 700 })
   assert.deepEqual(seen, [[976, 642]].concat(seen.slice(1)))
 })
+
+test('the views with a fixed part beside the figure also draw in a very small space', () => {
+  const bank = atlas('retail-bank')
+  for (const view of ['jigsaw', 'clockwork'])
+    for (const [width, height] of [
+      [420, 180],
+      [240, 160],
+      [200, 150],
+    ]) {
+      const svg = toSvg(draw(bank, view, { width, height }))
+      assert.doesNotMatch(svg, /NaN|Infinity|undefined/, view + ' at ' + width)
+    }
+})

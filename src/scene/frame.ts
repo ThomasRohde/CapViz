@@ -311,6 +311,7 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
       c = make(inner * scale, high * scale, scale)
       view.draw(c)
     }
+    c.noteGaps()
     if (view.inner) c.findCrossing()
     if (view.channels.some((ch) => ch.kind === 'links' && !ch.optional)) c.findBroad(stopped)
     return { c, scale, height: high }

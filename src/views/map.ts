@@ -4,6 +4,7 @@ import { clamp } from '../scene/geometry.js'
 import { g, path, rect } from '../scene/node.js'
 import { count, decimal, defineView, list, lower } from './view.js'
 import type { Bound, Context, Data, Param } from './view.js'
+import { gapText, roundGap } from './parts.js'
 import type { Paint } from './wall.js'
 import { floorPlan, nameSize, titleIn, titleSize } from './plan.js'
 import type { Place } from './plan.js'
@@ -177,14 +178,14 @@ function gapParam(data: Data): Param[] {
   ]
 }
 /**
- * The gap of each capability, bound as if it were a measure of the model. A high gap is a problem. It has one
- * decimal, so that a box with a 0 also counts as a capability at its target.
+ * The gap of each capability, bound as if it were a measure of the model. A high gap is a problem. It is the number
+ * of the box, so that a box with a 0 also counts as a capability at its target.
  */
 function gapOf(c: Context, now: Bound): Bound {
   const target = targetOf(c)!
   const of = (node: Node) => {
     const gap = c.atlas.gap(now.measure, target, node)
-    return gap === undefined ? undefined : Math.round(gap * 10) / 10
+    return gap === undefined ? undefined : roundGap(gap)
   }
   const high = Math.max(0, ...c.atlas.leaves.map((l) => of(l) ?? 0)) || 1
   return {
@@ -200,8 +201,8 @@ function gapOf(c: Context, now: Bound): Bound {
       const v = of(node)
       return v === undefined ? undefined : clamp(v / high, 0, 1)
     },
-    text: (v) => (v === undefined ? 'no data' : decimal(v)),
-    short: decimal,
+    text: (v) => (v === undefined ? 'no data' : gapText(v)),
+    short: gapText,
   }
 }
 /** The legend of the gap. It tells which end is bad, and which of the two values is missing. */

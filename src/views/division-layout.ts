@@ -301,12 +301,15 @@ export function layout(
   tall: boolean,
 ): Layout {
   const bunches: Bunches = [bunch(s, 0), bunch(s, 1)]
-  const filled = [bunches[0] ? 0.72 : 0.77, bunches[1] ? 0.5 : 0.54]
-  let found!: Layout
-  // A few large circles need more free room than many small ones. Try again until no two touch. In a very
-  // large model the circles are so small that the first try is good.
   const { length } = realOf(c).parts
-  for (let i = 0; i < (length > 1000 ? 1 : length > 300 ? 3 : 6); i++) {
+  const filled = [bunches[0] ? 0.72 : 0.77, bunches[1] ? 0.5 : 0.54]
+  // In a model of some hundreds, a few circles beside the signs always touch, and more tries do not help them. So
+  // there is only one, with more free room from the start. In a very large model the circles are small enough.
+  const once = length > 300
+  if (once && length <= 1000) filled[0] *= 0.93 ** 2
+  let found!: Layout
+  // A few large circles need more free room than many small ones. Try again until no two touch.
+  for (let i = 0; i < (once ? 1 : 6); i++) {
     const sizes = measure(c, s, plate, along, across, weigh, filled, bunches)
     found = arrange(c, s, plate, along, across, middle, sizes, bunches, tall)
     const bad = ([0, 1] as const).filter((side) => clash(found, side) > 3)

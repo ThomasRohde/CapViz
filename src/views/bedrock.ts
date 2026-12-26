@@ -1,11 +1,12 @@
 import { allOf, groupCount, groupWords, levelName } from '../model/count.js'
-import { supportOf } from '../model/support.js'
+import { ageingText, endsSoon, endText, isDecided, supportOf } from '../model/support.js'
 import type { Item, Node } from '../model/types.js'
 import { g, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { random, range } from '../scene/geometry.js'
 import type { Point } from '../scene/geometry.js'
 import { standsFor } from './inside.js'
+import { endingText } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context } from './view.js'
 import { groundOf } from '../scene/theme.js'
@@ -161,6 +162,7 @@ export const bedrock = defineView({
     // With many groups, the domains stand on the surface.
     const many = c.atlas.groups.length > 44
     const columns = many ? c.atlas.domains : c.atlas.groups
+    const carries = (it: Item, column: Node) => it.nodes.some((l) => (many ? l.domain : l.group) === column)
     const layers = set.layers.length ? set.layers : [set.label]
     const side = Math.min(130, c.width * 0.1)
     const w = (c.width - side) / columns.length
@@ -174,9 +176,7 @@ export const bedrock = defineView({
     const stated = set.items.some((it) => state(it) !== undefined)
     const strips = layers.map((layer): { layer: string; tracks: number; out: Strip[] } => {
       const items = set.items.filter((i) => (i.layer ?? set.label) === layer)
-      const on = columns.map((col) =>
-        items.filter((i) => i.nodes.some((l) => (many ? l.domain : l.group) === col)),
-      )
+      const on = columns.map((col) => items.filter((i) => carries(i, col)))
       const most = Math.max(...on.map((x) => x.length))
       if (most > crowd) {
         if (!c.smallest) return sorted(layer, on, state)
@@ -433,14 +433,16 @@ export const bedrock = defineView({
       }
     })
     const open = set.items.filter((i) => i.nodes.length && state(i) === undefined)
+    const red = set.items.filter((i) => i.nodes.length && state(i) === 2)
+    const gone = endText(c.atlas, set, red)
     c.legends.push({
       type: 'items',
       items: [
         ...(stated
           ? [
               { label: 'Supported', color: rock[1] },
-              { label: 'Ageing, or support ends soon', color: old },
-              { label: 'End of support', color: end },
+              { label: ageingText(c.atlas, set), color: old },
+              { label: gone.label, color: end },
             ]
           : [{ label: 'A system', color: rock[1] }]),
         ...(set.items.some((i) => state(i) === 3) ? [{ label: 'No support', color: none }] : []),
@@ -453,9 +455,16 @@ export const bedrock = defineView({
     const words: [string, string] = many ? [c.top, c.top + 's'] : groupWords(c.atlas)
     const worst = [...weak].sort((a, b) => b[1].length - a[1].length)
     if (worst.length) {
-      const ended = set.items.filter((i) => i.nodes.length && state(i) === 2)
+      const decided = red.filter((i) => isDecided(c.atlas, set, i))
+      const ended = red.filter((i) => !decided.includes(i))
+      const names = (all: readonly Item[]) => list(all.map((i) => i.name))
       c.find(
-        `${list(ended.map((i) => i.name))} ${ended.length === 1 ? 'is' : 'are'} at the end of support.`,
+        [
+          ended.length && `${names(ended)} ${ended.length === 1 ? 'is' : 'are'} at the end of support.`,
+          decided.length && `The decision is to remove ${names(decided)}.`,
+        ]
+          .filter(Boolean)
+          .join(' '),
         columns.filter((x) => weak.has(x)).map(standsFor),
       )
       const most = worst.filter((x) => x[1].length === worst[0][1].length).map((x) => x[0])
@@ -463,7 +472,7 @@ export const bedrock = defineView({
         list(most.map((x) => x.short)) +
           (most.length > 1 ? ' stand on ' : ' stands on ') +
           count(worst[0][1].length, 'layer') +
-          ' at the end of support.',
+          ` ${gone.words}.`,
         most.map(standsFor),
       )
       const wide = [...new Set(worst.flatMap((x) => x[1]))]
@@ -475,17 +484,29 @@ export const bedrock = defineView({
       )
     } else if (stated)
       c.find((open.length ? 'No layer with a known state' : 'No layer') + ' is at the end of its support.')
+    const used = set.items.filter((i) => i.nodes.length)
+    const ending = endingText(c.atlas, set, used)
+    if (ending)
+      c.find(
+        ending,
+        columns.filter((x) => used.some((i) => endsSoon(c.atlas, set, i) && carries(i, x))).map(standsFor),
+      )
     if (open.length)
       c.find(
         stated
           ? `The model does not say if ${count(open.length, 'system')} of ${count(set.items.length, 'system')} ${open.length === 1 ? 'has' : 'have'} support: ${list(open.map((i) => i.name))}.`
           : 'The model does not say which systems have support. Add a state to each system.',
       )
+    const free = set.items.filter((i) => !i.nodes.length)
+    if (free.length && c.atlas.options.focus === undefined)
+      c.find(
+        `${count(free.length, 'system')} ${free.length === 1 ? 'carries' : 'carry'} no capability: ${list(free.map((i) => i.name))}.`,
+      )
     // A system can stand below groups that are not beside each other.
     const [wide, next] = set.items
       .map((it) => ({
         it,
-        on: columns.filter((x) => it.nodes.some((l) => (many ? l.domain : l.group) === x)),
+        on: columns.filter((x) => carries(it, x)),
       }))
       .sort((a, b) => b.on.length - a.on.length)
     if (wide?.on.length && wide.on.length !== next?.on.length)
@@ -499,7 +520,7 @@ export const bedrock = defineView({
           '.',
         wide.on.map(standsFor),
       )
-    if (many) tellUnder(c, set.items, state)
+    if (many) tellUnder(c, set.items, state, gone.words)
     c.description =
       'A cross section. ' +
       (many ? count(columns.length, c.top) : groupCount(c.atlas)) +
@@ -510,7 +531,7 @@ export const bedrock = defineView({
 })
 
 /** A column is a full domain. This counts the single capabilities on weak rock, and those with no rock at all. */
-function tellUnder(c: Context, items: readonly Item[], state: State) {
+function tellUnder(c: Context, items: readonly Item[], state: State, gone: string) {
   const { leaves } = c.atlas
   const on = (test: (s: number) => boolean) => {
     const own = items.filter((i) => test(state(i) ?? 0))
@@ -523,7 +544,7 @@ function tellUnder(c: Context, items: readonly Item[], state: State) {
   const at = levelName(c.atlas)
   c.find(
     (weak.length
-      ? `${decimal(weak.length)} of the ${count(leaves.length, 'capability')} ${at} ${weak.length === 1 ? 'stands' : 'stand'} on technology at the end of support.`
+      ? `${decimal(weak.length)} of the ${count(leaves.length, 'capability')} ${at} ${weak.length === 1 ? 'stands' : 'stand'} on technology ${items.some((i) => i.nodes.length && state(i) === 3) ? 'without support' : gone}.`
       : '') +
       (bare
         ? `${weak.length ? ' ' : ''}For ${decimal(bare)}${weak.length ? '' : ' of the ' + count(leaves.length, 'capability') + ' ' + at}, the technology is not known.`

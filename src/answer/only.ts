@@ -50,7 +50,7 @@ function small(part: Atlas, ids: readonly string[]): Atlas {
   }
   // The found capabilities can lose the latest date of the data, and all ages count from it.
   const asOf = isDate(part.input.asOf) ? part.input.asOf : undefined
-  const day = dayOf(asOf ? part.with({ now: asOf }) : part)
+  const day = asOf ?? dayOf(part)
   const model: ModelInput = {
     name: part.name,
     ...(asOf && { asOf: day }),

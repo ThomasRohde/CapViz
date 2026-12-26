@@ -46,7 +46,10 @@ test('without a date of the model, the dates count from today when the app tells
     '1 date of Seen is more than a year old',
   ])
   // The date of the model comes first.
-  assert.equal(createAtlas({ ...model, asOf: '2024-01' }, { now: '2026-12-26' }).today(), 2024 * 12)
+  assert.equal(
+    createAtlas({ ...model, asOf: '2024-01' }, { now: '2026-12-26' }).today(),
+    2024 * 12 + 30 / 31,
+  )
 })
 
 /** Apply each fix, for all and for one case. What the fix repairs is gone, and nothing else is wrong after it. */
