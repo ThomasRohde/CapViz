@@ -93,7 +93,7 @@
   letter-spacing: -0.022em;
   line-height: 1.2;
 }
-.own .count:focus {
+:is(.own, .own .count):focus {
   outline: none;
 }
 .own-fault > .fault {
@@ -258,6 +258,9 @@
   margin-top: 26px;
   padding-top: 20px;
   border-top: 1px solid var(--page-rule);
+}
+.own-asks > * + h3 {
+  margin-top: 28px;
 }
 .own-asks > h3 + p {
   margin-top: 2px;
@@ -440,7 +443,7 @@
 }
 .own-column {
   display: grid;
-  grid-template-columns: minmax(110px, 1fr) minmax(90px, 1fr) 216px minmax(110px, 1fr);
+  grid-template-columns: minmax(110px, 1fr) minmax(90px, 1fr) 236px minmax(110px, 1fr);
   gap: 3px 14px;
   align-items: center;
   padding: 6px 0;
@@ -503,6 +506,10 @@
   padding: 12px 20px 12px 28px;
   border-top: 1px solid var(--page-rule);
 }
+/* Without data, there is only the line that tells what happens. */
+.own:not(.has) .own-foot > :not(.own-said) {
+  display: none;
+}
 .own .own-said {
   flex: 1;
   min-width: 0;
@@ -540,7 +547,7 @@
     width: 210px;
   }
   .own-column {
-    grid-template-columns: minmax(0, 1fr) 210px;
+    grid-template-columns: minmax(0, 1fr) 236px;
   }
   .own-column > select {
     grid-area: 1 / 2;
@@ -564,6 +571,7 @@
   }
   .own .own-head .count {
     font-size: 21px;
+    text-wrap: balance;
   }
   .own-file span {
     order: 1;
@@ -592,19 +600,23 @@
     height: 190px;
   }
   .own-foot {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     padding: 10px 16px;
   }
-  .own .own-said {
-    flex-basis: 100%;
+  .own .own-back {
+    grid-area: 1 / 2;
   }
   .own-name {
-    flex: 1;
+    grid-area: 2 / 1;
   }
   .own-name span {
     display: none;
   }
   .own-name input {
     width: 100%;
+  }
+  .own-column {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   }
 }

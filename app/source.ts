@@ -26,13 +26,25 @@ const advice: Readonly<Record<string, string>> = {
   'broken-zip': 'Open it in Excel, save it again, and open the new file here',
   'not-a-workbook': 'Save it in Excel as .xlsx, and open the new file here',
   'no-capabilities': 'Export the part of the model that has them',
+  'empty-model': 'Put the names of the capabilities in one column, and give it the heading Capability',
+  'invalid-model':
+    'Choose a model that Atlas or CapViz saved, or a table with the names of the capabilities',
+  'invalid-xml': 'Export the model again from the program that made it',
+  'not-archimate': 'Export the model as an ArchiMate exchange file, and open it here',
+  'unknown-zip': 'Open it in Excel, save it again, and open the new file here',
+  'parent-loop': 'Correct the column with the capability above each one, and open the file again',
+  'duplicate-id': 'Give each capability its own ID, and open the file again',
+  'missing-name': 'Give it a name, and open the file again',
 }
 /** One or two sentences for the user: what is wrong with the file, and what to do. */
 export function why(error: unknown): string {
   if (error instanceof DOMException && /^Not(Found|Readable|Allowed)/.test(error.name))
     return 'The browser cannot read this file now. It can have a new place, or it can be a folder. Choose it again.'
-  const text = (error instanceof Error ? error.message : String(error)).replace(/\.?$/, '.')
-  const more = error instanceof ModelError && Object.hasOwn(advice, error.code) ? advice[error.code] : ''
+  const code = error instanceof ModelError ? error.code : ''
+  // The sentence of the library is for a programmer.
+  const said = code === 'invalid-model' ? 'This JSON has no capabilities that CapViz can find' : undefined
+  const text = (said ?? (error instanceof Error ? error.message : String(error))).replace(/\.?$/, '.')
+  const more = Object.hasOwn(advice, code) ? advice[code] : ''
   return more ? text + ' ' + more + '.' : text
 }
 
@@ -127,7 +139,8 @@ export class Source {
     const size = (n: Node): number => (n.children ?? []).reduce((a, c) => a + size(c), 1)
     const deep = (n: Node): number => 1 + Math.max(0, ...(n.children ?? []).map(deep))
     const gives = (n: number, levels: number) =>
-      plural(n, 'capability', 'capabilities') + ' on ' + plural(levels, 'level')
+      plural(n, 'capability', 'capabilities') +
+      (levels > 1 ? ' on ' + levels + ' levels' : n > 1 ? ', without levels' : '')
     return [
       {
         id: topQuestion,
@@ -209,16 +222,23 @@ export class Source {
     return !!was && valueOf(r, was) !== valueOf(this.reading!, what)
   }
 
-  /** The questions that change a number or a name, without those that the plan of the last file answers. */
-  get asks(): Question[] {
+  /** What changes a number or a name, without what the plan of the last file answers. */
+  private get heavy(): Question[] {
     const before = new Set(this.first?.questions.flatMap((q) => (q.answered ? [q.id] : [])))
-    const own = (this.reading?.questions ?? []).filter((q) => q.weight === 'ask' && !before.has(q.id))
-    return [...own, ...this.topIs]
+    return (this.reading?.questions ?? []).filter((q) => q.weight === 'ask' && !before.has(q.id))
   }
-  /** The other questions. */
+  /** The questions that the user can answer. */
+  get asks(): Question[] {
+    return [...this.heavy.filter((q) => q.choices.length > 1), ...this.topIs]
+  }
+  /** What CapViz could not read. There is nothing to choose, but the user must know it. */
+  get checks(): Question[] {
+    return this.heavy.filter((q) => q.choices.length < 2)
+  }
+  /** The other things. */
   get tells(): Question[] {
-    const asks = new Set(this.asks)
-    return (this.reading?.questions ?? []).filter((q) => !asks.has(q))
+    const heavy = new Set(this.heavy)
+    return (this.reading?.questions ?? []).filter((q) => !heavy.has(q))
   }
   /** The choice that the examples of a question show. */
   shows(q: Question): string {

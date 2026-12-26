@@ -1,5 +1,13 @@
 import { overview, viewOf } from '@trohde/capviz'
-import type { Atlas, ColumnReading, ModelInput, Question, SheetReading, SheetUse } from '@trohde/capviz'
+import type {
+  Atlas,
+  ColumnReading,
+  ModelInput,
+  Question,
+  ReadingPlan,
+  SheetReading,
+  SheetUse,
+} from '@trohde/capviz'
 import { ask, swap } from './asks.js'
 import { el, get, light, painted, plural } from './dom.js'
 import { meanings } from './editor-dialogs.js'
@@ -10,6 +18,7 @@ import type { Card } from './store.js'
 type Node = Atlas['nodes'][number]
 export type About = Partial<Pick<Card, 'origin' | 'plan' | 'root'>>
 
+const phone = matchMedia('(max-width: 720px)')
 const caps = (n: number) => plural(n, 'capability', 'capabilities')
 const number = (n: number) => n.toLocaleString('en-GB')
 const button = (label: string, onclick: () => void, props: Record<string, unknown> = {}) =>
@@ -43,7 +52,8 @@ export class Own {
     'aria-label': 'Your rows',
     spellcheck: 'false',
     placeholder: 'Domain\tCapability\tMaturity\tCost\nSales\tFare Management\t4\t4.8\n…',
-    oninput: () => this.later(250),
+    // Many rows need more time to read, and the keys come first.
+    oninput: () => this.later(this.text.value.length > 40000 ? 1000 : 250),
     onpaste: () => this.later(0),
   })
   private readonly name = el('input', {
@@ -52,8 +62,8 @@ export class Own {
     autocomplete: 'off',
     oninput: () => (this.named = !!this.name.value.trim()),
   })
-  private readonly back = button('Undo my changes', () => void this.change((s) => s.undo()))
-  private readonly go = button('Show my map', () => void this.finish(), { class: 'solid' })
+  private readonly back = button('Undo my changes', () => void this.undo(), { class: 'own-back' })
+  private readonly go = button('Show my map', () => void this.finish(), { class: 'solid own-go' })
   private readonly foot = el(
     'footer',
     { class: 'own-foot' },
@@ -90,6 +100,7 @@ export class Own {
   ) {
     // The text stays in its place, so that a new reading does not disturb the keys.
     this.left.prepend(this.text)
+    this.dialog.tabIndex = -1
     this.dialog.append(this.head, this.fault, this.body, this.foot, this.pick)
     light(this.dialog)
     this.draw()
@@ -99,8 +110,11 @@ export class Own {
     return this.dialog.open
   }
   show() {
-    if (!this.dialog.open) this.dialog.showModal()
+    this.reveal()
     if (!this.source) this.text.focus()
+  }
+  private reveal() {
+    if (!this.dialog.open) this.dialog.showModal()
   }
   private clear() {
     this.turn++
@@ -114,21 +128,33 @@ export class Own {
 
   // The data ----------------------------------------------------------------------------------------
 
-  /** Read a file. The user can already see its name. */
-  async take(file: File) {
-    this.clear()
-    this.show()
-    await this.read(file, file.name)
+  /** Read a file. `plan` has the decisions about an earlier version of it. */
+  async take(file: File, plan?: ReadingPlan) {
+    this.reveal()
+    // The keys stay in the dialog, and no button looks chosen.
+    this.dialog.focus()
+    if (!this.source)
+      this.head.replaceChildren(
+        el('h2', { id: 'own-title' }, file.name),
+        el('p', {}, 'CapViz reads the file. The data stays in this browser.'),
+      )
+    await this.read(file, file.name, undefined, plan)
   }
+  /** Say why a file did not open. What the user had before it stays. */
   fail(name: string, error: unknown) {
-    this.clear()
-    this.show()
+    this.reveal()
+    this.draw()
     this.fault.replaceChildren(
-      el('p', { class: 'fault' }, el('b', {}, name + ' did not open. '), why(error)),
+      el(
+        'p',
+        { class: 'fault' },
+        el('b', {}, name + ' did not open. '),
+        why(error),
+        this.source && ' You still see ' + this.source.file + '.',
+      ),
     )
   }
   private async example() {
-    this.clear()
     try {
       const r = await fetch(new URL('../models/airline.tsv', document.baseURI))
       if (!r.ok) throw new Error('Atlas could not load the example. Look at your connection')
@@ -146,8 +172,10 @@ export class Own {
     }, ms)
   }
 
-  private async read(data: File | string, what: string, name?: string) {
+  private async read(data: File | string, what: string, name?: string, plan?: ReadingPlan) {
     const turn = ++this.turn
+    clearTimeout(this.timer)
+    this.fault.replaceChildren()
     this.busy('CapViz reads ' + what)
     await painted()
     try {
@@ -155,13 +183,17 @@ export class Own {
       const next =
         typeof data === 'string' && typeof old?.data === 'string'
           ? await old.other(data)
-          : await Source.open(data)
+          : await Source.open(data, plan)
       if (turn !== this.turn) return
       this.source = next
-      this.fault.replaceChildren()
       if (name) next.name = name
+      if (typeof data !== 'string') {
+        this.text.value = ''
+        this.named = false
+        this.opened.clear()
+      }
       this.draw()
-      if (typeof data !== 'string') this.head.querySelector<HTMLElement>('.count')?.focus()
+      if (typeof data !== 'string') this.top()
     } catch (error) {
       if (turn !== this.turn) return
       if (typeof data !== 'string') return this.fail(data.name, error)
@@ -169,6 +201,12 @@ export class Own {
       this.draw()
       this.fault.replaceChildren(el('p', { class: 'fault' }, why(error)))
     }
+  }
+
+  /** The result is the first thing that a screen reader says, and the first thing that the eyes see. */
+  private top() {
+    for (const box of [this.left, this.right, this.body]) box.scrollTop = 0
+    this.head.querySelector<HTMLElement>('.count')?.focus()
   }
 
   /** Read again after a decision. When this is not possible, the last good reading stays. */
@@ -187,6 +225,12 @@ export class Own {
         )
     }
     if (turn === this.turn) this.draw()
+  }
+
+  private async undo() {
+    await this.change((s) => s.undo())
+    // The button is gone, and the keys must stay in the dialog.
+    if (this.back.hidden) this.head.querySelector<HTMLElement>('.count')?.focus()
   }
 
   private async finish() {
@@ -218,7 +262,6 @@ export class Own {
     this.body.removeAttribute('aria-busy')
     this.dialog.classList.toggle('has', !!source)
     this.go.disabled = !source
-    this.foot.hidden = !source
     this.said.textContent = 'The data stays in this browser.'
     const close = button('×', () => this.dialog.close(), { class: 'close', 'aria-label': 'Close' })
     const file = (props = {}) => button('Choose a file', () => this.pick.click(), props)
@@ -228,7 +271,7 @@ export class Own {
         el(
           'p',
           {},
-          'Drop a file here: an Excel workbook, an ArchiMate model, CSV or JSON. You can also paste rows from a sheet. The data stays in this browser.',
+          'Drop a file here: an Excel workbook, an ArchiMate model, CSV or JSON. You can also paste rows from a sheet.',
         ),
         close,
       )
@@ -349,32 +392,36 @@ export class Own {
             ),
           ]
         : []),
-      el('div', { class: 'own-tree' }, list(domains, true, 'top', 16)),
+      // On a phone the questions stand below the tree, so the tree is short.
+      el('div', { class: 'own-tree' }, list(domains, !phone.matches, 'top', phone.matches ? 6 : 16)),
     ]
   }
 
   // The questions -----------------------------------------------------------------------------------
 
   private questions(source: Source) {
-    const { asks, tells, alsoDid } = source
+    const { asks, checks, tells, alsoDid } = source
     const choose = (q: Question, id: string) => void this.change((s) => s.answer(q, id))
-    const free = asks.filter((q) => q.choices.length > 1).length
     const out: HTMLElement[] = []
     if (asks.length)
       out.push(
         el('h3', {}, plural(asks.length, 'question can', 'questions can') + ' change a number or a name'),
-        ...(free
-          ? [
-              el(
-                'p',
-                {},
-                'You do not have to answer. The most probable answer is chosen, and each choice shows what it gives.',
-              ),
-            ]
-          : []),
+        el(
+          'p',
+          {},
+          'You do not have to answer. The most probable answer is chosen' +
+            (asks.some((q) => q.choices.some((c) => c.gives)) ? ', and you see what a choice gives.' : '.'),
+        ),
         ...asks.map((q) => ask(source, q, choose)),
       )
-    else if (source.reading) out.push(el('h3', {}, 'CapViz has no question about your data'))
+    if (checks.length)
+      out.push(
+        el('h3', {}, 'Look at ' + plural(checks.length, 'thing') + ' in the file'),
+        el('p', {}, 'There is nothing to choose, but the map can be incomplete or wrong.'),
+        ...checks.map((q) => ask(source, q, choose)),
+      )
+    if (!asks.length && !checks.length && source.reading)
+      out.push(el('h3', {}, 'CapViz has no question about your data'))
     if (alsoDid.length) {
       const say = (n: string) => el('li', {}, n.replace(/\.?$/, '.'))
       out.push(
@@ -390,7 +437,12 @@ export class Own {
                 'notes',
                 false,
                 [el('span', {}, plural(alsoDid.length - 3, 'more note'))],
-                el('ul', {}, ...alsoDid.slice(3, 60).map(say)),
+                el(
+                  'ul',
+                  {},
+                  ...alsoDid.slice(3, 60).map(say),
+                  alsoDid.length > 60 && el('li', {}, 'And ' + number(alsoDid.length - 60) + ' more.'),
+                ),
               ),
             ),
         ),
