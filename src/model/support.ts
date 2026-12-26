@@ -18,7 +18,8 @@ export const lastDay = (item: Item) =>
 export function endsSoon(atlas: Atlas, set: ItemSet, item: Item): boolean {
   const today = set.dated ? atlas.today() : 0
   if (!today || item.end === undefined) return false
-  return lastDay(item) > today && item.end <= today + soonMonths
+  const last = lastDay(item)
+  return last > today && last <= today + soonMonths
 }
 
 /** The words for 1 in a legend. They give the limit when the model has dates. */

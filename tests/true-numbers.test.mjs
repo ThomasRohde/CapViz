@@ -59,6 +59,13 @@ test('Compass tells when only some links are its own', () => {
   assert.match(text, /A failure reaches Part b3\.1 in four hours or less\./)
 })
 
+test('a part counts once when a failure reaches its group and the part itself', () => {
+  const both = createAtlas(groups([{ from: 'a1', to: 'b1.2', delay: 1 }])).with({ focus: 'a1' })
+  const text = says(both, 'compass', { params: { capability: 'a1.2' } })
+  assert.match(text, /reaches Group a2 and Part b1\.2 in Group b1 in four hours or less\./)
+  assert.match(text, /At the lowest level, this is 8 of 24 capabilities\./)
+})
+
 test('a group with a link of its own can be the centre of Compass', () => {
   // Almost all links are between parts, so the picture shows the parts.
   const model = groups()
