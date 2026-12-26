@@ -1271,7 +1271,9 @@ class Planner {
       const back = this.dropped.has(id)
       const values = this.valuesOf(t)
       // Something that the person removed, and that the file changed since then, is a decision.
-      const says = base ? this.since(base, t.name, home, values) : []
+      // In a full state, a value that is not there any more is a change too.
+      const now = this.options.whole ? { ...blank(base?.input ?? {}), ...values } : values
+      const says = base ? this.since(base, t.name, home, now) : []
       this.push(
         {
           key: key('added', id),

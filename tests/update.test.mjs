@@ -1762,3 +1762,20 @@ test('one person changes a step, and the other one takes its capability away: a 
   const { model, conflicts } = mergeModels(old, old, gone)
   assert.deepEqual([model, conflicts], [gone, []])
 })
+
+test('one person clears a value, and the other one takes the capability away: a decision', () => {
+  const state = (...roots) => ({ roots: [...roots, { id: 'b', name: 'Risk' }] })
+  const [old, cleared, gone] = [
+    state({ id: 'a', name: 'Sales', cost: 10 }),
+    state({ id: 'a', name: 'Sales' }),
+    state(),
+  ]
+  for (const [mine, theirs] of [
+    [cleared, gone],
+    [gone, cleared],
+  ]) {
+    const { model, conflicts } = mergeModels(old, mine, theirs)
+    assert.deepEqual([model, conflicts.map((c) => c.id)], [mine, ['a']])
+  }
+  assert.deepEqual(mergeModels(old, old, gone).conflicts, [])
+})
