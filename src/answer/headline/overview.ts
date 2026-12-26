@@ -224,13 +224,6 @@ const deep: Teller = (t) => {
   ])
 }
 
-/** The gap from which the picture marks a word. */
-function borderOf(t: Telling) {
-  const now = t.measure('now'),
-    target = t.measure('target')
-  const gaps = t.atlas.leaves.map((l) => (target.of(l) ?? NaN) - (now.of(l) ?? NaN)).filter((v) => v > 0)
-  return border(gaps, (now.high - now.low) / 2)
-}
 /** The capabilities that are important and far from their target, in the way that the word map marks them. */
 function urgent(t: Telling, s: Stock, again = false): Draft | undefined {
   const size = s.maybe('size'),
@@ -242,12 +235,11 @@ function urgent(t: Telling, s: Stock, again = false): Draft | undefined {
       b = target.of(node)
     return a === undefined || b === undefined ? [] : [{ node, a, b, gap: b - a }]
   })
-  const gaps = all.map((x) => x.gap).filter((v) => v > 0)
+  const gaps = all.map((x) => x.gap).filter((v) => v > 1e-9)
   if (!gaps.length) return undefined
-  // The border of the picture, also for the level that it does not show.
-  const line = borderOf(t)
-  // The shortest number that divides the gaps in the same way as the border of the picture.
-  const wide = clean(Math.max(-Infinity, ...all.map((x) => x.gap).filter((v) => v < line - 1e-9)), line)
+  // As in the view, each level has its own border, with one decimal.
+  const line = border(gaps, (now.high - now.low) / 2)
+  const wide = line < 0.1 ? line : Math.floor(line * 10 + 1e-6) / 10
   const from = size.low + 0.75 * (size.high - size.low)
   const lost = all.length < s.leaves.length
   const both = all
@@ -283,7 +275,7 @@ function urgent(t: Telling, s: Stock, again = false): Draft | undefined {
             ],
     nodes,
     how:
-      `Important means that the ${s.label(size)} is ${limit(size, from)} or more. The gap is the target minus the ${s.label(now)}. It counts from ${stepLimit(now, wide)}, as in the picture.` +
+      `Important means that the ${s.label(size)} is ${limit(size, from)} or more. The gap is the target minus the ${s.label(now)}. It counts from ${stepLimit(now, wide)}.` +
       s.notes(t, size, now, target),
     columns: [s.head(size), s.head(now), s.head(target), 'Gap'],
     rows: both.map((x) => ({

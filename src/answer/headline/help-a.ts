@@ -187,6 +187,22 @@ export class Stock extends Data {
         .join(''))
     )
   }
+  /**
+   * How many capabilities have no value, at the level where the model gives the values. A group has a value when one
+   * capability in it has one, so a higher level alone does not show what is missing.
+   */
+  lacks(m: Bound): { lost: number; atlas: Atlas } {
+    let found = this.holes.get(m.id)
+    if (!found) {
+      const atlas = this.combined
+        ? this.atlas.with({ level: this.atlas.deepest({ measure: m.id }) })
+        : this.atlas
+      found = { lost: atlas.leaves.filter((l) => m.of(l) === undefined).length, atlas }
+      this.holes.set(m.id, found)
+    }
+    return found
+  }
+  private readonly holes = new Map<string, { lost: number; atlas: Atlas }>()
   private combines?: string
   private readonly told = new Map<string, string>()
   /** The missing values and the divided amounts of one measure. More than one headline needs them. */
@@ -208,6 +224,13 @@ export class Stock extends Data {
       out.push(
         `The model has the ${lower(m.label)} only at a higher level. Each one inside has the value of that level.`,
       )
+    const inside = this.lacks(m)
+    if (this.combined && inside.lost && inside.atlas !== this.atlas) {
+      const one = inside.lost === 1
+      out.push(
+        `Of the ${shownCount(inside.atlas)}, ${whole(inside.lost)} ${one ? 'has' : 'have'} no ${lower(m.label)}, and ${one ? 'it is' : 'they are'} not in this number.`,
+      )
+    }
     if (divided(this, m))
       out.push(
         'The model has the ' +
@@ -499,11 +522,9 @@ export function amounts(s: Stock, m: Bound, nodes = s.leaves) {
   return total > 0 && list.every((x) => x.value >= 0) ? { list, total } : undefined
 }
 /** What an amount is called in a sentence. When some of it is missing, a part is a part of what is known. */
-export const amountName = (s: Stock, m: Bound) =>
-  (s.known(m).length < s.leaves.length ? 'known ' : '') + lower(m.label)
+export const amountName = (s: Stock, m: Bound) => (s.lacks(m).lost ? 'known ' : '') + lower(m.label)
 /** The total of an amount, at the end of a sentence that has its name. */
-export const totalOf = (s: Stock, m: Bound) =>
-  s.known(m).length < s.leaves.length ? 'the known total' : 'it'
+export const totalOf = (s: Stock, m: Bound) => (s.lacks(m).lost ? 'the known total' : 'it')
 /** The verb for an amount: a domain takes money, and has people. */
 export const takes = (m: Bound, one: boolean) =>
   m.measure.role === 'cost' ? (one ? 'takes' : 'take') : one ? 'has' : 'have'
