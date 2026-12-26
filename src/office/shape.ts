@@ -1,4 +1,4 @@
-import { comment, ident, personal, setRole } from '../model/table.js'
+import { columnKind, comment, ident, personal, setRole } from '../model/table.js'
 import type { ColumnUse, SheetUse } from '../model/reading.js'
 import { plain } from '../model/words.js'
 import { amountOf, isEmpty } from './amounts.js'
@@ -9,6 +9,7 @@ import type { Line, Table } from './grid.js'
 import { momentOf } from '../model/moments.js'
 import { isAbove } from './outline.js'
 import type { Outline, Place } from './outline.js'
+import { totalOf } from './tree.js'
 
 /** A name in a cell, with all capabilities that it can mean. */
 export interface Named {
@@ -42,11 +43,28 @@ const supplier =
 const customer =
   /^(to|target|consumer|customer|receiver|downstream|successor|til|nach|ziel|mål|empfänger|modtager)\b|\b(consumer|customer|receiver)\)?$/i
 const mark = /^(?:x|✓|✔|☑|●|•|■|yes|ja|y|j|1|true|[racsi](?:\s*[/,]\s*[racsi])*)$/i
+/** A mark that only says yes. `R` and `A` say more. */
+export const yes = /^(?:x|✓|✔|☑|●|•|■|yes|ja|y|j|1|true)$/i
 /** A cell of a matrix that says no. */
-export const noMark = /^(?:0|no|nej|nein|n|o|false|☐|✗|✘)$/i
+const noMark = /^(?:0|no|nej|nein|n|o|false|☐|✗|✘)$/i
+/** True for a cell with a mark, and not for one that says no. */
+export const isMarked = (text: string) => !!text && !isEmpty(text) && !noMark.test(text)
 /** The words in the name of a sheet that do not tell what is on it. */
 const around =
   /\b(mapping|matrix|map|list|liste|overview|inventory|portfolio|register|details?|data|sheet|by|per|to|vs|and|x|\d+|\p{L}*capabilit\p{L}*)\b/giu
+/** The columns with a mark for each row that they are about, when a sheet has hardly anything else beside its names. */
+export function matrixOf({ names, lines }: Table): number[] {
+  let others = 0
+  const marks = names.flatMap((n, x) => {
+    const texts = lines.flatMap((l) => (isTotal(l) ? [] : l.cells[x] || [])).filter((t) => !isEmpty(t))
+    if (texts.some((t) => !noMark.test(t)) && texts.every((t) => mark.test(t) || noMark.test(t))) return [x]
+    if (!['level', 'id', 'parent'].includes(columnKind(n) ?? '')) others++
+    return []
+  })
+  return marks.length > 2 && marks.length > others * 2 ? marks : []
+}
+const isTotal = (line: Line) => totalOf(line.cells.find(Boolean) ?? '') === ''
+
 /** The role of the items on a sheet, from its name: `Application mapping` has applications. */
 export const roleOfSheet = (name: string) => {
   const word = name
@@ -69,7 +87,7 @@ export class Side {
   ) {
     const { lines } = table
     const step = Math.max(1, Math.floor(lines.length / 400))
-    this.some = lines.filter((_, i) => i % step === 0)
+    this.some = lines.filter((l, i) => i % step === 0 && !isTotal(l))
   }
 
   wish(x: number): Wish | undefined {
@@ -160,6 +178,17 @@ export class Side {
     return list.sort((a, b) => b.score - a.score)[0]
   }
 
+  /** True for a sheet such as `Application | Supports | Cloud | Critical`, where the marks tell about the item of the row. */
+  private isList(free: readonly number[], capability: number) {
+    const name = this.nameColumn(free, this.table.names.length)?.x
+    if (name === undefined || !setRole(this.table.headings[name].base)) return false
+    const once = (x: number) => {
+      const { filled, all } = this.texts(x)
+      return all.length >= filled * 0.9
+    }
+    return once(name) && (name < capability || !once(capability))
+  }
+
   /** True when each code has one name. */
   private oneFor(id: number, name: number) {
     const names = new Map<string, Set<string>>()
@@ -214,9 +243,13 @@ export class Side {
         g.share - f.share ||
         a - b,
     )[0]?.[0]
-    if (!marks.length && best !== undefined && !wish) {
+    if (!marks.length && best !== undefined && (!wish || wish === 'items')) {
       const crossed = free.filter((x) => !fits.has(x) && short(x, true))
-      if (crossed.length > 2 || (crossed.length > 1 && crossed.length + fits.size === all.length))
+      const rest = free.filter((x) => !fits.has(x) && !crossed.includes(x))
+      if (
+        (crossed.length > 2 || (crossed.length > 1 && crossed.length + fits.size === all.length)) &&
+        !this.isList(rest, best)
+      )
         marks = crossed
     }
     free = free.filter((x) => !marks.includes(x) && !fits.has(x))

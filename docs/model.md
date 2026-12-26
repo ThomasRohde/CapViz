@@ -295,6 +295,7 @@ const model = await fromWorkbook(readFileSync('capabilities.xlsx'))
 - A title above the list, a merged cell, an empty row, headings in two rows and a row with a total are not a problem. CapViz compares each total with its rows, and tells you when they do not agree.
 - Spaces or an indent before the names, the groups at the left side of Excel, or a number in the name such as `1.2 Cards` can also give the levels.
 - One column can have an amount in more than one form. In a column with the heading `Run cost (EUR m)`, the cells `0.28`, `€ 0.28m` and `280,000` are the same amount.
+- Two persons can write numbers in two ways in one column. `€1.959M` is 1,959,000, and `€183,000` or `183.000 kr.` is 183,000. CapViz finds out for each way what the sign means, from its other numbers and from the size of the amounts. When that is not clear, it asks.
 - `Berg, Anna`, `anna berg` and `A. Berg` are the owner Anna Berg, when the file has no other person with that name.
 - `Low`, `Medium` and `High` become 1, 2 and 3, so that a view can compare them. The words stay in the measure.
 - A column with the same word in all rows, and a column with comments, stay in the model as text. The views do not use them.
@@ -310,11 +311,18 @@ CapViz also reads the other visible sheets, and connects them with the map. The 
 | One row for each application, project or team, and a column with its capabilities | A [set](#sets). The other columns become its start, its end, its state, and attributes of each item |
 | One row for each pair of an application and a capability | A set. A second sheet with only the applications gives their names and details |
 | A matrix with an `x` where a row and a column meet | A set, or links when both sides are capabilities |
+| Only a matrix, and no other list of capabilities | The capabilities, and a set. CapViz asks if each column is an item or a value such as yes or no |
 | Two columns with capabilities, such as `From` and `To`, or `Capability` and `Depends on` | [Links](#links). A column with hours or days is the delay |
 | One row for each capability, with more values | More attributes |
 | A list of choices, or only text | Nothing. The reading tells that CapViz skips the sheet |
 
-Two sheets with the same columns are parts of one list, or two versions of it. CapViz compares the capabilities to find out which, and asks. It does not read a sheet that Excel hides, but the reading has its name.
+Sheets with the same columns are parts of one list, or versions of it. CapViz compares the names of the capabilities to find out which, and asks.
+
+- `Capabilities 2024` and `Capabilities 2025` have the same capabilities, so CapViz reads one of them and offers the other.
+- `Sales`, `Service` and `Logistics` have different capabilities. When no column tells the domain, each sheet is a domain, and its rows stand below it. You can also choose to read them as one list, or to read only one sheet.
+- `Part 1` and `Part 2` are one list.
+
+An overview with one row for each of these sheets gives its values to the domains. CapViz does not read a sheet that Excel hides, but the reading has its name.
 
 ### The reading and its questions
 

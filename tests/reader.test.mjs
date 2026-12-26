@@ -497,6 +497,97 @@ test('kEUR beside EUR, in two columns and in one', async () => {
   )
 })
 
+/** One column with costs. `ways` are functions that write a number, and the rows take them in turn. */
+const costs = async (
+  heading,
+  ways,
+  values = [1959, 6549, 2220, 183, 7092, 1518, 610, 8039, 27, 5800, 933, 3184],
+) => {
+  const { model, asked, reading } = await read(
+    sheet('Map', [
+      ['Domain', 'Capability', heading],
+      ...values.map((v, i) => [i % 2 ? 'Pay' : 'Lend', 'Part ' + (i + 1), ways[i % ways.length](v)]),
+    ]),
+  )
+  const found = new Map(leaves(model).map((n) => [n.name, n]))
+  const { key } = reading.columns.find((c) => c.name === heading)
+  // The values are in thousands.
+  return {
+    got: values.map((_, i) => found.get('Part ' + (i + 1))[key]),
+    values,
+    asked,
+    asks: asks(reading),
+  }
+}
+const grouped = (n, sign) => String(n).replace(/\B(?=(\d{3})+$)/g, sign)
+const millions = (v, sign, digits = 3) => (v / 1000).toFixed(digits).replace('.', sign)
+
+test('each way to write a cost in one column has its own sign before the decimals', async () => {
+  const full = (sign, before, after) => (v) => before + grouped(v * 1000, sign) + after
+  for (const [heading, size, ways] of [
+    ['Cost (EUR)', 1000, [(v) => `€${millions(v, '.')}M`, full(',', '€', '')]],
+    // The same sign has two meanings.
+    ['Cost (EUR)', 1000, [(v) => `€${millions(v, '.')}M`, full('.', '', '')]],
+    [
+      'Cost (EUR k)',
+      1,
+      [(v) => grouped(v, ','), (v) => `€${millions(v, '.')}M`, (v) => grouped(v, ',') + '.0'],
+    ],
+    [
+      'Omkostning (kr.)',
+      1000,
+      [
+        full('.', '', ' kr.'),
+        (v) =>
+          `${Number(v / 1000)
+            .toString()
+            .replace('.', ',')} mio. kr.`,
+        (v) => grouped(v, '.') + ' t.kr.',
+        (v) => v * 1000,
+      ],
+    ],
+    ['Kosten', 0.001, [(v) => `${millions(v, ',')} Mio. €`, (v) => `EUR ${millions(v, '.')}m`]],
+  ]) {
+    const { got, values, asks } = await costs(heading, ways)
+    values.forEach((v, i) => near(got[i], v * size, `${heading}: ${ways[i % ways.length](v)}`))
+    assert.deepEqual(asks, [], heading)
+  }
+})
+
+test('a way to write a cost that is not clear is a question, and one choice is the true number', async () => {
+  // `1.959` beside `6,549.0`: the size says 1,959, and the point says 1.959.
+  const unsure = await costs('Cost (EUR k)', [(v) => grouped(v, '.'), (v) => grouped(v, ',') + '.0'])
+  assert.deepEqual(unsure.asks, ['cost:thousands-point'])
+  assert.deepEqual(unsure.got, unsure.values)
+  assert.match(unsure.asked['cost:thousands-point'].choices[1].label, /: 1\.959 is 1\.959$/)
+  // `€183,000` below a heading in thousands follows the heading, or it is in full euros.
+  const heading = await costs('Cost (EUR k)', [
+    (v) => `€${grouped(v * 1000, ',')}`,
+    (v) => `€${millions(v, '.', 2)}M`,
+  ])
+  assert.deepEqual(heading.asks, ['cost:size'])
+  assert.equal(heading.asked['cost:size'].text.includes('have only a currency, such as €1,959,000'), true)
+  assert.equal(heading.got[0], 1959)
+  // `1.96` beside `€6.5M` is in millions too.
+  const bare = await costs('Cost (EUR)', [(v) => millions(v, '.', 2), (v) => `€${millions(v, '.', 2)}M`])
+  assert.deepEqual(bare.asks, ['cost:size'])
+  assert.equal(bare.got[0], 1960000)
+})
+
+test('a column with one way to write a cost gives no question', async () => {
+  for (const [heading, cells, want] of [
+    ['Cost', ['1.5', '2.75', '1.200', '0.8'], [1.5, 2.75, 1.2, 0.8]],
+    ['Cost (EUR)', ['1234.25', '9850.5', '2023.75', '23.125'], [1234.25, 9850.5, 2023.75, 23.125]],
+    ['Cost (EUR k)', ['€1,200', '€850', '€2,400', '€640'], [1200, 850, 2400, 640]],
+    ['Cost (EUR)', ['€597,000', '€645,000', '€415,000', '€27,000'], [597000, 645000, 415000, 27000]],
+    ['FTE', [5, 12, '1,5', '2,250'], [5, 12, 1.5, 2.25]],
+  ]) {
+    const { got, asks } = await costs(heading, [(i) => cells[i]], [0, 1, 2, 3])
+    assert.deepEqual(got, want, heading)
+    assert.deepEqual(asks, [], heading)
+  }
+})
+
 test('a value that is not on the scale, a value between two grades, and one amount in another size', async () => {
   const { model, asked, reading } = await read(
     sheet('Map', [
@@ -692,6 +783,87 @@ test('a matrix with marks, with the capabilities at the top or at the side', asy
   )
 })
 
+test('a matrix with the names of the levels is not the list of the capabilities', async () => {
+  const places = [
+    ['Retail', 'Planning'],
+    ['Retail', 'Pricing'],
+    ['Wholesale', 'Planning'],
+    ['Wholesale', 'Contracts'],
+    ['Shared', 'Payroll'],
+  ]
+  const marks = (sign) => [
+    [sign, null, null, sign],
+    [null, sign, null, null],
+    [sign, null, null, null],
+    [null, sign, sign, null],
+    [null, null, null, sign],
+  ]
+  const apps = ['Heron', 'Falcon', 'Plover', 'Raven']
+  const matrix = (name, heads, sign) =>
+    sheet(name, [[...heads, ...apps], ...places.map((p, i) => [...p, ...marks(sign)[i]])])
+  const list = (heads, more) => sheet('Overview', [heads, ...places.map((p, i) => [...p, more[i]])])
+  const items = (model) => {
+    const [set] = Object.values(model.sets).filter((s) => s.role !== 'units')
+    return names(set)
+      .map(([name, on]) => [name, on.length])
+      .sort()
+  }
+  const want = [
+    ['Falcon', 2],
+    ['Heron', 2],
+    ['Plover', 1],
+    ['Raven', 2],
+  ]
+  const [apart, land] = [
+    matrix('App matrix', ['Domain', 'Capability'], 'X'),
+    ['Ann Lee', 'Bo Kim', 'Cy Fox'],
+  ]
+  for (const sheets of [
+    [list(['L1', 'L2', 'Maturity'], [2, 3, 1, 4, 2]), apart],
+    [matrix('Landscape', ['Domain', 'Capability'], '●'), list(['L1', 'L2', 'Owner'], [...land, ...land])],
+    [
+      matrix('Ark2', ['Omr\u00e5de', 'Evne'], 1),
+      list(['Omr\u00e5de', 'Evne', 'Modenhed'], [2, 3, 1, 4, 2]),
+    ],
+  ]) {
+    const { model, reading } = await read(sheets)
+    assert.deepEqual(items(model), want)
+    assert.equal(leaves(model).length, 5)
+    assert.equal(reading.sheets.find((s) => s.use === 'capabilities').name, 'Overview')
+    assert.deepEqual(asks(reading), [])
+    // The same result when a person says it.
+    const plan = { sheets: { [sheets.find((s) => s.name !== 'Overview').name]: 'items' } }
+    assert.deepEqual(items((await read(sheets, { plan })).model), want)
+  }
+  // The matrix is all that there is.
+  const alone = await read(apart)
+  assert.deepEqual(asks(alone.reading), ['marks:use'])
+  assert.deepEqual([items(alone.model), alone.model.sets['app-matrix'].role], [want, 'systems'])
+  assert.equal(alone.reading.columns.find((c) => c.name === 'Heron').use, 'mark')
+  const answers = { 'marks:use': 'values' }
+  const flags = await read(apart, { plan: { ...planOf(alone.reading), answers } })
+  assert.deepEqual([flags.model.sets, leaves(flags.model)[0].Heron], [undefined, 'X'])
+  assert.deepEqual(items((await read(apart, { plan: planOf(alone.reading) })).model), want)
+})
+
+test('a list of applications with marks about each of them is no matrix', async () => {
+  const { model } = await read([
+    map,
+    sheet('Applications', [
+      ['Application', 'Supports', 'Cloud', 'Critical', 'Personal data'],
+      ['CoreX', 'Cards; Transfers', 'x', null, 'x'],
+      ['LoanY', 'Mortgages', null, 'x', null],
+      ['Guard', 'Cards; Fraud', 'x', null, null],
+    ]),
+  ])
+  assert.deepEqual(names(model.sets.applications), [
+    ['CoreX', ['1.1', '1.2']],
+    ['LoanY', ['2.1']],
+    ['Guard', ['1.1', '3.2']],
+  ])
+  assert.equal(model.sets.applications.items[1].Critical, 'x')
+})
+
 test('one row for each pair, with the names of the applications on another sheet', async () => {
   const { model, reading } = await read([
     map,
@@ -841,6 +1013,139 @@ test('two versions of a list, and a list in parts', async () => {
   ])
   assert.deepEqual(paths(parts.model).at(-1), 'Lending / Mortgages / Advice')
   assert.deepEqual(asks(parts.reading), ['sheets:parts'])
+})
+
+const domains = ['Sales', 'Service', 'Logistics', 'Quality']
+/** One sheet for each name. All have three groups, and `row` gives the row of a group or of a capability. */
+const perSheet = (names, heads, group, row) =>
+  names.map((d, k) =>
+    sheet(d, [
+      heads,
+      ...['Plan', 'Run', 'Improve'].flatMap((g, i) => [
+        ...(group ? [group(g, i, d)] : []),
+        // `Reporting` is on each sheet, and the other capabilities are different.
+        ...[0, 1, 2].map((j) =>
+          row(i + j ? `Item ${d} ${i}${j}` : 'Reporting', 10 * k + i + j, i, j, g, d),
+        ),
+      ]),
+    ]),
+  )
+const tops = (model) => model.roots.map((r) => r.name)
+
+test('one sheet for each domain gives the domains, and a person sees it', async () => {
+  // The name of the group stands only in its first row, and each sheet has a title.
+  const sheets = [
+    sheet('Capability overview', [
+      ['Domain', 'Capabilities', 'Total cost'],
+      ...domains.map((d, k) => [d, 9, 90 * k + 18]),
+    ]),
+    ...perSheet(domains, ['Capability group', 'Capability', 'Cost'], undefined, (c, cost, i, j, g) => [
+      j ? '' : g,
+      c,
+      cost,
+    ]).map((s) => ({ ...s, rows: [[s.name + ' list'], [], ...s.rows] })),
+  ]
+  const { model, reading, asked } = await read(sheets)
+  assert.deepEqual(tops(model), domains)
+  assert.equal(model.name, undefined, 'the title of one sheet is not the name of the map')
+  assert.equal(leaves(model).length, 36)
+  assert.ok(paths(model).includes('Service / Run / Item Service 11'))
+  assert.equal(paths(model).filter((p) => p.endsWith('/ Reporting')).length, 4)
+  near(sum(leaves(model), 'Cost'), 612)
+  // The overview has the same totals again, so nobody needs a question about them.
+  assert.deepEqual(asks(reading), ['sheets:parts'])
+  assert.equal(asked['sheets:parts'].chosen, 'each')
+  assert.deepEqual(
+    asked['sheets:parts'].choices.map((c) => [c.label, c.gives]),
+    [
+      ['Each sheet is a domain', '4 domains, 36 rows'],
+      ['Read them as one list', '36 rows'],
+      ['Read only Sales', '9 rows'],
+    ],
+  )
+  assert.deepEqual((await read(sheets, { plan: planOf(reading) })).model.roots, model.roots)
+  const list = await read(sheets, { plan: { answers: { 'sheets:parts': 'all' } } })
+  assert.deepEqual(tops(list.model), ['Plan', 'Run', 'Improve'])
+})
+
+test('each sheet is a domain, also when a code, a level or a parent gives the tree', async () => {
+  const ways = {
+    'codes that start again on each sheet': perSheet(
+      domains,
+      ['No.', 'Capability', 'Cost'],
+      (g, i) => [`${i + 1}`, g, ''],
+      (c, cost, i, j) => [`${i + 1}.${j + 1}`, c, cost],
+    ),
+    'levels that start at 2': perSheet(
+      domains,
+      ['Level', 'Capability', 'Cost'],
+      (g) => [2, g, ''],
+      (c, cost) => [3, c, cost],
+    ),
+    'the name of the parent': perSheet(
+      domains,
+      ['Name', 'Parent', 'Cost'],
+      (g, i, d) => [g + ' ' + d, '', ''],
+      (c, cost, i, j, g, d) => [c, g + ' ' + d, cost],
+    ),
+  }
+  for (const [what, sheets] of Object.entries(ways)) {
+    const { model, reading } = await read(sheets)
+    assert.deepEqual(tops(model), domains, what)
+    for (const r of model.roots)
+      assert.deepEqual(
+        r.children.map((g) => g.children.length),
+        [3, 3, 3],
+        what,
+      )
+    assert.deepEqual(asks(reading), ['sheets:parts'], what)
+    assert.deepEqual((await read(sheets, { plan: planOf(reading) })).model.roots, model.roots, what)
+  }
+})
+
+test('the sheets are no domains when a column says the domain, or when they are versions', async () => {
+  const heads = ['Domain', 'Capability', 'Cost']
+  const own = (sheets) => sheets.map((s) => sheet(s.name, s.rows))
+  // The column has the domain.
+  const said = await read(perSheet(domains, heads, undefined, (c, cost, i, j, g, d) => [d, c, cost]))
+  assert.deepEqual(tops(said.model), domains)
+  assert.equal(said.asked['sheets:parts'].chosen, 'all')
+  // The names of the sheets say nothing.
+  const parts = perSheet(
+    ['Part 1', 'Part 2'],
+    ['Group', 'Capability', 'Cost'],
+    undefined,
+    (c, cost, i, j, g, d) => [g + d.at(-1), c, cost],
+  )
+  const pages = await read(parts)
+  assert.deepEqual(tops(pages.model), ['Plan1', 'Run1', 'Improve1', 'Plan2', 'Run2', 'Improve2'])
+  // A new version has many new names, and the same sheet can have a copy.
+  const row = (c, cost, i, j, g) => [g, c, cost]
+  const [first, second, third] = perSheet(domains, ['Group', 'Capability', 'Cost'], undefined, row)
+  const next = first.rows.map((r, y) => (y % 2 ? r : [r[0], r[1].replace('Item', 'New'), r[2]]))
+  const versions = await read(
+    own([
+      { ...first, name: 'Sales 2025' },
+      { name: 'Sales 2026', rows: next },
+    ]),
+  )
+  assert.deepEqual(asks(versions.reading), ['sheets:versions'])
+  assert.equal(leaves(versions.model).length, 9)
+  const copy = await read(own([first, { ...second, name: 'Copy of Service' }, second, third]))
+  assert.deepEqual(asks(copy.reading), ['sheets:versions', 'sheets:parts'])
+  assert.deepEqual(tops(copy.model), ['Sales', 'Service', 'Logistics'])
+  assert.equal(copy.reading.sheets.find((s) => s.name === 'Copy of Service').use, 'skip')
+  // Two countries with the same capabilities: CapViz reads one, and a person can choose both.
+  const two = own([
+    { ...first, name: 'Denmark' },
+    { ...first, name: 'Sweden' },
+  ])
+  const one = await read(two)
+  assert.equal(leaves(one.model).length, 9)
+  assert.equal(one.asked['sheets:versions'].choices.at(-1).label, 'Each sheet is a domain')
+  const both = await read(two, { plan: { answers: { 'sheets:versions': 'each-sheet' } } })
+  assert.deepEqual(tops(both.model), ['Denmark', 'Sweden'])
+  assert.equal(leaves(both.model).length, 18)
 })
 
 test('each plan of a reading gives the same model again', async () => {

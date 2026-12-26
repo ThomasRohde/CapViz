@@ -13,7 +13,7 @@ import type { Numbers, Outline, Place } from './outline.js'
 import { sameKey } from './persons.js'
 import { cut, listed, many, number } from './questions.js'
 import type { Questions } from './questions.js'
-import { hint, noMark, roleOfSheet, Side } from './shape.js'
+import { hint, isMarked, roleOfSheet, Side, yes } from './shape.js'
 import type { Named, Shape } from './shape.js'
 import { describe, tellEmpty } from './tell.js'
 import { totalOf } from './tree.js'
@@ -233,7 +233,7 @@ export function connect(given: Joining) {
       rowsOfOne(given, prefix, table, ids, found, total)
       const others = [...given.columns, ...known]
       for (const c of found) {
-        const loser = mainRole(given, prefix, sheet, c, others)
+        const loser = mainRole(given, prefix, sheet, c, others, ids)
         if (loser && loser !== c) measures[loser.key] = loser.measure!
         tell(c)
         if (c.use === 'skip') continue
@@ -370,7 +370,7 @@ export function connect(given: Joining) {
         table.lines.forEach((line, y) => {
           for (const x of shape.marks) {
             const head = outline.find(table.headings[x].text)
-            if (!isMarked(line, x) || head.length !== 1) continue
+            if (!isMarked(line.cells[x]) || head.length !== 1) continue
             for (const own of placed[y]) turned ? add(own, head[0], y) : add(head[0], own, y)
           }
         })
@@ -401,7 +401,7 @@ export function connect(given: Joining) {
         const made = itemOf(group, table.headings[x].text)
         mine.add(made)
         table.lines.forEach((line, y) => {
-          if (isMarked(line, x)) for (const p of placed[y]) made.on.set(p.id, markOf(line, x))
+          if (isMarked(line.cells[x])) for (const p of placed[y]) made.on.set(p.id, markOf(line, x))
         })
       }
     } else {
@@ -464,9 +464,8 @@ export function connect(given: Joining) {
         for (const p of placed[y]) made.on.set(p.id, own)
         if (shape.heads)
           for (const x of shape.marks) {
-            const head = outline.find(table.headings[x].text)
-            if (isMarked(table.lines[y], x))
-              for (const p of head.slice(0, 1)) made.on.set(p.id, markOf(table.lines[y], x))
+            const head = isMarked(table.lines[y].cells[x]) && headOf(table, x)
+            if (head) made.on.set(head.id, markOf(table.lines[y], x))
           }
       })
     }
@@ -498,6 +497,12 @@ export function connect(given: Joining) {
         (alone ? `. ${many(alone, 'of them has', 'of them have')} no capability` : ''),
       { set: group.id },
     )
+  }
+
+  /** The capability at the top of a column. Two capabilities with one name stand there in the order of the map. */
+  const headOf = ({ headings }: Table, x: number): Place | undefined => {
+    const found = outline.find(headings[x].text)
+    return found[headings.slice(0, x).filter((h) => h.text === headings[x].text).length] ?? found[0]
   }
 
   const later: Side[] = []
@@ -593,13 +598,8 @@ const namesOf = (c: Column) => [
   ...new Set(c.values.flatMap((v) => (v === undefined ? [] : String(v).split('; ')))),
 ]
 
-const isMarked = (line: Line, x: number) => {
-  const text = line.cells[x]
-  return !!text && !isEmpty(text) && !noMark.test(text)
-}
 /** The mark itself, when it says more than yes, such as `R` or `2`. */
-const markOf = (line: Line, x: number): Values =>
-  /^(?:x|✓|✔|☑|●|•|■|yes|ja|y|j|1|true)$/i.test(line.cells[x]) ? {} : { mark: line.cells[x] }
+const markOf = (line: Line, x: number): Values => (yes.test(line.cells[x]) ? {} : { mark: line.cells[x] })
 
 /** The items of a set, each with its own id. */
 function itemsOf(group: Group): ItemInput[] {
@@ -775,7 +775,7 @@ function direction(
   const one = from ? cut(table.names[shape.from[0]]) : 'a column'
   const two = from ? cut(table.names[shape.capability[0][0]]) : 'its row'
   const y = placed.findIndex((p, i) => p.length && (!from || from[i].some((n) => n.places.length)))
-  const x = shape.marks.find((m) => y >= 0 && isMarked(table.lines[y], m))
+  const x = shape.marks.find((m) => y >= 0 && isMarked(table.lines[y].cells[m]))
   const [a, b] = [
     from ? from[y]?.[0]?.places[0]?.name : x === undefined ? undefined : table.headings[x].text,
     placed[y]?.[0]?.name,
@@ -896,11 +896,12 @@ export function rowsOfOne(
 
 /** A sheet and the main sheet can both have the maturity. A view uses one of them. */
 function mainRole(
-  { ask, main, plan }: Joining,
+  { ask, main, plan, outline, columns }: Joining,
   prefix: string,
   sheet: string,
   c: Column,
   others: readonly Column[],
+  ids: readonly (string | undefined)[],
 ) {
   const same = c.role && (c.use === 'number' || c.use === 'date') && others.find((o) => o.role === c.role)
   if (!same) return undefined
@@ -908,13 +909,26 @@ function mainRole(
   // The plan gives the role to one of them.
   const gives = (on: string, name: string) => own(own(plan.columns, on), name)?.role === c.role
   const told = gives(sheet, c.name) && !gives(main, same.name)
+  // An overview has the totals of the main sheet again. Then both columns give the same numbers.
+  const sum = columns.includes(same) ? outline.sum(same.values as Numbers) : undefined
+  const parts = c.values.flatMap((v, y) => {
+    const place = ids[y] === undefined ? undefined : outline.places.get(ids[y]!)
+    return typeof v === 'number' && place ? [{ v, is: sum?.(place) ?? NaN }] : []
+  })
+  const agree =
+    !!parts.length &&
+    [1, 1000, 1e6].some((k) =>
+      parts.every(({ v, is }) => [v * k, v / k].some((n) => Math.abs(n - is) <= Math.abs(is) * 0.01)),
+    )
   const chosen = ask.add(
     {
       id: prefix + 'role:' + c.role,
       sheet,
       column: c.name,
-      weight: 'ask',
-      text: `Two sheets have the ${c.role}: ${cut(same.name)} on ${main}, and ${cut(c.name)} on ${sheet}`,
+      weight: agree ? 'tell' : 'ask',
+      text:
+        `Two sheets have the ${c.role}: ${cut(same.name)} on ${main}, and ${cut(c.name)} on ${sheet}` +
+        (agree ? '. They have the same totals' : ''),
       examples: [
         { from: same.name, where: main },
         { from: c.name, where: sheet },

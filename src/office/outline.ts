@@ -59,7 +59,7 @@ export class Outline {
       }
       this.places.set(place.id, place)
       put(this.names, plain(place.name), place)
-      if (tree.coded) put(this.codes, codeKey(place.id), place)
+      if (tree.coded) put(this.codes, codeKey(tree.inFile?.get(place.id) ?? place.id), place)
       commas = Math.max(commas, place.name.split(',').length - 1)
       place.children = n.children?.map((c) => visit(c, place)) ?? []
       return place
@@ -302,9 +302,10 @@ export function testOf(totals: readonly Total[], table: Table, outline: Outline)
       if (says === undefined || (t.about && !place)) return
       let is = sum(place)
       if (!t.about) {
-        // A total without a name can also be about the rows since the one before it.
+        // A total without a name can also be about the rows of its sheet since the one before it.
         const from = i ? before[i - 1] : -1
-        const part = outline.sum(values.map((v, y) => (y > from && y <= before[i] ? v : undefined)))()
+        const mine = (y: number) => y > from && y <= before[i] && table.lines[y].sheet === t.line.sheet
+        const part = outline.sum(values.map((v, y) => (mine(y) ? v : undefined)))()
         if (Math.abs(part - says) < Math.abs(is - says)) is = part
       }
       out.all++

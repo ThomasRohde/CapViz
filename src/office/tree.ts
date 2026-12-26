@@ -28,12 +28,14 @@ export interface Tree {
   options: TableOptions
   uses: Map<string, { use: ColumnUse; level?: number }>
   /** The rows with only the columns of the tree. `line` is the place in `table.lines`, or -1 for an added row. */
-  rows: { line: number; row: Row }[]
+  rows: { line: number; row: Row; sheet?: string }[]
   /** For each line of the table, the id of its capability. */
   ids: (string | undefined)[]
   roots: readonly CapabilityInput[]
   /** The file gives the ids. */
   coded: boolean
+  /** The ID in the file, when the name of the sheet is also in the id. */
+  inFile?: ReadonlyMap<string, string>
   /** The number of capabilities on each level. */
   levels: number[]
 }
@@ -135,9 +137,13 @@ function quick(table: Table): Row[] {
 }
 
 /** The columns of the tree that a person chose. */
-function planned(table: Table, plan: NonNullable<ReadingPlan['columns']>[string] | undefined) {
+function planned(
+  table: Table,
+  plan: NonNullable<ReadingPlan['columns']>[string] | undefined,
+  above: string | undefined,
+) {
   if (!plan) return undefined
-  const own = table.names.filter((n) => Object.hasOwn(plan, n))
+  const own = table.names.filter((n) => n !== above && Object.hasOwn(plan, n))
   const of = (use: ColumnUse) => own.find((n) => plan[n].use === use)
   const levels = own
     .filter((n) => plan[n].use === 'level')
@@ -208,12 +214,15 @@ function askLevels(
   options: TableOptions,
   ask: Questions,
   sheet: string | undefined,
+  above: readonly string[],
 ): TableOptions {
   const { levels } = options
   if (!levels?.length || options.parent || options.outline || options.coded) return options
   const rows = quick(table)
-  const gives = (list: readonly string[]) =>
-    `${many(sizeOf(rows, list), 'capability', 'capabilities')} on ${many(list.length, 'level')}`
+  const gives = (list: readonly string[]) => {
+    const all = [...above, ...list]
+    return `${many(sizeOf(rows, all), 'capability', 'capabilities')} on ${many(all.length, 'level')}`
+  }
   const heads = (list: readonly string[]) =>
     listed(
       list.map((n) => cut(n, 30)),
@@ -237,7 +246,11 @@ function askLevels(
         count: table.lines.filter((l) => l.cells[table.names.indexOf(next)]).length,
         choices: [
           { id: 'value', label: 'It is a value of each capability', gives: gives(levels) },
-          { id: 'level', label: `It is level ${levels.length + 1}`, gives: gives([...levels, next]) },
+          {
+            id: 'level',
+            label: `It is level ${above.length + levels.length + 1}`,
+            gives: gives([...levels, next]),
+          },
         ],
       },
       'value',
@@ -273,7 +286,7 @@ function askLevels(
         (levels.length === 1
           ? heads(levels) + ' as the names of the capabilities'
           : sure
-            ? `it as level ${levels.length}`
+            ? `it as level ${above.length + levels.length}`
             : heads(levels) + ' as the levels of the map'),
       examples: levels.map((n) => ({ from: cut(n, 30), to: listed(words(n).map((w) => cut(w, 30))) })),
       count: levels.length,
@@ -344,30 +357,44 @@ export interface TreeSource {
   /** The columns that a program gives. */
   given: TableOptions
   plan?: NonNullable<ReadingPlan['columns']>[string]
+  /** The column with the names of the sheets, when each sheet is a level above its rows. */
+  above?: string
 }
 
 /** Find the tree of a table, and repair what Excel or a person broke in it. */
-export function treeOf({ table, ask, given, plan }: TreeSource): { tree: Tree; totals: Total[] } {
+export function treeOf({ table, ask, given, plan, above: wish }: TreeSource): {
+  tree: Tree
+  totals: Total[]
+} {
   const sheet = table.sheet.name || undefined
+  // A person can also use the names of the sheets as a value.
+  const other = wish !== undefined && !!plan && Object.hasOwn(plan, wish) && plan[wish].use !== 'level'
+  const above = other ? undefined : wish
   const own = given.levels || given.parent || given.outline || given.coded
   const find = (): TableOptions => {
     if (own) return given
-    const wish = planned(table, plan)
+    const wish = planned(table, plan, above)
     if (wish) return { ...wish, ...given }
     // A column that the person gave another use is not a part of the tree.
     const hidden = new Set(
       table.names.filter(
         (n) =>
-          plan &&
-          Object.hasOwn(plan, n) &&
-          !['id', 'parent', 'outline', 'level', 'name'].includes(plan[n].use),
+          n === above ||
+          (plan &&
+            Object.hasOwn(plan, n) &&
+            !['id', 'parent', 'outline', 'level', 'name'].includes(plan[n].use)),
       ),
     )
     const rows = quick(table)
     const seen = hidden.size
       ? rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !hidden.has(k))))
       : rows
-    const found = { ...detectColumns(seen), ...given }
+    let found = { ...detectColumns(seen), ...given }
+    // The codes of each sheet can start again with 1, so only the rows of one sheet show that they are the tree.
+    if (above) {
+      const alone = detectColumns(seen.filter((_, y) => table.lines[y].sheet === table.sheet))
+      if (alone.coded) found = alone
+    }
     const wanted = plan && table.names.find((n) => Object.hasOwn(plan, n) && plan[n].use === 'id')
     if (wanted) return { ...found, id: wanted }
     // `Nr.` is an ID when it has the place in the tree, such as 1.2. The number of a row changes each month.
@@ -384,7 +411,12 @@ export function treeOf({ table, ask, given, plan }: TreeSource): { tree: Tree; t
   const totals = takeTotals(table, nameColumns(), at(options.id))
   if (totals.length && before !== table.lines.length && !own && table.lines.length) options = find()
   options = levelColumn(table, options, ask, sheet, plan)
-  if (!own && !planned(table, plan)) options = askLevels(table, options, ask, sheet)
+  // The name of a sheet stands in its first row, as the name of a group does.
+  const top = at(above)
+  if (above)
+    table.lines.forEach((l, y, all) => (l.cells[top] = all[y - 1]?.sheet === l.sheet ? '' : l.sheet.name))
+  if (!own && !planned(table, plan, above))
+    options = askLevels(table, options, ask, sheet, above ? [above] : [])
 
   const uses: Tree['uses'] = new Map()
   const columns = nameColumns()
@@ -392,11 +424,12 @@ export function treeOf({ table, ask, given, plan }: TreeSource): { tree: Tree; t
   const parent = at(options.parent)
   const flat = !options.parent && !options.outline && !options.coded && columns.length === 1
   if (options.levels && columns.length > 1)
-    options.levels.forEach((n, i) => uses.set(n, { use: 'level', level: i + 1 }))
+    options.levels.forEach((n, i) => uses.set(n, { use: 'level', level: i + (above ? 2 : 1) }))
   else for (const x of columns) uses.set(table.names[x], { use: 'name' })
   if (id >= 0) uses.set(options.id!, { use: 'id' })
   if (parent >= 0) uses.set(options.parent!, { use: 'parent' })
   if (options.outline) uses.set(options.outline, { use: 'outline' })
+  if (above) uses.set(above, { use: 'level', level: 1 })
 
   for (const { cells } of table.lines)
     for (const x of columns) {
@@ -503,8 +536,9 @@ export function treeOf({ table, ask, given, plan }: TreeSource): { tree: Tree; t
     }
   }
   if (options.levels && columns.length > 1) {
+    const all = above ? [top, ...columns] : columns
     if (id >= 0) strayGroups(table, columns, id, ask, sheet)
-    sameNames(table, columns, id, ask, sheet)
+    sameNames(table, all, id, ask, sheet)
   }
 
   // The rows for the tree.
@@ -527,6 +561,12 @@ export function treeOf({ table, ask, given, plan }: TreeSource): { tree: Tree; t
     rows.splice(0, rows.length, ...withUpperRows(rows, table, columns, options, seen))
   if (parent >= 0) knownParents(rows, table, label, options, ask, sheet)
   if (options.outline && !steps) unevenLevels(rows, options, ask, sheet)
+  const coded = !!options.id
+  let inFile: Tree['inFile']
+  if (above) {
+    ;({ options, inFile } = underSheets(rows, table, options, above))
+    for (const l of table.lines) l.cells[top] = l.sheet.name
+  }
 
   const ids: Tree['ids'] = table.lines.map(() => undefined)
   const placed = (found: readonly (string | undefined)[]) =>
@@ -561,11 +601,83 @@ export function treeOf({ table, ask, given, plan }: TreeSource): { tree: Tree; t
       rows,
       ids,
       roots: model.roots ?? [],
-      coded: !!options.id,
+      coded,
+      inFile,
       levels,
     },
     totals,
   }
+}
+
+/** The names that CapViz gives to columns of its own. */
+export const ownColumns = ['Indent', 'Number in the name', 'Place below the sheet']
+
+/**
+ * Put the rows of each sheet below the name of the sheet. The numbers of each sheet can start again with 1. Then the
+ * name of the sheet is a part of each ID, and `inFile` has the ID of the file.
+ */
+function underSheets(
+  rows: Tree['rows'],
+  table: Table,
+  options: TableOptions,
+  above: string,
+): { options: TableOptions; inFile: Map<string, string> } {
+  const sheets = new Map<string, Tree['rows']>()
+  // A row that CapViz added belongs to the sheet of the next row.
+  let next = ''
+  for (let i = rows.length - 1; i >= 0; i--)
+    next = rows[i].sheet = rows[i].sheet ?? table.lines[rows[i].line]?.sheet.name ?? next
+  for (const r of rows) put(sheets, r.sheet!, r)
+  const { id, parent, outline, coded } = options
+  const text = (v: Row[string]) => (v === undefined ? undefined : String(v))
+  const idsOf = (own: Tree['rows']) => new Set(id ? own.flatMap(({ row }) => text(row[id]) ?? []) : [])
+  const all = [...sheets.values()].map(idsOf)
+  const ids = new Set(all.flatMap((own) => [...own]))
+  const again = ids.size < all.reduce((a, own) => a + own.size, 0)
+  const inFile = new Map<string, string>()
+  const flat = !parent && !outline && !coded
+  const label = options.label ?? options.levels![0]
+  const levels = options.levels ?? [label]
+  const [key, up] = [id ?? ownColumns[1], parent ?? ownColumns[2]]
+  const taken = new Set([...ids, ...rows.map(({ row }) => slug(String(row[label] ?? '')))])
+  rows.length = 0
+  for (const [sheet, own] of sheets) {
+    const known = new Map<string, string>()
+    if (id)
+      for (const { row } of own) {
+        const code = text(row[id])
+        if (code === undefined) continue
+        const mine = again ? slug(sheet) + '-' + code : code
+        if (again) inFile.set(mine, code)
+        known.set(coded ? codeOf(code) : code, mine)
+        row[id] = mine
+        // The parent in the codes: `1` for `1.2`.
+        if (coded) row[up] = codeOf(code)
+      }
+    if (flat) {
+      // The next rows get the name from the row above them, as with the name of a group.
+      const first = own.find(({ row }) => levels.some((n) => row[n] !== undefined))
+      if (first) first.row[above] = sheet
+    } else if (outline) {
+      for (const { row } of own) row[outline] = (depthOf(row[outline]) || 1) + 1
+      own.unshift({ line: -1, row: { [label]: sheet, [outline]: 1 } })
+    } else {
+      let mine = slug(sheet)
+      while (taken.has(mine)) mine += '-sheet'
+      taken.add(mine)
+      for (const { row } of own) {
+        let p = text(row[up])
+        if (coded)
+          do p = upper(p ?? '')
+          while (p && !known.has(p))
+        row[up] = p ? (known.get(p) ?? p) : mine
+      }
+      own.unshift({ line: -1, row: { [label]: sheet, [key]: mine } })
+    }
+    rows.push(...own)
+  }
+  if (flat) return { options: { ...options, levels: [above, ...levels] }, inFile }
+  return { options: outline ? options : { id: key, label, parent: up }, inFile }
 }
 
 /** With `1 Payments | 1.1 Cards` in one row, the upper names have an ID too. Each of them gets a row of its own. */
@@ -801,7 +913,12 @@ function knownParents(
   for (const [p, found] of lost) {
     const to = chosen === 'near' ? near.get(p) : undefined
     if (to || chosen === 'top') for (const r of found) r.row[up] = to
-    else rows.unshift({ line: -1, row: { [name]: p, ...(options.id ? { [options.id]: p } : {}) } })
+    else
+      rows.unshift({
+        line: -1,
+        row: { [name]: p, ...(options.id ? { [options.id]: p } : {}) },
+        sheet: table.lines[found[0].line]?.sheet.name,
+      })
   }
 }
 
@@ -814,7 +931,9 @@ function unevenLevels(
 ) {
   const outline = options.outline!
   const found: { row: Row; from: string; to: number }[] = []
-  let before = 0
+  // A part of a list can start at level 2.
+  const depths = rows.map(({ row }) => depthOf(row[outline])).filter((d) => !Number.isNaN(d))
+  let before = depths.reduce((a, d) => Math.min(a, d), depths[0] ?? 1) - 1
   for (const { row } of rows) {
     const depth = depthOf(row[outline])
     const to = Number.isNaN(depth) ? Math.max(1, before) : Math.min(depth, before + 1)
