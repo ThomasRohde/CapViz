@@ -6,7 +6,19 @@ import type { Node } from '../model/types.js'
 import { At, insideOf } from './inside.js'
 import { border } from './parts.js'
 import { count as counted, defineView, list, lower } from './view.js'
-import type { Context } from './view.js'
+import type { Bound, Context } from './view.js'
+
+/**
+ * The gap that counts as far from the target: half of the scale, or the border of the largest gaps when none is that
+ * large. It has one decimal, as in the words, so that a person can count the same capabilities.
+ */
+function farIn(leaves: readonly Node[], now: Bound, target: Bound) {
+  const gap = (l: Node) => (target.of(l) ?? NaN) - (now.of(l) ?? NaN)
+  const gaps = leaves.map(gap).filter((v) => v > 1e-9)
+  const limit = gaps.length ? border(gaps, (now.high - now.low) / 2) : Infinity
+  const wide = limit < 0.1 ? limit : Math.floor(limit * 10 + 1e-6) / 10
+  return { wide, gap, isFar: (l: Node) => gap(l) >= wide - 1e-9 }
+}
 
 export const wordmap = defineView({
   id: 'wordmap',
@@ -52,8 +64,8 @@ export const wordmap = defineView({
         b = target?.of(l)
       return a === undefined || b === undefined ? 0 : b - a
     }
-    const gaps = c.atlas.leaves.map(gap).filter((v) => v > 0)
-    const wide = now && target && gaps.length ? border(gaps, (now.high - now.low) / 2) : Infinity
+    const { wide, isFar } =
+      now && target ? farIn(c.atlas.leaves, now, target) : { wide: Infinity, isFar: () => false }
     const weights = [400, 500, 600, 700]
     const { domains } = c.atlas
     const gutter = 34
@@ -96,7 +108,7 @@ export const wordmap = defineView({
             }
             const last = i === group.leaves.length - 1
             const sep = last ? 0 : c.text.width(' / ', fs, 400)
-            const dot = gap(node) >= wide ? fs * 0.42 : 0
+            const dot = isFar(node) ? fs * 0.42 : 0
             if (x && x + width + dot + sep * 0.6 > w) flush()
             line.push({ node, x, y: 0, size: fs, weight, width: width + dot, last })
             x += width + dot + sep + 2
@@ -171,7 +183,7 @@ export const wordmap = defineView({
         ]
         c.add(c.cap(d, { x: x0, y: y0, width: w, height }, { 'data-group': 1 }, ...marks))
         for (const q of words) {
-          const hot = gap(q.node) >= wide
+          const hot = isFar(q.node)
           if (hot) far.push(q.node)
           c.add(
             c.cap(
@@ -248,7 +260,7 @@ export const wordmap = defineView({
             '.',
           both,
         )
-      tellInside(c, wide)
+      tellInside(c)
     } else if (far.length)
       c.find(
         shownCount(c.atlas, far.length) + (far.length === 1 ? ' is' : ' are') + ' far from the target.',
@@ -259,27 +271,27 @@ export const wordmap = defineView({
   },
 })
 
-/** Each word is a mean. Most single gaps are in words that look good, so this counts them and names the first. */
-function tellInside(c: Context, wide: number) {
+/**
+ * Each word is a mean, and most single gaps are in words that look good. This counts them with the limit of their own
+ * level, so the number is the same in each picture, and names the first.
+ */
+function tellInside(c: Context) {
   const inside = c.has('now') && c.has('target') ? insideOf(c, 'size', 'now', 'target') : undefined
   if (!inside) return
   const { data } = inside
-  const size = data.measure('size')
-  const gap = (l: Node) => (data.measure('target').of(l) ?? NaN) - (data.measure('now').of(l) ?? NaN)
+  const [size, now, target] = [data.measure('size'), data.measure('now'), data.measure('target')]
+  const { wide, gap, isFar } = farIn(inside.leaves, now, target)
   const both = inside.leaves
-    .filter((l) => gap(l) >= wide && (size.part(l) ?? 0) >= 0.75)
-    .sort((a, b) => size.of(b)! * gap(b) - size.of(a)! * gap(a))
+    .filter((l) => isFar(l) && (size.part(l) ?? 0) >= 0.75)
+    .sort((a, b) => gap(b) - gap(a))
   if (!both.length) return
+  const one = both.length === 1
+  const single = one || gap(both[0]) > gap(both[1]) + 1e-9
   c.find(
-    At(inside) +
-      ', ' +
-      counted(both.length, 'capability') +
-      (both.length === 1 ? ' is' : ' are') +
-      (size.measure.role === 'importance' ? ' important' : ' high in ' + lower(size.label)) +
-      ' and far from the target. ' +
-      (both.length === 1 ? 'It is ' : 'The first is ') +
-      inside.name(both[0]) +
-      '.',
+    `${At(inside)}, ${counted(both.length, 'capability')} ${one ? 'is' : 'are'} ` +
+      (size.measure.role === 'importance' ? 'important' : 'high in ' + lower(size.label)) +
+      `, with a gap of ${now.text(wide)} or more to the target. ` +
+      `${one ? 'It is' : single ? 'The largest gap is in' : 'One is'} ${inside.name(both[0])}.`,
     both.map(inside.holder),
   )
 }

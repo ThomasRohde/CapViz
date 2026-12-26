@@ -1021,11 +1021,16 @@ function report(c: Context, fruits: readonly Fruit[], picks: readonly Fruit[]) {
   const inside = insideOf(c, 'now', 'target', 'importance', 'cost')
   if (inside) {
     const all = gaps(inside.data)
-    const first = harvest(all, c.range('reach'), 1).picks[0]
-    if (first)
-      c.find(At(inside) + ', the largest fruit within reach is ' + inside.name(first.node) + '.', [
-        inside.holder(first.node),
-      ])
+    // Each level has its own usual ladder. The one of the lowest level gives the same fruit in each picture.
+    const own = c.range('reach')
+    const reach = own === usual(gaps(c), crates(c)) ? usual(all, crates(inside.data)) : own
+    const { picks } = harvest(all, reach, 2)
+    const [first, second] = picks
+    if (first && first.value > (second?.value ?? 0) + 1e-9)
+      c.find(
+        `${At(inside)}, the largest fruit that a ladder to ${reach}% reaches is ${inside.name(first.node)}.`,
+        [inside.holder(first.node)],
+      )
     tellHalf(c, all, inside)
   } else tellHalf(c, fruits)
   const top = [...fruits].sort((a, b) => b.effort - a.effort)[0]
