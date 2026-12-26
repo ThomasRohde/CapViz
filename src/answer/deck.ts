@@ -124,6 +124,10 @@ function withLabel(title: string, value: string) {
   return `${low} ${value}${unit && unit !== '%' ? ' ' : ''}${unit}`
 }
 
+/** A number with the two decimals that the title of a fact has. */
+const exact = (v: string | number) =>
+  typeof v === 'number' ? v.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : v
+
 /** The most important rows of a proof, each one on its own line. */
 function rowsOf({ columns, rows, more = 0 }: Proof, most: number, all = false) {
   // A column with one value in all rows tells nothing in a short list, such as the owner in a list of one owner.
@@ -167,6 +171,18 @@ function textsOf(
   { scene, found, headlines }: Drawn,
 ): readonly string[] {
   if (slide.texts) return slide.texts
+  // The title is the first of a ranking, or a total. The rows beside it are the others.
+  const fact = slide.asked === undefined ? undefined : headlines.find((h) => h.text === headline)
+  const ranked = fact ? fact.proof.rows.length + (fact.proof.more ?? 0) : 0
+  if (fact && ranked > 1 && ranked <= 24) {
+    // The title says what the numbers are, so each row has only its name and its number.
+    const unit = /\(([^()]*)\)$/.exec(fact.proof.columns[0] ?? '')?.[1] ?? ''
+    const lines = fact.proof.rows.map(({ name, values: [v] }) =>
+      v === undefined || v === '' ? name : `${name}: ${exact(v)}${unit && unit !== '%' ? ' ' : ''}${unit}`,
+    )
+    const shown = lines.slice(0, roomFor(lines, dense))
+    return [...shown, ...(shown.length < ranked ? [`And ${number(ranked - shown.length)} more.`] : [])]
+  }
   if (found) {
     // A row tells only what the filter asks for. The notes have all columns.
     const { filter, proof } = found

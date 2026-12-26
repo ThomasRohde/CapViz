@@ -3,6 +3,7 @@ import { ModelError } from '../model/types.js'
 import { faultOf, isLow, pointsOf, readingOf, slideAtlas, slideLevels, slideScene } from '../office/fit.js'
 import type { Place } from '../office/fit.js'
 import { screenSize, slideSize } from '../office/size.js'
+import type { Detail } from '../scene/detail.js'
 import { drawView, stillGuide } from '../scene/frame.js'
 import type { DrawOptions, Scene } from '../scene/frame.js'
 import { random } from '../scene/geometry.js'
@@ -64,9 +65,12 @@ export function careOf(atlas: Atlas, look: Look, paper: Paper = slideSize): Care
 export const partOf = (atlas: Atlas, look: Look) =>
   look.focus === undefined ? atlas.full : atlas.full.with({ focus: look.focus })
 
-/** A long list of names needs the side of the slide, so a picture with a filter is never over the full width. */
-const placeOf = ({ where }: Look, { width, height, wide }: Paper): Place =>
-  wide && where === undefined ? { width, height, wide } : { width, height }
+/**
+ * A long list needs the side of the slide, so a picture with a filter, or with the rows of an asked fact, is never over
+ * the full width.
+ */
+const placeOf = ({ where, asked }: Look, { width, height, wide }: Paper): Place =>
+  wide && where === undefined && asked === undefined ? { width, height, wide } : { width, height }
 
 /** Can this view show the model at the size of a slide? It does not draw, so it is fast. */
 export function ready(
@@ -262,17 +266,24 @@ function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
       hard = hardOf(made, place)
       return made
     }
-    const scene =
+    const whole = (detail?: Detail) =>
+      draw(part, viewOf(view), {
+        theme,
+        params,
+        encode,
+        detail: detail ?? (usual ? undefined : (level ?? 'all')),
+        uid,
+        over: marked && ((s) => marksOf(marked, part, 10 / pointsOf(s, place))(s)),
+      })
+    let scene =
       found && isOnly(look, found)
         ? onlyScene(part, found, { theme, params, encode, uid }, draw)
-        : draw(part, viewOf(view), {
-            theme,
-            params,
-            encode,
-            detail: detail ?? (usual ? undefined : (level ?? 'all')),
-            uid,
-            over: marked && ((s) => marksOf(marked, part, 10 / pointsOf(s, place))(s)),
-          })
+        : whole(detail)
+    // CapViz chose the level for the picture of an asked fact, and not the person. So the slide can take a higher one.
+    if (hard && asked !== undefined && typeof detail === 'number') {
+      const [best] = slideLevels(part, viewOf(view), place, { encode })
+      if (typeof best === 'number' && best < detail) scene = whole(best)
+    }
     drawn = {
       scene,
       hard,

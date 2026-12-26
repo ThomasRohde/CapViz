@@ -632,7 +632,11 @@ function entry(
   const inside = flap.step * 0.5
   /** Words on a wide flap. Long words are a little smaller before they lose their end. */
   const words = (f: Field, text: string, fill: string, room = f.width - 2 * inside) => {
-    const size = clamp((word * room) / c.text.width(text, word, 600), Math.max(11, word * 0.74, c.smallest), word)
+    const size = clamp(
+      (word * room) / c.text.width(text, word, 600),
+      Math.max(11, word * 0.74, c.smallest),
+      word,
+    )
     return c.label(
       f.x + inside,
       y + flap.height / 2 + size * 0.35,
