@@ -54,12 +54,17 @@ function toNumber(text: string, grade: boolean, near: number): number | undefine
   if (g) return Number(g[1].replace(',', '.'))
   const m = amount.exec(text)
   if (!m) return undefined
+  const far = (x: number) => Math.abs(Math.log10(Math.abs(x || 1) / (near || 1)))
   let digits = m[1].replace(/[\s'’]/g, '')
   const last = Math.max(digits.lastIndexOf(','), digits.lastIndexOf('.'))
   if (last >= 0) {
     const sign = digits[last]
+    // `1,250` can be 1250 and 1.25. The other values of the column tell which one it is.
+    const both = digits.length - last === 4 && sign === ',' && /^-?[1-9]\d{0,2},/.test(digits)
+    const v = Number(digits.replace(/[^\d-]/g, ''))
     const thousands =
-      digits.length - last === 4 && (digits.indexOf(sign) < last || (sign === ',' && !/^-?0,/.test(digits)))
+      digits.length - last === 4 &&
+      (digits.indexOf(sign) < last || (both && (!near || far(v) <= far(v / 1000))))
     const whole = digits.slice(0, thousands ? undefined : last).replace(/[.,]/g, '')
     digits = thousands ? whole : whole + '.' + digits.slice(last + 1)
   }
@@ -68,7 +73,6 @@ function toNumber(text: string, grade: boolean, near: number): number | undefine
   const size = sizes[m[2]?.toLowerCase() ?? '']
   if (!size) return v
   // `0.28m` in a column of millions is 0.28, and in a column of euros it is 280,000.
-  const far = (x: number) => Math.abs(Math.log10(Math.abs(x || 1) / (near || 1)))
   return far(v) <= far(v * size) ? v : round(v * size)
 }
 

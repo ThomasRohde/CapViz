@@ -34,3 +34,75 @@ test('a move and a merge keep the total, and say which value is another one', ()
     /^The total of Yearly spend goes from 382.7 to 383.9 million euro$/,
   )
 })
+
+test('a text is one number, or none, and the column tells which one of two', () => {
+  const { readNumber, usesComma, otherNumber, twoWays } = data
+  for (const [text, value] of [
+    ['12', 12],
+    ['-3', -3],
+    ['0,250', 0.25],
+    ['0.250', 0.25],
+    ['-0,125', -0.125],
+    [',5', 0.5],
+    ['3,5', 3.5],
+    ['1234,567', 1234.567],
+    ['1.234,5', 1234.5],
+    ['1,234.5', 1234.5],
+    ['1,250,000', 1250000],
+    ['1.250.000', 1250000],
+    ['1 234,56', 1234.56],
+    ['1\u00a0234', 1234],
+    ["1'234.5", 1234.5],
+    ['€ 12', 12],
+    ['45%', 45],
+    ['1,250', 1250],
+    ['1.250', 1.25],
+  ])
+    assert.equal(readNumber(text), value, text)
+  for (const text of [
+    '12..5',
+    '1,2,3',
+    '1.2.3',
+    '4 5',
+    '31.12.2025',
+    '1,25,000',
+    '3-4',
+    '12 m',
+    ',',
+    '-',
+    '0,250,000',
+  ])
+    assert.equal(readNumber(text), null, text)
+  assert.equal(readNumber('1,250', true), 1.25)
+  assert.equal(readNumber('1.250', true), 1250)
+
+  // One clear number tells it for the others. Two that do not agree tell nothing.
+  assert.equal(usesComma(['1,250', '0,5']), true)
+  assert.equal(usesComma(['1,250', '0.5']), false)
+  assert.equal(usesComma(['1,250', '900,000']), undefined)
+  assert.equal(usesComma(['31.12.2025', '1,250']), undefined)
+  assert.equal(usesComma(['0,5', '0.5']), undefined)
+  // Between costs of 2 or 3, 1,250 is 1.25. Between costs of some thousands, it is 1250.
+  assert.equal(usesComma(['1,250'], 3), true)
+  assert.equal(usesComma(['1,250'], 4000), false)
+  assert.equal(usesComma(['1.125'], 100), false)
+  assert.equal(usesComma(['1.125'], 4000), true)
+  assert.equal(otherNumber('1,250', 1.25), 1250)
+  assert.equal(otherNumber('0,250', 0.25), undefined)
+  assert.equal(twoWays('1,125', 1125), 'Atlas reads “1,125” as 1125. If it is 1.125, write 1.1250')
+
+  const sheet = open('retail-bank')
+  const [spend, maturity] = ['spend', 'maturity'].map((id) =>
+    data.columnsOf(sheet.atlas).find((c) => c.id === id),
+  )
+  const value = (c, text) => data.read(sheet, c, text)
+  assert.deepEqual(value(spend, '1,250'), { ok: true, value: 1.25 })
+  assert.deepEqual(value(spend, '0,250'), { ok: true, value: 0.25 })
+  assert.deepEqual(value(maturity, '2,125'), { ok: true, value: 2.125 })
+  assert.deepEqual(value(spend, '12..5'), { ok: false, why: '“12..5” is not a number' })
+  const large = after(
+    sheet,
+    sheet.nodes.map((n) => ({ do: 'set', id: n.id, values: { spend: 4000 } })),
+  )
+  assert.deepEqual(data.read(large, spend, '1,250'), { ok: true, value: 1250 })
+})

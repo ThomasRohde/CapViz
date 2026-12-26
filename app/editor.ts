@@ -6,6 +6,7 @@ import {
   capabilities,
   changed,
   columnsOf,
+  commaIn,
   copies,
   filters,
   firstLevels,
@@ -23,7 +24,6 @@ import {
   outdent,
   put,
   read,
-  readNumber,
   removeAll,
   rowsOf,
   Sheet,
@@ -34,6 +34,7 @@ import {
   targets,
   tests,
   tops,
+  twoWays,
   usesComma,
   within,
   wordsOf,
@@ -140,6 +141,8 @@ export class Editor {
   private cell: Cell | null = null
   private cut: { ids: Set<string>; text: string } | null = null
   private copied: { ids: string[]; text: string } | null = null
+  /** The text that the editor put in the clipboard. */
+  private text: string | null = null
   private leave = false
   /** The selection of the page that the grid knows. */
   private heard: string | null = null
@@ -1866,16 +1869,17 @@ export class Editor {
       return false
     }
     this.close(false, true)
-    this.setOne(c, n, to.value)
+    this.setOne(c, n, to.value, text)
     return true
   }
-  private setOne(c: Column, n: CapabilityNode, value: unknown) {
+  private setOne(c: Column, n: CapabilityNode, value: unknown, text = '') {
     const edits = [...keepType(this.sheet!, [c]), put(c, n.id, value)]
     // The views show the short name, and it belongs to the old name.
     const old = c.kind === 'name' && typeof n.data.short === 'string' ? n.data.short : ''
     if (old) edits.push({ do: 'set', id: n.id, values: { short: null } })
-    if (this.change(edits, this.label(c, [n], value)) && old)
-      toast('The short name “' + short(old) + '” went away with the old name')
+    if (!this.change(edits, this.label(c, [n], value))) return
+    if (old) toast('The short name “' + short(old) + '” went away with the old name')
+    if (c.type === 'number' && twoWays(text, value)) toast(twoWays(text, value))
   }
   private why(text: string) {
     const { cell } = this
@@ -1915,7 +1919,7 @@ export class Editor {
     const to = read(this.sheet!, cell.column, cell.input.value)
     if (!to.ok) return this.why(to.why)
     this.close(true)
-    this.setAll(cell.column, to.value)
+    this.setAll(cell.column, to.value, 'to', cell.input.value)
   }
 
   private label(c: Column, nodes: readonly CapabilityNode[], value: unknown) {
@@ -2284,7 +2288,12 @@ export class Editor {
   }
 
   /** One value for all selected capabilities. */
-  private setAll(c: Column, value: unknown, how: 'to' | 'plus' | 'minus' | 'add' | 'take' = 'to') {
+  private setAll(
+    c: Column,
+    value: unknown,
+    how: 'to' | 'plus' | 'minus' | 'add' | 'take' = 'to',
+    text = '',
+  ) {
     const sheet = this.sheet!
     const ids = new Set(this.chosen())
     const nodes = targets(sheet, ids, c)
@@ -2339,8 +2348,9 @@ export class Editor {
           ' own',
       outside && capabilities(outside) + ' would go outside ' + limits![0] + ' to ' + limits![1],
       ids.size > nodes.length && keepCalculated(ids.size - nodes.length),
+      c.type === 'number' && twoWays(text, value),
     ].filter(Boolean)
-    if (!edits.length) return toast('Nothing changed. ' + skipped.join(', '))
+    if (!edits.length) return toast('Nothing changed. ' + skipped.join('. '))
     const names = Array.isArray(value) ? value.join('; ') : String(value)
     const label =
       how === 'plus'
@@ -2355,7 +2365,7 @@ export class Editor {
     this.safe(edits.length, label)
     if (this.change([...keepType(sheet, [c]), ...edits], label))
       toast(
-        c.label + ' of ' + called(done) + ' changed' + (skipped.length ? '. ' + skipped.join(', ') : ''),
+        c.label + ' of ' + called(done) + ' changed' + (skipped.length ? '. ' + skipped.join('. ') : ''),
       )
     // The keys work in the grid again, also when a button of the bar did this.
     this.after()
@@ -2381,15 +2391,14 @@ export class Editor {
         value.focus()
         return toast('Type a value first')
       }
-      const number = way === 'plus' || way === 'minus' ? readNumber(text) : null
-      if ((way === 'plus' || way === 'minus') && number === null)
-        return toast('“' + short(text, 24) + '” is not a number')
-      const to = number === null ? read(this.sheet, c, text) : { ok: true as const, value: number }
+      // A number to add has no limits, only the sum has.
+      const change = way === 'plus' || way === 'minus'
+      const to = read(this.sheet, change ? { ...c, measure: undefined } : c, text)
       if (!to.ok) {
         value.focus()
         return toast(to.why)
       }
-      this.setAll(c, to.value, way)
+      this.setAll(c, to.value, way, text)
     }
     const suggest = new Suggest(
       value,
@@ -2510,6 +2519,7 @@ export class Editor {
   }
   private copiedNow(text: string, cut: boolean) {
     const ids = this.chosen()
+    this.text = text
     const rows = this.span[0] === 0
     this.copied = rows ? { ids, text } : null
     this.cut = rows && cut ? { ids: new Set(ids), text } : null
@@ -2642,16 +2652,29 @@ export class Editor {
     const sheet = this.sheet!
     if (!p.lines.length) return toast('The clipboard has no names')
     const { edits, ids } = addLines(sheet, p.lines, parent, at)
-    const comma = usesComma(p.lines.flatMap((l) => l.cells))
+    const all = p.lines.flatMap((l) => l.cells)
+    const commas = p.columns.map((c, k) =>
+      c
+        ? commaIn(
+            sheet,
+            c,
+            p.lines.flatMap((l) => l.cells[k] ?? []),
+            all,
+          )
+        : undefined,
+    )
     const values: Edit[] = []
     let wrong = 0
+    let two = ''
+    const sure = usesComma(all) !== undefined
     p.lines.forEach((l, i) =>
       l.cells.forEach((text, k) => {
         const c = p.columns[k]
         if (!c || !text) return
-        const to = read(sheet, c, text, comma)
-        if (to.ok) values.push(put(c, ids[i], to.value))
-        else wrong++
+        const to = read(sheet, c, text, commas[k])
+        if (!to.ok) return void wrong++
+        values.push(put(c, ids[i], to.value))
+        if (c.type === 'number' && !sure) two ||= twoWays(text, to.value)
       }),
     )
     const roots = edits.flatMap((e) => (e.do === 'add' ? [e.capability] : []))
@@ -2659,11 +2682,11 @@ export class Editor {
     if (parent) this.opened.add(parent)
     // A short list shows all of it.
     if (ids.length <= 60) for (const id of ids) this.opened.add(id)
-    this.pastedNow(p.lines.length, wrong)
+    this.pastedNow(p.lines.length, wrong, two)
     this.pick([ids[0]])
     this.after()
   }
-  private pastedNow(n: number, wrong = 0) {
+  private pastedNow(n: number, wrong = 0, two = '') {
     this.draft = null
     this.cell = null
     const sheet = this.sheet!
@@ -2681,7 +2704,8 @@ export class Editor {
             ' did not fit the column, and ' +
             (wrong === 1 ? 'is' : 'are') +
             ' not in the model'
-          : ''),
+          : '') +
+        (two && '. ' + two),
     )
   }
 
@@ -2704,7 +2728,19 @@ export class Editor {
     if (!rows.length) return toast('Select a row that the filter found')
     const width = one || (b > a && (b - a + 1) % block[0].length === 0) ? b - a + 1 : block[0].length
     const columns = this.columns.slice(a, a + width)
-    const comma = usesComma(block.flat())
+    // What the editor copied has its own numbers, with a point before the decimals.
+    const mine = block.map((r) => r.join('\t')).join('\n') === this.text
+    const sure = mine || usesComma(block.flat()) !== undefined
+    const commas = columns.map((c, k) =>
+      mine
+        ? false
+        : commaIn(
+            sheet,
+            c,
+            block.flatMap((r) => r[k % r.length] ?? []),
+            block.flat(),
+          ),
+    )
     const edits: Edit[] = []
     const used = new Set<Column>()
     const nodes = new Set<CapabilityNode>()
@@ -2712,6 +2748,7 @@ export class Editor {
     const kept = new Set<string>()
     let wrong = 0
     let why = ''
+    let two = ''
     let last: unknown
     rows.forEach((id, i) => {
       const n = sheet.node(id)!
@@ -2720,7 +2757,7 @@ export class Editor {
         const text = row[k % row.length]
         if (text === undefined) return
         if (sheet.plain(c, n).trim() === text.trim()) return
-        const to = read(sheet, c, text, comma)
+        const to = read(sheet, c, text, commas[k])
         if (!to.ok) {
           wrong++
           why ||= to.why
@@ -2734,6 +2771,7 @@ export class Editor {
         used.add(c)
         nodes.add(n)
         last = to.value
+        if (c.type === 'number' && !sure) two ||= twoWays(text, to.value)
       })
     })
     const lost = fill ? 0 : block.length - rows.length
@@ -2741,6 +2779,7 @@ export class Editor {
       wrong && plural(wrong, 'cell') + ' did not change: ' + why,
       kept.size && keepCalculated(kept.size),
       lost && plural(lost, 'row') + ' had no place',
+      two,
     ].filter(Boolean)
     if (!edits.length) return void (say.length && toast(say.join('. ')))
     const c = [...used][0]
@@ -2827,7 +2866,7 @@ export class Editor {
         const to = read(this.sheet!, c, text)
         if (!to.ok) return to.why
         const node = this.sheet!.node(id)!
-        this.setOne(c, node, to.value)
+        this.setOne(c, node, to.value, text)
         return null
       },
       below: () => {

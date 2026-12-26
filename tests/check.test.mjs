@@ -616,3 +616,14 @@ test('the sum of the parts says what it takes out of the total', () => {
     'Use the sum of its parts: 3 EUR m. The total goes from 7 EUR m to 5 EUR m',
   )
 })
+
+test('a text such as 1,250 becomes the number that fits the others', () => {
+  const model = (values) => ({
+    measures: { cost: { role: 'cost', type: 'number' } },
+    roots: values.map((cost, i) => ({ id: 'c' + i, name: 'Part ' + 'ABCDEFG'[i], cost })),
+  })
+  const label = (values) => find(model(values), 'text-in-numbers').cases[0].fixes[0].label
+  assert.equal(label(['1,250', 2, 3, 1.5]), 'Write 1.25')
+  assert.equal(label(['0,250', 2000, 3000, 1500]), 'Write 0.25')
+  assert.equal(label(['1,250', 2000, 3000, 1500]), 'Write 1,250')
+})

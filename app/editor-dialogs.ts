@@ -3,6 +3,7 @@ import type { CapabilityNode, Edit, Measure, MeasureInput, ModelInput } from '@t
 import { el, light, plural, toast } from './dom.js'
 import {
   capabilities,
+  commaIn,
   given,
   groupsOf,
   isBlank,
@@ -11,12 +12,13 @@ import {
   put,
   read,
   readNumber,
+  twoWays,
+  usesComma,
   short,
   shows,
   small,
   tests,
   testsOf,
-  usesComma,
 } from './editor-data.js'
 import type { Column, Condition, Sheet } from './editor-data.js'
 import type { Line, Match, Pasted } from './editor-paste.js'
@@ -389,7 +391,9 @@ function settings(o: ColumnDialog, c: Column) {
   const pair = (a: HTMLInputElement, b: HTMLInputElement): [number, number] | null | undefined => {
     const [x, y] = [a.value.trim(), b.value.trim()]
     if (!x && !y) return null
-    const [p, q] = [readNumber(x), readNumber(y)]
+    // The fields write a point before the decimals. A comma can be both.
+    const read = (t: string) => readNumber(t, t.includes(',') ? commaIn(o.sheet, c, [t]) : undefined)
+    const [p, q] = [read(x), read(y)]
     return p === null || q === null || p >= q ? undefined : [p, q]
   }
   const save = () => {
@@ -556,7 +560,12 @@ export function conditionPanel(
       why.textContent = fits && !fits.ok && text ? fits.why : 'Type a value first'
       return value.focus()
     }
-    done({ column: column.value, test: t, value: text })
+    // The filter shows the number that it uses.
+    done({
+      column: column.value,
+      test: t,
+      value: fits && c.type === 'number' ? String(fits.ok && fits.value) : text,
+    })
   }
   value.addEventListener('keydown', (e) => {
     if (!suggest.key(e) && e.key !== 'Enter') return
@@ -601,7 +610,24 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
   const twice = matches.filter((m) => m.nodes.length > 1)
   const none = matches.filter((m) => !m.nodes.length)
   const picks = columns.filter((c) => c.kind !== 'name' && c.type !== 'series')
-  const comma = usesComma(pasted.lines.flatMap((l) => l.cells))
+  const all = pasted.lines.flatMap((l) => l.cells)
+  const sure = usesComma(all) !== undefined
+  /** The way to read the numbers of a pasted column, for its place in the model. */
+  const commas = new Map<string, boolean | undefined>()
+  const commaAt = (c: Column, k: number) => {
+    const key = c.key + '\n' + k
+    if (!commas.has(key))
+      commas.set(
+        key,
+        commaIn(
+          sheet,
+          c,
+          pasted.lines.flatMap((l) => l.cells[k] ?? []),
+          all,
+        ),
+      )
+    return commas.get(key)
+  }
   const used = () => map.flatMap((c) => c ?? [])
   const cells = pasted.columns.length
   const found = matches.flatMap((m) => (m.nodes.length === 1 ? [{ n: m.nodes[0], line: m.line }] : []))
@@ -612,14 +638,16 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
   )
   const values = () => {
     let bad = 0
+    let two = ''
     const kept = new Set<string>()
     const edits = new Map<string, Edit>()
     for (const { n, line } of found)
       pasted.lines[line].cells.forEach((text, k) => {
         const c = map[k]
         if (!c || !text) return
-        const to = read(sheet, c, text, comma)
+        const to = read(sheet, c, text, commaAt(c, k))
         if (!to.ok) return void bad++
+        if (c.type === 'number' && !sure) two ||= twoWays(text, to.value)
         // A name that comes two times gives its last value.
         const key = n.id + '\n' + c.key
         if (shows(sheet, c, n, text, to.value)) edits.delete(key)
@@ -628,13 +656,13 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
         else edits.set(key, put(c, n.id, to.value))
       })
     const count = new Set([...edits.keys()].map((k) => k.split('\n')[0])).size
-    return { edits: [...edits.values()], bad, kept: kept.size, count }
+    return { edits: [...edits.values()], bad, two, kept: kept.size, count }
   }
   const says = el('p', { class: 'ed-says', role: 'status' })
   const go = el('button', { type: 'button', class: 'solid' }, 'Set the values')
   const extra = el('input', { type: 'checkbox' })
   const update = () => {
-    const { edits, bad, kept, count } = values()
+    const { edits, bad, two, kept, count } = values()
     const doubles = new Set(used().map((c) => c.key)).size < used().length
     says.textContent = doubles
       ? 'Two columns go to the same place. Change one of them.'
@@ -650,12 +678,13 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
               (bad === 1 ? ' does' : ' do') +
               ' not fit the column, and will not change'
             : '') +
+          (two && '. ' + two) +
           '.'
     go.disabled = doubles || !edits.length
     // A value that does not fit is red, so the user finds it.
     for (const [cell, text, k] of shown) {
       const c = map[k]
-      const to = c && text ? read(sheet, c, text, comma) : null
+      const to = c && text ? read(sheet, c, text, commaAt(c, k)) : null
       cell.className = to && !to.ok ? 'bad' : c ? '' : 'out'
       cell.title = to && !to.ok ? to.why : ''
     }

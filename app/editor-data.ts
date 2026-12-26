@@ -191,6 +191,20 @@ export class Sheet {
   }
   private readonly rounds = new Map<string, boolean>()
 
+  /** A usual value of a column with numbers: the one in the middle, or the middle of its scale. */
+  usual(c: Column): number | undefined {
+    const all = this.nodes
+      .map((n) => Math.abs(Number(n.data[c.id])))
+      .filter((v) => v > 0)
+      .sort((a, b) => a - b)
+    const limits = limitsOf(c, this.atlas.input)
+    return all.length
+      ? all[all.length >> 1]
+      : limits && Number.isFinite(limits[1])
+        ? (limits[0] + limits[1]) / 2 || undefined
+        : undefined
+  }
+
   /** The own value of a capability, or nothing. */
   own(c: Column, n: CapabilityNode): unknown {
     if (c.kind === 'name') return n.name
@@ -372,32 +386,97 @@ export function written(c: Column, v: unknown, calculated = false, round = false
 
 // Read what a person typed ---------------------------------------------------------------------------
 
+/** What a text can be as a number. A text such as `1,250` can be 1250 and 1.25. */
+function numberIn(text: string): { sign?: string; decimal?: number; thousands?: number } | null {
+  let t = text
+    .trim()
+    .replace(/[\u00a0\u202f]/g, ' ')
+    .replace(/[−–]/g, '-')
+    .replace(/^([-+]?)\s*[€$£]\s*/, '$1')
+    .replace(/\s*[€$£%]$/, '')
+  // A space or an apostrophe stands only between groups of three digits.
+  if (/[ '’]/.test(t) && /^[-+]?\d{1,3}([ '’]\d{3})+([.,]\d*)?$/.test(t)) {
+    t = t.replace(/[ '’]/g, '')
+    return { decimal: Number(t.replace(',', '.')) }
+  }
+  if (/^[-+]?(\d+[.,]?\d*|[.,]\d+)e[-+]?\d+$/i.test(t)) return { decimal: Number(t.replace(',', '.')) }
+  const m = /^([-+]?)([\d.,]*\d[\d.,]*)$/.exec(t)
+  if (!m) return null
+  const minus = m[1] === '-' ? -1 : 1
+  const last = m[2].search(/[.,]\d*$/)
+  if (last < 0) return { decimal: minus * Number(m[2]) }
+  const sign = m[2][last]
+  const [whole, part] = [m[2].slice(0, last), m[2].slice(last + 1)]
+  const groups = (s: string) => /^[1-9]\d{0,2}([.,])\d{3}(\1\d{3})*$/.test(s)
+  if (/[.,]/.test(whole)) {
+    // Two times the same sign: only thousands. Two signs: the last one is before the decimals.
+    if (whole.includes(sign))
+      return groups(m[2]) ? { thousands: minus * Number(m[2].replace(/\D/g, '')) } : null
+    return groups(whole) ? { sign, decimal: minus * Number(whole.replace(/\D/g, '') + '.' + part) } : null
+  }
+  // A zero before the sign, more than three digits before it, or not three after it: these are decimals.
+  return {
+    sign,
+    decimal: minus * Number((whole || '0') + '.' + part),
+    ...(groups(m[2]) && { thousands: minus * Number(whole + part) }),
+  }
+}
+/** The same text as another number, when it can be two. */
+export function otherNumber(text: string, value: unknown): number | undefined {
+  const n = numberIn(text)
+  if (n?.decimal === undefined || n.thousands === undefined) return undefined
+  return value === n.decimal ? n.thousands : n.decimal
+}
+/** One sentence about a number that a person could read in two ways. */
+export function twoWays(text: string, value: unknown): string {
+  const other = otherNumber(text, value)
+  if (other === undefined) return ''
+  // Four digits after the point cannot be thousands.
+  const way = String(other) + (/\.\d{3}$/.test(String(other)) ? '0' : '')
+  return (
+    'Atlas reads “' +
+    text.trim() +
+    '” as ' +
+    String(value) +
+    '. If it is ' +
+    String(other) +
+    ', write ' +
+    way
+  )
+}
+
 /**
  * A number as people write it: `1,234.5`, `3,5`, `€ 12` or `45%`. `comma` says that the comma is before the decimals.
- * Null means that this is not a number.
+ * Without it, a comma between a digit and three digits is a sign for thousands. Null means that this is not a number.
  */
 export function readNumber(text: string, comma?: boolean): number | null {
-  let t = text
-    .replace(/[\s'’]/g, '')
-    .replace(/[−–]/g, '-')
-    .replace(/^(-?)[€$£]/, '$1')
-    .replace(/[€$£%]$/, '')
-  const dot = t.lastIndexOf('.'),
-    com = t.lastIndexOf(',')
-  const thousands = /^[-+]?\d{1,3}([.,]\d{3})+$/.test(t)
-  if (dot >= 0 && com >= 0) t = dot > com ? t.replace(/,/g, '') : t.replace(/\./g, '').replace(',', '.')
-  else if (com >= 0)
-    t = t.indexOf(',') !== com || (thousands && comma !== true) ? t.replace(/,/g, '') : t.replace(',', '.')
-  else if (dot >= 0 && (t.indexOf('.') !== dot || (thousands && comma === true))) t = t.replace(/\./g, '')
-  return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t) ? Number(t) : null
+  const n = numberIn(text)
+  if (!n) return null
+  if (n.decimal === undefined || n.thousands === undefined) return n.decimal ?? n.thousands ?? null
+  return (n.sign === ',') === (comma ?? false) ? n.decimal : n.thousands
 }
-/** True when the numbers of a pasted block have a comma before their decimals. */
-export function usesComma(cells: readonly string[]): boolean | undefined {
-  const number = cells.map((c) => c.trim()).filter((c) => /^[-+€$£\s]*[\d.,\s]+[%€$£\s]*$/.test(c))
-  if (number.some((c) => /\.\d+$/.test(c) && !/^\D*\d{1,3}(\.\d{3})+$/.test(c))) return false
-  if (number.some((c) => /,\d+$/.test(c) && !/^\D*\d{1,3}(,\d{3})+$/.test(c))) return true
-  return undefined
+/**
+ * True when some numbers have a comma before their decimals. One clear number tells it for the others. Without one,
+ * `near`, a usual value of the column, tells it: `1,250` between costs of 2 and 3 is 1.25.
+ */
+export function usesComma(cells: readonly string[], near?: number): boolean | undefined {
+  const all = cells.flatMap((c) => numberIn(c) ?? [])
+  const clear = new Set(all.flatMap((n) => (n.sign && n.thousands === undefined ? [n.sign === ','] : [])))
+  if (clear.size) return clear.size === 1 ? [...clear][0] : undefined
+  if (!near) return undefined
+  const far = (v: number) => Math.abs(Math.log10(Math.abs(v) / near))
+  let lead = 0
+  for (const n of all)
+    if (n.decimal && n.thousands) {
+      // The editor itself writes a point before the decimals, so a point needs a better reason to be another sign.
+      const by = far(n.thousands) - far(n.decimal)
+      lead += n.sign === ',' ? by : -(by + 1)
+    }
+  return lead ? lead > 0 : undefined
 }
+/** How to read the numbers for a column: from all that comes with them, and then from the values that it has. */
+export const commaIn = (sheet: Sheet, c: Column, own: readonly string[], all: readonly string[] = own) =>
+  c.type === 'number' ? (usesComma(all) ?? usesComma(own, sheet.usual(c))) : undefined
 
 const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 const two = (v: string | number) => String(v).padStart(2, '0')
@@ -455,7 +534,7 @@ export function read(sheet: Sheet, c: Column, text: string, comma?: boolean): Pa
     return c.kind === 'name' ? { ok: false, why: 'A capability needs a name' } : { ok: true, value: null }
   if (c.type === 'names') return { ok: true, value: readNames(t, sheet.known(c)) }
   if (c.type === 'number') {
-    const v = readNumber(t, comma)
+    const v = readNumber(t, comma ?? commaIn(sheet, c, [t]))
     if (v === null) return { ok: false, why: '“' + short(t, 24) + '” is not a number' }
     const limits = limitsOf(c, sheet.atlas.input)
     if (limits && (v < limits[0] || v > limits[1]))
