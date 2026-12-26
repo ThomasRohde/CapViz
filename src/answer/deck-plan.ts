@@ -96,17 +96,22 @@ function titleOf(question: string) {
   return text.charAt(0).toUpperCase() + text.slice(1) + (asks && !/[.!?…]$/.test(text) ? '?' : '')
 }
 
-/** Keep the parts of a look that have a value, and the settings that the picture really has. */
+/**
+ * Keep the parts of a look that have a value, and the settings that the picture really has. The level of the slide
+ * is one of them, because its headline names things of that level. The page and the screen have more room, and
+ * without the level they show another one.
+ */
 function saved(look: Look, { scene }: Drawn): Look {
   const params = Object.fromEntries(
     Object.keys(look.params ?? {}).flatMap((k) => (k in scene.values ? [[k, scene.values[k]]] : [])),
   )
+  const detail = look.detail ?? scene.atlas.options.level
   return {
     view: look.view,
     ...(Object.keys(params).length && { params }),
     ...(look.encode && { encode: look.encode }),
     ...(look.focus !== undefined && { focus: look.focus }),
-    ...(look.detail !== undefined && { detail: look.detail }),
+    ...(detail !== undefined && { detail }),
     ...(look.where !== undefined && { where: look.where }),
     ...(look.finding !== undefined && { finding: look.finding }),
   }
