@@ -12,7 +12,7 @@ import type { Drawn, Paper } from './deck-scene.js'
 import { number } from './say.js'
 import type { DeckSlide, Headline, Proof, SavedDeck, SlideReview } from './types.js'
 
-export { planDeck, planDeckSteps, purposes } from './deck-plan.js'
+export { planDeck, planDeckSteps, purposes, purposesFor } from './deck-plan.js'
 export type { PlanOptions, PlanProgress } from './deck-plan.js'
 
 /** Look at a deck again after the data changed, one slide after the other. */

@@ -35,7 +35,7 @@ export function doubts(atlas: Atlas, view: View, { encoding }: Pick<Support, 'en
     }
     if (c.kind === 'measures') {
       const all = [used].flat().map((k) => atlas.measures.get(k)!)
-      if (all.some((m) => m.role !== best))
+      if (all.some((m) => !c.roles?.includes(m.role ?? '')))
         out.push(`it compares ${listed(all.map((m) => m.label))}, which are not parts of one quality`)
     }
     if (c.kind === 'set') {

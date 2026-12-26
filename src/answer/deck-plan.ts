@@ -13,7 +13,13 @@ import type { Asked, DeckSlide, Headline, Look, Purpose, SavedDeck } from './typ
 /** The reasons to make a deck. Each one has its own order of slides. */
 export const purposes: readonly Purpose[] = stories
   .filter((s) => !s.quiet)
-  .map(({ id, title, about }) => ({ id, title, about }))
+  .map(({ id, title, about, role }) => ({ id, title, about, ...(role && { role }) }))
+
+/** The reasons that fit this model. A model without goals has no deck about them. */
+export function purposesFor(atlas: Atlas): Purpose[] {
+  const roles = new Set<string | undefined>([...atlas.full.sets.values()].map((s) => s.role))
+  return purposes.filter((p) => p.role === undefined || roles.has(p.role))
+}
 
 export interface PlanOptions {
   /** The id of a purpose, or a question in the words of a person. */
@@ -125,7 +131,12 @@ function faults(atlas: Atlas, { look, needs = [] }: Wish): string[] {
       (c) => needs.includes(c.key) && support.encoding[c.key] === undefined,
     )
     if (without.length) return without.map((c) => c.hint)
-    return doubts(shows, view, support).map((d) => d.charAt(0).toUpperCase() + d.slice(1) + '.')
+    return (
+      doubts(shows, view, support)
+        // A story can choose other data for a view, such as the goals in place of the units.
+        .filter((d) => !look.encode || !/ and its question is about /.test(d))
+        .map((d) => d.charAt(0).toUpperCase() + d.slice(1) + '.')
+    )
   } catch (error) {
     if (error instanceof ModelError) return [error.message]
     throw error
@@ -261,7 +272,8 @@ export function* planDeckSteps(atlas: Atlas, options: PlanOptions): Generator<Pl
       if (has(look.view)) continue
       yield { slides: inDeck(), of: chosen.size, next: ready(model, look).view.question }
       const drawn = drawnOr(model, look)
-      if (!drawn) continue
+      // A board cannot read the names of this model in this view. So the next view of the step gets its place.
+      if (!drawn || (drawn.hard && !next.direct)) continue
       const fresh = (h: Headline) =>
         (wish.only?.(h.text) ?? true) && !taken.some((t) => repeats(t, h, drawn.scene.atlas))
       const good = (h: Headline) => fresh(h) && !empty(h)

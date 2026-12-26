@@ -3,7 +3,9 @@ import { detailed, reach } from '../scene/detail.js'
 import type { Detail } from '../scene/detail.js'
 import { drawView } from '../scene/frame.js'
 import type { DrawOptions, Scene } from '../scene/frame.js'
+import { h } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
+import { systemFonts, TextTools } from '../scene/text.js'
 import { support } from '../views/view.js'
 import type { View } from '../views/view.js'
 import { slideSize } from './size.js'
@@ -31,16 +33,20 @@ const near = 0.05
 interface Rule {
   /** How large the space of the drawing is, next to the place on the slide. The best one first. */
   sizes?: readonly number[]
-  /** The picture takes the full width of the slide. */
-  wide?: boolean
+  /** The same for a picture over the full width of the slide. These come before `sizes`. */
+  wide?: readonly number[]
   /** The most capabilities, or what the view counts, that have readable names. */
   most?: number
   /** In place of the smallest space of the view, when it also draws well in a smaller one. */
   least?: number
   /** The drawing without its small names has holes, so it keeps them. */
   keep?: boolean
-  /** The texts below 9 points say nothing that a board needs, such as a second line with dates. So they go. */
-  trim?: boolean
+  /**
+   * The texts with fewer points than this say nothing that a board needs, such as a second line with dates. So they go.
+   */
+  trim?: number
+  /** The small names and numbers become larger in their place. A name over another one is then a fault. */
+  grow?: boolean
   /** The settings that suit a slide. A setting of the person is stronger. */
   params?: Readonly<Record<string, string | number>>
 }
@@ -49,40 +55,40 @@ const rules: Readonly<Record<string, Rule>> = {
   autumn: { sizes: [0.78, 0.7] },
   arrivals: { sizes: [0.84] },
   balance: { sizes: [0.72, 0.65] },
-  bedrock: { wide: true, sizes: [1.08, 1] },
+  bedrock: { wide: [1.08, 1] },
   circuit: { most: 40, sizes: [0.84, 0.72] },
-  chains: { keep: true, wide: true, sizes: [1] },
-  clockwork: { wide: true, sizes: [0.84] },
-  compass: { wide: true },
+  chains: { keep: true, trim: 7.5, grow: true, wide: [1] },
+  clockwork: { wide: [0.8] },
+  compass: { wide: [1, 0.84, 0.72] },
   division: { sizes: [0.78] },
-  eyes: { trim: true },
+  eyes: { trim: 9 },
   fortress: { sizes: [0.84] },
-  garden: { wide: true },
+  garden: { wide: [1, 0.84, 0.72] },
   iris: { sizes: [0.84] },
-  ladders: { wide: true, sizes: [0.92, 0.76] },
+  ladders: { wide: [0.92, 0.76] },
   contact: { sizes: [0.72] },
   forecast: { sizes: [0.82] },
-  loom: { wide: true, sizes: [1] },
+  loom: { wide: [1] },
   map: { most: 48, sizes: [1] },
-  orchard: { wide: true, sizes: [0.84, 1] },
+  orchard: { wide: [0.84, 1] },
   mobile: { sizes: [0.77, 0.72] },
   outage: { sizes: [0.84] },
   patchwork: { most: 40 },
   pinball: { sizes: [0.72] },
-  pulse: { wide: true },
-  receipt: { keep: true, wide: true, sizes: [1] },
+  pulse: { wide: [1, 0.84, 0.72] },
+  receipt: { keep: true, wide: [1] },
   redline: { most: 48, sizes: [1] },
-  regatta: { wide: true, sizes: [0.76] },
+  regatta: { wide: [0.76] },
   relief: { most: 40, sizes: [1] },
   fog: { most: 40, sizes: [1] },
   sealevel: { most: 40, sizes: [1] },
-  spread: { wide: true, sizes: [1] },
-  stadium: { least: 480, trim: true, sizes: [0.9], params: { names: 5 } },
-  table: { wide: true, trim: true, sizes: [1, 0.72] },
-  tenants: { wide: true, sizes: [1] },
-  transit: { wide: true, sizes: [0.9, 1] },
+  spread: { wide: [1], sizes: [1] },
+  stadium: { least: 480, trim: 9, sizes: [0.9], params: { names: 5 } },
+  table: { trim: 9, wide: [1, 0.72] },
+  tenants: { wide: [1] },
+  transit: { wide: [0.9, 1] },
   wordmap: { most: 40, sizes: [1] },
-  zipper: { wide: true, sizes: [1] },
+  zipper: { wide: [1] },
 }
 
 /** The points of one unit of a drawing, in the place that it has on the slide. */
@@ -98,6 +104,8 @@ export interface Reading {
   least: number
   /** Names with less than 10 points, and other texts with less than 9 points. */
   small: number
+  /** The same, but a text that is only a little too small counts less than one. */
+  lack: number
   /** Names that lost their end. */
   cut: number
   /** The names of capabilities and of items in the picture. */
@@ -119,7 +127,7 @@ const namesOf = (atlas: Atlas) =>
 /** Read all texts of a drawing. `points` is the size of one unit of the drawing on the slide. */
 export function readingOf(scene: Scene, points: number): Reading {
   const known = namesOf(scene.atlas)
-  const out = { least: Infinity, small: 0, cut: 0, names: 0, texts: 0 }
+  const out = { least: Infinity, small: 0, lack: 0, cut: 0, names: 0, texts: 0 }
   const visit = (mark: Mark, scale: number) => {
     const move = mark.attrs.transform
     if (move)
@@ -138,7 +146,12 @@ export function readingOf(scene: Scene, points: number): Reading {
     const name =
       /\p{L}{2}/u.test(text) &&
       (cut || known.has(tight(text)) || known.has(tight(text).replace(/-(?=\p{Ll})/gu, '')))
-    if (size < (name ? leastName : leastTick) - 2 * near) out.small++
+    // One point too small is a half fault.
+    const lack = (name ? leastName : leastTick) - size
+    if (lack > 2 * near) {
+      out.small++
+      out.lack += Math.min(1, lack / 2)
+    }
     if (cut) out.cut++
     if (name) out.names++
   }
@@ -150,19 +163,20 @@ export function readingOf(scene: Scene, points: number): Reading {
 export function faultOf(r: Reading, scene: Scene): number {
   const wanted = Math.min(4, scene.atlas.leaves.length)
   const free = Math.max(1, Math.floor(r.names * 0.05))
-  return r.small * 2 + Math.max(0, r.cut - free) + (r.names < wanted ? 20 : 0)
+  return r.lack * 2 + Math.max(0, r.cut - free) + (r.names < wanted ? 20 : 0)
 }
 
-/** The drawing without its texts below 9 points. A text of a capability or of an item stays. */
-function trimmed(scene: Scene, points: number): Scene {
+/** The drawing without its texts below a size. A number, and the name of a capability or of an item, stay. */
+function trimmed(scene: Scene, points: number, least: number): Scene {
   const known = namesOf(scene.atlas)
   const visit = (mark: Mark, scale: number): Mark | undefined => {
     const move = mark.attrs.transform
     if (move)
       for (const [, s] of String(move).matchAll(/scale\(\s*(-?[\d.]+)/g)) scale *= Math.abs(Number(s))
     if (mark.tag === 'text') {
-      const small = Number(mark.attrs['font-size'] ?? 13) * scale * points < leastTick - near
-      return small && !known.has(tight(wordsOf(mark))) ? undefined : mark
+      const small = Number(mark.attrs['font-size'] ?? 13) * scale * points < least - near
+      const text = wordsOf(mark)
+      return small && /\p{L}/u.test(text) && !known.has(tight(text)) ? undefined : mark
     }
     return {
       ...mark,
@@ -179,6 +193,108 @@ function trimmed(scene: Scene, points: number): Scene {
       return kept ? [kept] : []
     }),
   }
+}
+
+/**
+ * The drawing with larger letters for the names and the numbers that are too small. The first line stays in its place,
+ * and a name that has no room in its column takes a second line, or it is the short name.
+ */
+function grown(scene: Scene, points: number): Scene {
+  const tools = new TextTools(systemFonts.body)
+  const known = namesOf(scene.atlas)
+  const short = new Map(scene.atlas.full.nodes.map((n) => [tight(n.name), n.short]))
+  const sizeOf = (mark: Mark) => Number(mark.attrs['font-size'] ?? 13)
+  const weightOf = (mark: Mark) => Number(mark.attrs['font-weight'] ?? 500)
+  // A name on one line of its own has room to the right. A name with lines stands in a column.
+  const inColumn = (mark: Mark) =>
+    !mark.attrs['text-anchor'] && typeof mark.children[0] !== 'string' && known.has(tight(wordsOf(mark)))
+  const texts = (mark: Mark): Mark[] =>
+    mark.tag === 'text' ? [mark] : mark.children.flatMap((c) => (typeof c === 'string' ? [] : texts(c)))
+  const places = scene.marks
+    .flatMap(texts)
+    .filter(inColumn)
+    .map((m) => Number((m.children[0] as Mark).attrs.x))
+  const pitch = Math.min(...places.flatMap((x) => places.map((y) => y - x)).filter((d) => d > 40))
+  /** The room for a name in its column. A part of it is for the shape at the left of the next one. */
+  const roomAt = (x: number) =>
+    0.63 * Math.min(pitch * 1.15, ...places.map((next) => next - x).filter((d) => d > 40))
+  const visit = (mark: Mark | string, scale: number): Mark | string => {
+    if (typeof mark === 'string') return mark
+    const move = mark.attrs.transform
+    if (move)
+      for (const [, s] of String(move).matchAll(/scale\(\s*(-?[\d.]+)/g)) scale *= Math.abs(Number(s))
+    if (mark.tag !== 'text')
+      return mark.children.length ? { ...mark, children: mark.children.map((c) => visit(c, scale)) } : mark
+    const text = wordsOf(mark).replace(/\s+/g, ' ')
+    const old = sizeOf(mark)
+    const more = (known.has(tight(text)) ? leastName : leastTick) / (old * scale * points)
+    if (more <= 1) return mark
+    const size = old * more
+    const [first] = mark.children
+    const at = typeof first === 'string' ? mark.attrs : first.attrs
+    const [x, y] = [at.x, at.y].map(Number)
+    if (inColumn(mark)) {
+      const wide = roomAt(x)
+      const lines = [text, short.get(tight(text)) ?? text]
+        .map((name) => tools.wrap(name, size, wide, weightOf(mark)))
+        .find((l) => l.length < 3 && l.every((w) => tools.width(w, size, weightOf(mark)) <= wide * 1.03))
+      if (lines) {
+        const { x: _, y: __, ...attrs } = mark.attrs
+        const children = lines.map((l, i) => h('tspan', { x, y: y + i * size * 1.1 }, l))
+        return { ...mark, attrs: { ...attrs, 'font-size': size }, children }
+      }
+    }
+    const children = mark.children.map((c) =>
+      typeof c === 'string' || c.attrs.y === undefined
+        ? c
+        : { ...c, attrs: { ...c.attrs, y: y + (Number(c.attrs.y) - y) * more } },
+    )
+    return { ...mark, attrs: { ...mark.attrs, 'font-size': size }, children }
+  }
+  return { ...scene, marks: scene.marks.map((m) => visit(m, 1) as Mark) }
+}
+
+/** How many lines of text stand over another line, or go out of the drawing. */
+function clashesIn(scene: Scene): number {
+  type Line = { left: number; right: number; top: number; bottom: number }
+  const lines: Line[] = []
+  const visit = (mark: Mark, x0: number, y0: number, k: number) => {
+    const move = String(mark.attrs.transform ?? '')
+    if (/rotate|matrix/.test(move)) return
+    for (const [, kind, a, b] of move.matchAll(/(translate|scale)\(\s*(-?[\d.]+)(?:[\s,]+(-?[\d.]+))?/g))
+      if (kind === 'scale') k *= Number(a)
+      else {
+        x0 += Number(a) * k
+        y0 += Number(b ?? 0) * k
+      }
+    if (mark.tag !== 'text') {
+      for (const c of mark.children) if (typeof c !== 'string') visit(c, x0, y0, k)
+      return
+    }
+    const size = Number(mark.attrs['font-size'] ?? 13)
+    const own = mark.children.filter((c): c is Mark => typeof c !== 'string' && c.attrs.y !== undefined)
+    for (const part of own.length ? own : [mark]) {
+      const wide = systemFonts.body.width(wordsOf(part), size, Number(mark.attrs['font-weight'] ?? 500))
+      const anchor = mark.attrs['text-anchor']
+      const x = Number(part.attrs.x ?? 0) - (anchor === 'middle' ? wide / 2 : anchor === 'end' ? wide : 0)
+      const y = Number(part.attrs.y ?? 0)
+      lines.push({
+        left: x0 + x * k,
+        right: x0 + (x + wide) * k,
+        top: y0 + (y - size * 0.68) * k,
+        bottom: y0 + (y + size * 0.05) * k,
+      })
+    }
+  }
+  for (const m of scene.marks) visit(m, 0, 0, 1)
+  lines.sort((a, b) => a.top - b.top)
+  let count = 0
+  lines.forEach((a, i) => {
+    if (a.left < -1 || a.right > scene.width + 1 || a.bottom > scene.height + 1) count++
+    for (let j = i + 1; j < lines.length && lines[j].top < a.bottom; j++)
+      if (lines[j].left < a.right - 1 && a.left < lines[j].right - 1) count++
+  })
+  return count
 }
 
 /** The levels that a slide can show, the best one first. */
@@ -226,13 +342,17 @@ export function slideScene(
   const { focus, ...rest } = options
   const part = focus ? atlas.with({ focus }) : atlas
   const rule = rules[view.id] ?? {}
-  const box = rule.wide && place.wide ? place.wide : place
+  const { wide } = place
+  const tries = [
+    ...((wide && rule.wide) ?? []).map((size) => ({ box: wide!, size })),
+    ...(rule.sizes ?? (wide && rule.wide ? [] : usual)).map((size) => ({ box: place, size })),
+  ]
   const params = rule.params && { ...rule.params, ...rest.params }
   const drawn: View = rule.least === undefined ? view : { ...view, least: rule.least }
   let best: { scene: Scene; fault: number } | undefined
   for (const detail of slideLevels(part, view, place, options).slice(0, 3)) {
     let here: typeof best
-    for (const size of rule.sizes ?? usual) {
+    for (const { box, size } of tries) {
       const raw = drawView(part, drawn, {
         ...rest,
         ...(params && { params }),
@@ -241,8 +361,10 @@ export function slideScene(
         height: Math.round(box.height * size),
         ...(!rule.keep && { minText: ((leastName - near) * size) / point }),
       })
-      const scene = rule.trim ? trimmed(raw, pointsOf(raw, place)) : raw
-      const fault = faultOf(readingOf(scene, pointsOf(scene, place)), scene)
+      const points = pointsOf(raw, place)
+      const less = rule.trim ? trimmed(raw, points, rule.trim) : raw
+      const scene = rule.grow ? grown(less, points) : less
+      const fault = faultOf(readingOf(scene, points), scene) + (rule.grow ? 2 * clashesIn(scene) : 0)
       if (!here || fault < here.fault) here = { scene, fault }
       if (!fault) break
     }

@@ -143,6 +143,8 @@ export interface Purpose {
   title: string
   /** For whom it is, in one short sentence. */
   about: string
+  /** The model needs a set with this role, such as `goals`. Without it, the deck cannot answer its question. */
+  role?: string
 }
 
 /** A part of a filter, such as `maturity<3`. */
