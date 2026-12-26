@@ -447,8 +447,19 @@ test('answer gives the number that the question asks for, and says what the data
   const said = await text('answer', bank, 'What is our total spend?')
   const [, value] = /^Answer: The total yearly spend is ([\d.]+) million euro$/m.exec(said)
   assert.ok(Math.abs(Number(value) - total) < 0.051, `${value}, and not ${total}`)
-  assert.match(said, /^The picture says: /m)
-  assert.equal((await json('answer', bank, 'What is our total spend?')).fact.text.includes(value), true)
+  // The picture has this number as its headline, and it is a picture of the money.
+  assert.match(said, /^Picture: territory /m)
+  const { fact, headline } = await json('answer', bank, 'What is our total spend?')
+  assert.ok(fact.text.includes(value))
+  assert.equal(headline, fact.text)
+  // `--limit` gives all rows of a fact and of a picture, and not only those of a filter.
+  const rows = async (...more) => (await json('answer', bank, ...more)).proof
+  const some = await rows('What does Payments cost?', '--limit', '2')
+  const all = await rows('What does Payments cost?', '--limit', '3000')
+  assert.equal(some.rows.length + some.more, all.rows.length)
+  assert.equal(all.more, undefined)
+  const gaps = await rows('How far are we from our target maturity?', '--limit', '3000')
+  assert.equal(gaps.rows.length, 76)
   // A number without a picture is an answer too.
   assert.match(
     await text('answer', bank, 'How many domains do we have?'),

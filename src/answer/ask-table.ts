@@ -469,7 +469,10 @@ function within(question: string, table: Table, limit: Limit): Fact {
   const all = table.rows.length
   const on = rows.map((r) => r.thing)
   const has = (n: number) => (n === 1 ? 'has' : 'have')
-  const what = a.kind === 'count' ? `${limit.says} ${a.label}` : `${article(a.label)} ${limit.says}`
+  const what =
+    a.kind === 'count'
+      ? `${limit.says} ${/ 1$/.test(limit.says) ? singular(a.label) : a.label}`
+      : `${article(a.label)} ${limit.says}`
   const names = on.length > 0 && on.length <= 5 && on.length < all ? `: ${join(on.map((t) => t.name))}` : ''
   const where = place ? ` in ${place.name}` : ''
   const without = things.list.length - all
@@ -1048,7 +1051,7 @@ export function tableFact(
   function limitedAmount() {
     if (!limit) return amountIn(s, things!, kinds, atlas, wish, pool)
     // The number must not be a part of the label, so the amount comes from the sentence without the limit.
-    const rest = new Sentence(s.text.replace(limits, ' '))
+    const rest = new Sentence(s.text.replace(limits, ' ^ ').replace(/\s+/g, ' '))
     const a = amountIn(rest, things!, kinds, atlas, wish, pool)
     if (a) s.text = rest.text + ' ' + limits.exec(s.text)![0]
     return a

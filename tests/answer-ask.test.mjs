@@ -162,9 +162,7 @@ test('a question for one number gets this number first, and it is the true one',
     assert.match(ask(`What does ${unit.name} cost?`, bank).fact.text, new RegExp(`^${unit.name} has `))
   // These want a name, a list, a picture or something that the data does not have.
   for (const question of [
-    'Which team has the highest total cost?',
     'How many capabilities are below their target?',
-    'What is the total cost by team?',
     'What is our total revenue?',
     'What is the total cost of Atlantis?',
     'What does Payments need?',

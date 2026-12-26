@@ -199,7 +199,7 @@ function countedIn(topic: string, atlas: Atlas): string | undefined {
       [s.label, ...s.items.flatMap((i) => Object.keys(i.data))].flatMap(words),
     ),
   ])
-  if (near.some((w) => w && known.has(w))) return undefined
+  if (near.some((w) => w && (known.has(w) || built.has(w)))) return undefined
   const [w] = near
   const plain = !w || (isQuiet(first.toLowerCase()) && !countable.has(w))
   if (plain || ideasOf(w).some((i) => i !== 'customer' && i !== 'staff')) return undefined
@@ -207,6 +207,11 @@ function countedIn(topic: string, atlas: Atlas): string | undefined {
 }
 /** These have a usual meaning in a question, but CapViz has no number of them. */
 const countable = new Set(['branch', 'customer', 'client', 'employee'].map(stem))
+
+/** Each model has these. */
+const built = new Set(
+  'capability domain group level area part link connection score value'.split(' ').map(stem),
+)
 
 /** The columns that the data has, so that a person can ask for one of them. */
 function columnsText(atlas: Atlas): string {
@@ -257,7 +262,8 @@ export function lacksIn(
       /^\W*(?:what|how (?:much|high|large|big)) (?:is|are|was|were) (?:our |the )?(.+?)\W*$/iu.exec(
         question,
       )?.[1]
-    if (about?.toLowerCase().endsWith(what.toLowerCase())) lost.push(`the ${what}`)
+    if (about?.toLowerCase().endsWith(what.toLowerCase()))
+      lost.push(/^\p{Lu}\p{Ll}/u.test(what) ? what : `the ${what}`)
   }
   if (!lost.length) return undefined
   return `Your data says nothing about ${listed(lost, 'or')}, so it does not answer this question.${columnsText(atlas)}`

@@ -195,12 +195,13 @@ export function factIn(
   const found = numberIn(question, ideas, names, named, atlas)
   if (!found) return undefined
   const { measure, ...fact } = found
+  const land = measure !== undefined && atlas.measures.get(measure)?.aggregate === 'sum'
   const [node] = names.flatMap((n) => (n.is.kind === 'item' ? [] : [n.is.node]))
   return {
     ...fact,
     look: {
-      view: 'map',
-      ...(measure && { encode: { color: measure } }),
+      view: land ? 'territory' : 'map',
+      ...(measure && { encode: { [land ? 'size' : 'color']: measure } }),
       ...(node && fact.nodes.length && { focus: node.id }),
       asked: question,
     },
