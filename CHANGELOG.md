@@ -62,6 +62,8 @@ There are now 49 views, and all earlier ones are still here. In a large model, t
 - A PNG from the command line leaves no folder of the browser in the temporary folder of your computer.
 - A list of 500 or more names without levels stopped the page for minutes, or gave an empty picture. The [map](docs/views.md#capability-map), [Territory](docs/views.md#territory-map), [Sea level](docs/views.md#sea-level), [Forecast](docs/views.md#forecast) and [Jigsaw](docs/views.md#jigsaw) now draw 3,000 such names, and [Clockwork](docs/views.md#clockwork) no longer stops with an error.
 - In Atlas, the change from one view to the next one in a model with 2,000 capabilities on the page takes half of the time.
+- When only some parts of a group have a target, a view could show a target above the scale, such as 8.6 on a scale to 5. Now it stays on the scale, and the capability gives its exact gap and the number of parts with both values.
+- [Round table](docs/views.md#round-table) kept its list of owners when you added or removed the links.
 - With more than 40 domains, the legend does not list them all, and the names in [Territory](docs/views.md#territory-map) no longer stand on top of each other.
 - On the wall map, a domain with nothing inside has the colour of its value.
 

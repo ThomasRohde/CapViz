@@ -36,6 +36,13 @@ export interface AtlasOptions {
   root?: boolean
 }
 
+/** The value of today and the target of a node, from the same parts. */
+export interface Pair {
+  now: number
+  target: number
+  part: [number, number]
+}
+
 /** A capability that a search finds. It can be at a level that is not visible now. */
 export interface Hit {
   id: string
@@ -962,13 +969,24 @@ export class Atlas {
    * values. The mean of all values and the mean of all targets can come from different parts, so they do not tell it.
    */
   gap(now: Measure, target: Measure, node: Node): number | undefined {
-    return this.memo(['gap', now.id, target.id, node.id].join('\n'), () => {
+    const both = this.pair(now, target, node)
+    return both && both.target - both.now
+  }
+
+  /**
+   * The value of today and the target of a node. For a group, they are the means of its lowest parts that have both.
+   * `part` tells how many capabilities at the lowest level these are, of all that the group has.
+   */
+  pair(now: Measure, target: Measure, node: Node): Pair | undefined {
+    return this.memo(['pair', now.id, target.id, node.id].join('\n'), () => {
+      const nodes = node.implicit ? node.leaves : [node]
+      const all = nodes.reduce((a, n) => a + this.raw.get(n.id)!.ends, 0)
       if (now.aggregate !== 'mean' || target.aggregate !== 'mean') {
         const [a, b] = [this.number(now, node), this.number(target, node)]
-        return a === undefined || b === undefined ? undefined : b - a
+        return a === undefined || b === undefined ? undefined : { now: a, target: b, part: [all, all] }
       }
-      const found: [number, number][] = []
-      for (const n of node.implicit ? node.leaves : [node]) {
+      const found: [number, number, number][] = []
+      for (const n of nodes) {
         const raw = this.raw.get(n.id)!
         /** The value of the nearest capability above this one. It applies to each part without an own value. */
         const [upper, higher] = [now, target].map((m) => {
@@ -982,12 +1000,14 @@ export class Atlas {
             if (!given(a)) a = upper
             if (!given(b)) b = higher
           }
-          if (typeof a === 'number' && typeof b === 'number') found.push([b - a, r.ends])
+          if (typeof a === 'number' && typeof b === 'number') found.push([a, b, r.ends])
           else r.children.forEach((p) => walk(p, a, b))
         }
         walk(raw, undefined, undefined)
       }
-      return found.length ? combine.mean(found) : undefined
+      const mean = (k: 0 | 1) => combine.mean(found.map((f) => [f[k], f[2]]))
+      const known = found.reduce((a, f) => a + f[2], 0)
+      return found.length ? { now: mean(0), target: mean(1), part: [known, all] } : undefined
     })
   }
 
