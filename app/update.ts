@@ -23,7 +23,7 @@ import type {
   UpdatePlan,
 } from '@trohde/capviz'
 import { ask, checks, swap } from './asks.js'
-import { dateField, inFull, isoDay, today } from './dates.js'
+import { dateField, dateOf, inFull, isoDay, today } from './dates.js'
 import { copy, el, get, painted, plural, toast } from './dom.js'
 import { optionsFor, sheetUses, valueOf } from './meaning.js'
 import { samples } from './samples.js'
@@ -169,6 +169,8 @@ interface Session {
   units: Record<string, number>
   /** From when the values are, after this update. Two states of the same model have it as a normal change. */
   asOf?: string
+  /** Nothing told this date. It is only the day of the import. */
+  guessed?: boolean
   done: (taken: boolean) => void
 }
 
@@ -184,6 +186,8 @@ export class Update {
   private readonly date = dateField((value) => {
     if (!this.session) return
     this.session.asOf = value
+    this.session.guessed = false
+    this.date.says('')
     for (const f of this.follow) f()
   })
   /** The number of changes of the user since the last file, also in a part that the new file does not have. */
@@ -378,8 +382,8 @@ export class Update {
     const origin = { origin: source.file, source }
     const { same, of } = sameNames(work.model, model)
     const near = same >= of * 0.3
-    const now = isoDay(work.model.asOf)
-    const older = !!source.date && !!now && source.date < now
+    const now = dateOf(work.model.asOf)
+    const older = !!source.date && !!now && isoDay(source.date)! < isoDay(now)!
     const list = work.atlas.full.levels.length > 1 && !model.roots?.some((r) => r.children?.length)
     const last = this.session
     const again =
@@ -469,11 +473,16 @@ export class Update {
     this.again()
     // A list or a part has only some values, so the date of the others stays.
     const [mine, file] = [this.work.model.asOf, session.origin.source?.date ?? session.theirs.asOf].map(
-      isoDay,
+      dateOf,
     )
-    if (!base) session.asOf ??= (this.plan.scope.kind === 'all' ? file : mine) ?? today()
-    this.old = file && mine && file < mine ? file : ''
-    this.date.input.value = session.asOf ?? ''
+    if (!base && session.asOf === undefined) {
+      const all = this.plan.scope.kind === 'all'
+      session.guessed = all ? !file : !mine || this.work.model.asOfKind === 'import'
+      session.asOf = (all ? file : mine) ?? today()
+      this.date.says(all ? (session.origin.source?.dated ?? '') : '')
+    }
+    this.old = file && mine && isoDay(file)! < isoDay(mine)! ? file : ''
+    this.date.input.value = isoDay(session.asOf) ?? ''
     this.draw()
   }
 
@@ -647,7 +656,7 @@ export class Update {
   }
   /** Only the date of the values is new. */
   private get later() {
-    return this.isBase && this.session!.asOf !== (isoDay(this.work.model.asOf) ?? '')
+    return this.isBase && this.session!.asOf !== (dateOf(this.work.model.asOf) ?? '')
   }
   /** The user closes the review, perhaps by mistake. */
   private leave() {
@@ -1253,7 +1262,7 @@ export class Update {
     const { scope } = plan
     const { own } = this
     const empty = plan.changes.filter((c) => c.hold === 'empty' && c.by !== 'you').length
-    const from = isoDay(base?.model.asOf)
+    const from = dateOf(base?.model.asOf)
     const lines: string[] = []
     if (scope.kind !== 'list')
       lines.push(
@@ -1276,7 +1285,7 @@ export class Update {
         'The file is older than the model. It has the values of ' +
           inFull(this.old) +
           ', and the model has those of ' +
-          inFull(isoDay(this.work.model.asOf)!) +
+          inFull(dateOf(this.work.model.asOf)!) +
           '.',
       )
     lines.push(...scope.says.map((s) => s + '.'))
@@ -1934,8 +1943,8 @@ export class Update {
     await painted()
     try {
       const { baseline: _, ...before } = mine
-      const { asOf } = session
-      const as = (model: ModelInput) => (origin.base ? model : dated(model, asOf))
+      const { asOf, guessed } = session
+      const as = (model: ModelInput) => (origin.base ? model : dated(model, asOf, guessed))
       const next = as(applyPlan(mine, plan, taken))
       const list = !this.isBase
       const short = new Date(now).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
@@ -2036,7 +2045,7 @@ export class Update {
         things.set(c.label, (things.get(c.label) ?? 0) + 1)
     // The date of the model is not that of a list, except when the user says so.
     const dated =
-      session.asOf && (plan.scope.kind === 'all' || session.asOf !== isoDay(this.work.model.asOf))
+      session.asOf && (plan.scope.kind === 'all' || session.asOf !== dateOf(this.work.model.asOf))
     const lines = [
       this.work.name + ', update of ' + day(at),
       'From: ' + origin.origin + (dated ? ', values of ' + inFull(session.asOf!) : ''),
@@ -2147,10 +2156,10 @@ function unitOf(factor: number) {
 }
 /** The model without what Atlas keeps in it. */
 const bare = ({ baseline: _, lastFile: __, ...model }: ModelInput): ModelInput => model
-const undated = ({ asOf: _, ...model }: ModelInput): ModelInput => model
-const dated = (model: ModelInput, asOf?: string): ModelInput => ({
+const undated = ({ asOf: _, asOfKind: __, ...model }: ModelInput): ModelInput => model
+const dated = (model: ModelInput, asOf?: string, guessed = false): ModelInput => ({
   ...undated(model),
-  ...(asOf && { asOf }),
+  ...(asOf && { asOf, ...(guessed && { asOfKind: 'import' as const }) }),
 })
 const says = (text: string, c: PlannedChange) => [text, ...(c.says ?? [])].join('. ')
 const step = (from: Node | null, to: Node) =>

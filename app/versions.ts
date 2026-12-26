@@ -1,6 +1,6 @@
 import { compare, compareValues, createAtlas } from '@trohde/capviz'
 import type { Atlas, ModelInput } from '@trohde/capviz'
-import { inFull, isoDay } from './dates.js'
+import { dateOf, inFull } from './dates.js'
 import { el, plural, toast } from './dom.js'
 import type { Line } from './line.js'
 import type { Side } from './side.js'
@@ -123,7 +123,7 @@ export const changes = (before: ModelInput, after: ModelInput) =>
 export function inWords(before: ModelInput, after: ModelInput, { parts } = changes(before, after)) {
   if (parts.length) return parts.join(', ')
   if (after.asOf && before.asOf !== after.asOf)
-    return 'Values of ' + inFull(isoDay(after.asOf) ?? after.asOf)
+    return 'Values of ' + inFull(dateOf(after.asOf) ?? after.asOf)
   return same(bare(before), bare(after)) ? 'No changes' : 'Small changes, such as the order or a text'
 }
 

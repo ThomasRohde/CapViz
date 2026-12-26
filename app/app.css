@@ -1095,3 +1095,9 @@ body.away {
   background: var(--page);
   color: var(--page-ink);
 }
+.as-of-note {
+  font-size: 13px;
+}
+.as-of-note:empty {
+  display: none;
+}

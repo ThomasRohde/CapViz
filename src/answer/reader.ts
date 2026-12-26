@@ -53,7 +53,7 @@ export interface PageData {
   subtitle?: string
   /** Sentences for all pictures. */
   texts?: readonly string[]
-  /** The date of the data, in words. */
+  /** The date of the data in words, such as `Data of 30 November 2026`. */
   date?: string
   /** The same date as the model has it, such as `2026-12-01` or `2026-12`. The page finds the age with it. */
   day?: string
@@ -681,7 +681,7 @@ export function read(data: PageData, load: Load): void {
   }
   addEventListener('beforeprint', () => {
     if (paper.childNodes.length) return
-    const facts = [data.date && `Data of ${data.date}`, data.source].filter(Boolean).join(' · ')
+    const facts = [data.date, data.source].filter(Boolean).join(' · ')
     const foot = (i: number) =>
       el(
         'p',
@@ -694,7 +694,7 @@ export function read(data: PageData, load: Load): void {
     const cover = el(
       'section',
       { class: 'sheet cover' },
-      el('p', { class: 'over' }, [name, data.date && `Data of ${data.date}`].filter(Boolean).join(' · ')),
+      el('p', { class: 'over' }, [name, data.date].filter(Boolean).join(' · ')),
       el('h1', {}, data.title ?? whole.name),
       ...(data.subtitle ? [el('p', { class: 'sub' }, data.subtitle)] : []),
       el('ol', {}, ...slides.map((s) => el('li', {}, s.headline))),

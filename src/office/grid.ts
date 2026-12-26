@@ -1,3 +1,4 @@
+import { dateAbove } from '../model/dates.js'
 import { columnKind, isHeading, looksLikeData } from '../model/table.js'
 import { guessRole } from '../model/roles.js'
 import { ModelError } from '../model/types.js'
@@ -83,6 +84,8 @@ export interface Table {
   headings: Heading[]
   lines: Line[]
   title?: string
+  /** The date of the values, when a line above the list tells it. */
+  asOf?: string
   /** False when the sheet has no row with names. */
   named: boolean
   /** True when no word in the row with the names is usual for a column, so it can also be data. */
@@ -295,12 +298,15 @@ export function tableOf(sheet: Sheet, data = false): Table | undefined {
     names.push(name)
   }
   const title = above.find((r) => r.cells.length === 1 && r.cells[0].length <= 80)?.cells[0]
+  // `Version` and its date can stand in two cells.
+  const asOf = dateAbove(above.map((r) => r.cells.join(' ')))
   return {
     sheet,
     names,
     headings: at.map((x, i) => headingOf(raw[x] || names[i])),
     lines: rows.map(({ row, cells }) => ({ sheet, row, at, cells: at.map((x) => cells[x] ?? '') })),
     ...(title ? { title } : {}),
+    ...(asOf ? { asOf } : {}),
     named,
     unsure: named && !known && !over,
     left,

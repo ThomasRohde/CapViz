@@ -294,7 +294,13 @@ export function compose(
   const lists = slides.flatMap((s) => s.marked?.columns ?? [])
   const holds = holdsOf(file.model, given, part, lists)
   const kind = words.kind === 'deck' && slides.length === 1 ? 'one' : words.kind
-  const dated = typeof date === 'string' && date ? { date: dateText(date), day: date } : {}
+  const dated =
+    typeof date === 'string' && date
+      ? {
+          date: `${given.input.asOfKind === 'import' && date === given.input.asOf ? 'Imported on' : 'Data of'} ${dateText(date)}`,
+          day: date,
+        }
+      : {}
   const { model, options } = file
   return {
     data: { ...words, ...dated, kind, model, options, theme, slides, says: holds.says },
@@ -348,7 +354,7 @@ function markup(kit: PageKit, { data, views }: Composed): string {
   const [first] = slides
   const name = data.model.name && data.model.name !== title ? data.model.name : undefined
   const line = name ? `<p class="over">${escape(name)}</p>\n` : ''
-  const dated = `<p class="date">${date ? `Data of ${escape(date)}` : 'The data has no date'}</p>\n`
+  const dated = `<p class="date">${date ? escape(date) : 'The data has no date'}</p>\n`
   const sub = subtitle ? `<p class="sub">${escape(subtitle)}</p>\n` : ''
   const head = {
     deck: `<header id="top">

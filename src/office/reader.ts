@@ -285,6 +285,7 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
     { ...tree.options, name: name ?? table.title, note: say, ...(hear ? { columns: hear } : {}) },
     known,
   )
+  if (table.asOf && model.asOf === undefined) model = { ...model, asOf: table.asOf }
   tellRows({ ask, table, totals, outline, columns, test, readTotal, rowCount, say })
   tellIds(ask, model.issues ?? [], outline, main.name)
   tellEmpty(ask, scope.empty, main.name)

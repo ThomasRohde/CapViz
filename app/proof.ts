@@ -285,11 +285,12 @@ export function foundBy(library: Library, { atlas, look }: Stage, part = false):
 
 /** Where the data comes from, for a person who asks who said this and when. */
 export function sourceOf({ atlas }: Stage, dateText: (date: string) => string): [string, string][] {
-  const { source, asOf } = atlas.input
+  const { source, asOf, asOfKind } = atlas.input
+  const label = asOfKind === 'import' ? 'Day of the import' : 'Date of the data'
   return [
     ['Model', atlas.name],
     ...(source ? [['Source', source] as [string, string]] : []),
-    ...(asOf ? [['Date of the data', dateText(String(asOf))] as [string, string]] : []),
+    ...(asOf ? [[label, dateText(String(asOf))] as [string, string]] : []),
   ]
 }
 

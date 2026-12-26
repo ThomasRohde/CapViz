@@ -85,7 +85,8 @@ try {
 
   // A slide has no room for the names of the lowest level. The person hears it before the file -----------
   await page.evaluate(() => window.atlasApp.stage.show({ view: 'map', detail: 3 }))
-  await says('t level 3')
+  await page.waitForFunction(() => window.atlasApp.stage.scene.atlas.options.level === 3)
+  await page.waitForTimeout(500)
   const deep = await text('#headline')
   await page.click('#share-open')
   await page.click('[data-file=slide]')

@@ -23,6 +23,7 @@ export type {
 } from './model/check.js'
 export { changesBelow, compare, compareValues } from './model/compare.js'
 export type { Change, Difference, ValueChange, ValueStep } from './model/compare.js'
+export { dateIn, isoDay, today } from './model/dates.js'
 export { applyEdits, withIds } from './model/edit.js'
 export type { Edit } from './model/edit.js'
 export { planOf } from './model/reading.js'
