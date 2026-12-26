@@ -315,6 +315,19 @@
   background: var(--sign);
 }
 
+/* Money that counts two times */
+.up-list > .up-twice {
+  margin: 18px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--page-ink);
+  border-radius: 6px;
+  color: var(--page-ink);
+  font-weight: 600;
+}
+.up-list > .up-twice:empty {
+  display: none;
+}
+
 /* Totals */
 .up-totals {
   width: 100%;

@@ -358,8 +358,12 @@ try {
   const quick = await open()
   await quick.click('#own-open')
   await paste(quick, kinds[2][1])
-  await column(quick, 'Domain').selectOption({ label: 'Cost' })
-  await quick.keyboard.press('Control+Enter')
+  // Both come at one time. On a slow computer, the answer to the choice can come before the keys of the test.
+  await column(quick, 'Domain').evaluate((select) => {
+    select.value = [...select.options].find((o) => o.textContent === 'Cost').value
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    select.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }))
+  })
   await quick.waitForSelector('#own .own-no')
   await idle(quick)
   assert.equal(await quick.locator('#own[open]').count(), 1)

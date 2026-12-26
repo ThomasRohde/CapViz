@@ -133,7 +133,7 @@ export class Notes {
     const rows = [...atlas.measures.values()].flatMap((m) => {
       const v = atlas.value(m, node)
       // The dates of a group are those of its parts, and there is no mean of dates.
-      if (v === undefined || m.type === 'series' || (m.type === 'date' && !leaf)) return []
+      if (v === undefined || m.type === 'series' || (m.type === 'date' && typeof v === 'number')) return []
       const from = this.from(atlas, m, node)
       if (m.type !== 'number' || typeof v !== 'number') {
         const label = m.categories.find((c) => c.value === String(v))?.label ?? String(v)

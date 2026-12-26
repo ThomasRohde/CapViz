@@ -19,6 +19,8 @@ export interface Pair {
   reasons?: string[]
   /** Other capabilities of the model that it can also be, the most probable one first. */
   others?: string[]
+  /** The group of the model that has the question. The answer about the group also decides this pair. */
+  within?: string
 }
 
 /** The answer of a person: these two are the same, or they are not. */
@@ -260,6 +262,15 @@ class Evidence {
     })
   }
 
+  /** True when a value of a column is another one. This is faster than `read`. */
+  differ(m: Spot, t: Spot) {
+    return this.columns.some(([a, b]) => {
+      const x = get(m.input, a),
+        y = get(t.input, b)
+      return !empty(x) && !empty(y) && !sameValue(x, y)
+    })
+  }
+
   /** The values that both have, and how many of them are the same. */
   read(m: Spot, t: Spot) {
     let bits = 0,
@@ -314,6 +325,12 @@ class Inside {
   }
 }
 
+/** The words of a name without the name of its group: `planning` for `Demurrage planning` in `Demurrage`. */
+const inGroup = (s: Spot, group: Spot) => {
+  if (!group.key || s.key === group.key || !(' ' + s.key + ' ').includes(' ' + group.key + ' ')) return ''
+  return (' ' + s.key + ' ').replace(' ' + group.key + ' ', ' ').trim()
+}
+
 /** The rounds compare many names again. */
 const remember = (score: (a: string, b: string) => number) => {
   const known = new Map<string, number>()
@@ -325,6 +342,13 @@ const remember = (score: (a: string, b: string) => number) => {
     known.set(k, now)
     return now
   }
+}
+
+/** How many parts of two groups have the same name or the same values, and the number of parts of the larger one. */
+interface Parts {
+  names: number
+  values: number
+  of: number
 }
 
 /** A pair below this is a question. */
@@ -344,6 +368,7 @@ export class Matcher {
   private readonly theirNames: Map<string, Spot[]>
   private readonly evidence: Evidence
   private readonly inside = new Inside()
+  private readonly parts = new Map<Spot, Map<Spot, Parts>>()
   private readonly paths: { mine: Map<string, Spot[]>; theirs: Map<string, Spot[]>; of: Map<Spot, string> }
   private queue: Spot[] = []
 
@@ -449,9 +474,14 @@ export class Matcher {
     return this.join(m, t, {
       how,
       sure: Math.round(sure * 100) / 100,
-      ...(ask && { ask, reasons: this.reasons(m, t) }),
+      ...(ask && { ask, reasons: this.reasons(m, t), ...this.above(m, t) }),
       ...(more.length && { others: more.map((o) => o.id) }),
     })
+  }
+  /** The question about the group comes first. */
+  private above(m: Spot, t: Spot) {
+    const p = m.parent && this.to.get(m.parent) === t.parent ? this.notes.get(m.parent) : undefined
+    return p?.ask ? { within: p.within ?? m.parent!.id } : {}
   }
 
   private reasons(m: Spot, t: Spot) {
@@ -463,9 +493,52 @@ export class Matcher {
     if (t.parent && this.from.get(t.parent) === m.parent && !this.list) out.push('Both have the same place')
     const { same, all } = this.evidence.read(m, t)
     if (all) out.push(same + ' of ' + all + (all === 1 ? ' value is' : ' values are') + ' the same')
-    if (m.children.length && t.children.length)
-      out.push(Math.round(this.inside.common(m, t) * 100) + '% of the names inside are the same')
+    if (m.children.length && t.children.length) {
+      const common = this.inside.common(m, t)
+      const { names, values, of } = this.below(m, t)
+      const most = Math.max(names, values)
+      if (common || most < 2 || most < of * 0.6)
+        out.push(Math.round(common * 100) + '% of the names inside are the same')
+      else if (names >= values)
+        out.push('The parts have the same names, apart from the name of the group: ' + names + ' of ' + of)
+      else out.push(values + ' of ' + of + ' parts have the same values')
+    }
     return out
+  }
+
+  /**
+   * How many parts of two groups are the same when all names changed with the name of the group: `Demurrage planning`
+   * became `Late return fees planning`. The values tell it too.
+   */
+  private below(m: Spot, t: Spot) {
+    const seen = this.parts.get(m) ?? new Map<Spot, Parts>()
+    this.parts.set(m, seen)
+    let known = seen.get(t)
+    if (!known) seen.set(t, (known = this.compare(m, t)))
+    return known
+  }
+  private compare(m: Spot, t: Spot): Parts {
+    const of = Math.max(m.children.length, t.children.length)
+    const own = group(m.children, (c) => inGroup(c, m))
+    let names = 0
+    for (const c of t.children) {
+      const key = inGroup(c, t)
+      if (key && own.get(key)?.pop()) names++
+    }
+    let values = 0
+    if (of <= 60) {
+      const rest = new Set(m.children)
+      for (const c of t.children)
+        for (const o of rest) {
+          if (this.evidence.differ(o, c)) continue
+          const { same, all, weight } = this.evidence.read(o, c)
+          if (all < 2 || same < all || weight < 0.2) continue
+          rest.delete(o)
+          values++
+          break
+        }
+    }
+    return { names, values, of }
   }
 
   /** How much two names look the same. The words of the parent say nothing about a difference between siblings. */
@@ -563,6 +636,17 @@ export class Matcher {
       for (const { m, t } of pairs.sort((x, y) => y.score - x.score))
         this.join(m, t, { how: 'place', sure: 0.9 })
     }
+    // The names of the parts can change with the name of their group.
+    if (mp.key !== tp.key && mp.key) {
+      const fresh = group(b, (t) => inGroup(t, tp))
+      for (const [key, own] of group(a, (m) => inGroup(m, mp))) {
+        const list = fresh.get(key)
+        if (!key || own.length > 1 || list?.length !== 1) continue
+        const above = this.above(own[0], list[0])
+        const ask = above.within ? { ask: true, reasons: this.reasons(own[0], list[0]), ...above } : {}
+        this.join(own[0], list[0], { how: 'place', sure: above.within ? 0.7 : 0.95, ...ask })
+      }
+    }
     // The same id at the same place, with a new name.
     if (this.ids !== 'none')
       for (const t of b) {
@@ -612,6 +696,31 @@ export class Matcher {
       )
       this.weigh(q.m, q.t, 'children', rival ? 0.7 : 0.6 + 0.5 * q.common)
     }
+    if (late) this.renamed(mp, tp)
+  }
+
+  /** A group with another name, where the names of all its parts changed too. This is always a question. */
+  private renamed(mp: Spot, tp: Spot) {
+    if (this.list) return
+    const [a, b] = this.open(mp, tp).map((list) => list.filter((s) => s.children.length > 1))
+    if (!a.length || !b.length || a.length * b.length > 900) return
+    // Almost the same name says more. That comes later.
+    const near = new Set(a.flatMap((m) => b.flatMap((t) => (this.names(m, t) > 0.6 ? [m, t] : []))))
+    const found = a.flatMap((m) =>
+      b.flatMap((t) => {
+        if (near.has(m) || near.has(t)) return []
+        const [few, many] = [m.children.length, t.children.length].sort((x, y) => x - y)
+        if (few < many * 0.6) return []
+        const { names, values, of } = this.below(m, t)
+        const most = Math.max(names, values)
+        if (most < 2 || most < of * 0.6) return []
+        const score = (0.5 * names + 0.7 * values) / of + 0.3 * this.like(m.name, t.name)
+        return [{ m, t, score: score + this.evidence.read(m, t).weight / 2 }]
+      }),
+    )
+    found.sort((x, y) => y.score - x.score)
+    for (const { m, t, score } of found)
+      if (this.free(m, t)) this.weigh(m, t, 'children', Math.min(0.75, 0.35 + 0.35 * score))
   }
 
   /** The same id at another place: the capability moved. */

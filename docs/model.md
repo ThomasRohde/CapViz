@@ -229,7 +229,7 @@ A sheet has one row for each capability. You can paste the rows in [Atlas](https
 
 **The other columns.**
 
-- Owner, Systems (or Tools), Products, Journeys, Projects, Goals, Pain points, Risks and Policies become sets. Put a semicolon between two names: `Late data; High cost`. For a journey, a number gives the position: `Book a flight (2)`.
+- Owner, Systems (or Tools), Products, Journeys, Projects, Goals, Pain points, Risks and Policies become sets. With `openFile` and `fromWorkbook`, `Accountable person` or `Who answers for it` is also an owner, and a column such as `Executive` gives a question. Put a semicolon between two names: `Late data; High cost`. For a journey, a number gives the position: `Book a flight (2)`.
 - A different column also becomes a set, when a cell has more than one name and a name comes back in another cell: `Denmark; Sweden`. A column such as Comment stays a text.
 - Needs becomes links. `Aircraft Assignment (6 h)` has a delay of 6 hours. You can also write `2 d` for days. Between two capabilities, a comma also works.
 - When two domains have a capability with the same name, write the domain before it: `Engineering / Planning`. An ID also works. Without them, CapViz takes the nearest one, and tells you.

@@ -482,6 +482,12 @@ class Planner {
       const t = this.to.get(m)
       const note = this.match.all.notes.get(m)
       if (!t?.parent || !note?.ask) continue
+      const above = note.within && this.mine.byId.get(note.within)
+      const group = above && this.to.get(above)
+      if (group) {
+        this.asks.set(m.id, key('pair', above.id, group.id))
+        continue
+      }
       const k = key('pair', m.id, t.id)
       this.asks.set(m.id, k)
       this.questions.push({
