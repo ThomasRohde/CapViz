@@ -125,7 +125,8 @@ try {
   await page.keyboard.press('/')
   await page.keyboard.type('pricing')
   await page.keyboard.press('Enter')
-  assert.match(await text('#notes h2.name'), /pricing/i)
+  // The list closes first, and the capability comes with the next picture of the screen.
+  await page.waitForFunction(() => /pricing/i.test(document.querySelector('#notes h2.name')?.textContent))
   assert.equal(await page.locator('dialog[open]').count(), 0)
 
   // An address with a column that is not there shows the usual one. Almost the same name is enough.
@@ -195,7 +196,8 @@ try {
   assert.ok(slide.has('ppt/media/image1.svg') && !slide.has('ppt/slides/slide2.xml'))
   // A first slide, and one for each view. This takes about 9 seconds on a computer with 4 cores.
   const deck = readZip(await download('deck', 60_000))
-  const last = 1 + (await page.evaluate(() => window.atlasApp.views.length))
+  // On a slide, the map shows the groups, so each of the 8 domains has a slide of its own.
+  const last = 1 + 8 + (await page.evaluate(() => window.atlasApp.views.length))
   assert.ok(deck.has(`ppt/slides/slide${last}.xml`) && !deck.has(`ppt/slides/slide${last + 1}.xml`))
   assert.ok(deck.has('ppt/media/image23.png') || deck.has('ppt/media/image22.png'))
   await page.waitForSelector('text=The PowerPoint file is ready')
