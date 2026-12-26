@@ -268,6 +268,19 @@ try {
     )
     await page.click('#stage-a [data-cap="pricing"]')
     await page.waitForFunction(() => document.querySelector('.ed-row.at')?.dataset.id === 'pricing')
+    // An undo tells what went back, also when the list is closed.
+    const label = 'Rename Pricing'
+    await page.evaluate(
+      (label) =>
+        window.atlasApp.work.edit([{ do: 'set', id: 'pricing', values: { name: 'Prices' } }], label),
+      label,
+    )
+    await page.click('#table-open')
+    await page.waitForSelector('body:not(.editing)')
+    await keys('Control+z')
+    assert.equal(await ui.toast(), 'Undone: ' + label)
+    await keys('Control+y')
+    assert.equal(await ui.toast(), 'Done again: ' + label)
     await ui.close()
   }
 

@@ -435,6 +435,30 @@ try {
   await named(quiet, 'pricing', winner)
   await named(asked, 'pricing', winner)
   assert.ok((await versions(page)).includes('The state in the other tab'))
+  // One tab does not hear the other one in time. It removes a version and learns to read a file, and nothing is lost.
+  await saved(tab)
+  await tab.evaluate(() => (window.atlasApp.work.hear = async () => {}))
+  const gone = await page.evaluate(async () => {
+    const { work } = window.atlasApp
+    const v = (await work.versions()).at(-1)
+    await work.dropVersion(v)
+    work.note({ plan: { answers: { cost: 'way' } } })
+    await work.flush()
+    return v.id
+  })
+  await rename(tab, 'pricing', 'Without a word')
+  await saved(tab)
+  await named(page, 'pricing', 'Without a word')
+  for (const p of [tab, page])
+    assert.deepEqual(
+      await p.evaluate(() => {
+        const { dropped, plan } = window.atlasApp.work.card
+        return [dropped, plan]
+      }),
+      [[gone], { answers: { cost: 'way' } }],
+    )
+  await tab.reload()
+  await ready(tab)
   // A change just before the page closes is there after a reload.
   await rename(tab, 'pricing', 'In a hurry')
   await tab.reload()

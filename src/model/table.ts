@@ -608,13 +608,25 @@ export function readUnits(rows: readonly Row[]) {
 }
 
 /** Names that are a question. They tell the role, but they do not fit in the text of a picture. */
-export const asked: readonly [RegExp, string, string][] = [
+const asked: readonly [RegExp, string, string][] = [
   [/^how (?:good|well|mature|strong|capable)\b.*\b(?:should|must|want|need)\b/i, 'target', 'Target'],
   [/^how (?:good|well|mature|strong|capable)\b/i, 'maturity', 'Maturity'],
   [/^how (?:important|critical|strategic|vital)\b/i, 'importance', 'Importance'],
   [/^how (?:expensive\b|much\b.*\b(?:cost|costs|spend|pay)\b)/i, 'cost', 'Cost'],
   [/^how many (?:people|persons|employees|staff)\b/i, 'people', 'People'],
 ]
+const years = /\bnext year\b|\bin (?:\d+|two|three|four|five|ten|some|a few) years\b/i
+/** True for a name about a later year, such as `Maturity 2030`. A grade for that year is a target. */
+export const isLater = (name: string) =>
+  years.test(name) || (name.match(/\b20\d\d\b/g) ?? []).some((y) => Number(y) > new Date().getFullYear())
+/** The role and the short name of a question, such as `How good today`. */
+export function questionOf(name: string): { role: string; label: string } | undefined {
+  const [, role, label] = asked.find(([words]) => words.test(name)) ?? []
+  if (!role) return undefined
+  return role === 'maturity' && isLater(name)
+    ? { role: 'target', label: 'Target' }
+    : { role, label: label! }
+}
 const currency =
   /^(?:k|t|m|mn|mio\.?|million|millions|thousand|bn|billion)?\s*(?:of\s+)?(?:€|\$|£|¥|euros?|dollars?|pounds?|kroner|kr\.?|eur|usd|gbp|dkk|sek|nok|chf)$/i
 export const earned =
@@ -634,8 +646,8 @@ function roles(rows: readonly Row[], measures: Record<string, MeasureInput>) {
     measures[name] = { ...measures[name], role, ...(label && { label }) }
   }
   for (const name of numbers) {
-    const [, role, label] = asked.find(([words]) => words.test(name)) ?? []
-    if (role) add(name, role, label)
+    const question = questionOf(name)
+    if (question) add(name, question.role, question.label)
   }
   const money = numbers.filter(
     (n) => !measures[n]?.role && currency.test(measures[n]?.unit?.trim() ?? '') && !earned.test(n),

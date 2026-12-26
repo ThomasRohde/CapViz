@@ -1,13 +1,14 @@
 import {
-  asked,
   comment,
   earned,
   graded,
   ident,
+  isLater,
   level,
   listLabel,
   needs,
   personal,
+  questionOf,
   roleWord,
   setRole,
   slug,
@@ -131,10 +132,10 @@ const dated =
 /** What a heading means to a view: `maturity`, `cost` and so on. */
 export function roleOf(h: Heading): { role?: string; label?: string } {
   if (ident.test(h.base) || comment.test(h.base) || personal.test(h.base) || apart.test(h.base)) return {}
-  const [, question, label] = asked.find(([words]) => words.test(h.base)) ?? []
-  if (question) return { role: question, label }
+  const question = questionOf(h.base)
+  if (question) return question
   const role = roleWord(h.base)
-  if (role === 'maturity' && h.when === 'target') return { role: 'target' }
+  if (role === 'maturity' && (h.when === 'target' || isLater(h.base))) return { role: 'target' }
   if (role === undefined && h.when === 'target' && /reifegrad|modenhed|mognad/i.test(h.base))
     return { role: 'target' }
   return role ? { role } : {}
@@ -1298,6 +1299,16 @@ export function settleRoles(
 export function without(c: Column) {
   c.says = c.says.replace(', as ' + (c.role === 'units' ? 'owners' : c.role), '')
   if (c.list) c.list = { id: c.list.id, label: c.list.label, role: '' }
-  else c.measure = { ...c.measure, ...(adding(c.role) ? { aggregate: 'sum' } : {}), role: '' }
+  else {
+    // The short name of a question belongs to the column that the views use. The other one keeps its own name.
+    const { label, ...rest } = c.measure ?? {}
+    const own = label !== undefined && label !== questionOf(c.heading.base)?.label
+    c.measure = {
+      ...rest,
+      ...(own && { label }),
+      ...(adding(c.role) ? { aggregate: 'sum' } : {}),
+      role: '',
+    }
+  }
   delete c.role
 }
