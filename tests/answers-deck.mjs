@@ -322,7 +322,47 @@ try {
   await large.click('#deck-open')
   await large.click('.deck-story:has-text("What can stop us")')
   await large.waitForSelector('.paper-view svg', { timeout: 30_000 })
-  assert.ok((await large.locator('.deck-list li').count()) >= 4)
+  const pages = await large.locator('.deck-list li').count()
+  assert.ok(pages >= 4)
+  // The page and the show have the drawing of the file: the same size, the same level and the same words.
+  const drawings = await large.evaluate(async () => {
+    const { atlas, dark } = window.atlasApp.stage
+    const { deckScenes } = await import('@trohde/capviz/answers')
+    const { toSvg } = await import('@trohde/capviz')
+    const deck = window.atlasApp.work.extra.get('deck')
+    const { slides } = await deckScenes(deck, atlas, { theme: dark ? 'dark' : undefined, summary: false })
+    return slides.map(({ scene }) => {
+      const svg = new DOMParser().parseFromString(toSvg(scene), 'image/svg+xml').documentElement
+      const words = [...svg.querySelectorAll('text')].map((t) => t.textContent.trim())
+      return { size: `0 0 ${scene.width} ${scene.height}`, words: words.join('|') }
+    })
+  })
+  assert.ok(drawings.every((d) => d.words.length > 60))
+  const shown = (box) =>
+    large.locator(box + ' .cv-stage > svg').evaluateAll((all) => {
+      const words = [...all.at(-1).querySelectorAll('text')].map((t) => t.textContent.trim())
+      return { size: all.at(-1).getAttribute('viewBox'), words: words.join('|') }
+    })
+  for (let i = 0; i < pages; i++) {
+    await large.click(`.deck-list li:nth-child(${i + 1}) .deck-pick`)
+    await large.waitForTimeout(1000)
+    assert.deepEqual(await shown('.paper-view'), drawings[i], 'slide ' + (i + 1))
+  }
+  await large.click('text=Start the show')
+  await large.waitForFunction(
+    (n) => document.querySelector('.show-place')?.textContent.endsWith('/ ' + n),
+    pages + 2,
+    {
+      timeout: 60_000,
+    },
+  )
+  for (let i = 0; i < pages + 1; i++) {
+    await large.keyboard.press('ArrowRight')
+    if (!i) continue
+    await large.waitForTimeout(1600)
+    assert.deepEqual(await shown('.show-view'), drawings[i - 1], 'page ' + (i + 2) + ' of the show')
+  }
+  await large.keyboard.press('Escape')
   await large.click('text=Page to send')
   await large.waitForSelector('#send .solid:not(:disabled)', { timeout: 30_000 })
   assert.match(await large.textContent('.send-says'), /This file has 3,073 names/)

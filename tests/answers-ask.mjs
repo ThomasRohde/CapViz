@@ -330,6 +330,43 @@ try {
   assert.ok(await fits())
   await phone.context().close()
 
+  // One number is the answer, before the pictures. Its rows are one key away, and their sum is the number.
+  const sum = await open('?view=iris&theme=light')
+  await ask('What is our total run cost?', sum)
+  const money = bank.reduce((all, n) => all + n.spend, 0)
+  const total = money.toLocaleString('en-GB', { maximumFractionDigits: 2 })
+  assert.ok((await text('.ask-row.fact .ask-line', sum)).includes(total), total)
+  assert.equal(await sum.getAttribute('.ask-row.fact', 'aria-selected'), 'true')
+  assert.ok((await sum.locator('.ask-row:not(.fact)').count()) >= 1)
+  await sum.press('#ask', 'Enter')
+  await sum.waitForSelector('#rows [data-row]')
+  assert.ok((await text('#rows h2', sum)).includes(total))
+  const amounts = await sum
+    .locator('#rows tbody tr')
+    .evaluateAll((rows) => rows.map((r) => Number(r.children[1].textContent)))
+  assert.equal(amounts.length, new Set(bank.map((n) => n.domain)).size)
+  assert.ok(Math.abs(amounts.reduce((a, v) => a + v, 0) - money) < 0.1, String(amounts))
+  // The number is about the model of now, so it goes away after a change.
+  await sum.evaluate(
+    (id) => window.atlasApp.work.edit([{ do: 'set', id, values: { spend: 60 } }], 'Test'),
+    bank[0].id,
+  )
+  await sum.waitForSelector('#rows', { state: 'hidden' })
+
+  // The data does not have what the question needs. The person sees that first, and Enter opens nothing.
+  await sum.fill('#ask', 'Which partners do we depend on?')
+  await sum.press('#ask', 'Enter')
+  await sum.waitForSelector('.ask-lacks')
+  await sum.waitForSelector('#ask-list:not([aria-busy]) .ask-row[role=option]')
+  assert.match(await text('.ask-lacks', sum), /says nothing about partners/)
+  assert.equal(await text('.ask-heading', sum), 'Near to your question')
+  assert.ok(await sum.locator('#ask-panel').isVisible())
+  assert.equal(await sum.locator('.ask-row[aria-selected=true]').count(), 0)
+  assert.match(await text('.ask-box [role=status]', sum), /says nothing about partners/)
+  await sum.keyboard.press('ArrowDown')
+  assert.equal(await sum.locator('.ask-row[aria-selected=true]').count(), 1)
+  await sum.context().close()
+
   assert.deepEqual(errors, [])
   console.log('Verified the question, the headline, the rows and the filter')
 } finally {
