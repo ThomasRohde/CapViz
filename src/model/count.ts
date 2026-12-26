@@ -187,13 +187,17 @@ export function takenFromGroup(atlas: Atlas, set: ItemSet): Node[] {
   const refs = set.items.flatMap((i): unknown[] =>
     Array.isArray(i.data.capabilities) ? i.data.capabilities : [],
   )
-  const own = new Set(refs.map((r) => (typeof r === 'string' && atlas.full.find(r)) || undefined))
-  if (!refs.length || own.has(undefined)) return []
+  // The one capability above all others is not a node, but it can have an owner.
+  const { full, root } = atlas
+  const own = new Set(
+    refs.map((r) => (typeof r === 'string' && (full.find(r) ? r : root?.id === r && r)) || ''),
+  )
+  if (!refs.length || own.has('')) return []
   const { leaves } = allLevels(atlas)
   const has = new Set(
     allLevels(atlas)
       .sets.get(set.id)
       ?.items.flatMap((i) => i.nodes),
   )
-  return leaves.filter((l) => has.has(l) && !own.has(atlas.full.find(l.id)))
+  return leaves.filter((l) => has.has(l) && !own.has(l.id))
 }
