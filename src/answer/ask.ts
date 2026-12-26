@@ -6,11 +6,11 @@ import { viewOf, views } from '../views/index.js'
 import type { ViewId } from '../views/index.js'
 import { Data, support } from '../views/view.js'
 import type { Channel, Encoding, Family, Support, View } from '../views/view.js'
-import { ideasIn, isKnown, isNeutral, read, scores, split, stem } from './ask-words.js'
+import { ideasIn, isKnown, isNeutral, isOwn, read, scores, split, stem } from './ask-words.js'
 import type { Word } from './ask-words.js'
 import { countIn, hoursIn, levelIn, monthIn, named, namesOf } from './ask-names.js'
 import type { Match } from './ask-names.js'
-import { factIn } from './ask-facts.js'
+import { factIn, failureFact } from './ask-facts.js'
 import { tableFact } from './ask-table.js'
 import { lacksIn } from './ask-lacks.js'
 import { doubts } from './doubts.js'
@@ -121,7 +121,9 @@ function understand(question: string, atlas: Atlas | undefined) {
   const ideas = ideasIn(words)
   // A question about a failure, a sale or a need is about one thing, so a usual word can be its name.
   const subject = ['fail', 'need', 'part', 'meet'].some((i) => ideas.has(i))
-  const names = atlas ? named(words, atlas, ideas, subject) : []
+  // `How many employees` counts, so it does not name the capability `Employee services`.
+  const counts = ({ at, full }: Match) => !full && at.length === 1 && words[at[0] - 1]?.text === 'many'
+  const names = atlas ? named(words, atlas, ideas, subject).filter((n) => !counts(n)) : []
   // `Risk` in the name of a domain says nothing about the view.
   const taken = new Set(names.flatMap((n) => n.at))
   const topic = words.filter((_, i) => !taken.has(i))
@@ -408,6 +410,13 @@ function togetherFor(every: readonly Ranked[], roles: readonly string[], limit: 
   return out.length > 1 ? out : []
 }
 
+/** What the question asks for and the data does not have. A name of the model asks for nothing. */
+function lackOf(question: string, words: readonly Word[], u: Understood, atlas: Atlas, unknown: string[]) {
+  const names = new Set(u.names.flatMap((n) => n.at))
+  const text = (of: 'text' | 'raw') => words.map((w, i) => (names.has(i) ? '-' : w[of])).join(' ')
+  return lacksIn(text('text'), text('raw'), question, u.ideas, atlas, unknown)
+}
+
 /** The number, the name or the ranking that a question asks for. `sure` is true when each word of the question is in it. */
 function factFor(
   question: string,
@@ -417,7 +426,8 @@ function factFor(
 ): (Fact & { sure?: boolean }) | undefined {
   const atlas = lastLevel(given)
   const raw = u.names.map((n) => n.at.map((i) => words[i].raw))
-  const sure = tableFact(question, u.names, raw, atlas, namesOf(atlas).words)
+  const sure =
+    failureFact(question, u.names, atlas) ?? tableFact(question, u.names, raw, atlas, namesOf(atlas).words)
   if (sure) return { ...sure, sure: true }
   return wordsToFilter(question, atlas) || strange(words, u).length
     ? undefined
@@ -432,9 +442,9 @@ export function factOf(question: string, atlas: Atlas): Fact | undefined {
   const { full } = atlas
   return full.memo('fact ' + question, () => {
     const { words, u } = understand(question, full)
-    const names = new Set(u.names.flatMap((n) => n.at))
-    const plain = words.map((w, i) => (names.has(i) ? '-' : w.text)).join(' ')
-    const found = lacksIn(plain, u.ideas, full) ? undefined : factFor(question, words, u, full)
+    const found = lackOf(question, words, u, full, strange(words, u))
+      ? undefined
+      : factFor(question, words, u, full)
     if (!found) return undefined
     const { sure: _, ...fact } = found
     return fact
@@ -446,9 +456,8 @@ export function ask(question: string, atlas?: Atlas, options: AskOptions = {}): 
   const limit = options.limit ?? 5
   const { words, topic, u } = understand(question, atlas)
   const names = new Set(u.names.flatMap((n) => n.at))
-  const plain = words.map((w, i) => (names.has(i) ? '-' : w.text)).join(' ')
-  const lacks = atlas && lacksIn(plain, u.ideas, atlas)
   const unknown = atlas ? strange(words, u) : []
+  const lacks = atlas && lackOf(question, words, u, atlas, unknown)
   if (!u.names.length) u.missing = unknown.find((x) => about(question, x))
   // The filter tells which capabilities a question like `only the weak ones of Anna` wants.
   const fact = atlas && !lacks ? factFor(question, words, u, atlas) : undefined
@@ -470,7 +479,9 @@ export function ask(question: string, atlas?: Atlas, options: AskOptions = {}): 
     const base = { view: view.id, question: view.question, family: view.family }
     const not = notes[view.id]?.not
     const first = together.indexOf(x)
-    const score = first < 0 ? x.score : best * 2 + together.length - first
+    // The question of a view, word for word, is about this view.
+    const its = same(question) === same(view.question)
+    const score = its ? best * 4 + limit : first < 0 ? x.score : best * 2 + together.length - first
     if (!atlas) return { ...base, score, ready: true, missing: [], doubts: [], ...(not && { not }) }
     const { support: s, notes: own, ...look } = settingOf(view, u, atlas)
     for (const id of Object.values(s.encoding).flat()) used.add(id)
@@ -499,13 +510,20 @@ export function ask(question: string, atlas?: Atlas, options: AskOptions = {}): 
       atlas,
     ),
     // A fact that has all words of the question knows them all.
-    ...(unknown.length && !fact?.sure && { unknown }),
+    // `lacks` tells it already.
+    ...(unknown.length && !fact?.sure && !lacks && { unknown }),
     ...(lacks && { lacks }),
     ...(fact && { fact: { text: fact.text, nodes: fact.nodes, proof: fact.proof, look: fact.look } }),
     answers: answers.slice(0, Math.max(limit, together.length)),
     ...(together.length && { together: together.map((x) => x.view.id) }),
   }
 }
+
+const same = (question: string) =>
+  question
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
 
 /** The doubts of a view, without those about data that the person asked for. */
 function doubtsOf(view: View, s: Support, encode: Encoding = {}, focus: string | undefined, atlas: Atlas) {
@@ -546,7 +564,13 @@ function strange(words: readonly Word[], u: Understood): string[] {
   const named = new Set(u.names.flatMap((n) => n.at))
   const out: string[] = []
   words.forEach((w, i) => {
-    const plain = !w.stem || w.known || isNeutral(w.stem) || named.has(i) || /^\d|^.{1,2}$/.test(w.text)
+    const plain =
+      !w.stem ||
+      w.known ||
+      isNeutral(w.stem) ||
+      isOwn(w.stem) ||
+      named.has(i) ||
+      /^\d|^.{1,2}$/.test(w.text)
     if (plain || w.text === u.month?.name.toLowerCase()) return
     // The word before it belongs to it, as in `data centre`.
     const before = words[i - 1]

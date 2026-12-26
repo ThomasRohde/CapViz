@@ -14,6 +14,8 @@ export interface Thing {
   leaves: readonly Node[]
   node?: Node
   item?: Item
+  /** All items of a group, such as the applications of one vendor. */
+  items?: readonly Item[]
 }
 /** All things of one kind. */
 export interface Things {
@@ -87,6 +89,30 @@ export function itemsOf(set: ItemSet, atlas: Atlas): Things {
     list: set.items.map((item) => ({ name: item.name, leaves: leavesOf(item.nodes), item })),
   }))
 }
+/** The items of a set by one of its columns with words: the vendors of the applications. */
+export function groupsOf(set: ItemSet, atlas: Atlas): { label: string; things: Things }[] {
+  return atlas.memo('groups of ' + set.id, () => {
+    const keys = new Set(set.items.flatMap((i) => Object.keys(i.data)))
+    return [...keys].flatMap((key) => {
+      if (/^(?:id|name|short|color|description|start|end|url|link|capabilities)$/i.test(key)) return []
+      const by = new Map<string, Item[]>()
+      for (const i of set.items) {
+        const v = i.data[key]
+        if (typeof v === 'string' && v.trim()) by.set(v.trim(), [...(by.get(v.trim()) ?? []), i])
+      }
+      // A column where each item has its own words is a note, and not a kind.
+      if (by.size < 2 || by.size > set.items.length * 0.7) return []
+      const list = [...by].map(([name, items]) => ({
+        name,
+        items,
+        leaves: leavesOf(items.flatMap((i) => i.nodes)),
+      }))
+      const one = inside(singular(key))
+      return [{ label: key, things: { one, more: one.replace(/([^aeiou])y$/, '$1ie') + 's', set, list } }]
+    })
+  })
+}
+
 const nodesOf = (nodes: readonly Node[], one: string, more = one + 's'): Things => ({
   one,
   more,
@@ -206,7 +232,9 @@ export function countOf(counts: Things, pool?: ReadonlySet<string>): Amount {
     title: counts.more[0].toUpperCase() + counts.more.slice(1),
     kind: 'count',
     counts,
-    of({ leaves }) {
+    of({ leaves, items }) {
+      // The applications of a vendor are its own ones, and not all that share a capability with them.
+      if (items && !pool && items.every((i) => counts.set?.items.includes(i))) return items.length
       const own = new Set(leaves.filter((l) => !pool || pool.has(l.id)))
       return counts.list.filter((c) => c.leaves.some((l) => own.has(l))).length
     },
@@ -239,9 +267,12 @@ export const ownAmount = ({ key, label, unit }: OwnColumn): Amount => ({
   title: key,
   kind: 'sum',
   own: true,
-  of({ item }) {
-    const v = item?.data[key]
-    return typeof v === 'number' && Number.isFinite(v) ? v : undefined
+  of({ item, items = item ? [item] : [] }) {
+    const list = items.flatMap((i) => {
+      const v = i.data[key]
+      return typeof v === 'number' && Number.isFinite(v) ? [v] : []
+    })
+    return list.length ? plus(list) : undefined
   },
   says: (v) => withUnit(tidy(v), unit),
 })

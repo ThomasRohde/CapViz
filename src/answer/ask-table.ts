@@ -10,6 +10,7 @@ import {
   dateSaid,
   domainsOf,
   gapOf,
+  groupsOf,
   itemsOf,
   levelOf,
   lowestOf,
@@ -154,7 +155,10 @@ function kindsOf(atlas: Atlas, node: Node | undefined): Kind[] {
   return [
     ...[...atlas.sets.values()]
       .filter((s) => s.items.length)
-      .map((s) => ({ things: itemsOf(s, atlas), words: wordsOf(s) })),
+      .flatMap((s) => [
+        { things: itemsOf(s, atlas), words: wordsOf(s) },
+        ...groupsOf(s, atlas).map((g) => ({ things: g.things, words: `${g.things.one}|${g.things.more}` })),
+      ]),
     ...(node ? [{ things: partsOf(node), words: 'parts?|sub ?domains?|areas?|groups?' }] : []),
     { things: domainsOf(atlas), words: '(?:business )?domains?|(?:business )?areas?' },
     { things: lowestOf(atlas, node), words: '(?:business )?capabilit(?:y|ies)' },
@@ -399,7 +403,7 @@ function lookOf(
   const land = a.kind === 'sum' && a.measure && !a.own && !things.set
   const quoted = (name: string) => (/,|\b(?:and|or)\b/i.test(name) ? `"${name}"` : name)
   let where: string | undefined
-  if (things.set && on.length && on.length <= 40) {
+  if (things.set && on.length && on.length <= 40 && !on[0].items) {
     const text = `${things.set.id}=${on.map((t) => quoted(t.name)).join(' or ')}`
     try {
       if (find(filterOf(text, atlas), atlas).ids.length) where = text
@@ -1018,7 +1022,7 @@ export function tableFact(
   const sup = superlative.exec(s.text)
   if (sup) s.text = s.text.replace(sup[0], ' ^ ').replace(/\s+/g, ' ').trim()
   const things = thingsIn(s, kinds, atlas)
-  if (!things || (name && !sup && /\bhow many\b/.test(text) && !limits.test(text) && !dates.test(text))) {
+  if (!things || (!sup && /\bhow many\b/.test(text) && !limits.test(text) && !dates.test(text))) {
     if (sup) return undefined
     return name ? single(question, start(), name, atlas, kinds) : overall(question, start(), kinds, atlas)
   }
@@ -1078,6 +1082,28 @@ export function tableFact(
 
 /** `What is the total budget of our projects?`: one number for all things of a list. */
 function overall(question: string, s: Sentence, kinds: readonly Kind[], atlas: Atlas): Fact | undefined {
+  // `How many vendors do we have?` The lists themselves have their own sentence.
+  const kindOf = kinds.find((k) => s.has(new RegExp(`\\bhow many (?:different )?(?:${k.words})\\b`)))
+  if (kindOf?.things.list[0]?.items && !limits.test(s.text)) {
+    const { things } = kindOf
+    s.drop(new RegExp(`\\bhow many (?:different )?(?:${kindOf.words})\\b`))
+    s.drop(verbs)
+    if (s.left.length) return undefined
+    const items = itemsOf(things.set!, atlas)
+    const rows = things.list.map((t) => ({ name: t.name, values: [t.items!.length] }))
+    rows.sort((x, y) => y.values[0] - x.values[0])
+    const n = items.list.length
+    return {
+      text: `The ${counted(n, items)} have ${counted(rows.length, things)}${rows.length < 5 ? `: ${join(rows.map((r) => r.name))}` : ''}`,
+      nodes: [],
+      proof: {
+        how: `These are all names in the column ${kindOf.things.one} of the list ${things.set!.label}.`,
+        columns: [items.more[0].toUpperCase() + items.more.slice(1)],
+        rows,
+      },
+      look: lookOf(question, { atlas, things, amount: capabilitiesOf() }, []),
+    }
+  }
   const mean = s.has(/\b(?:average|mean)\b/)
   if (!s.has(/\b(?:total|sum|how much|what|average|mean|altogether)\b/) || s.has(/\b(?:which|who)\b/))
     return undefined

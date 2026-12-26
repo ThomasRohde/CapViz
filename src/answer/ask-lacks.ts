@@ -1,5 +1,8 @@
 import type { Atlas } from '../model/atlas.js'
 import type { ItemSet, Measure } from '../model/types.js'
+import { columnsOfItems } from './ask-things.js'
+import { ideasOf, isQuiet, split, stem } from './ask-words.js'
+import { inside } from './filter-columns.js'
 import { listed } from './say.js'
 
 // A question can ask for a thing that the data does not have: `Which partner is our largest risk?` Some views come near
@@ -14,6 +17,8 @@ interface Thing {
   roles?: readonly string[]
   /** The names of the columns that have it. */
   label?: RegExp
+  /** It is an amount, and a score with this name is none. */
+  amount?: boolean
   /** Only a list can answer it, and one number for each capability cannot. */
   list?: boolean
 }
@@ -41,9 +46,20 @@ const things: readonly Thing[] = [
     label: /profit|earning|ebit|margin/i,
   },
   {
-    asked: /\b(?:customer satisfaction|nps|net promoter\w*|churn|complaints?)\b/i,
+    asked: /\b(?:customer satisfaction|satisfied|nps|net promoter\w*|churn)\b/i,
     name: 'customer satisfaction',
-    label: /satisf|nps|promoter|churn|complaint/i,
+    label: /satisf|nps|promoter|churn/i,
+  },
+  {
+    asked: /\b(?:how many|number of) (?:incidents?|outages?|failures?|errors?|defects?)\b/i,
+    name: 'the number of incidents',
+    label: /incident|outage|failure|error|defect/i,
+  },
+  { asked: /\bcomplain(?:ts?|s|ed|ing)?\b/i, name: 'complaints', label: /complain/i },
+  {
+    asked: /\breturns? on (?:our |the )?investments?\b|\broi\b|\bpayback\b/i,
+    name: 'the return on an investment',
+    label: /return|\broi\b|benefit|payback/i,
   },
   {
     asked: /\b(?:co2|carbon|emissions?|footprint)\b/i,
@@ -62,6 +78,7 @@ const things: readonly Thing[] = [
   {
     asked: /\b(?:fte|ftes|headcount|employees|staff|workforce)\b/i,
     name: 'the number of people',
+    amount: true,
     roles: ['people'],
     label: /fte|staff|headcount|employee|people|workforce/i,
   },
@@ -118,12 +135,14 @@ const things: readonly Thing[] = [
   { asked: /\b(?:dependenc\w+|depends?|relies)\b/i, name: 'dependencies', roles: ['links'] },
 ]
 
-const has = (atlas: Atlas, { roles = [], label, list }: Thing) => {
+const has = (atlas: Atlas, { roles = [], label, list, amount }: Thing) => {
   const fits = (c: Measure | ItemSet) => roles.includes(c.role ?? '') || !!label?.test(c.label)
   const words = (m: Measure) => m.type === 'category' || m.type === 'text'
   return (
     (roles.includes('links') && atlas.full.written.length > 0) ||
-    [...atlas.full.measures.values()].some((m) => m.coverage > 0 && (!list || words(m)) && fits(m)) ||
+    [...atlas.full.measures.values()].some(
+      (m) => m.coverage > 0 && (!list || words(m)) && (!amount || m.aggregate === 'sum') && fits(m),
+    ) ||
     [...atlas.full.sets.values()].some(
       (s) =>
         s.items.some((i) => i.nodes.length) &&
@@ -139,17 +158,108 @@ const plural = (word: string) =>
     .replace(/([^aeiou])y$/, '$1ie')
     .replace(/s$/, '') + 's'
 
+/** The money of a year that the data does not have: `What was the run cost in 2024?` */
+function yearIn(question: string, atlas: Atlas): string | undefined {
+  const m = [...atlas.full.measures.values()].find((x) => x.role === 'cost' && x.coverage > 0)
+  const [, year] = /\b(?:in|of|for|during) ((?:19|20)\d\d)\b/i.exec(question) ?? []
+  if (!m || !year || !spending.test(question)) return undefined
+  if (/\b(?:projects?|programmes?|initiatives?|systems?|applications?)\b/i.test(question)) return undefined
+  const own = /\b(?:19|20)\d\d\b/.exec(m.label)?.[0]
+  const now = atlas.full.today()
+  const known = own ?? (now === undefined ? undefined : String(Math.floor(now / 12)))
+  if (known === year) return undefined
+  return `${inside(own ? m.label.replace(own, '').trim() : m.label)} of ${year}`
+}
+const spending = /\b(?:costs?|spend(?:ing)?|spent|expens\w+|budgets?|pa(?:y|id))\b/i
+
+/** What a project costs is not what the capabilities cost that it changes. */
+const priced =
+  /\b(?:budgets?|costs?|price) (?:of|for)(?: \w+){0,2} (?:projects?|programmes?|initiatives?)\b|\b(?:projects?|programmes?|initiatives?) (?:budgets?|costs?)\b|\b(?:which|what|each|every)(?: of our| of the)? (?:projects?|programmes?|initiatives?)\b.*\b(?:expensive|costs?|budgets?|cheapest|costliest)\b/i
+
+/** Systems without a date cannot tell when their support ends, and their state is not a date. */
+const expiry =
+  /\b(?:run|runs|running|go|goes) out of support\b|\bend of (?:its |their )?(?:support|life)\b|\bsupport ends?\b|\bexpires?\b/i
+
+/** `How many branches do we have?` counts a thing that no part of the data has. */
+function countedIn(topic: string, atlas: Atlas): string | undefined {
+  const [, first, second = ''] =
+    /\b(?:how many|number of)(?: (?:of|our|the|different|other|new|more))* ([\p{L}-]+)(?: ([\p{L}-]+))?/iu.exec(
+      topic,
+    ) ?? []
+  if (!first) return undefined
+  const near = [first, second].map((w) => stem(w.toLowerCase()))
+  const { measures, sets } = atlas.full
+  const words = (label: string) => split(label).map(stem)
+  // A score such as `Seen by the customer` does not count the customers.
+  const known = new Set([
+    ...[...measures.values()].flatMap((m) =>
+      m.aggregate === 'sum' ? words(m.label) : [stem(m.label.toLowerCase())],
+    ),
+    ...[...sets.values()].flatMap((s) =>
+      [s.label, ...s.items.flatMap((i) => Object.keys(i.data))].flatMap(words),
+    ),
+  ])
+  if (near.some((w) => w && known.has(w))) return undefined
+  const [w] = near
+  const plain = !w || (isQuiet(first.toLowerCase()) && !countable.has(w))
+  if (plain || ideasOf(w).some((i) => i !== 'customer' && i !== 'staff')) return undefined
+  return `the number of ${first.toLowerCase()}`
+}
+/** These have a usual meaning in a question, but CapViz has no number of them. */
+const countable = new Set(['branch', 'customer', 'client', 'employee'].map(stem))
+
+/** The columns that the data has, so that a person can ask for one of them. */
+function columnsText(atlas: Atlas): string {
+  const { measures, sets } = atlas.full
+  const lists = [...sets.values()].filter((s) => s.items.some((i) => i.nodes.length)).map((s) => s.label)
+  const all = [...measures.values()].filter((m) => m.coverage > 0 && m.type !== 'text').map((m) => m.label)
+  const some = all.length > 6 ? all.slice(0, 5) : all
+  const own = [...some, ...lists].map(inside)
+  const left = all.length - some.length
+  if (!own.length) return ''
+  return ` It has: ${listed(left ? [...own, `${left} more`] : own)}.`
+}
+
 /**
  * What the question asks for and the data does not have, in one sentence. `topic` has the words of the question without
  * the names of the model, because `Risk and compliance` does not ask for a risk. The links tell the risk of a failure.
  */
-export function lacksIn(topic: string, ideas: ReadonlySet<string>, atlas: Atlas): string | undefined {
+export function lacksIn(
+  topic: string,
+  /** The same words as the person wrote them. A correction can lose a word that CapViz does not know. */
+  plain: string,
+  question: string,
+  ideas: ReadonlySet<string>,
+  atlas: Atlas,
+  strange: readonly string[] = [],
+): string | undefined {
   const lost = things.flatMap((t) => {
-    const found = t.asked.exec(topic)
+    const found = t.asked.exec(topic) ?? t.asked.exec(plain)
     if (!found || has(atlas, t)) return []
     if (t.name === 'risks' && ideas.has('fail') && atlas.full.written.length) return []
     return [t.name ?? plural(found[1])]
   })
+  if (!lost.length) {
+    const role = (r: string) => [...atlas.full.sets.values()].find((s) => s.role === r)
+    const [projects, systems] = [role('programmes'), role('systems')]
+    const money =
+      projects && columnsOfItems(projects, atlas).some((c) => /cost|budget|spend|price/i.test(c.label))
+    if (projects && !money && priced.test(topic)) lost.push(`the cost of a ${singularOf(projects.label)}`)
+    if (systems && !systems.dated && expiry.test(topic) && /\b20\d\d\b|\bwhen\b/.test(topic))
+      lost.push('the date when the support of a system ends')
+    const other = yearIn(question, atlas) ?? countedIn(topic, atlas)
+    if (other) lost.push(other)
+  }
+  if (!lost.length && strange.length === 1) {
+    // `What is the interest rate?` is about one thing only, and nobody knows it.
+    const [what] = strange
+    const about =
+      /^\W*(?:what|how (?:much|high|large|big)) (?:is|are|was|were) (?:our |the )?(.+?)\W*$/iu.exec(
+        question,
+      )?.[1]
+    if (about?.toLowerCase().endsWith(what.toLowerCase())) lost.push(`the ${what}`)
+  }
   if (!lost.length) return undefined
-  return `Your data says nothing about ${listed(lost, 'or')}, so it does not answer this question.`
+  return `Your data says nothing about ${listed(lost, 'or')}, so it does not answer this question.${columnsText(atlas)}`
 }
+const singularOf = (label: string) => inside(label).replace(/s$/, '')

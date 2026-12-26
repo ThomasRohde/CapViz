@@ -1,5 +1,6 @@
 import type { Atlas } from '../model/atlas.js'
 import { insideText, levelName, modelCount } from '../model/count.js'
+import { rank } from '../model/simulate.js'
 import type { Item, ItemSet, Measure, Node } from '../model/types.js'
 import type { Match } from './ask-names.js'
 import { inside, maybeColumn, namesOf } from './filter-columns.js'
@@ -154,6 +155,32 @@ const sets: readonly [RegExp, string, string][] = [
   [/\b(?:projects?|programmes?|programs?|initiatives?)\b/i, 'programmes', 'project'],
   [/\b(?:goals?|objectives?)\b/i, 'goals', 'goal'],
 ]
+
+/** The hours that the ranking of failures takes when nobody gives them, as in the command `rank`. */
+const outage = 24
+/** `What are our single points of failure?` It is the ranking of all failures, the worst one first. */
+export function failureFact(question: string, names: readonly Match[], atlas: Atlas): Fact | undefined {
+  if (!/\bsingle[- ]points?[- ]of[- ]failures?\b/i.test(question) || names.length) return undefined
+  if (!atlas.full.written.length) return undefined
+  const all = rank(atlas, { hours: outage })
+  const rows = all.filter((r) => r.others)
+  const [worst] = rows
+  if (!worst) return undefined
+  return {
+    text: `${worst.name} is the worst single point of failure: ${many(worst.others, 'other capability stops', 'other capabilities stop')} too when it stops for ${outage} hours`,
+    nodes: [worst.id],
+    proof: {
+      how: `CapViz stops each of the ${number(all.length)} capabilities and groups with links for ${outage} hours, and follows the links. The worst one has the most hours down in all, and an important capability counts more. The rows are the ${number(rows.length)} that stop others.`,
+      columns: ['Others that stop', 'Down too long', 'Hours down in all'],
+      rows: rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        values: [r.others, r.breaches, Number(r.hours.toFixed(1))],
+      })),
+    },
+    look: { view: 'outage', params: { capability: worst.id, hours: outage }, asked: question },
+  }
+}
 
 /** The one number that a question asks for, with its proof, or nothing when the question asks for something else. */
 export function factIn(
