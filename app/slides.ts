@@ -39,7 +39,7 @@ const isDeck = (d: unknown): d is SavedDeck =>
   !!d && typeof d === 'object' && Array.isArray((d as SavedDeck).slides)
 
 /** The parts of a look in one order, so that two equal pictures give one text. */
-const lookText = ({ view, params, encode, focus, detail, where }: Look) =>
+const lookText = ({ view, params, encode, focus, detail, where, finding }: Look) =>
   JSON.stringify([
     view,
     Object.entries(params ?? {}).sort(),
@@ -47,6 +47,7 @@ const lookText = ({ view, params, encode, focus, detail, where }: Look) =>
     focus ?? null,
     detail ?? 'auto',
     where ?? null,
+    finding ?? null,
   ])
 
 /** The deck of the model on the screen. Each change of the deck happens here, so each one is stored and has an undo. */
@@ -256,7 +257,7 @@ export class Slides {
     return turn
   }
   private async draw(slide: DeckSlide, atlas: Atlas): Promise<Shown> {
-    const { deckScenes, filterOf, find, marksOf } = await answers()
+    const { deckScenes, marksFor } = await answers()
     const one = { version: 1 as const, title: '', slides: [slide] }
     const { slides, gone } = await deckScenes(one, atlas, {
       cover: false,
@@ -267,8 +268,13 @@ export class Slides {
     if (!s || !('scene' in s))
       return { scene: null, because: gone[0]?.because, title: slide.headline, texts: [], notes: '' }
     const part = slide.focus ? atlas.full.with({ focus: slide.focus }) : atlas.full
-    const over = slide.where ? marksOf(find(filterOf(slide.where, part), part).ids, part) : undefined
-    return { scene: s.scene, over, title: s.title ?? '', texts: s.findings ?? [], notes: s.notes ?? '' }
+    return {
+      scene: s.scene,
+      over: marksFor(slide, part),
+      title: s.title ?? '',
+      texts: s.findings ?? [],
+      notes: s.notes ?? '',
+    }
   }
 }
 

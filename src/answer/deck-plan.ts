@@ -99,6 +99,7 @@ function saved(look: Look, { scene }: Drawn): Look {
     ...(look.focus !== undefined && { focus: look.focus }),
     ...(look.detail !== undefined && { detail: look.detail }),
     ...(look.where !== undefined && { where: look.where }),
+    ...(look.finding !== undefined && { finding: look.finding }),
   }
 }
 

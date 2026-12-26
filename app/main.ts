@@ -53,6 +53,12 @@ let second: Mounted | null = null
 let thumbs = 0
 /** The filter whose capabilities have a mark in the view, such as `maturity<3`. */
 let where = new URLSearchParams(location.search).get('where')
+/** The sentence beside the view that a person chose: its number from 1. Its capabilities have the marks then. */
+let finding = Number(new URLSearchParams(location.search).get('finding')) || null
+/** The words of that sentence. In another picture they are different, and then the choice is over. */
+let chosen = ''
+/** The marks on the screen. The files get the same ones. */
+let over: Parameters<Mounted['update']>[0]['over']
 const hearers: (() => void)[] = []
 /** An earlier version on the screen, in the place of the model. Nobody can change it. */
 let old: Atlas | null = null
@@ -127,6 +133,12 @@ const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const rail = new Rail((view) => go(view))
 const notes = new Notes({
   select,
+  choose(n) {
+    finding = n
+    chosen = (n && first.scene?.findings[n - 1]?.text) || ''
+    void mark()
+    address()
+  },
   highlight: (ids) => {
     first.update({ highlight: ids })
     second?.update({ highlight: ids })
@@ -194,6 +206,7 @@ const shared = () => ({
     encode: encodingOf(state, first.view),
     focus: state.focus,
     detail: detail(),
+    over,
   },
   encode: (view: View) => encodingOf(state, view),
   file: old ? null : (samples.find((s) => s.id === state.model)?.file ?? null),
@@ -255,14 +268,23 @@ function drawn(scene: Scene | null) {
   // During the first drawing the handle is not ready yet.
   queueMicrotask(() => {
     head(scene)
-    notes.show(atlas, first.atlas, scene, state.select)
+    const says = finding && scene?.findings[finding - 1]?.text
+    if (finding && scene && (!says || (chosen && says !== chosen))) {
+      finding = null
+      void mark()
+      address()
+    } else chosen = says || ''
+    notes.show(atlas, first.atlas, scene, state.select, finding)
     for (const f of hearers) f()
   })
 }
 
 function address(push = false) {
   if (embed) return
-  const url = writeAddress(state, state.params) + (where ? '&where=' + encodeURIComponent(where) : '')
+  const url =
+    writeAddress(state, state.params) +
+    (where ? '&where=' + encodeURIComponent(where) : '') +
+    (finding ? '&finding=' + finding : '')
   if (state.model === work.id) work.memo({ last: url.slice(1) })
   if (push) history.pushState(null, '', url)
   else history.replaceState(null, '', url)
@@ -347,7 +369,7 @@ function select(id: string | null, fromView = false) {
   if (!fromView && id) first.reveal(id)
   else if (!fromView) first.select(null)
   second?.select(id)
-  notes.show(atlas, first.atlas, first.scene, id)
+  notes.show(atlas, first.atlas, first.scene, id, finding)
   table.show(id)
   address()
 }
@@ -476,7 +498,7 @@ async function create(data: ModelInput, origin: NonNullable<Card['origin']>, roo
 /** Another model is open. The view starts at its top. */
 function arrived() {
   state = { ...state, model: work.id, select: null, focus: null, level: null, params: {}, encode: {} }
-  where = null
+  where = finding = null
   void mark()
   renew()
 }
@@ -695,6 +717,8 @@ addEventListener('popstate', () => {
   const before = state.model
   state = readAddress()
   where = new URLSearchParams(location.search).get('where')
+  finding = Number(new URLSearchParams(location.search).get('finding')) || null
+  chosen = ''
   void (async () => {
     if (state.model !== before) await work.open((await work.find(state.model)) ?? samples[0].id)
     check()
@@ -725,13 +749,13 @@ function check() {
 
 // The question, the headline and the deck -----------------------------------------------------------
 
-/** Draw the marks of the filter, or take them away. */
+/** Draw the marks of the chosen sentence or of the filter, or take them away. */
 async function mark() {
-  let over: Parameters<Mounted['update']>[0]['over']
-  if (where)
+  over = undefined
+  if (where || finding)
     try {
-      const { filterOf, find, marksOf } = await answers()
-      if (where) over = marksOf(find(filterOf(where, atlas), atlas).ids, atlas)
+      const { marksFor } = await answers()
+      over = marksFor({ where: where ?? undefined, finding: finding ?? undefined }, atlas)
     } catch (error) {
       where = null
       toast(error instanceof Error ? error.message : String(error))
@@ -762,6 +786,7 @@ const stage: Stage = {
       ...(state.focus && { focus: state.focus }),
       ...(state.level && { detail: state.level }),
       ...(where && { where }),
+      ...(finding && { finding }),
     }
   },
   show(wish) {
@@ -772,6 +797,7 @@ const stage: Stage = {
     state.focus = wish.focus ?? null
     state.level = typeof wish.detail === 'number' ? wish.detail : null
     const marks = wish.where ?? null
+    const sentence = wish.finding ?? null
     first.update({
       ...look(wish.view, !!second),
       view: wish.view,
@@ -782,8 +808,10 @@ const stage: Stage = {
       selected: state.select,
       highlight: null,
     })
-    if (marks !== where) {
+    if (marks !== where || sentence !== finding) {
       where = marks
+      finding = sentence
+      chosen = ''
       void mark()
     }
     rail.mark(wish.view)
@@ -793,6 +821,7 @@ const stage: Stage = {
   mark(text) {
     if (text) enter('view')
     where = text
+    finding = null
     void mark()
     address(true)
   },
@@ -837,7 +866,7 @@ async function open() {
   }
   check()
   start()
-  if (where) void mark()
+  if (where || finding) void mark()
   window.atlasApp = {
     view: () => first,
     go,

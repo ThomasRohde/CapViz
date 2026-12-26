@@ -35,6 +35,8 @@ export interface PageSlide {
   nodes: readonly string[]
   look: { params: ParamValues; encode: DrawOptions['encode']; focus: string | null; detail: number | 'all' }
   proof?: PageProof
+  /** The capabilities of a sentence of the picture have the marks, in place of the filter. */
+  marks?: readonly string[]
   marked?: PageProof & { says: string; ids: readonly string[]; of: number }
 }
 export interface PageData {
@@ -233,7 +235,8 @@ export function read(data: PageData, load: Load): void {
   const phone = matchMedia('(max-width: 640px)')
   const base = { theme: data.theme, fonts: 'atlas' as const }
   const marks = (s: PageSlide): DrawOptions['over'] =>
-    s.marked && (load('answer/filter.js') as { marksOf: typeof marksOf }).marksOf(s.marked.ids, whole)
+    (s.marks ?? s.marked) &&
+    (load('answer/filter.js') as { marksOf: typeof marksOf }).marksOf(s.marks ?? s.marked!.ids, whole)
   const over = new Map(slides.map((s) => [s, marks(s)]))
   /** All that makes the picture of the sender. */
   const lookOf = (s: PageSlide) => ({ view: viewOf(s), ...s.look, over: over.get(s) })

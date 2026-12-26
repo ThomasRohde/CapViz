@@ -441,7 +441,8 @@ h1 {
 .finding:not(:disabled):hover {
   background: var(--soft);
 }
-.finding[aria-pressed='true'] {
+.finding[aria-pressed='true'],
+.finding[aria-pressed='true']:hover {
   background: var(--ink);
   color: var(--ground);
 }

@@ -5,6 +5,8 @@ import { wire } from './voice.js'
 export interface NotesActions {
   select(id: string | null): void
   highlight(ids: string[] | null): void
+  /** Mark the capabilities of the sentence with this number, from 1, until the person chooses again. */
+  choose(finding: number | null): void
   go(view: string, select: string): void
   open(id: string): void
   ready(view: string): boolean
@@ -18,18 +20,19 @@ export class Notes {
   constructor(private readonly act: NotesActions) {}
 
   /** `atlas` is all of the model, and `shown` is the part and the level that the view shows. */
-  show(atlas: Atlas, shown: Atlas, scene: Scene | null, selected: string | null) {
+  show(atlas: Atlas, shown: Atlas, scene: Scene | null, selected: string | null, finding: number | null) {
     const node = selected ? atlas.find(selected) : undefined
-    this.pinned = -1
+    this.pinned = (finding ?? 0) - 1
+    const back = document.activeElement?.closest<HTMLElement>('.finding')?.dataset.finding
     get('notes').replaceChildren(
       ...(node ? [this.capability(atlas, shown, node)] : []),
       ...(scene ? [this.findings(scene.findings), this.guide(scene)] : []),
     )
+    if (back) get('notes').querySelector<HTMLElement>(`[data-finding="${back}"]`)?.focus()
     void wire(get('notes'))
   }
 
   private findings(list: readonly Finding[]) {
-    const buttons: HTMLElement[] = []
     const items = list.map((f, i) => {
       const lit = f.nodes.length ? f.nodes : null
       const b = el(
@@ -37,19 +40,18 @@ export class Notes {
         {
           type: 'button',
           class: 'finding',
+          'data-finding': i + 1,
           disabled: !lit,
-          'aria-pressed': lit ? 'false' : undefined,
-          onpointerenter: () => this.pinned < 0 && this.act.highlight(lit),
-          onpointerleave: () => this.pinned < 0 && this.act.highlight(null),
+          'aria-pressed': lit ? String(this.pinned === i) : undefined,
+          onpointerenter: () => this.act.highlight(lit),
+          onpointerleave: () => this.act.highlight(null),
           onclick: () => {
             this.pinned = this.pinned === i ? -1 : i
-            buttons.forEach((x, j) => x.setAttribute('aria-pressed', String(j === this.pinned)))
-            this.act.highlight(this.pinned < 0 ? null : lit)
+            this.act.choose(this.pinned < 0 ? null : i + 1)
           },
         },
         f.text,
       )
-      buttons.push(b)
       return el('li', {}, b)
     })
     return el('section', {}, el('h2', {}, 'What it says'), el('ul', { class: 'findings' }, ...items))

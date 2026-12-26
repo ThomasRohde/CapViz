@@ -136,10 +136,9 @@ export class Thinker {
     dark: boolean,
     headline: boolean,
   ) {
-    const { filterOf, find, headlines, marksOf } = this.library
+    const { headlines, marksFor } = this.library
     const atlas = this.all
     try {
-      const over = where ? marksOf(find(filterOf(where, atlas), atlas).ids, atlas) : undefined
       const scene = this.base.draw(atlas, this.base.viewOf(view), {
         ...size,
         theme: dark ? 'dark' : 'light',
@@ -148,7 +147,7 @@ export class Thinker {
         encode,
         focus,
         detail,
-        over,
+        over: marksFor({ where }, atlas),
       })
       if (headline) this.say({ turn, kind: 'headline', at, text: headlines(scene)[0]?.text ?? '' })
       this.say({ turn, kind: 'picture', at, svg: this.base.toSvg(scene), ground: scene.ground })
