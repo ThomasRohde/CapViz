@@ -1,11 +1,12 @@
-import { groupShare, groupWords, shareOf, shownCount } from '../model/count.js'
+import type { Atlas } from '../model/atlas.js'
+import { allLevels, groupShare, groupWords, shareOf, shownCount } from '../model/count.js'
 import { verdict } from '../model/roles.js'
 import type { Verdict } from '../model/roles.js'
 import type { Node } from '../model/types.js'
 import { circle, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
-import { insideOf, standsFor } from './inside.js'
-import { count, decimal, defineView, list } from './view.js'
+import { placed, standsFor } from './inside.js'
+import { count, Data, decimal, defineView, list } from './view.js'
 import type { Context } from './view.js'
 import { groundOf } from '../scene/theme.js'
 
@@ -19,18 +20,21 @@ interface Choice {
   b: number | undefined
 }
 
-/** The decisions at the level where people made them. The most common one of a group hides the others. */
-function choicesOf(c: Context): { list: Choice[]; atlas: Context['atlas']; name: (n: Node) => string } {
-  const inside = insideOf(c, 'decision')
-  const data = inside?.data ?? c
-  const { atlas } = data
-  const say = c.has('decision') ? atlas.measures.get(String(c.encoding.decision)) : undefined
+/**
+ * The decisions at the level where people made them. The most common one of a group hides the others, and the parts
+ * below a decision do not count again.
+ */
+function choicesOf(c: Context): { list: Choice[]; atlas: Atlas; name: (n: Node) => string } {
+  const say = c.has('decision') ? c.atlas.measures.get(String(c.encoding.decision)) : undefined
+  const atlas = say ? c.atlas.with({ level: allLevels(c.atlas).deepest({ measure: say.id }) }) : c.atlas
+  const data = new Data(atlas, c.view, c.encoding)
+  const holder = (node: Node) => c.atlas.visible(node.id)!
   return {
     atlas,
-    name: inside?.name ?? ((n) => n.short),
+    name: (node) => placed(node.short, holder(node), node.id),
     list: atlas.leaves.map((node) => ({
       node,
-      holder: inside?.holder(node) ?? node,
+      holder: holder(node),
       v: say ? verdict(atlas.value(say, node)) : 'open',
       a: data.measure('ours').of(node),
       b: data.measure('theirs').of(node),
@@ -90,7 +94,8 @@ export const zipper = defineView({
         a: ours.of(group),
         b: theirs.of(group),
         v: say ? verdict(c.atlas.value(say, group)) : ('open' as Verdict),
-        own: choices.list.filter((q) => q.holder.group === group),
+        // A decision can also stand at the domain, above the group.
+        own: choices.list.filter((q) => q.holder.group === group || q.holder === group.domain),
       }))
       .map((r) => ({ ...r, mixed: new Set(r.own.map((q) => q.v)).size > 1 }))
       .filter((r): r is typeof r & { a: number; b: number } => r.a !== undefined && r.b !== undefined)
@@ -276,23 +281,24 @@ export const zipper = defineView({
       'Two organisations side by side. A zipper joins the ' +
       groupWords(c.atlas)[1] +
       ' that have a decision.'
-    if (mixed) {
-      tellChoices(c, choices)
-      return
-    }
+    // A group can hold more decisions than one, also when they are all the same.
+    const single = !say || choices.list.length === c.atlas.groups.length
+    if (mixed || !single) tellChoices(c, choices)
+    if (mixed) return
     const of = (v: Verdict) => rows.filter((r) => r.v === v)
-    c.find(
-      groupShare(c.atlas, rows.length - open) +
-        (rows.length - open === 1 ? ' has' : ' have') +
-        ' a decision: ' +
-        of('ours').length +
-        ' ours, ' +
-        of('theirs').length +
-        ' theirs and ' +
-        of('new').length +
-        ' new.',
-      rows.filter((r) => r.v !== 'open').map((r) => r.node),
-    )
+    if (single)
+      c.find(
+        groupShare(c.atlas, rows.length - open) +
+          (rows.length - open === 1 ? ' has' : ' have') +
+          ' a decision: ' +
+          of('ours').length +
+          ' ours, ' +
+          of('theirs').length +
+          ' theirs and ' +
+          of('new').length +
+          ' new.',
+        rows.filter((r) => r.v !== 'open').map((r) => r.node),
+      )
     const easy = of('open')
       .filter((r) => Math.abs(r.a - r.b) > (ours.high - ours.low) * 0.12)
       .sort((p, q) => Math.abs(q.a - q.b) - Math.abs(p.a - p.b))
@@ -310,7 +316,7 @@ export const zipper = defineView({
     const odd = rows
       .filter((r) => (r.v === 'ours' && r.b > r.a) || (r.v === 'theirs' && r.a > r.b))
       .map((r): Node => r.node)
-    if (odd.length)
+    if (single && odd.length)
       c.find(
         'Look again at ' + list(odd.map((x) => x.short)) + '. The decision is for the weaker side.',
         odd,
@@ -345,9 +351,11 @@ function tellChoices(c: Context, { list: all, atlas, name }: ReturnType<typeof c
   const of = (v: Verdict) => all.filter((q) => q.v === v)
   const decided = all.filter((q) => q.v !== 'open')
   c.find(
-    (decided.length === all.length ? 'All ' + shownCount(atlas) : shareOf(atlas, decided.length)) +
+    (decided.length === all.length && all.length > 2
+      ? 'All ' + shownCount(atlas)
+      : shareOf(atlas, decided.length)) +
       (decided.length === 1 ? ' has' : ' have') +
-      ` a decision: ${of('ours').length} ours, ${of('theirs').length} theirs and ${of('new').length} new.`,
+      ` a decision: ${decimal(of('ours').length)} ours, ${decimal(of('theirs').length)} theirs and ${decimal(of('new').length)} new.`,
     decided.map((q) => q.holder),
   )
   const loss = (q: Choice) =>
@@ -367,15 +375,18 @@ function tellChoices(c: Context, { list: all, atlas, name }: ReturnType<typeof c
       odd.map((x) => x.holder),
     )
   }
-  const rows = c.atlas.groups
-    .map((group) => {
-      const own = all.filter((q) => q.holder.group === group)
-      return { group, own, part: own.filter((q) => q.v === 'theirs').length / (own.length || 1) }
+  // The domains are the same at each level of the picture.
+  const rows = c.atlas.domains
+    .map((domain) => {
+      const own = all.filter((q) => q.holder.domain === domain)
+      const taken = own.filter((q) => q.v === 'theirs').length
+      return { domain, own, taken, part: taken / (own.length || 1) }
     })
     .sort((p, q) => q.part - p.part)
-  if (rows.length > 2 && rows[0].part > rows[1].part)
+  const [first, second] = rows
+  if (rows.length > 2 && first.own.length > 1 && first.part > second.part)
     c.find(
-      `${rows[0].group.short} takes the most from the other side: ${rows[0].own.filter((q) => q.v === 'theirs').length} of ${rows[0].own.length}.`,
-      [standsFor(rows[0].group)],
+      `${first.domain.short} takes the largest share from the other side: ${first.taken} of ${count(first.own.length, 'capability')}.`,
+      [first.domain],
     )
 }

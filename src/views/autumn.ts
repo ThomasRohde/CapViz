@@ -1,4 +1,4 @@
-import { atLevel, levelEnd } from '../model/count.js'
+import { atLevel, levelEnd, shareOf } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { circle, g, h, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
@@ -942,39 +942,38 @@ function report(
   const order = [...hold.keys()].sort(
     (a, b) => hold.get(a)! - hold.get(b)! || (size.of(b) ?? 0) - (size.of(a) ?? 0),
   )
-  const first = order.slice(0, clamp(leaves.length - 1, 1, 3))
+  // A weak wind takes one leaf or two. Then no other one is among the first to fall.
+  const first = order.slice(0, clamp(fallen.length || leaves.length - 1, 1, 3))
   // Leaves that hold the same fall together.
   while (first.length < Math.min(6, order.length - 1)) {
     const next = order[first.length]
     if (hold.get(next) !== hold.get(first[first.length - 1])) break
     first.push(next)
   }
-  const names = list(first.map((l) => l.short))
-  const sum3 = size.text(cost(first))
-  if (first.length)
-    c.find(
-      atLevel(
-        c.atlas,
-        first.length > 1
-          ? 'The first leaves to fall are ' + names + '. Together they ' + has[1] + ' ' + sum3 + '.'
-          : 'The first leaf to fall is ' + names + '. It ' + has[0] + ' ' + sum3 + '.',
-      ),
-      first,
-    )
+  const priced = (nodes: readonly Node[]) => nodes.every((l) => size.of(l) !== undefined)
+  if (!fallen.length) c.find('No leaf falls in this wind.')
+  if (first.length) {
+    const text =
+      (first.length > 1 ? 'the first leaves to fall are ' : 'the first leaf to fall is ') +
+      list(first.map((l) => l.short)) +
+      '.' +
+      (priced(first)
+        ? ` ${first.length > 1 ? 'Together they ' + has[1] : 'It ' + has[0]} ${size.text(cost(first))}.`
+        : '')
+    c.find(atLevel(c.atlas, fallen.length ? 'T' + text.slice(1) : 'With more wind, ' + text), first)
+  }
   if (fallen.length) {
     const little = cost(fallen) / (all || 1) < (0.8 * fallen.length) / leaves.length
+    const one = fallen.length === 1
+    const open = leaves.length - hold.size
     c.find(
-      fallen.length +
-        ' of ' +
-        count(leaves.length, 'capability') +
-        (fallen.length === 1 ? ' falls' : ' fall') +
-        ' in this wind. ' +
-        (fallen.length === 1 ? 'It ' + has[0] : 'They ' + has[1]) +
-        (little ? ' only ' : ' ') +
-        share(cost(fallen), all) +
-        ' of the ' +
-        what +
-        '.',
+      `${shareOf(c.atlas, fallen.length)} ${one ? 'falls' : 'fall'} in this wind.` +
+        (priced(fallen)
+          ? ` ${one ? 'It ' + has[0] : 'They ' + has[1]}${little ? ' only' : ''} ${share(cost(fallen), all)} of the ${what}.`
+          : '') +
+        (open
+          ? ` ${count(open, 'capability')} ${open === 1 ? 'has' : 'have'} no value, so nobody knows how well ${open === 1 ? 'it holds' : 'they hold'}.`
+          : ''),
       fallen,
     )
     const most = domains
@@ -995,16 +994,11 @@ function report(
         most.on,
       )
     warnInside(c, fallen, hold)
-  } else c.find('No leaf falls in this wind.')
+  }
   const loose = leaves.filter((l) => !fallen.includes(l) && hold.has(l))
   const next = order.filter((l) => loose.includes(l)).slice(0, 3)
-  // In a weak wind, the first leaves to fall are still on the tree. The first sentence has their names.
-  if (
-    c.findings.length < 4 &&
-    next.length > 1 &&
-    leaves.length > 6 &&
-    !first.some((l) => loose.includes(l))
-  )
+  // When no leaf falls, the sentence about the first ones has their names.
+  if (c.findings.length < 4 && next.length > 1 && leaves.length > 6 && fallen.length)
     c.find('With more wind, the next to fall are ' + list(next.map((l) => l.short)) + '.', next)
   c.description =
     'A tree in autumn. Each of the ' +
