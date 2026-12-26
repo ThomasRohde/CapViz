@@ -476,7 +476,7 @@ function viewShapes(p: ViewPage) {
   const wide = p.findings.length > 0 && isWide(p.shape, spots.picture, spots.wide)
   const { size, shown } = wide
     ? fitList(p.findings, spots.below, [14, 13, 12], undefined, 3)
-    : fitList(p.findings, spots.findings, [16, 15, 14, 13, 12])
+    : fitList(p.findings, spots.findings, [16, 15, 14, 13, 12, 11, 10])
   const below = '<a:pPr><a:spcBef><a:spcPts val="300"/></a:spcBef></a:pPr>'
   return (
     parts.title +

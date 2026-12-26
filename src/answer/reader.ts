@@ -7,6 +7,7 @@ import type { ThemeInput } from '../scene/theme.js'
 import { Data } from '../views/view.js'
 import type { ParamValues } from '../views/view.js'
 import type { marksOf } from './filter.js'
+import type { onlyScene } from './only.js'
 import { many, number } from './say.js'
 
 // The page that other people get, in their browser. `page.ts` writes the page, and this module makes it live. It
@@ -37,6 +38,8 @@ export interface PageSlide {
   proof?: PageProof
   /** The capabilities of a sentence of the picture have the marks, in place of the filter. */
   marks?: readonly string[]
+  /** The picture has only the marked capabilities. */
+  only?: boolean
   marked?: PageProof & { says: string; ids: readonly string[]; of: number }
   /**
    * The words of the sender for a person who cannot see the picture. They are here only when they count data that
@@ -263,8 +266,23 @@ export function read(data: PageData, load: Load): void {
     (s.marks ?? s.marked) &&
     (load('answer/filter.js') as { marksOf: typeof marksOf }).marksOf(s.marks ?? s.marked!.ids, whole)
   const over = new Map(slides.map((s) => [s, marks(s)]))
+  /** The picture of a short list has only its capabilities. */
+  const sketch = (s: PageSlide) =>
+    s.only && s.marked
+      ? (_: unknown, __: unknown, options: DrawOptions) =>
+          (load('answer/only.js') as { onlyScene: typeof onlyScene }).onlyScene(
+            s.look.focus ? whole.with({ focus: s.look.focus }) : whole,
+            s.marked!,
+            options,
+          )
+      : undefined
   /** All that makes the picture of the sender. */
-  const lookOf = (s: PageSlide) => ({ view: viewOf(s), ...s.look, over: over.get(s) })
+  const lookOf = (s: PageSlide) => ({
+    view: viewOf(s),
+    ...s.look,
+    over: s.only ? undefined : over.get(s),
+    sketch: sketch(s),
+  })
 
   let now: PageSlide | null = null
   let map: Mounted | null = null
@@ -666,10 +684,12 @@ export function read(data: PageData, load: Load): void {
     }
   }
   const picture = (s: PageSlide, options: DrawOptions) => {
-    const scene = draw(whole, viewOf(s), {
+    const only = sketch(s)
+    const own = only ? (o: DrawOptions) => only(0, 0, o) : (o: DrawOptions) => draw(whole, viewOf(s), o)
+    const scene = own({
       ...base,
       ...s.look,
-      over: over.get(s),
+      over: only ? undefined : over.get(s),
       uid: 'x' + slides.indexOf(s),
       ...options,
     })

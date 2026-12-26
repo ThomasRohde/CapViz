@@ -10,6 +10,8 @@ import { checkHeadline } from './check.js'
 import { difference, repeats, successor } from './deck-same.js'
 import { lost, partOf, pictureOf } from './deck-scene.js'
 import type { Drawn, Paper } from './deck-scene.js'
+import { ringed } from './filter-marks.js'
+import { isOnly } from './only.js'
 import { number } from './say.js'
 import type { DeckSlide, Headline, Proof, SavedDeck, SlideReview } from './types.js'
 
@@ -135,15 +137,18 @@ function rowsOf({ columns, rows, more = 0 }: Proof, most: number, all = false) {
   return { lines, left }
 }
 
+/** The room at the side of a slide with letters of 10 points, for a list that must be complete. */
+const dense = { high: 27, wide: 36 }
+
 const noProof: Proof = { how: '', columns: [], rows: [] }
 
 /**
  * How many of these lines have room beside a picture, with the smallest letters. The slide leaves out what has no room,
  * and then nobody knows that something is missing.
  */
-function roomFor(lines: readonly string[]) {
-  let room = 20
-  const fits = lines.findIndex((l) => (room -= Math.ceil(l.length / 32) + 0.5) < 0)
+function roomFor(lines: readonly string[], { high, wide } = { high: 20, wide: 32 }) {
+  let room = high
+  const fits = lines.findIndex((l) => (room -= Math.ceil(l.length / wide) + 0.5) < 0)
   return fits < 0 ? lines.length : Math.max(1, fits)
 }
 
@@ -163,12 +168,19 @@ function textsOf(
     const { filter, proof } = found
     const columns = proof.columns.slice(0, new Set(filter.conditions.map((c) => c.column)).size)
     const all = proof.rows.length + (proof.more ?? 0)
-    const { lines } = rowsOf({ ...proof, columns }, 16)
+    const { lines } = rowsOf({ ...proof, columns }, 24)
     const names = proof.rows.map((r) => r.name)
     // All names are a better answer than the values of some of them.
-    const shown = roomFor(lines) < all && roomFor(names) >= all ? names : lines.slice(0, roomFor(lines))
+    const whole = [lines, names].find((l) => l.length >= all && roomFor(l, dense) >= all)
+    const shown = whole ?? lines.slice(0, roomFor(lines, dense))
     const left = all - shown.length
-    return [...shown, ...(left ? [`And ${number(left)} more.`] : [])]
+    // Nobody can ask a slide what a number at a ring says.
+    const most = isOnly(slide, found) ? 0 : ringed(found.ids, scene)
+    return [
+      ...shown,
+      ...(left ? [`And ${number(left)} more.`] : []),
+      ...(most > 1 ? [`A ring with ${most} is around ${most} of the ${number(all)}.`] : []),
+    ]
   }
   const { atlas } = scene
   const as = (text: string, nodes: readonly string[]): Headline => ({

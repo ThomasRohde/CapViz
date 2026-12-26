@@ -20,7 +20,7 @@ import type { Mark } from '../scene/node.js'
 import type { Scene } from '../scene/frame.js'
 import type { Filter, Found, Look } from './types.js'
 
-export { hidden, marksOf } from './filter-marks.js'
+export { hidden, marksOf, ringed } from './filter-marks.js'
 export { wordsToFilter } from './filter-words.js'
 
 /** A filter always looks at the last level of the model or of the opened part. */

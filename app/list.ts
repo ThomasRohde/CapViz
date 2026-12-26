@@ -146,7 +146,7 @@ class Filtering {
   private readonly button: HTMLButtonElement
   private readonly rows
   private found: Found | null = null
-  private seen: { atlas: Atlas; where: string } | null = null
+  private seen: { atlas: Atlas; where: string; only?: boolean } | null = null
   private menu: HTMLElement | null = null
   /** The list opens when the next filter is ready. */
   private wanted = false
@@ -203,10 +203,13 @@ class Filtering {
       return
     }
     if (this.seen?.atlas === atlas && this.seen.where === where) {
-      if (this.found) this.lost()
+      if (this.found && this.seen.only !== look.only && !this.menu) {
+        this.seen.only = look.only
+        this.draw()
+      } else if (this.found) this.lost()
       if (!this.wanted) return
     }
-    this.seen = { atlas, where }
+    this.seen = { atlas, where, only: look.only }
     this.found = foundBy(this.library, this.stage)
     if (!this.menu) this.draw()
     if (!this.found) {
@@ -232,10 +235,19 @@ class Filtering {
 
   /** How many found capabilities have no box in this picture. */
   private lost() {
-    const { scene } = this.stage
+    const { scene, look } = this.stage
     const place = this.bar.querySelector<HTMLElement>('.lost')
     if (!place || !this.found) return
     const count = scene ? this.library.hidden(this.found.ids, scene) : 0
+    const rings = this.bar.querySelector<HTMLElement>('.rings')!
+    const n = scene && !look.only ? this.library.ringed(this.found.ids, scene) : 0
+    rings.hidden = !n
+    rings.replaceChildren(
+      el('i', { 'aria-hidden': 'true' }),
+      n > 1
+        ? `The ring marks them. A number, such as ${n}: ${n} of the ${number(this.found.ids.length)} are in here`
+        : 'The ring marks them',
+    )
     place.hidden = !count
     place.textContent = count ? `${number(count)} not in this picture` : ''
   }
@@ -298,9 +310,24 @@ class Filtering {
               ),
               found.unknown > 0 &&
                 el('span', { title: found.proof.how }, `${number(found.unknown)} without a value`),
+              el('span', { class: 'rings', hidden: true }),
               el('span', { class: 'lost', hidden: true }),
               found.help && el('span', { class: 'help' }, found.help),
             ),
+            found.ids.length > 0 &&
+              found.ids.length <= 240 &&
+              el(
+                'button',
+                {
+                  type: 'button',
+                  class: 'show-list',
+                  id: 'only-open',
+                  'aria-pressed': String(!!this.stage.look.only),
+                  title: 'The map with only these capabilities, or the complete map with marks',
+                  onclick: () => this.stage.alone(!this.stage.look.only),
+                },
+                found.ids.length === 1 ? 'Only this one' : `Only these ${number(found.ids.length)}`,
+              ),
             // The panel has its own button to close it.
             !open &&
               found.ids.length > 0 &&

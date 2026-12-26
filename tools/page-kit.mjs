@@ -47,6 +47,7 @@ export const pageModules = (views) => [
   'base.js',
   'answer/reader.js',
   'answer/filter.js',
+  'answer/only.js',
   ...views.map((v) => `views/${v.id}.js`),
 ]
 

@@ -1,5 +1,15 @@
 import { mergeModels, mount, overview, viewOf, views } from '@trohde/capviz'
-import type { Atlas, Channel, Detail, ModelInput, Mounted, Scene, View } from '@trohde/capviz'
+import type {
+  Atlas,
+  Channel,
+  Detail,
+  DrawOptions,
+  ModelInput,
+  MountOptions,
+  Mounted,
+  Scene,
+  View,
+} from '@trohde/capviz'
 import { questions } from './ask.js'
 import { away } from './away.js'
 import { Check } from './check.js'
@@ -9,7 +19,7 @@ import { Editor } from './editor.js'
 import { Line } from './line.js'
 import { Notes } from './notes.js'
 import { Own } from './own.js'
-import { factBy } from './proof.js'
+import { factBy, foundBy } from './proof.js'
 import type { About } from './own.js'
 import { Rail } from './rail.js'
 import { samples } from './samples.js'
@@ -66,7 +76,10 @@ let asked = inAddress().get('asked')
 /** The words of that sentence. In another picture they are different, and then the choice is over. */
 let chosen = ''
 /** The marks on the screen. The files get the same ones. */
-let over: Parameters<Mounted['update']>[0]['over']
+let over: DrawOptions['over']
+/** The map with only the found capabilities. A person can choose the complete map with marks: `false`. */
+let only = inAddress().has('only') ? inAddress().get('only') === '1' : null
+let sketch: MountOptions['sketch']
 const hearers: (() => void)[] = []
 const markers: (() => void)[] = []
 /** An earlier version on the screen, in the place of the model. Nobody can change it. */
@@ -74,7 +87,7 @@ let old: Atlas | null = null
 
 /** The opened part of the model, with all its levels. */
 const part = () => (state.focus ? atlas.with({ focus: state.focus }) : atlas)
-const detail = (): Detail => state.level ?? 'auto'
+const detail = (): Detail => (sketch ? 'all' : (state.level ?? 'auto'))
 const theme = () => (state.dark ? 'dark' : 'light')
 const phone = matchMedia('(max-width: 640px)')
 /** The drawing of each view on a phone: its width, its height for each unit of width, and its smallest name. */
@@ -257,6 +270,7 @@ const shared = () => ({
     focus: state.focus,
     detail: stage.look.detail ?? detail(),
     over,
+    sketch,
     // A file from a phone has the same short names as its screen.
     ...(phone.matches &&
       small[state.view] && { minText: small[state.view][2] ?? 0, names: 'short' as const }),
@@ -338,7 +352,8 @@ function address(push = false) {
     writeAddress(state, state.params) +
     (where ? '&where=' + encodeURIComponent(where) : '') +
     (finding ? '&finding=' + finding : '') +
-    (asked ? '&asked=' + encodeURIComponent(asked) : '')
+    (asked ? '&asked=' + encodeURIComponent(asked) : '') +
+    (where && only !== null ? '&only=' + (only ? 1 : 0) : '')
   if (state.model === work.id) work.memo({ last: url.slice(1) })
   if (push) history.pushState(null, '', location.pathname + url)
   else history.replaceState(null, '', location.pathname + url)
@@ -412,12 +427,12 @@ function go(view: string, params: Record<string, string | number> = {}, push = t
   over = marks()
   first.update({
     ...look(view, !!second),
+    ...drawing(),
     view,
     params,
     encode: encodingOf(state, viewOf(view)),
     selected: state.select,
     highlight: null,
-    over,
   })
   rail.mark(view)
   address(push)
@@ -561,7 +576,7 @@ async function create(data: ModelInput, about: About) {
 /** Another model is open. The view starts at its top. */
 function arrived() {
   state = atTop(state)
-  where = finding = asked = null
+  where = finding = asked = only = null
   void mark()
   renew()
 }
@@ -844,6 +859,7 @@ addEventListener('popstate', () => {
     where = here ? words.get('where') : null
     finding = (here && Number(words.get('finding'))) || null
     asked = here ? words.get('asked') : null
+    only = words.has('only') ? words.get('only') === '1' : null
     chosen = ''
     check()
     first.update({
@@ -876,6 +892,9 @@ function check() {
 
 // The question, the headline and the deck -----------------------------------------------------------
 
+let sketched: object | null = null
+/** What the filter does with the picture: marks, or only the found capabilities. Then the levels say nothing. */
+const drawing = () => ({ over, sketch, detail: detail(), path: sketch ? false : undefined })
 const marked = () => !!(where || finding || asked)
 /** The fact is about the picture that it came with. */
 function forgetFact() {
@@ -886,6 +905,17 @@ function forgetFact() {
 /** The marks of the chosen sentence, of the filter or of the fact. Undefined when the library is not here yet. */
 function marks() {
   const library = answersNow()
+  const found = library && where && !old ? foundBy(library, stage, true) : null
+  const alone =
+    !!found &&
+    library!.isOnly({ view: state.view, only: only ?? undefined, ...(finding && { finding }) }, found)
+  if (!alone) sketch = undefined
+  else if (sketched !== found || !sketch) {
+    const whole = part()
+    sketched = found
+    sketch = (_, __, options) => library!.onlyScene(whole, found, options)
+  }
+  if (alone) return undefined
   if (!library || !marked()) return undefined
   try {
     if (where || finding)
@@ -904,9 +934,10 @@ const forget = (): Record<string, undefined> =>
 /** Draw the marks, or take them away. */
 async function mark() {
   if (marked() && !answersNow()) await answers()
-  const had = over
+  const had = over ?? sketch
+  const alone = !!sketch
   over = marks()
-  if (over || had) first?.update({ over, motion: 0 })
+  if (over || sketch || had) first?.update({ ...drawing(), motion: alone === !!sketch ? 0 : undefined })
 }
 
 const stage: Stage = {
@@ -931,11 +962,13 @@ const stage: Stage = {
       ...(encode && Object.keys(encode).length && { encode: { ...encode } }),
       ...(state.focus && { focus: state.focus }),
       ...(state.level && { detail: state.level }),
-      ...(where && { where }),
+      ...(where && { where, ...(state.view === 'map' && !finding && answersNow() && { only: !!sketch }) }),
       ...(finding && { finding }),
       ...(asked && { asked }),
     }
-    return first?.scene ? completed(chosen, first.scene) : chosen
+    if (!first?.scene) return chosen
+    const { detail: level, ...all } = completed(chosen, first.scene)
+    return sketch ? all : { ...all, detail: level }
   },
   get level() {
     return state.level
@@ -951,6 +984,7 @@ const stage: Stage = {
     where = wish.where ?? null
     finding = wish.finding ?? null
     asked = wish.asked ?? null
+    only = wish.only ?? null
     chosen = ''
     over = marks()
     const { follows } = viewOf(wish.view)
@@ -964,10 +998,9 @@ const stage: Stage = {
       params: { ...forget(), ...state.params },
       encode: encodingOf(state, viewOf(wish.view)),
       focus: state.focus,
-      detail: detail(),
       selected: state.select,
       highlight: null,
-      over,
+      ...drawing(),
     })
     // Without the library, the marks come a moment later.
     if (marked() && !answersNow()) void mark()
@@ -978,10 +1011,17 @@ const stage: Stage = {
   mark(text) {
     if (text) enter('view')
     where = text
-    finding = asked = null
+    finding = asked = only = null
     for (const f of markers) f()
     void mark()
     address(true)
+  },
+  alone(on) {
+    only = on
+    finding = null
+    if (on && state.view !== 'map') go('map')
+    else void mark()
+    address()
   },
   highlight: (ids) => first.update({ highlight: ids }),
   select(id) {

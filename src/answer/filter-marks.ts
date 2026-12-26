@@ -52,6 +52,13 @@ function holders(
  */
 export const hidden = (ids: readonly string[], scene: Scene): number => holders(ids, scene).hidden
 
+/**
+ * The largest number at a ring: how many of these capabilities are in one closed box. 1: each ring is around one of them
+ * and has no number. 0: there is no ring.
+ */
+export const ringed = (ids: readonly string[], scene: Scene): number =>
+  Math.max(0, ...holders(ids, scene).on.values())
+
 const geometry = ['x', 'y', 'width', 'height', 'rx', 'ry', 'cx', 'cy', 'r', 'd']
 const middle = (b: Box) => [b.x + b.width / 2, b.y + b.height / 2] as const
 

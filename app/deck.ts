@@ -1,4 +1,4 @@
-import { drawSlide, mount, toSvg, viewOf } from '@trohde/capviz'
+import { mount, slideSize, toSvg, viewOf } from '@trohde/capviz'
 import type { MountOptions, Mounted, Scene, View } from '@trohde/capviz'
 import type { Checked, DeckSlide, PlanProgress, SavedDeck, SlideReview } from '@trohde/capviz/answers'
 import { el, get, plural, put, toast } from './dom.js'
@@ -7,7 +7,7 @@ import { show } from './show.js'
 import { promise } from './headline.js'
 import { careText, painted, quiet, slideNow, Slides } from './slides.js'
 import type { Shown } from './slides.js'
-import { answers, orders } from './stage.js'
+import { answers, answersNow, orders } from './stage.js'
 import type { Stage } from './stage.js'
 
 const icon = (d: string) => {
@@ -155,10 +155,23 @@ function fit(field: HTMLTextAreaElement) {
   field.style.height = 'auto'
   field.style.height = field.scrollHeight + 'px'
 }
+/**
+ * A long list takes smaller letters. `--u` is a hundredth of the width of the slide, so 1.05 of it are 10 points. On a
+ * small screen, the letters are not smaller than a person can read.
+ */
+export function shrink(e: HTMLElement, normal: number, least: string, isTall: () => boolean) {
+  e.style.fontSize = ''
+  for (let n = normal - 0.07; n >= 1.04 && isTall(); n -= 0.07)
+    e.style.fontSize = `max(${least}, ${n.toFixed(2)} * var(--u))`
+}
 /** Give a field its text, but not while a person writes in it. */
 function fill(field: HTMLInputElement | HTMLTextAreaElement, text: string) {
   if (document.activeElement !== field && field.value !== text) field.value = text
   if (field instanceof HTMLTextAreaElement) fit(field)
+}
+const fitTexts = (field: HTMLTextAreaElement) => {
+  fit(field)
+  shrink(field, 1.4, '10px', () => (fit(field), field.scrollHeight > field.clientHeight + 1))
 }
 const lines = (text: string) => text.split(/\n+/).flatMap((t) => t.trim() || [])
 
@@ -191,7 +204,10 @@ class Panel {
     get('stages').closest('main')!.after(this.box)
     // The slide gets another size with the window, and when a line above it comes or goes.
     const { headline, texts, notes } = this.parts
-    new ResizeObserver(() => [headline, texts, notes].forEach(fit)).observe(this.parts.sheet)
+    new ResizeObserver(() => {
+      ;[headline, notes].forEach(fit)
+      fitTexts(texts)
+    }).observe(this.parts.sheet)
     slides.on((content) => {
       if (this.shown) this.sync(content)
     })
@@ -1052,7 +1068,7 @@ class Panel {
       p.empty.textContent = shown.because ?? ''
       p.picture.hidden = !scene
       if (document.activeElement !== p.texts) p.texts.value = shown.texts.join('\n\n')
-      fit(p.texts)
+      fitTexts(p.texts)
       if (!scene) return
       p.label.textContent = scene.view.question
       p.foot.textContent = this.stage.atlas.full.source ?? ''
@@ -1098,17 +1114,14 @@ export function live(
     over,
     width,
     height,
-    sketch: (atlas, _, { params = {}, uid }) =>
+    sketch: (_, __, { params = {} }) =>
       Object.entries(params).every(([k, v]) => values[k] === v)
         ? drawing
-        : drawSlide(atlas, drawing.view, {
-            params,
-            encode: slide.encode,
-            detail,
-            theme: options.theme,
-            over,
-            uid,
-          }),
+        : answersNow()!.pictureOf(
+            stage.atlas,
+            { ...slide, params: { ...slide.params, ...(params as typeof values) }, detail },
+            { ...slideSize, theme: options.theme },
+          ).scene,
     selected: null,
     highlight: null,
   }

@@ -14,6 +14,7 @@ import { foundLine, sentenceOf } from './deck-scene.js'
 import { doubts } from './doubts.js'
 import { measureOf } from './filter-columns.js'
 import { filterOf, find } from './filter.js'
+import { isOnly } from './only.js'
 import { headlines } from './headline.js'
 import { pageStyle } from './page-style.js'
 import type { PageData, PageProof, PageSlide } from './reader.js'
@@ -78,7 +79,11 @@ const json = (value: unknown) =>
   )
 
 /** The modules that a page starts, as code. A page does not carry the views that it does not show. */
-function library({ modules, needs, open }: PageKit, views: readonly View[], marks: boolean) {
+function library(
+  { modules, needs, open }: PageKit,
+  views: readonly View[],
+  { marks, only }: { marks: boolean; only: boolean },
+) {
   const all = new Set<string>()
   const add = (name: string) => {
     if (all.has(name)) return
@@ -88,6 +93,7 @@ function library({ modules, needs, open }: PageKit, views: readonly View[], mark
   ;[
     'answer/reader.js',
     ...(marks ? ['answer/filter.js'] : []),
+    ...(only ? ['answer/only.js'] : []),
     ...views.map((v) => `views/${v.id}.js`),
   ].forEach(add)
   const code = [...all].map((name) => String(modules[name])).join(',\n')
@@ -280,6 +286,7 @@ export function compose(
           ...(!mine && bare(best.text) !== bare(s.headline) && { text: best.text }),
         },
       }),
+      ...(isOnly({ view: view.id, ...s.look }, found) && { only: true }),
       ...(found && {
         marked: {
           says: found.filter.says,
@@ -449,11 +456,7 @@ ${kind === 'deck' ? '<nav id="after" aria-label="The next answer"></nav>\n' : ''
 <footer>${source && source !== title && source !== name ? `<p>${escape(source)}</p>\n` : ''}<p>${escape(says)} Made with CapViz. The page sends nothing.</p></footer>
 <div id="paper" aria-hidden="true"></div>
 <script type="module">
-${library(
-  kit,
-  views,
-  slides.some((s) => s.marked),
-)}
+${library(kit, views, { marks: slides.some((s) => s.marked), only: slides.some((s) => s.only) })}
 load('answer/reader.js').read(${json(data)}, load)
 </script>
 </body>
@@ -479,10 +482,10 @@ export function deckPage(
     // The id is in the address of a slide, so it must name one slide only.
     const id = slide.id && !ids.has(slide.id) ? slide.id : `slide-${i + 1}`
     ids.add(id)
-    const { params, encode, focus, detail, where, finding, headline, texts } = slide
+    const { params, encode, focus, detail, where, finding, only, headline, texts } = slide
     try {
       const view = viewOf(slide.view as ViewId)
-      const look = { params, encode, focus, detail, where, finding }
+      const look = { params, encode, focus, detail, where, finding, only }
       // New data can lack a column, the opened part or a value of the filter. Then the picture cannot be there.
       const scene = drawView(given, view, { ...screenSize, params, encode, focus, detail, uid: 'p' })
       if (where !== undefined) filterOf(where, given.with({ focus: focus ?? given.options.focus }))

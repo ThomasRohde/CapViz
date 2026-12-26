@@ -39,6 +39,8 @@ export interface Stage {
   show(look: Look): void
   /** Mark the capabilities that a filter finds, or none. The other parts of the picture stay. */
   mark(where: string | null): void
+  /** The map with only the capabilities of the filter, or the complete map with marks. */
+  alone(on: boolean): void
   highlight(ids: string[] | null): void
   select(id: string | null): void
   /** Before one part of the page opens, all others close. */
