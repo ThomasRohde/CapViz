@@ -439,10 +439,15 @@ const first = {
     const over = load[0].map((_, i) => load.filter((v) => v[i] > m.limit).length)
     const most = top(over)
     const word = groupWord(p)
-    if (!most) return says(h.text, `no ${word} has more work than its limit`)
-    // The ones with a load can all be domains without groups, and then the sentence calls them domains.
-    const names = [word, topWord(p)].map((w) => share(most, load.length, w, plural(w)))
-    says(h.text, names.find((x) => h.text.toLowerCase().includes(x)) ?? names[0])
+    const dark = p.leaves.flatMap(p.ends).some((l) => !Array.isArray(p.value(l, m.key)))
+    if (!most) {
+      const sure = dark ? ` with a known ${lower(m.label ?? 'load')}` : ''
+      return says(h.text, `no ${word}${sure} has more work than its limit`)
+    }
+    // When some have no load, the others are not all of them. So the sentence has only their number.
+    if (load.length < p.groups().length)
+      assert.match(h.text, RegExp(`(^|[ :])(${most} (${word}|${plural(word)}) ha|one .* at a time)`, 'i'))
+    else says(h.text, share(most, load.length, word, plural(word)))
     const at = over.flatMap((n, i) => (n === most ? [i] : []))
     if (at.length === 1)
       says(h.text, load[0].length === 12 && m.labels ? monthNames[at[0]] : ` ${at[0] + 1}`)
@@ -523,6 +528,8 @@ const first = {
     if (!choice) return
     // A line can hide more than one decision. Then the sentence counts the capabilities that have them.
     const named = [...p.all.values()].filter((n) => filled(n.raw[choice]) && (!p.focus || p.isInside(n)))
+    // Without a decision in this part, the sentence is about the values.
+    if (!named.length) return assert.ok(!/decision|keep/.test(h.text))
     const made = new Plain(p.model, { focus: p.focus?.id, level: top([1, ...named.map((n) => n.depth)]) })
     const kinds = new Map()
     for (const l of made.leaves) {

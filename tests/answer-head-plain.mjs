@@ -255,7 +255,7 @@ export const groupWord = (p) => {
   if (p.focus && !isDeep(p) && p.domains.some((d) => d.below.length)) return 'group'
   if (!groups.some((g) => p.isGroup(g))) return topWord(p)
   const all = groups.every((g) => p.isGroup(g))
-  if (p.focus && isDeep(p) && !all) return 'capability'
+  if (p.focus && isDeep(p) && !all) return topWord(p)
   const word = all || p.focus ? 'group' : 'domain or group'
   const depths = new Set(groups.map((g) => (p.isGroup(g) ? g.depth : 0)))
   return isDeep(p) && all && depths.size === 1 ? `group at level ${levelOf(p, [...depths][0])}` : word
