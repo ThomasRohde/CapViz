@@ -204,7 +204,7 @@ export interface UpdateOptions {
   unread?: number
   /**
    * The file is a table. A group then stands where its first row stands, so a row that moved into a group does not
-   * tell that the group has a new place too.
+   * tell that the group has a new place too. And a row that has only an ID does not take the name away.
    */
   rows?: boolean
 }
@@ -357,6 +357,10 @@ class Planner {
     this.old = this.match.old
     this.to = this.match.all.to
     this.from = this.match.all.from
+    // A row of a table with an ID and no name has the ID as its name. That is an empty cell, and not a new name.
+    if (options.rows && this.match.all.ids !== 'name')
+      for (const [m, t] of this.to)
+        if (t.parent && t.name === t.id) t.name = this.old?.byId.get(m.id)?.name ?? m.name
     this.name()
     this.ask()
     this.scoped()

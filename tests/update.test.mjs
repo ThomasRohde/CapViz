@@ -1259,6 +1259,31 @@ test('a key of a file can be any word, also one that each object of JavaScript h
   assert.equal(got, want)
 })
 
+test('a row with an ID and no name does not take the name away', () => {
+  const model = (audit) => ({
+    roots: [
+      {
+        id: 'r1',
+        name: 'Risk',
+        children: [
+          { id: 'c1', name: 'Limits' },
+          { id: 'c2', name: audit, cost: 2 },
+        ],
+      },
+      { id: 'r2', name: 'Sales', children: [{ id: 'c3', name: 'Quotes' }] },
+    ],
+  })
+  const plan = (mine) => planUpdate(mine, model('c2'), { base: model('Audit'), rows: true })
+  assert.deepEqual(plan(model('Audit')).changes, [])
+  assert.deepEqual(
+    plan(model('My audit')).changes.map((c) => [c.kind, c.by, c.to]),
+    [['renamed', 'you', 'Audit']],
+  )
+  assert.equal(find(nextBase(model('Audit'), plan(model('My audit'))), 'c2').name, 'Audit')
+  // In a model, the name is what somebody wrote.
+  assert.equal(planUpdate(model('Audit'), model('c2')).changes.length, 1)
+})
+
 test('a list with another heading is the same list when most of its names are the same', () => {
   const people = ['Lucas Meyer', 'Anna Berg', 'Bo Lund']
   const model = (owners, change = (n) => n) => ({

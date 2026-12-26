@@ -410,6 +410,44 @@ try {
   assert.equal(await text(months, 'h2'), 'new.csv')
   await months.keyboard.press('Escape')
 
+  // A table in another unit is one question, and the answer stays for the next month. The user can read a column in
+  // another way, and nothing goes by itself when a row has no name.
+  const table = (times, first, audit) =>
+    [
+      ['ID', 'Name', 'Parent ID', 'Cost', 'Remark'],
+      ...shop({}).roots.flatMap((r, i) => [
+        [r.id, r.name, '', '', ''],
+        ...r.children.map((c, k) => [
+          ...[c.id, c.id === 'c13' ? audit : c.name, r.id],
+          ...[(i + k ? k + 2 : first) * times, 'R' + k],
+        ]),
+      ]),
+    ].join('\n')
+  const csv = (name, text) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) })
+  const costs = { c00: 2, c01: 3, c02: 4, c03: 5, c10: 2, c11: 3, c12: 4, c13: 5 }
+  await create(months, shop(costs))
+  await update(csv('january.csv', table(1000, 2, 'Risk audit')))
+  assert.match(await text(months, '.up-ask'), /Cost/)
+  await months.locator('.up-pick', { hasText: 'Divide by 1,000' }).click()
+  await months.click('.up-reading summary')
+  assert.equal(await months.locator('.up-fields select').count(), 5)
+  await months.locator('.up-fields label', { hasText: 'Remark' }).locator('select').selectOption('skip')
+  await months.waitForFunction(() => !/Remark, a new/.test(document.querySelector('.up-list').textContent))
+  assert.match(await text(months, '.up-answers'), /Cost is divided by 1,000/)
+  // No change comes in, and the next month still knows the unit and the column.
+  assert.equal(await text(months, '#up-take'), 'Keep my choices')
+  await months.click('#up-take')
+  await months.waitForFunction(() =>
+    /kept your choices/.test(document.querySelector('#update h2').textContent),
+  )
+  await months.keyboard.press('Escape')
+  const cost = () => months.evaluate(() => window.atlasApp.work.atlas.full.find('c03').data.x)
+  assert.equal(await cost(), 5)
+  await update(csv('february.csv', table(1000, 9, '')))
+  assert.equal(await text(months, '.up-lead'), '1 changed value in february.csv')
+  assert.match(await text(months, '.up-answers'), /Cost is divided by 1,000, as for january\.csv/)
+  await months.keyboard.press('Escape')
+
   // A model that never had a file does not talk about one.
   await months.evaluate(
     (m) => window.atlasApp.work.create(m, { origin: { kind: 'empty', at: 1 } }),
