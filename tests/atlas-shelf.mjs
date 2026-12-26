@@ -834,14 +834,22 @@ try {
       await stays(p, 'Saved in the file')
     }
     // Only what stands beside the model is different. Each state is still a version.
+    const inside = () =>
+      p.evaluate(async () => {
+        const h = await (await navigator.storage.getDirectory()).getFileHandle('c.capviz.json')
+        return JSON.parse(await (await h.getFile()).text())
+      })
+    // Atlas writes the file a second after a change, and later on a slow computer.
+    const written = async (fits) => {
+      for (const end = Date.now() + 10_000; ; await p.waitForTimeout(100)) {
+        const { atlas, ...model } = await inside()
+        if (fits(atlas)) return [model, atlas]
+        assert.ok(Date.now() < end, 'The file did not get this: ' + fits)
+      }
+    }
     await p.evaluate(() => window.atlasApp.work.extra.set('ignore', ['mine']))
-    await p.waitForTimeout(1500)
+    const [equal, link] = await written((x) => x.extra?.ignore)
     await stays(p, 'Saved in the file')
-    const [equal, link] = await p.evaluate(async () => {
-      const h = await (await navigator.storage.getDirectory()).getFileHandle('c.capviz.json')
-      const { atlas, ...model } = JSON.parse(await (await h.getFile()).text())
-      return [model, atlas]
-    })
     assert.deepEqual(link.extra.ignore, ['mine'])
     link.trail.splice(-1, 1, 'w-0a0b0c0d0f09')
     link.extra.ignore = ['theirs']
@@ -855,24 +863,17 @@ try {
     })
     assert.deepEqual(beside.sort(), ['mine', 'theirs'])
     // An undo of a removal is a new version for the other computers, because they know that the old one is gone.
-    const inside = () =>
-      p.evaluate(async () => {
-        const h = await (await navigator.storage.getDirectory()).getFileHandle('c.capviz.json')
-        return JSON.parse(await (await h.getFile()).text()).atlas
-      })
     const back = await p.evaluate(async () => {
       const { work } = window.atlasApp
       const v = (await work.versions())[0]
       window.back = await work.dropVersion(v)
       return { id: v.id.split('.')[0], name: v.name }
     })
-    await p.waitForTimeout(1500)
+    await written((x) => x.dropped.includes(back.id))
     await stays(p, 'Saved in the file')
-    assert.ok((await inside()).dropped.includes(back.id))
     await p.evaluate(() => window.back())
-    await p.waitForTimeout(1500)
+    const [, after] = await written((x) => x.versions.some((v) => v.name === back.name))
     await stays(p, 'Saved in the file')
-    const after = await inside()
     assert.ok(after.dropped.includes(back.id))
     assert.ok(!after.versions.some((v) => v.id === back.id))
     assert.ok(after.versions.some((v) => v.name === back.name))
