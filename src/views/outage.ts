@@ -6,7 +6,8 @@ import type { Node } from '../model/types.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
 import type { Attrs, Mark } from '../scene/node.js'
 import { clamp } from '../scene/geometry.js'
-import { decimal, defineView } from './view.js'
+import { delayText, followsAll, rankText, retell, shareInside } from './outage-words.js'
+import { decimal, defineView, support } from './view.js'
 import type { Context, Data } from './view.js'
 
 /** What a capability is doing at one hour, in the order from the bottom of a bar to its top. */
@@ -92,22 +93,37 @@ const roundEnd = (hour: number) => ends.find((e) => hour <= e) ?? 168
 
 const usual = { hours: 8, coldStart: 4 }
 
+/**
+ * The attribute of a channel. When no capability of an opened part has a value, the channel is not bound. But the
+ * failure also goes through the rest of the model, so its hours must stay the same.
+ */
+function attribute(data: Data, key: string): string | undefined {
+  const { atlas, view, encoding } = data
+  const { full } = atlas
+  if (encoding[key] !== undefined || atlas === full) return data.maybe(key)?.id
+  const id = full.memo('attributes of ' + view.id, () => support(full, view)).encoding[key]
+  return typeof id === 'string' && !atlas.measures.get(id)?.coverage ? id : undefined
+}
+
 /** What the simulation reads from the model, as the reader bound it. */
 const options = (data: Data) => ({
-  tolerance: data.maybe('limit')?.id ?? Infinity,
-  restart: data.maybe('restart')?.id ?? 0,
-  measure: data.maybe('weight')?.id ?? (false as const),
+  tolerance: attribute(data, 'limit') ?? Infinity,
+  restart: attribute(data, 'restart') ?? 0,
+  measure: attribute(data, 'weight') ?? (false as const),
 })
 
-/** The worst failure of all, and the last hour of the axis that shows it in full. */
+/** All failures of the full model, the worst one of the picture, and the last hour of the axis that shows it in full. */
 const worst = (data: Data) => {
   const { atlas } = data
   const o = options(data)
-  return atlas.memo('worst outage ' + Object.values(o).join('|'), () => {
-    const list = rank(atlas, { ...o, ...usual })
-    const { id } = list.find((r) => r.others) ?? list[0]
+  const key = 'worst outage ' + Object.values(o).join('|')
+  return atlas.memo(key, () => {
+    // Each opened part has the same list.
+    const list = atlas.wide.memo('all ' + key, () => rank(atlas.wide, { ...o, ...usual }))
+    const own = atlas.options.focus === undefined ? list : list.filter((r) => atlas.find(r.id))
+    const id = (own.find((r) => r.others) ?? own[0])?.id ?? atlas.leaves[0].id
     const s = failure(data, id, usual.hours, usual.coldStart)
-    return { id, list: list.map((r) => r.id), end: roundEnd(lastHour(s)) }
+    return { id, list, end: roundEnd(lastHour(s)) }
   })
 }
 
@@ -190,6 +206,32 @@ function rowsOf(c: Context, s: Simulation): { rows: Row[]; outside: number } {
     row.late ||= o.stops.some((x) => x.hours > (o.tolerance ?? Infinity) + 1e-9)
   }
   return { rows: [...rows.values()], outside }
+}
+
+/** What the model does not say about those that stop, and what the picture then uses. */
+function unknown(c: Context, s: Simulation): string[] {
+  const { full } = c.atlas
+  const { tolerance, restart } = options(c)
+  const measure = full.measures.get(String(restart))
+  const all = s.outages.length
+  const open = measure
+    ? s.outages.filter((o) => full.number(measure, full.find(o.id)!) === undefined).length
+    : 0
+  return [
+    ...(typeof tolerance === 'string' && s.outages.every((o) => o.tolerance === undefined)
+      ? ['The model has no tolerance for what stops.']
+      : []),
+    ...delayText(c.atlas),
+    ...(!open
+      ? []
+      : open === all
+        ? ['What stops has no restart time, so it starts at once.']
+        : [
+            `${decimal(open)} of the ${decimal(all)} that stop ` +
+              (open === 1 ? 'has no restart time, so it starts' : 'have no restart time, so they start') +
+              ' at once.',
+          ]),
+  ]
 }
 
 /** Steps between the hours on the axis, so that the labels have room. */
@@ -319,6 +361,7 @@ export const outage = defineView({
     ]
   },
   draw(c) {
+    followsAll(c)
     const first = worst(c)
     const system = String(c.param('system') ?? '')
     const source = system || String(c.param('capability'))
@@ -334,7 +377,34 @@ export const outage = defineView({
     const start =
       c.param('start') === undefined || c.param('start') === '' ? undefined : Number(c.param('start'))
     const { rows: all, outside } = rowsOf(c, s)
-    const count = c.atlas.leaves.reduce((a, l) => a + sizeOf(c.atlas, l), 0)
+    const opened = c.atlas.options.focus !== undefined
+    /** The words for a count at the lowest level. */
+    const lowest = levelName(c.atlas.full).replace(/^(?=.)/, ' ')
+    const see = visible(c.atlas)
+
+    // The large number at the left side is the one of the full model, as the profile beside it. In an opened part,
+    // a line below it tells how many of them are inside.
+    const nameW = clamp(c.width * 0.2, Math.min(150, c.width * 0.34), 250)
+    const hour = live ? now : s.peak.hour
+    const down = s.at(hour).down
+    const under = [
+      'of ' + decimal(c.atlas.full.leaves.length) + lowest + (down.length === 1 ? ' is down' : ' are down'),
+      (start !== undefined
+        ? 'at ' +
+          clock(start + hour) +
+          (start + hour < 24 ? '' : ' on day ' + (Math.floor((start + hour) / 24) + 1))
+        : hour
+          ? hour < 48
+            ? 'at hour ' + decimal(hour)
+            : 'after ' + short(hour)
+          : 'at the start') + (live ? '' : ', the worst time'),
+    ].flatMap((text) => c.text.wrap(text, 13.5, nameW))
+    if (opened) {
+      const share =
+        decimal(down.filter(see).length) + ' of ' + decimal(allLevels(c.atlas).leaves.length) + ' in '
+      const named = share + c.atlas.name
+      under.push(c.text.width(named, 13.5) <= nameW ? named : share + 'this part')
+    }
 
     // The rows. When there are too many, the most important ones stay.
     const W = c.width,
@@ -342,7 +412,7 @@ export const outage = defineView({
     const top = 34
     const axisH = 24
     const least = 15.5
-    const lowHead = 74
+    const lowHead = opened ? Math.max(74, 49 + 17 * (under.length - 1)) : 74
     const note = all.length * least > H - top - lowHead - axisH - 4 || outside > 0
     const noteH = note ? 22 : 0
     const most = Math.max(1, Math.floor((H - top - lowHead - axisH - 4 - noteH) / least))
@@ -354,7 +424,6 @@ export const outage = defineView({
       rows = all.filter((r) => keep.has(r))
     }
     const at = new Map(rows.map((r, i) => [r.node, i]))
-    const see = visible(c.atlas)
     // The space that is left shows who had luck.
     const seen = new Set(all.map((r) => r.node))
     const spared: { node: Node; saved: Simulation['saved'][number] }[] = []
@@ -384,7 +453,6 @@ export const outage = defineView({
     const bottom = y0 + rows.length * pitch
 
     // The time. Each bar has room for its label.
-    const nameW = clamp(W * 0.2, Math.min(150, W * 0.34), 250)
     const x0 = nameW + 14
     const words = rows.map((r) => {
       const steps = profile(r.outages, s.until)
@@ -474,7 +542,14 @@ export const outage = defineView({
         (start === undefined ? '' : ', from ' + clock(start) + ' to ' + clock(start + repaired)),
     ]
     if (last > repaired)
-      texts.push('After the repair: ' + (last < s.until ? short(last - repaired) : 'no end without help'))
+      texts.push(
+        'After the repair: ' +
+          (last < s.until
+            ? short(last - repaired)
+            : help || !s.deadlocks.length
+              ? 'some are still down after ' + short(s.until)
+              : 'no end without help'),
+      )
     let free0 = 0
     texts.forEach((text, i) => {
       const xa = x(i ? repaired : 0) + 1,
@@ -668,9 +743,17 @@ export const outage = defineView({
       c.add(
         c.label(0, yt, 'Saved by a buffer', 13, { 'font-weight': 700 }),
         spared.length > lucky.length &&
-          c.label(x0, yt, 'The ' + lucky.length + ' closest calls of ' + spared.length, 12, {
-            fill: c.quiet,
-          }),
+          c.label(
+            x0,
+            yt,
+            (lucky.length === 1 ? 'The closest call' : 'The ' + lucky.length + ' closest calls') +
+              ' of ' +
+              spared.length +
+              levelEnd(c.atlas) +
+              (opened ? ' in ' + c.atlas.name : ''),
+            12,
+            { fill: c.quiet },
+          ),
       )
       calls.forEach(({ node, saved, text, back }, i) => {
         const y = yt + 22 + i * luckyPitch
@@ -705,8 +788,18 @@ export const outage = defineView({
           0,
           H - 5,
           [
-            more > 0 && more + ' more stop and are not here. These are the most important ones.',
-            outside > 0 && decimal(outside) + ' more stop outside this part of the map.',
+            more > 0 &&
+              more +
+                ' more' +
+                levelEnd(c.atlas) +
+                (more === 1 ? ' stops and is' : ' stop and are') +
+                ' not here. These are the most important ones.',
+            outside > 0 &&
+              decimal(outside) +
+                ' more' +
+                lowest +
+                (outside === 1 ? ' stops' : ' stop') +
+                ' outside this part of the map.',
           ]
             .filter(Boolean)
             .join(' '),
@@ -716,8 +809,6 @@ export const outage = defineView({
       )
 
     // The hour that the reader looks at. The future is pale, and the buffers burn like a fuse.
-    const hour = live ? now : s.peak.hour
-    const moment = s.at(hour)
     if (live) {
       const xn = x(now)
       const chip = start === undefined ? 'Hour ' + decimal(now) : clock(start + now)
@@ -738,25 +829,9 @@ export const outage = defineView({
         ),
       )
     }
-    const down = moment.down.length
     const bigSize = clamp(headH * 0.46, 34, 58)
-    const under = [
-      'of ' +
-        decimal(count) +
-        levelName(allLevels(c.atlas)).replace(/^(?=.)/, ' ') +
-        (down === 1 ? ' is down' : ' are down'),
-      (start !== undefined
-        ? 'at ' +
-          clock(start + hour) +
-          (start + hour < 24 ? '' : ' on day ' + (Math.floor((start + hour) / 24) + 1))
-        : hour
-          ? hour < 48
-            ? 'at hour ' + decimal(hour)
-            : 'after ' + short(hour)
-          : 'at the start') + (live ? '' : ', the worst time'),
-    ].flatMap((text) => c.text.wrap(text, 13.5, nameW))
     c.add(
-      c.label(0, top + bigSize * 0.74, decimal(down), bigSize, {
+      c.label(0, top + bigSize * 0.74, decimal(down.length), bigSize, {
         'font-weight': 700,
         'letter-spacing': '-0.02em',
       }),
@@ -796,19 +871,17 @@ export const outage = defineView({
     c.domainLegend()
 
     const nodesOf = (ids: readonly string[]) => [...new Set(ids.flatMap((id) => see(id) ?? []))]
-    const place = system || hours !== usual.hours ? -1 : first.list.indexOf(source)
+    const place =
+      system || hours !== usual.hours ? undefined : rankText(c.atlas, first.list, s.faults[0].id)
+    const own = new Set(s.faults[0].capabilities)
+    const others = s.outages.filter((o) => !own.has(o.id))
     s.findings.forEach((f, i) => {
-      if (i < 4 || place < 0) c.find(f.text, nodesOf(f.nodes))
-      if (i === 0 && place >= 0)
-        c.find(
-          (place ? 'It is number ' + (place + 1) + ' of ' : 'It is the worst of ') +
-            decimal(first.list.length) +
-            ' failures of the same length' +
-            levelEnd(c.atlas) +
-            '.',
-          nodesOf([source]),
-        )
+      const inside = i ? '' : shareInside(c.atlas, others.filter((o) => see(o.id)).length, others.length)
+      if (i < 4 || !place) c.find(retell(f.text, s, c.atlas.full) + inside, nodesOf(f.nodes))
+      if (i === 0 && place) c.find(place, nodesOf([source]))
     })
+    const open = unknown(c, s)
+    if (open.length) c.find(open.join(' '))
     c.description =
       'Bars on a line of time. Each bar is the time that one capability' +
       levelEnd(c.atlas) +

@@ -379,13 +379,18 @@ function busyPart(c: Context, wide: Atlas, me: Node, east: readonly Link[]) {
     const other = home(to)
     if (other && other !== me) parts.get(from)?.add(other)
   }
-  const [part, users] = [...parts].reduce((a, b) => (b[1].size > a[1].size ? b : a))
-  if (users.size < 2) return
+  const most = Math.max(...[...parts.values()].map((users) => users.size))
+  if (most < 2) return
+  // Two parts can have the same number.
+  const top = [...parts].filter(([, users]) => users.size === most)
+  const names = list(top.map(([part]) => part.short))
+  const one = top.length === 1
   c.find(
-    users.size === east.length
-      ? 'All of them need its part ' + part.short + '.'
-      : 'Its part that most others need is ' + part.short + ': ' + users.size + ' of ' + east.length + '.',
-    [me, ...users],
+    most === east.length
+      ? `All of them need its ${one ? 'part' : 'parts'} ${names}.`
+      : `Its ${one ? 'part that most others need is' : 'parts that most others need are'} ${names}: ` +
+          `${most} of ${east.length}${one ? '' : ' each'}.`,
+    [me, ...top.flatMap(([, users]) => [...users])],
   )
 }
 

@@ -1,10 +1,11 @@
-import { levelEnd, levelOf, lowestIn } from '../model/count.js'
+import { allLevels, levelEnd, levelName, levelOf, lowestIn } from '../model/count.js'
 import { chainOf } from '../model/chain.js'
 import type { Reach } from '../model/chain.js'
 import type { Node } from '../model/types.js'
 import { circle, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
-import { clamp, polar, sum } from '../scene/geometry.js'
+import { clamp, polar } from '../scene/geometry.js'
+import { delayText, followsAll, shareInside } from './outage-words.js'
 import { panel } from './parts.js'
 import { decimal, count, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
@@ -87,7 +88,8 @@ const hint = '#A9CBD8'
 const longTime = (h: number) =>
   h && h % 168 === 0 ? count(h / 168, 'week') : h && h % 24 === 0 ? count(h / 24, 'day') : count(h, 'hour')
 
-const feel = (n: number) => (n === 1 ? 'capability feels' : 'capabilities feel')
+const feels = (n: number) => (n === 1 ? ' feels it in ' : ' feel it in ')
+const capability = (n: number) => (n === 1 ? ' capability' : ' capabilities')
 
 export const shockwave = defineView({
   id: 'shockwave',
@@ -137,6 +139,7 @@ export const shockwave = defineView({
     ]
   },
   draw(c) {
+    followsAll(c)
     const { timed, suppliers, reach } = chainOf(c.atlas)
     const { leaves, domains } = c.atlas
     const found = c.atlas.find(String(c.param('capability')))
@@ -404,8 +407,12 @@ export const shockwave = defineView({
       ),
     )
     const w = Math.min(230, cx - R - 40)
-    if (w > 170) numbers(c, { start, wave, stops, hit: leaves.filter(hit), now, timed }, w)
-    tell(c, { start, wave, stops, hit: leaves.filter(hit), now, timed })
+    // A failure does not stop at the edge of an opened part, so the words are about the full model.
+    const ids = new Set(start.leaves.map((l) => l.id))
+    const all = c.atlas.wide.leaves.filter((l) => !ids.has(l.id) && (wave.at(l) ?? Infinity) <= end)
+    const shown: Shown = { start, ids, wave, stops, all, hit: leaves.filter(hit), now, timed }
+    if (w > 170) numbers(c, shown, w)
+    tell(c, shown)
     if (leaves.some((l) => hit(l) && partsOf(l) < lowestIn(c.atlas, l)))
       c.legends.push({
         type: 'art',
@@ -415,7 +422,9 @@ export const shockwave = defineView({
         marks: pie(8, 12, 7, 0.3, '#DCE9EE'),
       })
     c.description =
-      'Rings of time. Each capability is on the ring that shows when it feels a failure of ' +
+      'Rings of time. Each capability' +
+      (c.atlas.options.focus === undefined ? '' : ' in ' + c.atlas.name) +
+      ' is on the ring that shows when it feels a failure of ' +
       start.name +
       '.'
   },
@@ -424,39 +433,51 @@ export const shockwave = defineView({
 /** What the picture shows, for the words beside it and below it. */
 interface Shown {
   start: Node
+  /** The ids of the visible capabilities that stop at the start. */
+  ids: ReadonlySet<string>
   wave: Reach
-  /** The visible capabilities that feel it before the last ring. */
+  /** The capabilities of the full model, at the level of the picture, that feel it before the last ring. */
+  all: readonly Node[]
+  /** Those of them that are visible. In an opened part, the others are outside. */
   hit: readonly Node[]
   /** The rings: a time and its name. */
   stops: readonly (readonly [number, string])[]
   now: number
   timed: boolean
 }
-const until = (s: Shown, t: number) => s.hit.filter((l) => s.wave.at(l)! <= t).length
-/** The same at the lowest level. */
-const lowestUntil = (s: Shown, t: number) => sum(s.hit.map((l) => s.wave.parts(l, t)))
+/** The level of the picture, also when it is the lowest one of a large model. */
+const nameEnd = (c: Context) => levelName(c.atlas).replace(/^(?=.)/, ' ')
+const until = (s: Shown, t: number, list = s.all) => list.filter((l) => s.wave.at(l)! <= t).length
 
 /** The numbers at the left side. A large model has them at the lowest level too, as in the outage. */
 function numbers(c: Context, s: Shown, w: number) {
-  const { stops, now, timed } = s
+  const { stops, now, timed, wave, hit } = s
   const { quiet } = c
   const level = levelOf(c.atlas)
+  const opened = c.atlas.options.focus !== undefined
   const all = until(s, now)
-  const top = c.height - (level ? 240 : 212)
-  const first = top + 84 + (level ? 28 : 0)
-  const words = feel(all).replace(' ', levelEnd(c.atlas) + ' ')
+  const text =
+    capability(all).trim() + nameEnd(c) + feels(all) + (timed ? longTime(now) : count(now, 'step'))
+  const inside = until(s, now, hit)
+  const words = c.text.wrap(
+    text + (opened ? ', ' + decimal(inside) + ' of them in ' + c.atlas.name : ''),
+    15,
+    w,
+  )
+  // The second number of each row: those in the opened part, or those at the lowest level.
+  const heads = opened
+    ? ['Full model', 'This part']
+    : level
+      ? ['Level ' + level, 'Lowest level']
+      : undefined
+  const top = c.height - (heads ? 240 : 212) - (opened ? Math.max(0, words.length - 2) * 19 : 0)
+  const first = c.height - 128
   c.add(
-    c.label(0, top, String(all), 58, { 'font-weight': 700, 'letter-spacing': '-0.02em' }),
-    c.lines(
-      0,
-      top + 22,
-      c.text.wrap(words + ' it in ' + (timed ? longTime(now) : count(now, 'step')), 15, w),
-      15,
-      19,
-    ),
-    !!level && [
-      c.label(w - 82, first - 8, 'Level ' + level, 12.5, { 'text-anchor': 'end', fill: quiet }),
-      c.label(w, first - 8, 'Lowest level', 12.5, { 'text-anchor': 'end', fill: quiet }),
+    c.label(0, top, decimal(all), 58, { 'font-weight': 700, 'letter-spacing': '-0.02em' }),
+    c.lines(0, top + 22, words, 15, 19),
+    !!heads && [
+      c.label(w - 82, first - 8, heads[0], 12.5, { 'text-anchor': 'end', fill: quiet }),
+      c.label(w, first - 8, heads[1], 12.5, { 'text-anchor': 'end', fill: quiet }),
     ],
     panel(
       c,
@@ -466,13 +487,13 @@ function numbers(c: Context, s: Shown, w: number) {
       '',
       stops.map(([t, label]) => ({
         name: 'In ' + label,
-        value: level ? decimal(lowestUntil(s, t)) : String(until(s, t)),
+        value: decimal(opened ? until(s, t, hit) : level ? wave.total(t) : until(s, t)),
       })),
       28,
     ).children.slice(1),
-    !!level &&
+    !!heads &&
       stops.map(([t], i) =>
-        c.label(w - 82, first + i * 28 + 19, String(until(s, t)), 14, {
+        c.label(w - 82, first + i * 28 + 19, decimal(until(s, t)), 14, {
           'text-anchor': 'end',
           'font-weight': 700,
         }),
@@ -483,131 +504,181 @@ function numbers(c: Context, s: Shown, w: number) {
 
 /** The findings. A large model also gets the numbers at its lowest level and the part where it starts. */
 function tell(c: Context, s: Shown) {
-  const { start, wave, stops, hit } = s
+  const { start, wave, stops, hit, all } = s
   const level = levelEnd(c.atlas)
+  const { name: part, options } = c.atlas
+  const opened = options.focus !== undefined
   const [[soon, soonName], , [late, lateName]] = stops
-  const many = until(s, soon)
+  const many = until(s, soon),
+    most = until(s, late)
+  const few = until(s, soon, hit),
+    more = until(s, late, hit)
   c.find(
     'If ' +
       start.short +
       ' stops, ' +
-      many +
-      ' ' +
-      feel(many).replace(' ', level + ' ') +
-      ' it in ' +
+      decimal(many) +
+      capability(many) +
+      nameEnd(c) +
+      feels(many) +
       soonName +
       ' and ' +
-      until(s, late) +
+      decimal(most) +
       ' in ' +
       lateName +
-      '.',
+      '.' +
+      (opened && many && more && more < most
+        ? ' Inside ' +
+          part +
+          ', ' +
+          decimal(few) +
+          feels(few) +
+          soonName +
+          ' and ' +
+          decimal(more) +
+          ' in ' +
+          lateName +
+          '.'
+        : shareInside(c.atlas, more, most)),
     [start],
   )
-  if (level && hit.length) {
-    const lowest = sum(c.atlas.leaves.map((l) => lowestIn(c.atlas, l)))
-    const some = hit.filter((l) => wave.at(l)! <= soon && wave.parts(l, soon) < lowestIn(c.atlas, l)).length
+  if (level && all.length) {
+    const some = all.filter((l) => wave.at(l)! <= soon && wave.parts(l, soon) < lowestIn(c.atlas, l)).length
+    const full = many - some
+    const lowest = wave.total(soon)
+    /** Those at the lowest level that are inside the opened part. */
+    const own = allLevels(c.atlas).leaves.filter((l) => !s.ids.has(c.atlas.visible(l.id)?.id ?? ''))
+    const inside = (t: number) => decimal(own.filter((l) => (wave.at(l) ?? Infinity) <= t).length)
     c.find(
       'At the lowest level, ' +
-        decimal(lowestUntil(s, soon)) +
-        ' of ' +
         decimal(lowest) +
-        ' capabilities feel it in ' +
+        ' of ' +
+        decimal(c.atlas.full.leaves.length) +
+        ' capabilities' +
+        feels(lowest) +
         soonName +
         ' and ' +
-        decimal(lowestUntil(s, late)) +
+        decimal(wave.total(late)) +
         ' in ' +
         lateName +
         '.' +
+        (opened
+          ? ' Inside ' +
+            part +
+            ', it is ' +
+            inside(soon) +
+            ' and ' +
+            inside(late) +
+            ' of ' +
+            decimal(allLevels(c.atlas).leaves.length) +
+            '.'
+          : '') +
         (some
           ? ' In ' +
             soonName +
             ', ' +
-            (some === many ? 'none' : many - some) +
-            ' of the ' +
-            many +
-            level +
-            ' feels it in all its parts.'
+            (many === 1
+              ? 'only a part of the one' + level + ' feels it.'
+              : (full ? decimal(full) : 'none') +
+                ' of the ' +
+                decimal(many) +
+                level +
+                (full > 1 ? ' feel it in all their parts.' : ' feels it in all its parts.'))
           : ''),
       hit,
     )
     origin(c, s)
   }
-  const first = [...hit].sort((x, y) => wave.at(x)! - wave.at(y)!).slice(0, 4)
   /** The name of the real capability that feels it first, when the picture shows only the one above it. */
   const name = (l: Node) => {
     const real = wave.first(l)!.node
-    return real.short + (real.id === l.id ? '' : ' in ' + l.short)
+    return isIn(l, real) ? l.short : real.short + ' in ' + l.short
   }
-  if (first.length) c.find('The first to feel it: ' + list(first.map(name), 4) + '.', first)
-  else if (!wave.total()) c.find('No other capability depends on ' + start.short + '.', [start])
-  const [last, lastName] = stops[stops.length - 1]
-  if (!first.length && wave.total()) {
-    const own = new Set(start.leaves)
-    const [later] = c.atlas.leaves
-      .filter((l) => !own.has(l) && wave.at(l) !== undefined)
-      .sort((x, y) => wave.at(x)! - wave.at(y)!)
+  const order = (list: readonly Node[]) => [...list].sort((x, y) => wave.at(x)! - wave.at(y)!)
+  const first = firstOf(order(all), wave)
+  if (first.length) {
+    c.find('The first to feel it: ' + namesOf(first.map(name)) + '.', visibleOf(c, first))
+    // When a name in this sentence is inside the opened part, the reader has the first one there.
+    const own = visibleOf(c, namedOf(first)).length ? [] : firstOf(order(hit), wave)
+    if (own.length) c.find('The first in ' + part + ': ' + namesOf(own.map(name)) + '.', own)
+  } else if (!wave.total()) c.find('No other capability depends on ' + start.short + '.', [start])
+  else {
+    const [, lastName] = stops[stops.length - 1]
+    const [later] = order(c.atlas.wide.leaves.filter((l) => !s.ids.has(l.id) && wave.at(l) !== undefined))
     const wait = later && (s.timed ? longTime(wave.at(later)!) : count(wave.at(later)!, 'step'))
-    c.find(
-      later
-        ? 'No other capability feels it in ' +
-            lastName +
-            '. The first one is ' +
-            name(later) +
-            ', after ' +
-            wait +
-            '.'
-        : 'No capability in ' + c.atlas.name + ' feels it.',
-      later ? [start, later] : [start],
-    )
+    if (later)
+      c.find(
+        'No other capability feels it in ' +
+          lastName +
+          '. The first one is ' +
+          name(later) +
+          ', after ' +
+          wait +
+          '.',
+        [start, ...visibleOf(c, [later])],
+      )
   }
-  // A failure does not stop at the edge of the part that is open.
-  const outside = c.atlas.options.focus ? wave.total(last) - lowestUntil(s, last) : 0
-  if (outside)
-    c.find(
-      'Outside ' +
-        c.atlas.name +
-        ', ' +
-        decimal(outside) +
-        ' ' +
-        feel(outside).replace(' ', ' at the lowest level ') +
-        ' it in ' +
-        lastName +
-        '.',
-      [start],
-    )
+  if (s.timed) delayText(c.atlas).forEach((text) => c.find(text))
 }
 
+const visibleOf = ({ atlas }: Context, list: readonly Node[]) => list.flatMap((l) => atlas.find(l.id) ?? [])
+
+/** True when a node is this one, or is somewhere below it. */
+function isIn(node: Node, group: Node) {
+  for (let n: Node | null = node; n; n = n.parent) if (n.id === group.id) return true
+  return false
+}
+
+/**
+ * The first ones of a list in the order of time: four at most. When more feel it at the same time as the fourth
+ * one, nobody can say which of them are the first. Then it is those before them, or all that are first together.
+ */
+function firstOf(order: readonly Node[], wave: Reach): readonly Node[] {
+  const time = (i: number) => wave.at(order[i])!
+  if (order.length <= 4 || time(3) < time(4)) return order.slice(0, 4)
+  const before = order.findIndex((_, i) => time(i) === time(4))
+  return before ? order.slice(0, before) : order.filter((_, i) => time(i) === time(0))
+}
+const namesOf = (names: readonly string[]) =>
+  names.length > 4 ? list(names, 3) + ', all at the same time' : list(names, 4)
+/** Those that have their name in the sentence. */
+const namedOf = (first: readonly Node[]) => (first.length > 4 ? first.slice(0, 3) : first)
+
 /** The part of the start that does the most harm on its own. */
-function origin(c: Context, { start, hit, wave, stops }: Shown) {
+function origin(c: Context, { start, all: felt, wave, stops }: Shown) {
   const { unitsOf, reach } = chainOf(c.atlas)
-  const [time, name] = stops.find(([t]) => hit.some((l) => wave.at(l)! <= t)) ?? stops[stops.length - 1]
-  const all = hit.filter((l) => wave.at(l)! <= time)
+  const [time, name] = stops.find(([t]) => felt.some((l) => wave.at(l)! <= t)) ?? stops[stops.length - 1]
+  const all = felt.filter((l) => wave.at(l)! <= time)
   const parts = unitsOf(start).map((node) => {
     const alone = reach(node)
     return { node, many: all.filter((l) => (alone.at(l) ?? Infinity) <= time).length }
   })
   if (parts.length < 2) return
-  const top = parts.reduce((a, b) => (b.many > a.many ? b : a))
-  if (!top.many) return
+  const most = Math.max(...parts.map((p) => p.many))
+  if (!most) return
+  const top = parts.filter((p) => p.many === most).map((p) => p.node.short)
+  const reached =
+    (all.length === 1
+      ? 'the one'
+      : most === all.length
+        ? 'all ' + decimal(most)
+        : decimal(most) + ' of the ' + decimal(all.length)) +
+    levelEnd(c.atlas) +
+    ' in ' +
+    name +
+    '.'
   c.find(
-    top.many === all.length
-      ? 'It starts in ' +
-          top.node.short +
+    top.length > 1
+      ? 'The parts that matter most are ' + list(top) + '. Each one alone reaches ' + reached
+      : most === all.length
+        ? 'It starts in ' +
+          top[0] +
           '. The other parts of ' +
           start.short +
           ' add no capability in ' +
           name +
           '.'
-      : 'The part that matters most is ' +
-          top.node.short +
-          '. Alone, it reaches ' +
-          top.many +
-          ' of the ' +
-          all.length +
-          levelEnd(c.atlas) +
-          ' in ' +
-          name +
-          '.',
+        : 'The part that matters most is ' + top[0] + '. Alone, it reaches ' + reached,
     [start],
   )
 }
