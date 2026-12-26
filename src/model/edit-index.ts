@@ -252,9 +252,14 @@ export class SetEdit {
     }
   }
   /** Change an item, or remove it. A new name that another item has makes one item of two, but not with `apart`. */
-  item(which: string, values: Readonly<Record<string, unknown>> | null, apart = false) {
+  item(
+    which: string,
+    values: Readonly<Record<string, unknown>> | null,
+    { apart, named }: { apart?: boolean; named?: boolean } = {},
+  ) {
     // An id is exact. The name of one item can be the id of another one.
-    const s = this.first(this.ids.get(which)) ?? this.first(this.names.get(which))
+    const by = named ? [this.names, this.ids] : [this.ids, this.names]
+    const s = this.first(by[0].get(which)) ?? this.first(by[1].get(which))
     if (!s) return false
     const old = s.done()
     const gone = this.empty.has(s)

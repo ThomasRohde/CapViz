@@ -2003,7 +2003,7 @@ class Planner {
             { do: 'list', set: id, id: m.id, names: b },
             ...b.flatMap((n): Edit[] => {
               const values = news.get(n)
-              return values ? [{ do: 'item', set: id, item: n, values }] : []
+              return values ? [{ do: 'item', set: id, item: n, named: true, values }] : []
             }),
           ],
           by,

@@ -1996,3 +1996,17 @@ test('a merge gives exactly the other side when one side has no change', () => {
     assert.deepEqual(mergeModels(old, old, next).conflicts, [])
   }
 })
+
+test('a new owner from a file does not change the owner whose id is the same word', () => {
+  const state = (...items) => ({
+    roots: ['a', 'b'].map((id) => ({ id, name: 'Capability ' + id })),
+    sets: { owners: { role: 'units', items } },
+  })
+  const ann = { id: 'Bo', name: 'Ann Lee', color: '#aa0000', capabilities: ['a'] }
+  const next = state(ann, { name: 'Bo', color: '#0000aa', capabilities: ['b'] })
+  const { model } = byPlan(state(ann), state(ann), next)
+  assert.deepEqual(
+    model.sets.owners.items.map((i) => [i.name, i.color, i.capabilities]),
+    next.sets.owners.items.map((i) => [i.name, i.color, i.capabilities]),
+  )
+})
