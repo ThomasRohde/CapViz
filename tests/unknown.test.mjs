@@ -470,10 +470,77 @@ test('Pulse does not call a time good when the time beside it is busy', () => {
   const near = text([120, 80, 80, 130], [70, 60, 70, 60])
   assert.match(
     near,
-    /No quarter is good for a large change\. In quarter 2 and quarter 3, no group is above the limit, but one is just before or after\./,
+    /No quarter is good for a large change\. In Q2 and Q3, no group is above the limit, but one is just before or after\./,
   )
   assert.match(
     text([120, 110, 130, 130], [70, 60, 120, 60]),
     /No quarter is good for a large change\. The best are .*, with 1 part above the limit\./,
   )
+})
+
+test('important is the upper quarter of a scale, and the two highest steps of four', () => {
+  const model = (high) => ({
+    measures: {
+      importance: { role: 'importance', domain: [1, high] },
+      maturity: { role: 'maturity', domain: [1, 5] },
+      target: { role: 'target', domain: [1, 5] },
+    },
+    roots: Array.from({ length: 12 }, (_, i) => ({
+      ...{ id: 'c' + i, name: 'Work ' + i, importance: 1 + (i % high) },
+      ...{ maturity: 1, target: 4 },
+    })),
+  })
+  // 12 capabilities have the steps in turn. On a scale to 4, the steps 3 and 4 have three capabilities each.
+  for (const [high, count, from] of [
+    [4, 6, 3],
+    [3, 4, 2.5],
+  ]) {
+    assert.match(
+      say(model(high), 'stadium').join('\n'),
+      new RegExp(`${count} of 12 capabilities have an importance of ${from} or more`),
+    )
+    assert.match(say(model(high), 'wordmap').join('\n'), new RegExp(`${count} capabilities are important`))
+    const holes = model(high)
+    for (const c of holes.roots) delete c.target
+    delete holes.roots[0].maturity
+    holes.roots[1].target = 4
+    assert.match(say(holes, 'jigsaw').join('\n'), new RegExp(`with importance ${from} or more`))
+    const walls = draw(model(high), 'fortress', size)
+    assert.match(toSvg(walls), new RegExp(`of ${count} important walls`))
+  }
+})
+
+test('Balance without a cost above zero says so', () => {
+  const costs = (...all) => ({
+    measures: { cost: { role: 'cost', aggregate: 'sum' } },
+    roots: all.map((cost, i) => ({ id: 'c' + i, name: 'Work ' + i, cost })),
+  })
+  assert.deepEqual(say(costs(-3, -1, 0), 'balance'), ['No capability has a value above zero for cost.'])
+  assert.match(say(costs(-3, 2, 1), 'balance')[0], /^1 of 3 capabilities takes 67% of the /)
+})
+
+test('Pulse uses the names that the model gives to its times', () => {
+  const model = (labels) => ({
+    measures: { load: { type: 'series', role: 'load', limit: 100, ...(labels ? { labels } : {}) } },
+    roots: [120, 90].map((v, i) => ({ id: 'g' + i, name: 'Group ' + i, load: [v, 80, 80, 80, 80, 80] })),
+  })
+  const named = say(model(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']), 'pulse')
+  assert.equal(named[0], 'The best times for a large change: Mar to Jun.')
+  assert.match(named[1], /^The busiest time is Jan\. /)
+  // Two names for six times are only marks on the scale.
+  for (const labels of [undefined, ['First', 'Last']])
+    assert.match(
+      say(model(labels), 'pulse').join('\n'),
+      /change: steps 3 to 6\.\nThe busiest time is step 1\./,
+    )
+})
+
+test('Snakes and ladders counts the red ones as the map does', () => {
+  const bank = createAtlas(read('universal-bank')).with({ level: 2 })
+  const red = (view) => {
+    const { findings } = draw(bank, view, { ...size, bands: { maturity: [2, 3.5] } })
+    return findings.map((f) => f.text).filter((t) => / red /.test(t))
+  }
+  assert.match(red('map')[0], /^3 of 90 capabilities at level 2 are red/)
+  assert.deepEqual(red('ladders'), red('map'))
 })

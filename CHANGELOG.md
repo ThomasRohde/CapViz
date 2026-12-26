@@ -53,6 +53,10 @@ There are now 49 views, and all earlier ones are still here. In a large model, t
 - [Loom](docs/views.md#loom) does not put a programme without a date in each period.
 - [Pulse](docs/views.md#pulse) cut the top of the first line in a model with two or three groups.
 - One rule for each count: "3,073 capabilities on 5 levels, 2,230 at the lowest level", and "36 of the 90 capabilities at level 2".
+- [Pulse](docs/views.md#pulse) uses the names that the model gives to its times: "the busiest time is Dec", not "month 12".
+- On a scale with four steps, such as Low, Medium, High and Very high, the two highest ones are important. Before, it was only the highest one.
+- [Balance](docs/views.md#balance) stopped with an error when no cost was above zero.
+- With your own limits, [Snakes and ladders](docs/views.md#snakes-and-ladders) counts the same red ones as the map.
 - In Atlas, the panel gives all names of a long list. Find keeps the new selection when the old one is not visible now, and after Find the keys of the picture work at once.
 - Shorter sentences in [Shock wave](docs/views.md#shock-wave), [Iceberg](docs/views.md#iceberg), [Jugglers](docs/views.md#jugglers) and [Snakes and ladders](docs/views.md#snakes-and-ladders). The legend of the gap tells which end is far from the target.
 - A PNG from the command line leaves no folder of the browser in the temporary folder of your computer.

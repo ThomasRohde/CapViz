@@ -185,6 +185,19 @@ export interface Bound {
   bands?: readonly Band[]
 }
 
+/**
+ * From this value, a capability is important, or high in another measure. It is the upper quarter of the scale: 4 of
+ * 5, and 75 of 100. On a scale with four steps, such as Low, Medium, High and Very high, it is the two highest ones.
+ */
+export function highFrom(m: Bound): number {
+  const { low, high } = m
+  const steps = high - low
+  if (steps === 3) return high - 1
+  const v = low + 0.75 * steps
+  // Without whole numbers at both ends, it is not a scale with steps.
+  return steps > 3 && Number.isInteger(low) && Number.isInteger(high) ? Math.ceil(v - 1e-9) : v
+}
+
 /** Limits for the colours of one drawing, for each measure. */
 export type Bands = Readonly<Record<string, BandsInput | undefined>>
 

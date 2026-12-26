@@ -175,10 +175,14 @@ export const pulse = defineView({
             : steps === 24
               ? 'hour'
               : 'step'
+    // The model can have a name for each time, such as Jan.
+    const named = labels.length === steps && new Set(labels).size === steps
     const span = ([a, b]: Point) =>
-      a === b
-        ? name[0].toUpperCase() + name.slice(1) + ' ' + (a + 1)
-        : name[0].toUpperCase() + name.slice(1) + 's ' + (a + 1) + ' to ' + (b + 1)
+      named
+        ? labels[a] + (a === b ? '' : ' to ' + labels[b])
+        : a === b
+          ? name[0].toUpperCase() + name.slice(1) + ' ' + (a + 1)
+          : name[0].toUpperCase() + name.slice(1) + 's ' + (a + 1) + ' to ' + (b + 1)
     let right = -Infinity
     for (const q of [...quiet].sort((a, b) => a[0] - b[0])) {
       const xa = X(Math.max(0, q[0] - 0.5)),
@@ -247,7 +251,7 @@ export const pulse = defineView({
       )
     }
     const free = quiet.length === 1 && quiet[0][1] - quiet[0][0] === steps - 1
-    const timeOf = (q: { i: number }) => name + ' ' + (q.i + 1)
+    const timeOf = (q: { i: number }) => (named ? labels[q.i] : name + ' ' + (q.i + 1))
     if (!free && !quiet.length && Number.isFinite(limit)) {
       const same = calm.filter((q) => q.k === least.k)
       // A time without a group above the limit is not a good one when the time before or after it is busy.
@@ -268,7 +272,7 @@ export const pulse = defineView({
       const last = quiet[quiet.length - 1]
       const more = runs.filter((q) => q[1] - q[0] === last[1] - last[0]).some((q) => !quiet.includes(q))
       c.find(
-        `${more ? 'Good' : 'The best'} times for a large change: ${list(quiet.map((q) => span(q).toLowerCase()))}.`,
+        `${more ? 'Good' : 'The best'} times for a large change: ${list(quiet.map((q) => (named ? span(q) : span(q).toLowerCase())))}.`,
       )
     }
     const [peak] = over.map((r, i) => ({ i, r })).sort((a, b) => b.r.length - a.r.length)
