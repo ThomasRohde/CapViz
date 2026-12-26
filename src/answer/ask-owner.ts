@@ -28,10 +28,11 @@ export function ownerFact(
   const clear = names.every(isClear)
   // `Who looks after the runway?` The answer has the complete name, such as `Runway management`.
   const told = clear || names.length === 1 ? ownersOf(question, text, names, set, atlas) : undefined
-  // The picture shows a column as a colour, and not as a list.
+  // The picture shows a column as a colour, and not as a list. A column with more than 12 names has no colours.
   if (!atlas.sets.has(set.id)) {
     const found = told ?? (clear ? ownersOfSome(question, set, atlas) : undefined)
-    return found && { ...found, look: { ...found.look!, encode: { color: set.id } } }
+    const encode = atlas.measures.get(set.id)?.type === 'category' ? { color: set.id } : {}
+    return found && { ...found, look: { ...found.look!, encode } }
   }
   if (!clear) return told
   return ownerless(question, text, names, atlas) ?? told ?? ownersOfSome(question, set, atlas)

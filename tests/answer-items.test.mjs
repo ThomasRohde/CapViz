@@ -252,6 +252,78 @@ test('a column with the names of the owners answers who, as a list of owners doe
   assert.equal(pictureOf(atlas, ask('Who owns Baggage?', atlas).fact.look).scene.width > 0, true)
 })
 
+test('a column with more than 12 owners still tells who owns what', () => {
+  // The names of 26 persons, one for each capability, and Ann01 has the first two.
+  const many = (label, name) =>
+    createAtlas({
+      name: 'Large',
+      roots: ['Sales', 'Payments'].map((domain, d) => ({
+        name: domain,
+        children: Array.from({ length: 13 }, (_, i) => ({
+          name: `${domain} step ${'ABCDEFGHIJKLM'[i]}`,
+          Maturity: 1 + (i % 5),
+          [label]: name(Math.max(1, d * 13 + i)),
+        })),
+      })),
+    })
+  const person = (i) => `Ann${String(i).padStart(2, '0')} Holm`
+  const large = many('Owner', person)
+  assert.equal(large.measures.get('Owner').type, 'text')
+  for (const [question, answer] of [
+    ['Who owns Payments step C?', 'The owner of Payments step C is Ann15 Holm'],
+    ['Which owner has the most capabilities?', 'Ann01 Holm has the most capabilities of the 25 owners: 2'],
+    ['How many owners do we have?', 'The model has 25 owners'],
+  ]) {
+    const { fact } = ask(question, large)
+    assert.equal(fact?.text, answer)
+    assert.ok(pictureOf(large, fact.look).scene.width > 0)
+  }
+  // Notes about an owner, and sentences, are no names.
+  for (const notes of [
+    many('Owner notes', person),
+    many('Owner', (i) => `${person(i)} is new. Ask the head of sales first.`),
+  ]) {
+    const question = 'Which owner has the most capabilities?'
+    const { answers, fact } = ask(question, notes)
+    assert.doesNotMatch(fact?.text ?? '', /Ann/)
+    const answer = answers.find((x) => x.ready)
+    if (!answer) continue
+    const [headline] = pictureOf(notes, answer).headlines
+    assert.match(notUsed(question, headline, answer, notes) ?? '', /owner/, headline.text)
+  }
+})
+
+test('a picture that does not draw the column of the question says so', () => {
+  const vendor = (i) => `Vendor ${i % 6}`
+  const model = (name) =>
+    createAtlas({
+      name: 'Columns',
+      roots: ['Sales', 'Payments'].map((domain, d) => ({
+        name: domain,
+        children: Array.from({ length: 13 }, (_, i) => ({
+          name: `${domain} step ${'ABCDEFGHIJKLM'[i]}`,
+          Maturity: 1 + ((i * (d + 1)) % 5),
+          Cost: 2 + i + d,
+          Vendor: name(d * 13 + i),
+        })),
+      })),
+    })
+  for (const [question, name, note] of [
+    ['Cost by vendor', vendor, /vendor/],
+    ['Which vendor has the most capabilities?', (i) => `Vendor ${i}`, /vendor/],
+    ['Which vendor has the most capabilities?', (i) => vendor(i < 9 ? 0 : i), undefined],
+  ]) {
+    const atlas = model(name)
+    const { answers, fact } = ask(question, atlas)
+    assert.equal(fact, undefined)
+    const answer = answers.find((x) => x.ready)
+    const [headline] = pictureOf(atlas, answer).headlines
+    const said = notUsed(question, headline, answer, atlas)
+    if (note) assert.match(said ?? '', note, headline.text)
+    else assert.equal(said, undefined, headline.text)
+  }
+})
+
 test('a picture without the name that a question wants is only near to it', () => {
   // Nobody has a name for the capabilities now, so no picture can tell it.
   const { sets, ...rest } = structuredClone(input)

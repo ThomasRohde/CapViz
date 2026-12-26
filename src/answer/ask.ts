@@ -21,7 +21,7 @@ import { listFact, listsNotSaid } from './ask-list.js'
 import { ownerFact } from './ask-owner.js'
 import { amongFact, bestFact, partFact, shareFact } from './ask-part.js'
 import { tableFact } from './ask-table.js'
-import { groupsOf, wordsOf } from './ask-things.js'
+import { groupsOf, roleAsked, wordsOf } from './ask-things.js'
 import { doubts } from './doubts.js'
 import { filterOf, find, lastLevel, wordsToFilter } from './filter.js'
 import { listed, many } from './say.js'
@@ -775,6 +775,14 @@ const peopleOf = (atlas: Atlas): readonly string[] =>
       ]),
     ]
   })
+/** `Which team has the most?` and `cost by vendor`: the word is the name of a column that the picture does not draw. */
+const isUndrawn = (word: string, drawn: readonly string[], atlas: Atlas) =>
+  [...atlas.measures.values()].some((m) => {
+    if ((m.type !== 'category' && m.type !== 'text') || drawn.includes(m.id)) return false
+    const own = split(m.label).map(stem)
+    // `Owner notes` is not a name for `team`, but it is all that the data has about an owner.
+    return own.includes(stem(word)) && (own.length === 1 || roleAsked(word) === 'units')
+  })
 /**
  * The words of a question that the headline of a picture is not about. A picture answers the question of its view, and
  * that is often only near to the question of the person. Nothing means that the headline is about all of it.
@@ -806,7 +814,9 @@ export function notUsed(
   const text = [said.text, view.question, ...names.map(nameOf)].join('. ')
   const left = leftOver(plain, u.names, { ...said, text }, atlas, namesOf(atlas).words)
   const ends = (w: string) => new RegExp(`\\b${w}\\s*(?:[^\\p{L}\\s]|$|and\\b|or\\b)`, 'iu').test(plain)
+  const shown = Object.values(support(atlas, view, look.encode).encoding).flat()
   const open = left.filter((w) => {
+    if (isUndrawn(w, shown, atlas)) return true
     if (/^(?:why|ways?|makes?|become|becoming|get|getting|better)$/.test(w) && !/\bthan\b/i.test(plain))
       return false
     if (!isAbout(view.id, w)) return true
@@ -814,9 +824,7 @@ export function notUsed(
     return chooses(w) && !(isJudging(w) && ends(w))
   })
   // A picture that draws a list is about it, also when its headline has another word for it.
-  const drawn = ['map', 'deep', 'wordmap'].includes(view.id)
-    ? []
-    : Object.values(support(atlas, view, look.encode).encoding).flat()
+  const drawn = ['map', 'deep', 'wordmap'].includes(view.id) ? [] : shown
   const lists = listsNotSaid(plain, `${text} ${said.proof.columns.join(' ')}`, new Set(drawn), atlas)
   if (nameless.length || open.length || lists.length)
     return unusedText(question, plain, [...nameless, ...open, ...lists])

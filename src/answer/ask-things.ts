@@ -89,15 +89,24 @@ export const roleAsked = (word: string) =>
 
 const leavesOf = (nodes: readonly Node[]) => [...new Set(nodes.flatMap((n) => n.leaves))]
 
+/** More than 12 different names make a column a text. It has names when it is not for remarks and has no sentences. */
+const hasNames = (m: Measure, atlas: Atlas) =>
+  !/comment|remark|\bnotes?\b|descri|reason|mail|phone|kommentar|bemærkning|beskrivelse/i.test(m.label) &&
+  atlas.leaves.every((n) => {
+    const v = atlas.value(m, n)
+    return typeof v !== 'string' || (v.length <= 60 && !/[.!?;\n] +\S+ \S+ \S/.test(v))
+  })
+
 /** Some data has no list of owners, but a column with an own name, such as `Accountable person`. */
 export const peopleIn = (atlas: Atlas): ItemSet | undefined =>
   atlas.memo('owners in a column', () => {
     if ([...atlas.sets.values()].some((s) => s.role === 'units' && s.items.length)) return undefined
-    const column = [...atlas.measures.values()].find(
-      (m) =>
-        m.type === 'category' &&
-        /\b(?:owners?|accountable|responsible|managers?|ejer|ansvarlig)\b/i.test(m.label),
+    const columns = [...atlas.measures.values()].filter((m) =>
+      /\b(?:owners?|accountable|responsible|managers?|ejer|ansvarlig)\b/i.test(m.label),
     )
+    const column =
+      columns.find((m) => m.type === 'category') ??
+      columns.find((m) => m.type === 'text' && hasNames(m, atlas))
     if (!column) return undefined
     // The file can have `ann`, and the model says that a person reads `Ann Hill`.
     const labels = new Map(column.categories.map((c) => [c.value, c.label]))
