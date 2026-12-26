@@ -246,7 +246,7 @@ export const readSeason = (data: Data): Season =>
       .map((i) => (i.end !== undefined && !((i.start ?? i.end) < i.end) ? i.end - 1 : i.start))
       .filter((t) => t !== undefined)
     const today = (set?.dated && atlas.today()) || Math.min(...(starts.length ? starts : [0]))
-    // A project that ends in the month of the model still works. Its buoy is at the end of that month.
+    // A project with only a month as its end works until the last day of it. Its buoy is at the end of that month.
     const near = new Map(
       (set?.items ?? [])
         .filter((i) => endOf(i) <= today)

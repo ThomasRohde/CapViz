@@ -1,3 +1,4 @@
+import { dayNumber, isMonth } from './atlas.js'
 import type { Atlas } from './atlas.js'
 import { severity } from './roles.js'
 import type { Item, ItemSet } from './types.js'
@@ -9,8 +10,9 @@ const over =
 /** Support that ends within this number of months ends soon. */
 export const soonMonths = 12
 
-/** The last moment of a system. A month without a day lasts to its end. */
-const lastDay = (item: Item) => item.end! + (/^\d{4}-\d{2}$/.test(String(item.data.end)) ? 1 : 0)
+/** The last day of a system or a programme with an end. A month without a day lasts to its end. */
+export const lastDay = (item: Item) =>
+  isMonth(item.data.end) ? dayNumber(String(item.data.end)) : item.end!
 
 /** True when the date in `end` is still to come, and not more than a year away. */
 export function endsSoon(atlas: Atlas, set: ItemSet, item: Item): boolean {
