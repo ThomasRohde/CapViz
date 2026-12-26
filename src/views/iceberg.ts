@@ -314,7 +314,9 @@ export const iceberg = defineView({
           : undefined
     }
     const names: Names = new Map(
-      cuts.flatMap((cut, k) => cut.facets.map((f) => [f, nameOf(c, f, amount(f), !k, large)])),
+      cuts.flatMap((cut, k) =>
+        cut.facets.map((f) => [f, nameOf(c, f, amount(f), !k || cut.facets.length === 1, large)]),
+      ),
     )
     const clip = 'tip-' + c.uid
     if (ice.tip.facets.some((f) => f.open || f.facets?.some((v) => v.open)))
@@ -1009,10 +1011,13 @@ const touches = (p: Polygon, b: Box) =>
   p.some(([x, y]) => x > b.x - 3 && x < b.x + b.width + 3 && y > b.y && y < b.y + b.height) ||
   [0, 0.5, 1].some((t) => [0, 1].some((u) => holds(p, [b.x + b.width * t, b.y + b.height * u])))
 
-/** The name of a facet at its best size, or nothing when the facet is too small. */
-function nameOf(c: Context, f: Facet, amount: string | undefined, dry: boolean, large: boolean) {
+/**
+ * The name of a facet at its best size, or nothing when the facet is too small. The ice above the water can have a
+ * notch, and a layer with one piece has the wave of the layer below it.
+ */
+function nameOf(c: Context, f: Facet, amount: string | undefined, notched: boolean, large: boolean) {
   const big = clamp(Math.sqrt(area(f.shape)) / 6, 10.5, 20)
-  const find = dry ? boxInside : boxIn
+  const find = notched ? boxInside : boxIn
   const long =
     big > (large ? 11 : 14) && amount
       ? nameIn(c, f.node.short, f.shape, big, 26, c.text.width(amount, 12), find)
