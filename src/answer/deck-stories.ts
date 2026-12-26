@@ -47,7 +47,7 @@ const open: Choice = { view: 'eyes', says: /most important gap/ }
 const few: Choice = {
   view: 'stadium',
   needs: ['value', 'importance'],
-  says: /\b(is|are) important and\b/,
+  says: /\bimportant (and|capabilities)\b/,
   only: (text) => !/^(At [^,]+, )?start with\b/i.test(text),
 }
 /**
