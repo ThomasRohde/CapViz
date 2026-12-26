@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { headlines } from '../dist/answers.js'
+import { checkHeadline, headlines } from '../dist/answers.js'
 import { draw, toSvg } from '../dist/capviz.js'
 
 // No sentence says more than the data. Each model here is small, so that a person can work out the true answer.
@@ -264,4 +264,64 @@ test('Programmes in one quarter are at the same time only when one day has all o
     ...rest,
   )
   assert.match(same, /at the same time, in Q4 2027/)
+})
+
+test('The check knows what an owner has, and says the right number', () => {
+  const unit = (id, name, ...capabilities) => ({ id, name, capabilities })
+  const items = [unit('ann', 'Ann Berg', 'c', 'd', 'e', 'f'), unit('bob', 'Bob Dahl', 'a', 'b')]
+  const scene = draw(
+    { ...steps(), sets: { o: { label: 'Owners', role: 'units', items } } },
+    'jugglers',
+    size,
+  )
+  const verdict = (text) => checkHeadline(text, scene).verdict
+  const why = (text) =>
+    checkHeadline(text, scene)
+      .claims.map((c) => c.because)
+      .join(' ')
+  for (const text of [
+    'Ann Berg owns more capabilities than anyone else',
+    'Ann Berg has the most capabilities',
+    'Bob Dahl has the fewest capabilities',
+    'Ann Berg owns more capabilities than Bob Dahl',
+    // 30 + 5 + 5 of 70.
+    'Ann Berg has 57% of the cost',
+  ])
+    assert.equal(verdict(text), 'true', text)
+  for (const text of [
+    'Bob Dahl owns more capabilities than anyone else',
+    'Bob Dahl has the most capabilities',
+    'Ann Berg has the fewest capabilities',
+    'Ann Berg has 20% of the cost',
+  ])
+    assert.equal(verdict(text), 'false', text)
+  assert.match(why('Ann Berg has 20% of the cost'), /57%/)
+  // The mean says how many have no value.
+  assert.match(why('The mean maturity is 1.7'), /mean maturity is 1\.7\. 1 of 6 has no maturity/)
+})
+
+test('The check knows a part that two owners share: all of it, or an equal part', () => {
+  const unit = (id, name, ...capabilities) => ({ id, name, capabilities })
+  const items = [unit('ann', 'Ann Berg', 'c', 'd', 'e', 'f'), unit('bob', 'Bob Dahl', 'a', 'b', 'c')]
+  const scene = draw(
+    { ...steps(), sets: { o: { label: 'Owners', role: 'units', items } } },
+    'jugglers',
+    size,
+  )
+  const verdict = (text) => checkHeadline(text, scene).verdict
+  // Orders costs 30 of 70. Ann has 40 in full, and 25 with half of it.
+  assert.equal(verdict('Ann Berg has 57% of the cost'), 'true')
+  assert.equal(verdict('Ann Berg has 36% of the cost'), 'true')
+  assert.equal(verdict('Ann Berg has 45% of the cost'), 'unknown')
+  assert.equal(verdict('Ann Berg has 20% of the cost'), 'false')
+})
+
+test('A sentence is not true because CapViz wrote it', () => {
+  const scene = draw(steps(), 'wordmap', size)
+  // The data says that 1 of the 5 with both values is at the target.
+  const text = 'All 6 capabilities are below their target'
+  scene.findings.push({ text, nodes: [] })
+  const { verdict, claims } = checkHeadline(text, scene)
+  assert.notEqual(verdict, 'true')
+  assert.doesNotMatch(claims.map((c) => c.because).join(' '), /says the same/)
 })

@@ -1,3 +1,4 @@
+import { takenFromGroup } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { Data } from '../views/view.js'
 import { claimOf, decide, denied } from './check-claims.js'
@@ -708,6 +709,15 @@ export class Reader {
             const c = this.items(p, set, n.leaves)
             return c === undefined ? undefined : without ? !c : q ? agrees(q, c, true) : c > 0
           },
+          note: (counted) => {
+            const whole = world.full.sets.get(set)
+            if (without || whole?.role !== 'units') return ''
+            const taken = new Set(takenFromGroup(world.full, whole).map((l) => l.id))
+            const n = counted.filter((x) => taken.has(x.id)).length
+            return n
+              ? ` ${number(n)} of them ${n === 1 ? 'takes it from its' : 'take it from their'} group.`
+              : ''
+          },
         },
       ]
     }
@@ -914,6 +924,20 @@ export class Reader {
         const made = needed(m)
         if (made) return made
       }
+      // `1,007 capabilities below target have no project` counts only among those below their target.
+      const narrow = m.has('b') ? this.conditions(m, 'b') : undefined
+      if (m.has('b') && narrow?.length !== 1) return undefined
+      const [first, then] = [adjective, narrow?.[0]]
+      const among: Condition | undefined =
+        first && then
+          ? {
+              says: [`${first.says[0]} and ${then.says[0]}`, `${first.says[1]} and ${then.says[1]}`],
+              test: (p, n) => {
+                const both = [first.test(p, n), then.test(p, n)]
+                return both.includes(false) ? false : both.includes(undefined) ? undefined : true
+              },
+            }
+          : (first ?? then)
       const own = m.has('c') ? possessive(m.all('c')) : undefined
       const conditions =
         own?.conditions ?? (m.has('c') ? this.conditions(m, 'c') : adjective && [adjective])
@@ -937,7 +961,7 @@ export class Reader {
         scopes,
         m.has('end') ? 'last' : (m.one('lv') ?? m.one('lv2'))?.quantity?.value,
         this.written(at),
-        m.has('c') ? adjective : undefined,
+        m.has('c') ? among : undefined,
       )
       // `Five capabilities cost 80 million`: each of them, or together?
       if (
@@ -1307,6 +1331,9 @@ export class Reader {
             metrics = [metric]
           }
           const list = f.klass ? who.list.map((n) => this.narrow(n, f.klass!)) : who.list
+          const only = list.length === 1 ? sole(list[0]) : undefined
+          if (only?.item && m.text('k9') === 'Kc' && !f.scope)
+            return [this.claim(at, judge.holdsMost(only, only.name, d.sign === 'most'))]
           return [
             this.claim(at, judge.top(list, metrics, d.sign === 'most' ? 1 : -1, f)),
             ...rider(m, metrics),
@@ -1548,7 +1575,7 @@ export class Reader {
       ],
       // Dependencies and sets
       [
-        `(?:we|there) (?:have |be )?(?<q>${N}) (?<u>U\\d+)(?: in total| total)?`,
+        `(?:we|there) (?:have |be |run )?(?<q>${N}) (?<u>U\\d+)(?: in total| total)?`,
         (m) => {
           const [q, u] = [m.one('q')!.quantity!, m.one('u')!]
           const n = world.full.sets.get(u.set!)?.items.filter((i) => i.nodes.length).length
@@ -1562,6 +1589,30 @@ export class Reader {
               ...(!ok && { instead: number(n) }),
             }),
           ]
+        },
+      ],
+      [
+        `${s} (?:have|support) (?<d>most|least|more|less) Kc(?: (?<than>than) (?:(?:any|all)(?: other)?(?: U\\d+)?|anyelse|(?<o>${E})))?`,
+        (m) => {
+          const who = this.who(m)
+          const [d, than] = [m.text('d')!, m.has('than')]
+          if (!who || who.list.length !== 1 || than !== /^(more|less)$/.test(d)) return undefined
+          const t = sole(who.list[0])
+          const other = m.has('o') ? sole(m.names('o')[0]) : undefined
+          if (!t?.item || (m.has('o') && !other?.item)) return undefined
+          const up = d === 'most' || d === 'more'
+          return [this.claim(this.at(m.one('d')!), judge.holdsMost(t, t.name, up, other))]
+        },
+      ],
+      [
+        `${s} support (?<q>${N}) Kc(?: (?:at|on|in) last)?`,
+        (m) => {
+          const who = this.who(m)
+          const t = who?.list.length === 1 ? sole(who.list[0]) : undefined
+          const { at } = m.one('q')!.quantity!
+          return t?.item
+            ? [this.claim(at, judge.sized(t, t.name, m.one('q')!.quantity!, this.written(at)))]
+            : undefined
         },
       ],
       [
@@ -1636,6 +1687,10 @@ export class Reader {
       ],
 
       // Counts
+      [
+        `(?:(?<we>we) |there be )?(?:have )?${amount}(?: of)?(?: (?<a>${A}))? (?<k>Kc) (?<b>(?:that )?(?:be )?(?:below|above|lag) (?:its )?T\\d+) (?<c>(?:have|with) .+)`,
+        counted,
+      ],
       [
         // `We have 11 weak capabilities` and `3 of the 11 important capabilities are weak`
         `(?:(?:in )?${s} ?(?:, )?|(?<we>we) |there be |in (?:we|total) ,? ?)?(?:have |with )?${amount}(?: of)?(?: other)?(?: (?<lv>L\\d+))? (?<a>${A}) (?<k>${K})(?: at (?<lv2>L\\d+)| (?:on|at|in) (?<end>last))?(?: (?:in|of) (?<w>${E}|we))?(?: (?<c>.+))?`,

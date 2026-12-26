@@ -638,7 +638,9 @@ const every = {
       assert.ok(got(few) >= 0.5 - 1e-9 && got(few - 1) < 0.5)
       return true
     }
-    const gap = /([\d.]+)% of the capabilities of (.*?) have a large gap/.exec(h.text)
+    const gap = /([\d.]+)% of the capabilities of (.*?)(?: with known values)? have a large gap/.exec(
+      h.text,
+    )
     if (gap) {
       const [now, target] = ['maturity', 'target'].map((role) => p.measure(role))
       const step = (now.domain[1] - now.domain[0]) / 4

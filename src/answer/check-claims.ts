@@ -76,6 +76,8 @@ export interface Condition {
   test: (p: Place, node: Node) => boolean | undefined
   /** The same test with the least and the largest limit that round to the same number. */
   near?: [Condition['test'], Condition['test']]
+  /** What the count does not say about these capabilities. */
+  note?: (counted: readonly Node[]) => string
 }
 /** What stands before the capabilities of a count: `17`, `76 of 87`, `all`, `no`, `most` or `28% of`. */
 export interface Amount {
@@ -284,7 +286,12 @@ export class Judge {
       const noun = m.sum
         ? (mean ? 'mean ' : 'total ') + m.noun + (mean ? ' of a capability' : '')
         : 'mean ' + m.noun
-      const text = 'The ' + noun + ' is ' + textOf(m, v, q.decimals) + '.'
+      const { length } = p.atlas.leaves
+      const lost = m.sum ? 0 : length - known
+      const dark = lost
+        ? ` ${number(lost)} of ${number(length)} ${lost === 1 ? 'has' : 'have'} no ${m.noun}.`
+        : ''
+      const text = 'The ' + noun + ' is ' + textOf(m, v, q.decimals) + '.' + dark
       const c = compare(m, q, v, unit)
       if (c === 'yes') return yes(text)
       if (c === 'unknown' || guess) return unsure(text)
@@ -318,9 +325,31 @@ export class Judge {
       const verb = things.length > 1 ? ' have ' : ' has '
       const text = label + verb + right + ' of ' + of + '.'
       if (agrees(q, v)) return yes(text)
-      if (things.some((t) => t.item)) return unsure(text)
+      // An owner can share a capability with others. Then its part is all of it, or an equal part.
+      const [t] = things
+      if (t.item) {
+        const part = things.length === 1 && !within ? this.equalPart(p, t, m) : undefined
+        if (part === undefined) return unsure(text)
+        if (Math.abs(part - v) > 1e-9) {
+          const both = `${text} With an equal part of each capability that others have too, it is ${percentText(part, q.decimals)}.`
+          if (agrees(q, part)) return yes(both)
+          return q.value > Math.min(part, v) && q.value < Math.max(part, v) ? unsure(both) : no(both)
+        }
+        return no(text, right)
+      }
       return no(text + this.otherWhole(p, things, nodes, m, q, within), right)
     })
+  }
+  /** The part of one item, when a capability in more than one item gives each of them an equal part. */
+  private equalPart(p: Place, t: Thing, m: Metric): number | undefined {
+    const items = t.set && p.atlas.sets.get(t.set.id)?.items
+    const mine = items?.find((i) => i.id === t.item!.id)
+    if (!items || !mine || !m.sum) return undefined
+    const times = new Map<Node, number>()
+    for (const i of items) for (const n of i.nodes) times.set(n, (times.get(n) ?? 0) + 1)
+    const all = this.world.sum(p, m, p.atlas.leaves)
+    const own = mine.nodes.reduce((a, n) => a + (m.of(p.atlas, n) ?? 0) / times.get(n)!, 0)
+    return all > 0 ? own / all : undefined
   }
   /** The percentage is correct for a different whole, such as the domain and not the model. */
   private otherWhole(
@@ -413,14 +442,15 @@ export class Judge {
             const all = this.lists(p, k, scope, level)[i]
             if (!all) return undefined
             const list = among ? all.filter((node) => among.test(p, node)) : all
+            const found: Node[] = []
             let n = 0,
               dark = 0
             for (const node of list) {
               const r = c.test(p, node)
               if (r === undefined) dark++
-              else if (r) n++
+              else if (r) (found.push(node), n++)
             }
-            return { n, dark, all: list.length }
+            return { n, dark, all: list.length, note: c.note?.(found) ?? '' }
           }
           options.push({
             whole: (p) => {
@@ -430,7 +460,7 @@ export class Judge {
             count: (p) => {
               const r = made(p)
               if (!r) return undefined
-              const { n, dark, all } = r
+              const { n, dark, all, note } = r
               const where = (scope ? ' of ' + scope.short : '') + (among ? ' that ' + among.says[1] : '')
               const missing = dark
                 ? ' ' + number(dark) + (dark === 1 ? ' has' : ' have') + ' no value.'
@@ -442,7 +472,8 @@ export class Judge {
                   : (n === all ? 'All ' + number(all) : number(n) + ' of ' + number(all)) +
                     (' ' + more + where + ' ' + c.says[n === 1 ? 0 : 1])) +
                 '.' +
-                missing
+                missing +
+                note
               if (amount.kind === 'all') {
                 if (n === all) return yes(text)
                 return n === all - dark && dark
@@ -989,6 +1020,44 @@ export class Judge {
     })
   }
   /** `Payment processing needs 4 others`, `11 capabilities need it`. */
+  /** `Beacon Hub supports 245 capabilities`: the size of an item of a set, such as an owner or a system. */
+  sized(t: Thing, label: string, q: Quantity, written: string): Judged | undefined {
+    return this.across((p) => {
+      const n = this.sizesOf(p, t)?.find((x) => x.id === t.item!.id)?.n
+      if (n === undefined) return undefined
+      const text = `${label} has ${number(n)} ${n === 1 ? 'capability' : 'capabilities'}.`
+      return agrees(q, n, true) ? yes(text) : no(text, n === 1 ? undefined : styled(q, n, written))
+    })
+  }
+  /** `Sofia Rossi owns more capabilities than anyone else`, or than one other owner. */
+  holdsMost(t: Thing, label: string, up: boolean, other?: Thing): Judged | undefined {
+    return this.across((p) => {
+      const all = this.sizesOf(p, t)
+      const mine = all?.find((x) => x.id === t.item!.id)
+      if (!all || !mine || all.length < 2) return undefined
+      const has = (x: { name: string; n: number }) => `${x.name} has ${number(x.n)}`
+      if (other) {
+        const theirs = other.set?.id === t.set!.id && all.find((x) => x.id === other.item!.id)
+        if (!theirs) return undefined
+        return say(
+          up ? mine.n > theirs.n : mine.n < theirs.n,
+          `${has(mine)} capabilities, and ${has(theirs)}.`,
+        )
+      }
+      const rest = all.filter((x) => x !== mine).sort((a, b) => (up ? b.n - a.n : a.n - b.n))
+      const [first] = rest
+      const end = up ? 'most' : 'fewest'
+      if (up ? mine.n > first.n : mine.n < first.n)
+        return yes(`${label} has the ${end} capabilities: ${number(mine.n)}. ${has(first)}.`)
+      return mine.n === first.n
+        ? unsure(`${label} and ${first.name} both have ${number(mine.n)} capabilities, the ${end} of all.`)
+        : no(`${first.name} has the ${end} capabilities: ${number(first.n)}. ${has(mine)}.`)
+    }, true)
+  }
+  private sizesOf(p: Place, t: Thing) {
+    const items = t.item && t.set && p.atlas.sets.get(t.set.id)?.items
+    return items ? items.map((i) => ({ id: i.id, name: i.name, n: i.nodes.length })) : undefined
+  }
   needs(t: Thing, label: string, side: 'in' | 'out', amount: Amount, written: string): Judged | undefined {
     if (!this.world.full.written.length) return unsure('The data has no links between capabilities.')
     if (t.item) return undefined

@@ -72,22 +72,12 @@ function claimsOf(text: string, desk: Desk): Claim[] {
   const { combined } = desk.judge.world
   if (told.every(Boolean)) {
     const mine = told.flatMap((c) => c!)
+    const own = read(text, tokens, desk)
     // The picture can have another limit for `important`. The number that a filter finds in the data is also true.
-    if (verdictOf(mine) === 'false') {
-      const own = read(text, tokens, desk)
-      if (own.some((c) => /” in CapViz\)/.test(c.because)) && verdictOf(own) === 'true') return own
-    }
-    const bad =
-      combined &&
-      verdictOf(mine) === 'true' &&
-      read(text, tokens, desk).find((c) => c.verdict === 'false' || /Write the level/.test(c.because))
-    // `46 important capabilities`: the picture has its own limit for the word, so its number is true with this limit.
-    if (bad && /” in CapViz\)/.test(bad.because))
-      return mine.map((c) =>
-        c.at[0] === bad.at[0]
-          ? { ...c, because: `The picture says the same, with its own limit for the word. ${bad.because}` }
-          : c,
-      )
+    const other = own.some((c) => /” in CapViz\)/.test(c.because)) && verdictOf(own) === 'true'
+    if (verdictOf(mine) !== 'true') return verdictOf(mine) === 'false' && other ? own : mine
+    // The view can be wrong, or its words can have another meaning here. A sentence is not true because CapViz wrote it.
+    const bad = own.find((c) => c.verdict === 'false' || (combined && /Write the level/.test(c.because)))
     return bad ? [{ ...bad, verdict: 'unknown', instead: undefined }] : mine
   }
   const claims = read(text, tokens, desk)

@@ -29,7 +29,7 @@ export function isOver(atlas: Atlas, set: ItemSet, item: Item): boolean {
  */
 export function runAtOnce(items: readonly Item[]): boolean {
   const last = (i: Item) => i.end! + (/^\d{4}-\d{2}$/.test(String(i.data.end)) ? 1 - eps : 0)
-  return Math.max(...items.map((i) => i.start!)) <= Math.min(...items.map(last)) + eps
+  return Math.max(...items.map((i) => i.start!)) <= Math.min(...items.map(last))
 }
 
 /** The programmes that change something in the picture: those that still work or start later, and those that ended. */
