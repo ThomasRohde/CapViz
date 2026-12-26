@@ -287,7 +287,11 @@ function testOf(atlas: Atlas, { word, sign, value: written }: Piece): Test {
             : s,
       ),
     )
-    const lost = sign === '~' ? [] : wishes.filter((_, i) => names && !names.has(keys[i]))
+    const known = names ? [...names.values()] : wordsFor(column).map((c) => c.word)
+    const lost =
+      sign === '~'
+        ? []
+        : wishes.filter((_, i) => (names ? !names.has(keys[i]) : known.length && numbers[i] === undefined))
     return make(
       wishes.length === 1 && numbers[0] !== undefined ? numbers[0] : wishes.map(safe).join(' or '),
       place
@@ -296,7 +300,7 @@ function testOf(atlas: Atlas, { word, sign, value: written }: Piece): Test {
           : `${not ? 'not ' : ''}in ${shown}`
         : `${one} ${not ? 'not ' : sign === '~' ? 'contains ' : ''}${shown}`,
       (n) => has(n) !== not,
-      lost.length ? { help: absent(atlas, column, lost[0], [...names!.values()]) } : {},
+      lost.length ? { help: absent(atlas, column, lost[0], known) } : {},
     )
   }
 

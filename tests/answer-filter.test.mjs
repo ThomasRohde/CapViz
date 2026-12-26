@@ -476,7 +476,10 @@ test('a number that the file writes as a word has this word in the filter and in
   assert.equal(filterOf('importance>=High', own).text, filterOf('importance>=3', own).text)
   assert.equal(filterOf('importance=High or Medium', own).says, 'importance High or Medium')
   assert.equal(filterOf('importance!=Low', own).says, 'importance not Low')
-  assert.throws(() => filterOf('importance=Enormous', own), /Enormous/)
+  // A word can be gone next month, so it is no error. The words of the column are the help.
+  const gone = find(filterOf('importance=Enormous', own), own)
+  assert.equal(gone.ids.length, 0)
+  assert.match(gone.help, /Enormous/)
 })
 
 test('a question about the capabilities of somebody keeps all its words', () => {
