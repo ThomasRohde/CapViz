@@ -1383,3 +1383,83 @@ test('a model that goes to Excel and back is the same model', async () => {
   const [app] = back.sets.applications.items
   assert.equal(typeof app.Vendor + ' ' + typeof app['Yearly cost (EUR m)'], 'string number')
 })
+
+test('a sheet, a column, an ID or a name can be a word of the programming language', async () => {
+  const before = [Object, Object.prototype, Function.prototype].map((o) => Object.getOwnPropertyNames(o))
+  for (const word of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
+    const list = [
+      ['ID', 'Domain', 'Capability', 'Maturity', word],
+      [word, 'Sales', 'Pricing', 3, 'Ann; Bo'],
+      ['a2', 'Sales', 'Quotes', 2, 'Ann'],
+      ['a3', word, 'Contracts', 4, 'Bo; Cy'],
+      ['a4', word, 'Claims', 4, 'Cy; Ann'],
+    ]
+    const { model, reading } = await read([
+      sheet(word, list),
+      sheet('Applications', [
+        ['Application', 'Capability ID', word],
+        ['SAP', 'a2', 5],
+        ['CRM', word, 7],
+      ]),
+      sheet('constructor' === word ? 'valueOf' : 'constructor', [
+        ['Capability ID', 'Risk score'],
+        ['a2', 1],
+        ['a3', 2],
+        ['a4', 2],
+      ]),
+    ])
+    assert.equal(Object.entries(reading.rows).find(([n]) => n === word)?.[1].a4, 5, word)
+    assert.equal(Object.entries(reading.rows).find(([n]) => n === word)?.[1][word], 2, word)
+    assert.deepEqual(
+      leaves(model).map((n) => n.name),
+      ['Pricing', 'Quotes', 'Contracts', 'Claims'],
+      word,
+    )
+    assert.deepEqual(model.issues ?? [], [], word)
+    if (word !== '__proto__') {
+      const people = Object.values(model.sets).find((s) => s.items.some((i) => i.name === 'Ann'))
+      assert.equal(people.items.length, 3, word)
+      assert.equal(Object.getOwnPropertyDescriptor(model.sets.applications.items[0], word).value, 5, word)
+    }
+    const again = await openFile(await toWorkbookBytes(model))
+    assert.deepEqual(paths(again.model), paths(model), word)
+  }
+  const after = [Object, Object.prototype, Function.prototype].map((o) => Object.getOwnPropertyNames(o))
+  assert.deepEqual(after, before)
+})
+
+test('the number of a row on a second sheet is no item', async () => {
+  const main = [
+    ['Domain', 'Capability', 'Maturity'],
+    ['Sales', 'Pricing', 3],
+    ['Sales', 'Quotes', 2],
+    ['Legal', 'Contracts', 4],
+    ['Legal', 'Claims', 1],
+  ]
+  const budget = [
+    ['No', 'Name', 'Budget'],
+    [1, 'Pricing', 100],
+    [2, 'Quotes', 50],
+    [3, 'Contracts', 20],
+    [4, 'Claims', 10],
+  ]
+  for (const rows of [budget, budget.map(([n, ...r]) => [n === 'No' ? 'Code' : 'HR' + n, ...r])]) {
+    const { model, reading } = await read([sheet('Capabilities', main), sheet('Data', rows)])
+    assert.equal(reading.sheets[1].use, 'values')
+    assert.equal(model.sets, undefined)
+    assert.deepEqual(
+      leaves(model).map((n) => n.Budget),
+      [100, 50, 20, 10],
+    )
+  }
+  // The name of the sheet tells that these are applications.
+  const apps = await read([
+    sheet('Capabilities', main),
+    sheet('Applications', [
+      ['App ID', 'Capability'],
+      ['A1', 'Pricing'],
+      ['A2', 'Quotes'],
+    ]),
+  ])
+  assert.equal(apps.reading.sheets[1].use, 'items')
+})

@@ -288,6 +288,9 @@ export class Side {
     const about = name >= 0 ? table.headings[name].base : ''
     if (!free.length) return { ...none, capability: groups }
     if (name < 0) return values
+    // `No | Name | Budget`: the number of a row is no item. The row is about the capability.
+    const counted = name === id && this.texts(id).all.every((t) => /^\d+$/.test(t))
+    if (single && !role && (counted || (unique && name === id))) return values
     if (single && unique && !role && (first < name || personal.test(about) || comment.test(about)))
       return values
     if (single && !role && first < name && !setRole(about) && !usual.test(about)) return values

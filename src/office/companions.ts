@@ -172,11 +172,9 @@ function withCompanions(
   ) => {
     const about = meaning.lists.get(list)
     if (!about || !name) return
-    const set = (sets[about.id] ??= {
-      label: about.label,
-      ...(about.role ? { role: about.role } : {}),
-      items: [],
-    })
+    if (!Object.hasOwn(sets, about.id))
+      sets[about.id] = { label: about.label, ...(about.role ? { role: about.role } : {}), items: [] }
+    const set = sets[about.id]
     const at = set.items.findIndex((i) => i.name === name)
     const next = edit(set.items[at])
     if (!next) return
@@ -224,8 +222,8 @@ function withCompanions(
       return { ...item, capabilities: [...kept, ...[...members].filter((c) => !known.has(c))] }
     })
   for (const [list, { id }] of meaning.lists) {
+    if (!Object.hasOwn(sets, id)) continue
     const set = sets[id]
-    if (!set) continue
     const at = (i: ItemInput) => order.get(list + '\n' + i.name) ?? Infinity
     const items = [...set.items]
       .sort((a, b) => at(a) - at(b) || 0)
@@ -342,7 +340,7 @@ export function readOwn(
     ...found.lines.map((l) => used.map((x) => read.get(x)!(l.cells[x]))),
   ]
   let coded = false
-  const rows: Record<string, number> = {}
+  const rows = new Map<string, number>()
   const list = fromTable(
     toRows(cells, { typeOf, note: say }),
     {
@@ -354,7 +352,7 @@ export function readOwn(
       },
       placed: (ids) =>
         ids.forEach((id, y) => {
-          if (id !== undefined && id !== '__proto__') rows[id] ??= found.lines[y].row + 1
+          if (id !== undefined && !rows.has(id)) rows.set(id, found.lines[y].row + 1)
         }),
       name: table.name ?? found.title,
     },
@@ -369,7 +367,7 @@ export function readOwn(
       sheets: sheets.map((s) => {
         const [use, says] =
           s === main
-            ? (['capabilities', many(Object.keys(rows).length, 'capability', 'capabilities')] as const)
+            ? (['capabilities', many(rows.size, 'capability', 'capabilities')] as const)
             : Object.hasOwn(own, s.name)
               ? own[s.name]
               : (['skip', 'not a sheet of CapViz'] as const)
@@ -382,7 +380,7 @@ export function readOwn(
       }),
       columns,
       questions: ask.sorted(),
-      rows: { [main.name]: rows },
+      rows: { [main.name]: Object.fromEntries(rows) },
     },
   }
 }

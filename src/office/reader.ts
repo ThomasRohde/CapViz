@@ -305,10 +305,14 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
   for (const s of joined.sheets) readingsOfSheets.set(s.name, s)
   readings.push(...joined.columns)
 
-  const places: Reading['rows'] = { ...joined.rows }
+  // A sheet can have any name, also `constructor`, so an object is not safe before all names are known.
+  const places = joined.rows
   table.lines.forEach((l, i) => {
     const id = tree.ids[i]
-    if (id !== undefined && id !== '__proto__') (places[l.sheet.name] ??= {})[id] ??= l.row + 1
+    if (id === undefined) return
+    const own = places.get(l.sheet.name) ?? new Map<string, number>()
+    places.set(l.sheet.name, own)
+    if (!own.has(id)) own.set(id, l.row + 1)
   })
   const reading: Reading = {
     sheets: [
@@ -325,7 +329,7 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
     ],
     columns: readings,
     questions: ask.sorted(),
-    rows: places,
+    rows: Object.fromEntries([...places].map(([name, own]) => [name, Object.fromEntries(own)])),
   }
   // A program that does not ask the person still tells what CapViz chose.
   for (const q of reading.questions)

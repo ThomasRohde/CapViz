@@ -788,7 +788,7 @@ export function fromTable(
     const before = node as unknown as Row
     let more = false
     for (const [k, v] of own) {
-      const old = before[k]
+      const old = Object.hasOwn(before, k) ? before[k] : undefined
       const differs = old !== undefined && old !== v
       // A sheet can have one row for each system of a capability. Then the names come together.
       if (differs && typeof old === 'string' && (needs.includes(plain(k)) || setRole(k))) {
@@ -1002,7 +1002,7 @@ export function withLists(
   for (const key of new Set(all.flatMap((n) => Object.keys(n)))) {
     if (['id', 'name', 'short', 'description', 'children'].includes(key)) continue
     if (known && Object.hasOwn(known.measures, key)) continue
-    const own = all.filter((n) => n[key] !== undefined)
+    const own = all.filter((n) => Object.hasOwn(n, key) && n[key] !== undefined)
     const list = known?.lists.get(key)
     if (!list && own.some((n) => typeof n[key] !== 'string')) continue
     const role = list ? list.role : setRole(key)

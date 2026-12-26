@@ -83,7 +83,7 @@ export function connect(given: Joining) {
   const columns: ColumnReading[] = []
   const links: LinkInput[] = [...(model.links ?? [])]
   const measures: Record<string, MeasureInput> = { ...model.measures }
-  const rows: Record<string, Record<string, number>> = {}
+  const rows = new Map<string, Map<string, number>>()
   const nodes = new Map<string, Values>()
   const collect = (list: ModelInput['roots']) => {
     for (const n of list ?? []) {
@@ -258,10 +258,9 @@ export function connect(given: Joining) {
       }
       known.push(...found)
       tellEmpty(ask, empty, sheet, prefix)
-      ids.forEach(
-        (id, y) =>
-          id !== undefined && id !== '__proto__' && ((rows[sheet] ??= {})[id] ??= table.lines[y].row + 1),
-      )
+      const own = new Map<string, number>()
+      ids.forEach((id, y) => id !== undefined && !own.has(id) && own.set(id, table.lines[y].row + 1))
+      if (own.size) rows.set(sheet, own)
       return done(
         `${many(found.filter((c) => c.use !== 'skip').length, 'more column')} for ${many(new Set(ids.filter(Boolean)).size, 'capability', 'capabilities')}`,
       )
@@ -459,7 +458,8 @@ export function connect(given: Joining) {
         for (const p of parts)
           if (p.values[y] !== undefined) {
             if (pair.includes(p)) own[p.key] = p.values[y]
-            else made.item[p.key] ??= p.values[y]
+            else if (!Object.hasOwn(made.item, p.key) || made.item[p.key] === undefined)
+              made.item[p.key] = p.values[y]
           }
         for (const p of placed[y]) made.on.set(p.id, own)
         if (shape.heads)
