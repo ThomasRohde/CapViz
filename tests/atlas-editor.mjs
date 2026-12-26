@@ -439,6 +439,40 @@ try {
     assert.equal(await ui.total(), 117)
     await undo(/^Remove 2 capabilities$/)
 
+    // Tab goes from the cells to the bar, and F6 goes there also from the names. The rows stay selected.
+    const spot = () =>
+      page.evaluate(() => {
+        const a = document.activeElement
+        return a.closest('.ed-bulk')
+          ? a.getAttribute('aria-label')
+          : a.closest('.ed-row')
+            ? 'grid'
+            : a.tagName
+      })
+    await cell('Market research', 'm:maturity').click()
+    await keys('Shift+ArrowDown', 'Shift+ArrowDown', 'Tab')
+    assert.deepEqual(
+      [await spot(), await bar.locator('b').textContent()],
+      ['Column to change', '3 capabilities'],
+    )
+    await keys('Tab', 'Tab')
+    await type('4.1')
+    await keys('Escape')
+    assert.deepEqual([await spot(), await bar.locator('b').textContent()], ['grid', '3 capabilities'])
+    await keys('Tab', 'Tab', 'Tab', 'Enter')
+    assert.equal(await spot(), 'grid')
+    await undo(/^Set Maturity of 3 capabilities to 4\.1$/)
+    await cell('Market research').click()
+    await keys('Shift+ArrowDown', 'F6')
+    assert.deepEqual(
+      [await spot(), await bar.locator('b').textContent()],
+      ['Column to change', '2 capabilities'],
+    )
+    await keys('F6')
+    assert.equal(await spot(), 'grid')
+    await keys('Escape')
+    assert.ok(await bar.isHidden())
+
     // Filter by name, by a column without a value, and by a condition.
     await keys('Control+f')
     await type('pricing man')

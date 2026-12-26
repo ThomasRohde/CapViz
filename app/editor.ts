@@ -208,6 +208,7 @@ export class Editor {
     class: 'ed-bulk',
     role: 'group',
     'aria-label': 'Selected capabilities',
+    'aria-keyshortcuts': 'F6',
     hidden: true,
   })
   private readonly foot = el('div', { class: 'ed-foot' }, this.status, this.bulk)
@@ -1407,9 +1408,16 @@ export class Editor {
         if (at?.kids && at.open) this.turn(at, false)
         else if (at && !this.flat && at.node.parent) this.to(at.node.parent.id)
       } else column(mod ? 0 : k - 1)
+    } else if (e.key === 'F6') {
+      if (this.bulk.hidden) return
+      this.toBulk()
     } else if (e.key === 'Tab') {
       if (leave) return
-      if (name) this.indent(e.shiftKey ? -1 : 1)
+      // The next stop for selected rows is their bar. In the column of the names, Tab gives them another level.
+      if (!name && !this.bulk.hidden) {
+        if (e.shiftKey) return
+        this.toBulk()
+      } else if (name) this.indent(e.shiftKey ? -1 : 1)
       else {
         const next = k + (e.shiftKey ? -1 : 1)
         if (next >= this.columns.length) return
@@ -2458,12 +2466,18 @@ export class Editor {
     value.addEventListener('keydown', (e) => {
       if (suggest.key(e)) e.preventDefault()
       else if (e.key === 'Enter') run()
-      else if (e.key === 'Escape') this.to(this.row)
       else return
       e.preventDefault()
       e.stopPropagation()
     })
     value.addEventListener('focus', () => suggest.show())
+    // Back to the grid. The rows stay selected.
+    this.bulk.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' && e.key !== 'F6') return
+      e.preventDefault()
+      e.stopPropagation()
+      this.focus()
+    })
     column.addEventListener('change', () => this.ways())
     how.addEventListener('change', () => (value.hidden = how.value === 'none'))
     this.bulk.append(
@@ -2490,6 +2504,11 @@ export class Editor {
         '×',
       ),
     )
+  }
+  /** Go to the bar with the keyboard. */
+  private toBulk() {
+    const all = [...this.bulk.querySelectorAll<HTMLElement>('select, button')]
+    all.find((x) => x.offsetParent)?.focus()
   }
   private showBulk(ids: readonly string[]) {
     const { count, column } = this.much
