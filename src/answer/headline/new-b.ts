@@ -13,7 +13,8 @@ import type { Chain, Part as Hook } from '../../views/chains-model.js'
 import { percent } from '../../views/chains-scene.js'
 import { degrees, isOut, tiesOf } from '../../views/freight-trains.js'
 import { lower } from '../../views/parts.js'
-import { digitsFor, never, openPart, placeAt, readSeason, write } from '../../views/regatta-course.js'
+import { sum } from '../../scene/geometry.js'
+import { digitsFor, never, placeAt, readSeason, write } from '../../views/regatta-course.js'
 import type { Boat, Part as Sailor } from '../../views/regatta-course.js'
 import type { Node } from '../../model/types.js'
 import { count, decimal } from '../../views/view.js'
@@ -720,19 +721,21 @@ const regatta: Teller = (t) => {
     )
   }
 
-  const alone = gaps.filter((p) => !p.legs.length)
-  if (season.planned && gaps.length) {
+  // Those with a project that is over have their own sentence. They are not without a project.
+  const alone = gaps.filter((p) => !p.legs.length && !p.over.length)
+  const after = gaps.some((p) => !p.legs.length && p.over.length)
+  if (season.planned && gaps.length && (alone.length || !after)) {
     const weight = t.maybe('importance')?.measure
     const need = (p: Sailor) => p.gap * (weight ? (atlas.full.number(weight, p.node) ?? 0) : 1)
     const n = alone.length
-    const share = openPart(fleet.parts)
+    const share = shareOf(sum(alone.map((p) => p.gap)), sum(gaps.map((p) => p.gap)))
     const heads = ['Gap', unitOf(maturity), unitOf(target)]
     const base = `${n < gaps.length ? partOf(n, gaps.length, lowest) : part(n, n, lowest)} with a ${known}gap ${one(n, 'has', 'have')} no project`
     out.push(
       n
         ? say(
             fit(
-              ...(n < gaps.length ? [text(`${base}: ${share}% of the full ${known}gap`)] : []),
+              ...(n < gaps.length ? [text(`${base}: ${share} of the full ${known}gap`)] : []),
               text(base),
             ),
             seen(alone),

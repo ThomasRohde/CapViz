@@ -2,6 +2,7 @@ import type { Item, Node } from '../../model/types.js'
 import { clamp } from '../../scene/geometry.js'
 import { allLevels } from '../../model/count.js'
 import { border, lower, month } from '../../views/parts.js'
+import { splitOf } from '../../views/work.js'
 import type { Atlas } from '../../model/atlas.js'
 import type { Bound } from '../../views/view.js'
 import type { Teller, Telling } from '../tell.js'
@@ -530,7 +531,8 @@ const ladders: Teller = (t) => {
   const target = deep.maybe('target')
   const set = t.set('programmes')
   const work = new Map<Node, Item[]>()
-  for (const i of (set && deep.atlas.sets.get(set.id)?.items) ?? [])
+  // A programme that has ended works on nothing now.
+  for (const i of splitOf(deep.atlas, set && deep.atlas.sets.get(set.id)).live)
     for (const n of i.nodes) work.set(n, [...(work.get(n) ?? []), i])
   const low = target ? gapsOf(deep, deep.measure('level'), target).filter((x) => x.gap > 1e-9) : []
   const busy = low.filter((x) => work.has(x.node))
