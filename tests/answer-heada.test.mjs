@@ -129,6 +129,11 @@ const first = {
     // When the sentence has no place for the border, it is in the proof.
     const line =
       / ([\d.]+) (points?|\w+) or more below/.exec(h.text) ?? /It counts from ([\d.]+)/.exec(h.proof.how)
+    // The border is half of the scale, or the largest eighth of the gaps when none is that large. Each level has its own.
+    const open = known.flatMap((x) => (x.gap > 1e-9 ? [x.gap] : [])).sort((a, b) => b - a)
+    const wish = (now.domain[1] - now.domain[0]) / 2
+    const border = open[0] >= wish ? wish : open[Math.floor((open.length - 1) * 0.12)]
+    if (line && border >= 0.1) near(Number(line[1]), Math.floor(border * 10 + 1e-6) / 10, 1e-9)
     const only = /both important and ([\d.]+)|is important and ([\d.]+) /.exec(h.text)
     const n = important.filter((x) => x.gap >= Number(line[1]) - 1e-9).length
     if (!n) return assert.match(h.text, /no important/i)
@@ -846,6 +851,60 @@ for (const [name, make] of Object.entries(odd))
   })
 
 // For more models: FIRST=1000 MODELS=5000 node --test tests/answer-heada.test.mjs
+/** The same model without a part of its values, always the same ones. */
+function holed(model, part) {
+  const copy = structuredClone(model)
+  let x = 7
+  const next = () => (x = (x * 16807) % 2147483647) / 2147483647
+  const walk = (n) => {
+    if (n.children?.length) return n.children.forEach(walk)
+    for (const key of Object.keys(copy.measures)) if (n[key] !== undefined && next() < part) delete n[key]
+  }
+  copy.roots.forEach(walk)
+  return copy
+}
+
+test('a missing value is not a low one: the headlines say what is known', () => {
+  for (const [name, options] of [
+    ['retail-bank', {}],
+    ['universal-bank', {}],
+  ]) {
+    const model = holed(read(name), 0.4)
+    const atlas = new Atlas(model)
+    assert.ok(check(model, name + ' with holes', options, atlas) >= 20)
+    const p = new Own(model, options)
+    const said = (id) => headlines(picture(atlas, id, options))
+
+    // The two means are of different capabilities, so the difference between them is not a gap.
+    const iris = said('iris').map((h) => h.text)
+    assert.ok(!iris.some((x) => /below the mean target/.test(x)), iris.join('\n'))
+    const all = gaps(p, { key: 'maturity' }, { key: 'target' })
+    const worst = p.domains
+      .map((d) => ({ d, gap: mean(all.filter((x) => p.domain(x.l) === d).map((x) => x.gap)) }))
+      .sort((a, b) => b.gap - a.gap)[0]
+    const far = iris.find((x) => / furthest below target/.test(x))
+    assert.ok(far.startsWith(worst.d.name), far)
+    has(far, `: ${figure(worst.gap)} point`)
+
+    // A sum of some known amounts is not the total.
+    for (const id of ['territory', 'mobile', 'receipt', 'autumn'])
+      for (const { text } of said(id))
+        if (/% of the /.test(text)) assert.match(text, /% of the known |% of its known/, `${id}: ${text}`)
+    const total = sum(p.leaves.map((l) => p.amount(l, 'cost') ?? p.amount(l, 'spend') ?? 0))
+    for (const [id, n, how] of [
+      ['territory', 5, 'five'],
+      ['relief', 3, 'three'],
+    ]) {
+      const h = said(id).find((x) => x.text.includes(`the ${how} `) || x.text.includes(`The ${how} `))
+      const most = h.proof.rows.map((r) => r.values[0])
+      assert.equal(most.length, n)
+      has(h.text, `${percent(sum(most), total)} of the known total`)
+    }
+    // Nobody knows the amount of a capability without one, and it is not 0.
+    for (const { text } of said('autumn')) assert.doesNotMatch(text, /costs? 0 /)
+  }
+})
+
 test('random models: the numbers are true, and the sentences are correct', () => {
   const start = Number(process.env.FIRST ?? 1)
   for (let seed = start; seed < start + Number(process.env.MODELS ?? 100); seed++) {
