@@ -99,8 +99,8 @@ export const garden = defineView({
           const values = aspects.map((a) => a.part(group))
           const have = values.filter((v): v is number => v !== undefined)
           const m = have.length ? mean(have) : 0
-          // One known aspect is not weaker than another one.
-          const lo = have.length > 1 ? Math.min(...have) : -1
+          // The only known aspect is not a weak one, and equal aspects have no weakest one.
+          const lo = Math.max(...have) > Math.min(...have) ? Math.min(...have) : -1
           if (have.length === k) {
             scores.push({ group, mean: m })
             values.forEach(
@@ -277,6 +277,7 @@ export const garden = defineView({
       c.find(
         `${list(first.map((q) => q[0]))} are the weakest aspects, ${first.length === 2 ? 'both' : 'each'} in ${share(first[0][1])}.`,
       )
+    else if (scores.length) c.find('No aspect is weaker than another one.')
     else c.find(`No ${one} has a value for each aspect, so the weakest one is not known.`)
     scores.sort((a, b) => a.mean - b.mean)
     const rank = (q: (typeof scores)[number]) => q.mean.toFixed(6)
@@ -320,9 +321,11 @@ function tellInside(c: Context) {
     const values = aspects.map((a) => a.part(node))
     if (values.some((v) => v === undefined)) return []
     const low = Math.min(...(values as number[]))
-    return [{ node, low, weak: aspects.filter((_, i) => values[i] === low) }]
+    const least = aspects.filter((_, i) => values[i] === low)
+    // Equal aspects have no weakest one.
+    return [{ node, low, least, weak: least.length < aspects.length ? least : [] }]
   })
-  if (!all.length) return
+  if (!all.some((q) => q.weak.length)) return
   const times = aspects
     .map((a) => ({ a, n: all.filter((q) => q.weak.includes(a)).length }))
     .sort((p, q) => q.n - p.n)
@@ -331,7 +334,7 @@ function tellInside(c: Context) {
   const known = all.length < inside.leaves.length ? ' with all aspects' : ''
   c.find(
     `${At(inside)}, ${list(weak.map((q) => q.a.label))} ${weak.length > 1 ? 'are each' : 'is'} the weakest in ${times[0].n} of ${count(all.length, 'capability')}${known}. ` +
-      `One of the shortest petals is ${first.weak[0].label} in ${inside.name(first.node)}: ${first.weak[0].text(first.weak[0].of(first.node))}.`,
+      `One of the shortest petals is ${first.least[0].label} in ${inside.name(first.node)}: ${first.least[0].text(first.least[0].of(first.node))}.`,
     [inside.holder(first.node)],
   )
 }
