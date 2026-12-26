@@ -184,6 +184,9 @@ export class Update {
     this.follow = []
     this.dialog.replaceChildren()
   }
+  close() {
+    this.dialog.close()
+  }
   private open(small: boolean, ...children: Parameters<typeof el>[2][]) {
     this.view?.destroy()
     this.view = null

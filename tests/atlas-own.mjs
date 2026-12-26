@@ -290,6 +290,11 @@ try {
   await odd.keyboard.press('Escape')
   await odd.click('#own-open')
   assert.equal(await count(odd), '10 capabilities on 3 levels, 2 domains')
+  // A file of Atlas is not data to read. Its model opens, and no dialog hides it.
+  const atlas = { name: 'Team map', roots: [{ id: 'a', name: 'A' }], atlas: { format: 1, versions: [] } }
+  await drop(odd, 'team.capviz.json', JSON.stringify(atlas))
+  await odd.waitForFunction(() => window.atlasApp.work.name === 'Team map')
+  await odd.waitForFunction(() => !document.querySelector('dialog[open]'))
   await odd.close()
 
   // 5. The button is always visible, also on a phone, and nothing is wider than the page ------------

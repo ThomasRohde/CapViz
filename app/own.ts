@@ -114,6 +114,9 @@ export class Own {
     this.reveal()
     if (!this.source) this.text.focus()
   }
+  close() {
+    this.dialog.close()
+  }
   private reveal() {
     if (!this.dialog.open) this.dialog.showModal()
   }

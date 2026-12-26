@@ -173,7 +173,12 @@ const update = new Update(work, {
 async function take(file: File, handle: Handle | null = null) {
   const place = () => (work.card && !own.open ? update : own)
   try {
-    if (await live.take(file, handle)) return
+    if (await live.take(file, handle)) {
+      // The model of the file is open now, and no dialog must hide it.
+      own.close()
+      update.close()
+      return
+    }
   } catch (error) {
     // The sentence stands where the user is.
     if (shelf.shown) shelf.say(why(error))
