@@ -1225,6 +1225,72 @@ test('each plan of a reading gives the same model again', async () => {
   }
 })
 
+test('the headings From and To, Fra and Til, and a question when no heading tells the end', async () => {
+  const projects = (heads) => [
+    map,
+    sheet('Projects', [
+      ['Project', ...heads, 'Changes'],
+      ['Alpha', '2026-01-15', '2026-09-30', 'Cards, Transfers'],
+      ['Beta', '2026-03-01', '2027-02-28', 'Mortgages'],
+    ]),
+  ]
+  const dates = ({ model }) => model.sets.projects.items.map((i) => [i.start, i.end])
+  const right = [
+    ['2026-01-15', '2026-09-30'],
+    ['2026-03-01', '2027-02-28'],
+  ]
+  for (const heads of [
+    ['From', 'To'],
+    ['Fra', 'Til'],
+    ['Von', 'Bis'],
+    ['From date', 'To date'],
+    ['Valid from', 'Valid to'],
+  ]) {
+    const got = await read(projects(heads))
+    assert.deepEqual([dates(got), asks(got.reading)], [right, []], heads.join())
+  }
+  // `Delivery` is probably the end, and `Steering group` is not. Both are one question, and the answer counts.
+  for (const [head, guess] of [
+    ['Delivery', 'delivery'],
+    ['Steering group', 'none'],
+  ]) {
+    const first = await read(projects(['Start', head]))
+    const q = first.asked['projects.role:end']
+    assert.deepEqual([q.weight, q.chosen, asks(first.reading)], ['ask', guess, ['projects.role:end']])
+    assert.deepEqual(
+      q.choices.map((c) => c.id),
+      [head.toLowerCase().replace(' ', '-'), 'none'],
+    )
+    assert.deepEqual(
+      dates(first).map(([, end]) => end),
+      guess === 'none' ? [undefined, undefined] : right.map(([, end]) => end),
+    )
+    const plan = JSON.parse(JSON.stringify(planOf(first.reading)))
+    for (const c of q.choices) {
+      const next = await read(projects(['Start', head]), {
+        plan: { ...plan, columns: {}, answers: { [q.id]: c.id } },
+      })
+      assert.equal(dates(next)[0][1], c.id === 'none' ? undefined : '2026-09-30')
+      assert.equal(next.asked[q.id].answered, true)
+      const again = await read(projects(['Start', head]), { plan: planOf(next.reading) })
+      assert.deepEqual([bare(again.model), again.asked[q.id].chosen], [bare(next.model), c.id])
+    }
+    // The person can also give the column this use, or say that it is another date.
+    const as = (role) =>
+      read(projects(['Start', head]), {
+        plan: { ...plan, columns: { Projects: { [head]: { use: 'date', role } } } },
+      })
+    assert.deepEqual(dates(await as('end')), right)
+    assert.deepEqual(
+      dates(await as('')).map(([, end]) => end),
+      [undefined, undefined],
+    )
+  }
+  // A date about the row is not the end. The reading says that the projects have none.
+  const open = await read(projects(['Start', 'Last review']))
+  assert.deepEqual([asks(open.reading), open.asked['projects.dates:open'].weight], [[], 'tell'])
+})
+
 test('two rows with one ID, and an error of Excel', async () => {
   const { model, asked } = await read(
     sheet(

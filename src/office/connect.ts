@@ -61,9 +61,12 @@ export function lookupWords(sheets: readonly Sheet[]): ReadonlySet<string> {
 const properties: readonly [string, RegExp][] = [
   [
     'end',
-    /^(end|finish|until|retire|expir|sunset|slut|ende\b|bis\b|udløb)|\bend(s| date| of)?\b|end of|go-?live/i,
+    /^(end|finish|until|retire|expir|sunset|slut|ende\b|bis\b|udløb|(to|til)( (date|dato|year|år))?$)|\bend(s| date| of)?\b|end of|go-?live|\b(valid|active|in use|gyldig|gültig) (to|until|til|bis)$/i,
   ],
-  ['start', /^(start|begin|from|since|introduced|live|beginn|fra\b|von\b)|\bstart\b/i],
+  [
+    'start',
+    /^(start|begin|from|since|introduced|live|beginn|fra\b|von\b)|\bstart\b|\b(valid|active|in use|gyldig|gültig) (from|since|fra|von|ab)$/i,
+  ],
   [
     'state',
     /^(time|state|status|life ?cycle|disposition|lebenszyklus|livscyklus)\b|\b(status|state|life ?cycle)$/i,
@@ -71,6 +74,12 @@ const properties: readonly [string, RegExp][] = [
   ['layer', /^(layer|tier|lag|schicht|ebene)$/i],
   ['color', /^(colou?r|farve|farbe)$/i],
 ]
+const propertyOf = (heading: string) => properties.find(([, words]) => words.test(heading))?.[0] ?? ''
+/** A date with such a heading is probably the end, when no other column has it. */
+const ready =
+  /deadline|\bdue\b|complet|deliver|\bdone\b|\bclosed?\b|\bready\b|færdig|afslut|lever|fertig|abschluss/i
+/** A date of this kind is about the row, and it is never the end. */
+const looked = /review|updat|check|approv|assess|audit|patch|\blast\b|created|godkendt|revider|geprüft/i
 const delays = /delay|hours?|stops?|timer|stunden|minutes|days|lag\b/i
 
 /**
@@ -269,6 +278,8 @@ export function connect(given: Joining) {
     // Each other column is a part of an item or of a link: its start, its end, its state, or a value of its own.
     const parts: { key: string; values: readonly unknown[] }[] = []
     const props = new Set<string>()
+    /** The other dates, by the key that they have when they are not the end. */
+    const dates: { x: number; c: Column; part: (typeof parts)[number] }[] = []
     for (const x of free) {
       const wish = side.wish(x)
       const h = table.headings[x]
@@ -284,7 +295,7 @@ export function connect(given: Joining) {
                 : /^(kind|type|art)$/i.test(h.base)
                   ? 'kind'
                   : ''
-            : (properties.find(([, words]) => words.test(h.base))?.[0] ?? '')
+            : propertyOf(h.base)
       if (isLink && wanted === 'delay' && !props.has('delay') && wish?.use !== 'skip') {
         const read = table.lines.map((l) => {
           const cell = cellOf(l, x)
@@ -335,6 +346,15 @@ export function connect(given: Joining) {
         delete c.role
       }
       tell(c, { key, ...(own ? { role: own } : {}) })
+      if (
+        c.use === 'date' &&
+        !isLink &&
+        !propertyOf(h.base) &&
+        !looked.test(h.base) &&
+        wish?.role !== '' &&
+        (!own || own === 'end')
+      )
+        dates.push({ x, c, part: parts.at(-1)! })
       const says = {
         start: 'the start',
         end: 'the end',
@@ -344,6 +364,51 @@ export function connect(given: Joining) {
       }[own]
       if (says) uses.get(x)!.says += ', as ' + says
     }
+    const told = dates.find((d) => d.part.key === 'end')
+    if (props.has('start') && dates.length && (told || !props.has('end'))) {
+      const start = parts.find((p) => p.key === 'start')!.values
+      const after = (d: (typeof dates)[number]) =>
+        d.part.values.every((v, y) => !v || !start[y] || String(v) >= String(start[y]))
+      const guess = told ?? dates.find((d) => ready.test(d.c.name) && after(d))
+      const chosen = ask.add(
+        {
+          id: prefix + 'role:end',
+          sheet,
+          weight: 'ask',
+          text: `${sheet} has a start, and no heading tells the end. ${many(dates.length, 'more column has', 'more columns have')} dates: ${listed(dates.map((d) => cut(d.c.name, 40)))}`,
+          examples: dates.map((d) => ({ from: d.c.name })),
+          count: table.lines.length,
+          choices: [
+            ...dates.map((d) => ({
+              id: slug(d.c.key),
+              label: cut(d.c.name) + ' is the end',
+              gives: many(d.part.values.filter((v) => v !== undefined).length, 'date'),
+            })),
+            { id: 'none', label: 'No column has the end' },
+          ],
+        },
+        guess ? slug(guess.c.key) : 'none',
+        !!told,
+      )
+      const end = !told && dates.find((d) => slug(d.c.key) === chosen)
+      if (end) {
+        end.part.key = 'end'
+        Object.assign(uses.get(end.x)!, { key: 'end', role: 'end' })
+        uses.get(end.x)!.says += ', as the end'
+      }
+    } else if (props.has('start') && !props.has('end') && roleOfSheet(sheet) === 'programmes')
+      ask.add(
+        {
+          id: prefix + 'dates:open',
+          sheet,
+          weight: 'tell',
+          text: `${sheet} has a start, and no column with dates tells the end. So no view knows when the work is ready`,
+          examples: [],
+          count: table.lines.length,
+          choices: [{ id: 'keep', label: 'Use only the start' }],
+        },
+        'keep',
+      )
     tellEmpty(ask, empty, sheet, prefix)
 
     if (shape.use === 'links') {
