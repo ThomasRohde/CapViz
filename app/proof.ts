@@ -7,8 +7,11 @@ type Library = Awaited<ReturnType<typeof answers>>
 
 /** What stands in the panel with the rows. */
 export interface Sheet {
-  /** `proof`: where the number of the headline comes from. `list`: what the filter finds. */
-  kind: 'proof' | 'list'
+  /**
+   * `proof`: where the number of the headline comes from. `list`: what the filter finds. `fact`: the rows of a number
+   * that a question asked for.
+   */
+  kind: 'proof' | 'list' | 'fact'
   title: string
   /** The sentences above the rows. */
   lead: readonly string[]

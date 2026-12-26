@@ -1,7 +1,8 @@
 import { embedFonts, templateLook, toPng } from '@trohde/capviz'
 import type { DeckSlide, Page, PageKit, SavedDeck } from '@trohde/capviz/answers'
 import { el, get, light, plural, put, save, toast } from './dom.js'
-import { actions } from './share.js'
+import { actions, fileScene } from './share.js'
+import type { Shared } from './share.js'
 import { painted, slideNow } from './slides.js'
 import type { Slides } from './slides.js'
 import { answers } from './stage.js'
@@ -81,6 +82,12 @@ class TemplateStore {
   }
 }
 const template = new TemplateStore()
+
+/** The place for a picture in the template of the user. Without a template, the plan takes the slides of CapViz. */
+export async function templatePaper() {
+  const now = await template.get()
+  return now ? (await templateLook(now.bytes)).picture : undefined
+}
 
 /** Read the file one time, so that a person hears at once when it does not work. */
 async function take(file: File) {
@@ -247,8 +254,8 @@ export async function deckFile(stage: Stage, slides: Slides) {
 // A picture for another program ---------------------------------------------------------------------
 
 let fonts: Promise<string> | undefined
-async function copyPicture(stage: Stage) {
-  const { scene } = stage
+async function copyPicture({ atlas, handle, options }: Shared) {
+  const scene = fileScene(atlas, handle.scene, options)
   if (!scene) return toast('This view needs more data')
   const other =
     'This browser does not permit it. Use Picture as PNG in this menu, and put the file in your document'
@@ -425,7 +432,7 @@ function fill(dialog: HTMLDialogElement, title: string, ...parts: Part[]) {
 /** The files in the menu Export that belong to the picture on the screen. */
 export function sending(stage: Stage) {
   light(get<HTMLDialogElement>('send'))
-  actions.copy = () => copyPicture(stage)
+  actions.copy = copyPicture
   actions.slide = () => slideFile(stage)
   actions.page = () => sendPage(stage, null)
   actions.template = () => chooseTemplate()

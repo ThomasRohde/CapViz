@@ -172,6 +172,48 @@
 .ask-words span.wait {
   width: 58%;
 }
+/* The data does not have what the question needs. */
+.ask-told .ask-lacks {
+  margin: 4px 4px 6px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--warn, #b4541a);
+  border-radius: 4px;
+  background: var(--page-soft);
+  color: var(--page-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.ask-more.ask-heading {
+  padding-top: 10px;
+  font-weight: 600;
+}
+/* One number is the answer. */
+.ask-row.fact {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 10px 12px;
+}
+.ask-row.fact .ask-line {
+  font-size: 19px;
+  letter-spacing: -0.015em;
+}
+.ask-words .ask-proof {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) max-content;
+  gap: 1px 28px;
+  margin: 5px 0 4px;
+  color: var(--page-ink);
+}
+.ask-proof > :nth-child(even) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ask-proof b {
+  font-weight: 600;
+}
+.ask-proof small {
+  color: var(--page-hush);
+  font-size: 12px;
+}
 .ask-row.name {
   grid-template-columns: minmax(0, 1fr);
   padding: 6px 12px;
@@ -831,7 +873,25 @@ body.with-rows:not(.editing) {
   }
 }
 @media (min-width: 861px) and (max-width: 1240px) {
-  /* The bar has little space, so the field becomes wide while a person writes. */
+  /* The bar is full, and the question is its most important part. So the name of the model gives way to it. */
+  header.bar {
+    gap: 2px;
+    padding: 0 10px 0 20px;
+  }
+  header.bar .model {
+    max-width: 172px;
+  }
+  .bar .model small {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  header.bar button.solid {
+    margin: 0 4px;
+  }
+  /* The field becomes wide while a person writes. */
   .ask-box {
     height: 34px;
   }

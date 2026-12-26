@@ -3,7 +3,7 @@ import { extname } from 'node:path'
 import { pictureOf } from '../answer/deck-scene.js'
 import type { Drawn } from '../answer/deck-scene.js'
 import { ask, questionIn } from '../answer/ask.js'
-import { deckBytes, planDeck, purposes, refreshDeck, reviewDeckSteps } from '../answer/deck.js'
+import { deckBytes, planDeck, purposes, purposesFor, refreshDeck, reviewDeckSteps } from '../answer/deck.js'
 import { deckPage } from '../answer/page.js'
 import type { DeckSlide, Headline, SavedDeck, SlideReview } from '../answer/types.js'
 import { views as allViews } from '../capviz.js'
@@ -19,16 +19,17 @@ import { styleOf } from './style.js'
 import type { Style } from './style.js'
 import { truthOf } from './truth.js'
 
-/** The reasons to make a deck, when the user gives none. */
-function reasons(words: readonly string[]): Result {
+/** The reasons to make a deck, when the user gives none. With a model, only those that its data can answer. */
+function reasons(words: readonly string[], atlas?: Atlas): Result {
+  const list = atlas ? purposesFor(atlas) : purposes
   const file = words.length ? words : ['FILE']
   return {
     text: [
       'A deck needs a question: --about "Where should we invest?" It can be any question, or the id of one of these:',
-      ...purposes.map((p) => `- ${p.id}: ${p.title} ${p.about}`),
+      ...list.map((p) => `- ${p.id}: ${p.title} ${p.about}`),
     ].join('\n'),
-    data: { purposes },
-    next: [run('deck', ...file, '--about', purposes[0].id, '--out', 'board.pptx')],
+    data: { purposes: list },
+    next: [run('deck', ...file, '--about', list[0].id, '--out', 'board.pptx')],
   }
 }
 
@@ -202,7 +203,7 @@ export async function deck(input: Input): Promise<Result> {
   const from = input.text('from')
   const about = questionIn(input.text('about') ?? rest.join(' ')) || undefined
   if (file === undefined) return reasons([])
-  if (about === undefined && from === undefined) return reasons([file])
+  if (about === undefined && from === undefined) return reasons([file], (await open(input)).atlas)
   if (about !== undefined && from !== undefined)
     throw new Fail(
       'wrong-value',
@@ -223,7 +224,12 @@ export async function deck(input: Input): Promise<Result> {
   const old = from === undefined ? undefined : saved(from, atlas.full.name)
   const plan: SavedDeck = old
     ? { ...old, slides: old.slides.map((s) => ({ ...s, ...(focus !== undefined && { focus }) })) }
-    : planDeck(atlas, { about: about!, slides: input.number('slides'), focus })
+    : planDeck(atlas, {
+        about: about!,
+        slides: input.number('slides'),
+        focus,
+        ...(style.template && { paper: style }),
+      })
   const { deck: made, shown } = look(withWords(plan, input), atlas, style, old !== undefined)
   const left = shown.filter((s) => s.review.state !== 'gone')
   if (!left.length)

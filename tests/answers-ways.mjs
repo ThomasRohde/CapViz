@@ -89,7 +89,7 @@ try {
   clicks++
   await page.setInputFiles('#own input[type=file]', november)
   await click('#own .solid >> text=Show my map')
-  await says('of 3,073 capabilities')
+  await page.waitForFunction(() => window.atlasApp?.stage.atlas.total === 3073)
   count('Open the workbook')
 
   // 1. Where should we invest first? ---------------------------------------------------------------
@@ -115,7 +115,8 @@ try {
   await page.keyboard.type(list)
   await page.waitForSelector('.ask-row.found[aria-selected=true]')
   await click('.ask-row.found')
-  await page.waitForSelector('#rows [data-row]')
+  // The rows of the headline can still be there for a moment.
+  await page.waitForSelector('#rows h2 >> text=11 capabilities')
   const names = await page.locator('#rows [data-row] button').allTextContents()
   const deepest = (r) => r.slice(level1, level1 + 5).findLast((c) => c)
   assert.deepEqual([...names].sort(), weakOfAnna.map(deepest).sort())
@@ -179,7 +180,7 @@ try {
 
   // The same with the keyboard only -----------------------------------------------------------------
   const keys = await open('?model=universal-bank&theme=light')
-  await says('of 3,073 capabilities', keys)
+  await keys.waitForFunction(() => window.atlasApp?.stage.atlas.total === 3073)
   /** Press a key until an element has the focus. A person must not need many. */
   const go = async (q, key = 'Tab', most = 12) => {
     for (let i = 0; i <= most; i++) {
@@ -266,6 +267,19 @@ try {
   await esc.keyboard.press('Escape')
   assert.ok(!(await esc.locator('#rows').isVisible()), 'then the rows')
   await esc.close()
+
+  // A file of a picture says which level it shows, because the line above the picture does not go with it.
+  const deep = await open('?model=universal-bank&view=map&theme=light')
+  await deep.waitForFunction(() => window.atlasApp?.stage.scene)
+  const { level, height } = await deep.evaluate(() => {
+    const { scene } = window.atlasApp.stage
+    return { level: scene.atlas.options.level, height: scene.height }
+  })
+  await deep.click('#share-open')
+  const drawing = String(await file(() => deep.click('[data-file=svg]'), deep))
+  assert.match(drawing, new RegExp(`level ${level} of 5`))
+  assert.equal(Number(/viewBox="0 0 \S+ (\S+)"/.exec(drawing)[1]), height + 20)
+  await deep.close()
 
   // The headline that a person chose, and the marks of a sentence -------------------------------------
   const own = await open('?view=iris&theme=light')

@@ -243,6 +243,9 @@ const shared = () => ({
     focus: state.focus,
     detail: detail(),
     over,
+    // A file from a phone has the same short names as its screen.
+    ...(phone.matches &&
+      small[state.view] && { minText: small[state.view][2] ?? 0, names: 'short' as const }),
   },
   encode: (view: View) => encodingOf(state, view),
   file: old ? null : (samples.find((s) => s.id === state.model)?.file ?? null),
@@ -580,7 +583,7 @@ function levels() {
       .map((n, i) => new Option((i ? 'Levels 1 to ' + (i + 1) : 'Level 1') + ' (' + n + ')', String(i + 1)))
       .reverse(),
   )
-  box.value = String(state.level ?? '')
+  box.value = state.level && state.level < list.length ? String(state.level) : ''
 }
 
 function bar() {
@@ -832,15 +835,21 @@ const stage: Stage = {
   },
   get look() {
     const encode = encodingOf(state, viewOf(state.view))
+    // The number of a sentence belongs to the list of one level, so the level on the screen goes with it.
+    const level =
+      state.level ?? (finding ? (first?.scene?.atlas.options.level ?? part().levels.length) : null)
     return {
       view: state.view,
       ...(Object.keys(state.params).length && { params: { ...state.params } }),
       ...(encode && Object.keys(encode).length && { encode: { ...encode } }),
       ...(state.focus && { focus: state.focus }),
-      ...(state.level && { detail: state.level }),
+      ...(level && { detail: level }),
       ...(where && { where }),
       ...(finding && { finding }),
     }
+  },
+  get level() {
+    return state.level
   },
   show(wish) {
     enter('view')
@@ -848,7 +857,8 @@ const stage: Stage = {
     state.params = { ...wish.params }
     state.encode[wish.view] = { ...(wish.encode as Record<string, string>) }
     state.focus = wish.focus ?? null
-    state.level = typeof wish.detail === 'number' ? wish.detail : null
+    state.level =
+      wish.detail === 'all' ? part().levels.length : typeof wish.detail === 'number' ? wish.detail : null
     where = wish.where ?? null
     finding = wish.finding ?? null
     chosen = ''

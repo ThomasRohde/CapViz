@@ -75,6 +75,7 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 | `interactive` | `false` gives a picture without a tooltip, a selection or keys |
 | `zoom` | `false` switches off the zoom of the wheel, the keys and the double click. With `wheel`, the wheel zooms without the Ctrl key. Use that when the view fills the window |
 | `alive` | `false` stops the slow movement that some views have when nobody touches them, such as clouds and gears. This movement shows no data. CapViz also stops it when the computer asks for less motion |
+| `sketch` | Your own function in place of `draw`, with the atlas, the view and the options. With `drawSlide` inside it, the page shows the same picture as a PowerPoint file |
 | `path` | `false` hides the line above a large model with the path and the levels |
 | `motion` | The time of a movement in milliseconds. 0 is no movement. CapViz also obeys the setting for less motion of the computer |
 | `fit` | `width` keeps the shape of the view. `box` also fills the height of the element, up to 3.5 times the width |

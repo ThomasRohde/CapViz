@@ -28,8 +28,13 @@ export interface Stage {
   readonly dark: boolean
   /** The ids of the views that have their data. */
   readonly ready: readonly string[]
-  /** The picture on the screen: the view, its settings, the opened part and the marks. */
+  /**
+   * The picture on the screen: the view, its settings, the opened part and the marks. With `finding`, it has the level
+   * on the screen too, because the number of a sentence belongs to one level.
+   */
   readonly look: Look
+  /** The level that the person chose. `null`: the view takes the level that fits. */
+  readonly level: number | null
   /** Open a picture. It is a step for the Back button. */
   show(look: Look): void
   /** Mark the capabilities that a filter finds, or none. The other parts of the picture stay. */

@@ -546,9 +546,14 @@ body.decking {
 .paper-in {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 23%;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) 23%;
   gap: calc(1.8 * var(--u));
   min-height: 0;
+}
+/* A wide picture has its sentences below it. */
+.paper-in.wide {
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: calc(1 * var(--u));
 }
 .paper-view {
   min-width: 0;
@@ -976,6 +981,16 @@ body.decking {
 .show-page.alone .show-view {
   grid-column: 1 / -1;
 }
+.show-page.wide {
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+.show-page.wide .show-texts:has(p + p) {
+  columns: 2;
+  column-gap: calc(3 * var(--u));
+}
+.show-page.wide .show-texts p {
+  break-inside: avoid;
+}
 .show-page.alone .show-texts {
   display: none;
 }
@@ -1187,8 +1202,9 @@ body.decking {
     height: auto;
     padding: 14px;
   }
-  .paper-in {
-    grid-template-columns: minmax(0, 1fr);
+  .paper-in,
+  .paper-in.wide {
+    grid-template: auto / minmax(0, 1fr);
     gap: 14px;
   }
   .paper-view {
@@ -1270,7 +1286,8 @@ body.decking {
   .show-answers small {
     font-size: 13px;
   }
-  .show-page {
+  .show-page,
+  .show-page.wide {
     grid-template: auto auto auto / minmax(0, 1fr);
     align-content: start;
     gap: 18px;
@@ -1280,6 +1297,9 @@ body.decking {
   .show-view {
     aspect-ratio: 1.69;
     margin: 0 -8px;
+  }
+  .show-page.wide .show-texts:has(p + p) {
+    columns: 1;
   }
   .show-texts {
     align-self: start;

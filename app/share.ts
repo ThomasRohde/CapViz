@@ -1,5 +1,5 @@
 import { draw, embedFonts, toDeck, toPng, toSvg, toWorkbook } from '@trohde/capviz'
-import type { Atlas, DrawOptions, Encoding, ModelInput, Mounted, View } from '@trohde/capviz'
+import type { Atlas, DrawOptions, Encoding, ModelInput, Mounted, Scene, View } from '@trohde/capviz'
 import { copy, el, get, light, save, toast } from './dom.js'
 
 export interface Shared {
@@ -14,7 +14,7 @@ export interface Shared {
 }
 
 /** The files that need the headline, the deck or the template. `app/send.ts` makes them. */
-export const actions: Record<string, () => Promise<unknown>> = {}
+export const actions: Record<string, (shared: Shared) => Promise<unknown>> = {}
 
 let fonts: Promise<string> | null = null
 /** A deck takes some seconds. A second click during that time does not start it again. */
@@ -57,8 +57,24 @@ async function present({ atlas, handle, options, encode }: Shared) {
   toast('The PowerPoint file is ready')
 }
 
+/** The height of the line of text that says the level. */
+const levelLine = 20
+/**
+ * The picture on the screen, for a file. It says its level, because nobody sees there the line that is above the view.
+ * That line of text takes its own height, so the picture stays the same.
+ */
+export function fileScene(atlas: Atlas, scene: Scene | null, options: DrawOptions): Scene | null {
+  if (!scene) return null
+  const { atlas: shows, view, width, height, values } = scene
+  const { level } = shows.options
+  // The complete model needs no line. The deep map has all levels, and the file keeps the part that is on the screen.
+  if (view.sheet || (level === undefined && !options.focus)) return scene
+  const look = { ...options, detail: level ?? ('all' as const), params: values, level: true }
+  return draw(atlas, view, { ...look, width, height: height + levelLine })
+}
+
 async function run(kind: string, shared: Shared) {
-  if (actions[kind]) return actions[kind]()
+  if (actions[kind]) return actions[kind](shared)
   const { atlas, model, handle, options, file } = shared
   if (kind === 'link')
     return copy(
@@ -76,7 +92,7 @@ async function run(kind: string, shared: Shared) {
   const css = await (fonts ??= embedFonts('../fonts/fonts.css'))
   const scene = kind.startsWith('poster')
     ? draw(atlas, handle.view, { ...options, frame: 'poster', width: 1440, height: 960 })
-    : handle.scene
+    : fileScene(atlas, handle.scene, options)
   if (!scene) return toast('This view needs more data')
   if (kind.endsWith('svg'))
     save(base + '.svg', new Blob([toSvg(scene, { css })], { type: 'image/svg+xml' }))

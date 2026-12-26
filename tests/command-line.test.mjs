@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os'
 import { basename, delimiter, join } from 'node:path'
 import { createAtlas, readWorkbook, views } from '../dist/capviz.js'
+import { readZip } from '../dist/office/zip.js'
 import { commands } from '../dist/cli/commands.js'
 import { browser } from '../dist/cli/png.js'
 import { fitList } from '../dist/office/measure.js'
@@ -836,6 +837,46 @@ test('the old commands of the engine still work in the package', () => {
   assert.equal(JSON.parse(old.stdout).length, 26)
   assert.match(old.stderr, /layout engine/)
   assert.equal(start('engine', 'validate', '--fixture', 'matched-bank').status, 0)
+})
+
+test('a slide has the answer as its title, from the picture that is on the slide', async () => {
+  const slide = async (file, n = 1) => {
+    const entry = readZip(readFileSync(join(work, file))).get(`ppt/slides/slide${n}.xml`)
+    const xml = Buffer.from(await entry.read()).toString()
+    return [...xml.matchAll(/<a:t>([^<]*)/g)].map((m) => m[1])
+  }
+  const large = 'sample:universal-bank'
+  // The title of the slide, the title in the report and the level are those of one drawing.
+  const said = await text(
+    'draw',
+    large,
+    '--view',
+    'relief,outage',
+    '--set',
+    'hours=4',
+    '--out',
+    'said.pptx',
+  )
+  const titles = [...said.matchAll(/^Title: (.+)$/gm)].map((m) => m[1])
+  assert.equal(titles.length, 2)
+  for (const [i, title] of titles.entries()) assert.equal((await slide('said.pptx', i + 1))[0], title)
+  const all = (n) => (n.children?.length ? n.children.flatMap(all) : [n])
+  const leaves = JSON.parse(readFileSync('models/universal-bank.json')).roots.flatMap(all)
+  const sum = (list) => list.reduce((total, l) => total + l.spend, 0)
+  const part = Math.round((100 * sum(leaves.filter((l) => l.maturity < 3))) / sum(leaves))
+  assert.match(titles[0], new RegExp(`^${part}% of the yearly spend`))
+  // A setting of one view does not take away the slide of another one.
+  assert.match(titles[1], /stops for 4 hours/)
+  const [, level] = /Shows \d+ capabilities at level (\d)/.exec(said)
+  assert.ok((await slide('said.pptx')).some((t) => t.includes(`Level ${level} of 5`)))
+  // The words of a person stay.
+  await text('draw', large, '--view', 'relief', '--title', 'Our weak ground', '--out', 'mine.pptx')
+  assert.equal((await slide('mine.pptx'))[0], 'Our weak ground')
+  // A picture as a file says its level too. A complete model has nothing to say.
+  await text('draw', large, '--view', 'map', '--out', 'level.svg')
+  assert.match(read('level.svg'), /90 capabilities at level 2 of 5/)
+  await text('draw', 'sample:retail-bank', '--view', 'map', '--out', 'full.svg')
+  assert.doesNotMatch(read('full.svg'), /at level/)
 })
 
 test('a slide without room for all names still tells how many are missing', () => {

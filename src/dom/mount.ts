@@ -66,6 +66,11 @@ export interface MountOptions extends DrawOptions {
    * when the computer asks for less motion.
    */
   alive?: boolean
+  /**
+   * Draw with your own function, for example one that gives the scene of `drawSlide`. The page then shows the same
+   * picture as a file. The function gets the options of `draw`, with the settings that a person changed in the page.
+   */
+  sketch?: (atlas: Atlas, view: View, options: DrawOptions) => Scene
   /** `width` keeps the shape of the view. `box` also fills the height of the element, also when it is very tall. */
   fit?: 'width' | 'box'
   /** The smallest width that a view is drawn for. A smaller element shows a smaller picture. */
@@ -521,7 +526,7 @@ export class Mounted {
   private sketch(): Scene {
     const { atlas, view } = this
     const draw = () =>
-      drawView(atlas, view, {
+      (this.options.sketch ?? drawView)(atlas, view, {
         ...this.options,
         // The part and the level are chosen before, for the same size.
         focus: null,

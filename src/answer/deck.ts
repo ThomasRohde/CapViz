@@ -102,7 +102,8 @@ export interface DeckScenes {
 async function paperOf({ template, theme }: AnswerDeckOptions): Promise<Paper> {
   if (!template) return { ...slideSize, theme }
   const look = await (await import('../office/company.js')).templateLook(template)
-  return { ...look.picture, theme: look.theme }
+  // A theme of the caller is stronger, as in `toDeck`.
+  return { ...look.picture, theme: theme ?? look.theme }
 }
 
 const sentence = (s: string) => (/[.!?…]$/.test(s.trim()) ? s.trim() : s.trim() + '.')
