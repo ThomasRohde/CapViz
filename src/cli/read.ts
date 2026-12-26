@@ -457,6 +457,8 @@ interface Field {
   said?: (v: unknown) => unknown
   /** The number of a word. */
   read?: (word: string) => number | undefined
+  /** The words with their numbers. */
+  steps?: readonly { value: string; label: string }[]
 }
 
 /** One column of a query: a fact about the tree, an attribute, a set or the gap to the target. */
@@ -480,6 +482,7 @@ function fieldOf(source: Source, word: string): Field {
       ...(m.type === 'number' && { add: m }),
       ...(m.type === 'number' &&
         m.categories.length && {
+          steps: m.categories,
           said: (v: unknown) => wordOf(m, v),
           read: (w: string) => {
             const found = m.categories.find((c) => plain(c.label) === plain(w))
@@ -587,14 +590,20 @@ function testOf(source: Source, text: string): Test {
       [run('help', 'query')],
       exits.data,
     )
-  const fits = (n: CapabilityNode) => {
-    const v = field.of(n)
+  const fitsValue = (v: unknown) => {
     if (typeof v !== type) return false
     // The first of June is not after 2026-06, so only the same number of letters counts.
     const [a, b] = date ? [(v as string).slice(0, wish.length), wish] : [v as number, Number(wish)]
     return sign === '<' ? a < b : sign === '<=' ? a <= b : sign === '>' ? a > b : a >= b
   }
-  return { field, fits }
+  if (field.steps && !field.steps.some((s) => fitsValue(Number(s.value))))
+    throw new Fail(
+      'wrong-value',
+      `${field.title} has words, and CapViz reads them as numbers: ${listed(field.steps.map((s) => `${s.label} is ${s.value}`))}. No word is ${sign} ${wish}`,
+      [run('help', 'query')],
+      exits.data,
+    )
+  return { field, fits: (n) => fitsValue(field.of(n)) }
 }
 
 export async function query(input: Input): Promise<Result> {

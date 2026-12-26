@@ -421,10 +421,10 @@ test('query does not say 0 when the test cannot work', async () => {
     'Domain,Capability,Criticality,Assessed\nShop,Buy,High,2026-06-02\nShop,Sell,Low,2026-07-01\n',
   )
   const { stderr } = await run(['query', 'words.csv', '--where', 'importance>=4'], { code: 3 })
-  assert.match(stderr, /Criticality has no numbers.+High and Low/)
+  assert.match(stderr, /Criticality has words.+: Low is 1 and High is 3\. No word is >= 4/)
   assert.match(
     await text('query', 'words.csv', '--where', 'Criticality=Hihg'),
-    /^0 of 2 capabilities\.\nCriticality has: High and Low$/m,
+    /^0 of 2 capabilities\.\nCriticality has: Low and High$/m,
   )
   // A month is complete: June is not after June.
   for (const [test, count] of [
