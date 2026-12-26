@@ -158,6 +158,18 @@
 .ask-words span.wait {
   width: 58%;
 }
+.ask-row.name {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 6px 12px;
+}
+.ask-row.name .ask-words {
+  gap: 0;
+}
+.ask-more {
+  padding: 5px 12px 8px;
+  color: var(--page-hush);
+  font-size: 13.5px;
+}
 .ask-row.locked .ask-line {
   font-weight: 500;
 }
@@ -208,6 +220,14 @@
   line-height: 1.16;
   letter-spacing: -0.021em;
   text-wrap: wrap;
+}
+.headline:focus {
+  outline: 0;
+}
+/* The editor has its own filter, and the page of the deck has its own undo. */
+.editing :is(.acts, #filter-open, .filter),
+.decking :is(.hist, #filter-open) {
+  display: none;
 }
 #headline {
   margin-right: 8px;
@@ -265,7 +285,7 @@
 }
 
 /* The mark of a check: a quiet one when the data says the same, and a clear one when it does not. */
-.check {
+.verdict {
   position: relative;
   flex: none;
   display: inline-block;
@@ -273,36 +293,36 @@
   height: 17px;
   border-radius: 50%;
 }
-.check::after {
+.verdict::after {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   font: 700 12px/1 var(--body);
 }
-.check.true {
+.verdict.true {
   color: var(--accent);
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
-.check.true::after {
+.verdict.true::after {
   content: '';
   inset: 4px 6px 5.5px;
   border: solid currentColor;
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(42deg);
 }
-.check.false {
+.verdict.false {
   background: var(--wrong);
   color: var(--page);
 }
-.check.false::after {
+.verdict.false::after {
   content: '!';
 }
-.check.unknown {
+.verdict.unknown {
   box-shadow: inset 0 0 0 1.5px currentColor;
   opacity: 0.6;
 }
-.check.unknown::after {
+.verdict.unknown::after {
   content: '?';
   font-size: 11px;
 }
@@ -367,7 +387,7 @@
   margin-bottom: 6px;
   line-height: 1.45;
 }
-.said .check {
+.said .verdict {
   margin-top: 2px;
 }
 .said b {
@@ -450,7 +470,7 @@
   padding: 0 12px 9px 0;
   font-size: 14px;
 }
-.chips {
+.filter .chips {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
@@ -492,13 +512,13 @@
 .filter .add {
   color: var(--hush);
 }
-.count {
+.filter .count {
   display: flex;
   flex-wrap: wrap;
   gap: 0 12px;
   color: var(--hush);
 }
-.count b {
+.filter .count b {
   color: var(--ink);
   font-size: inherit;
 }
@@ -886,6 +906,9 @@ body.with-rows:not(.editing) {
     gap: 6px;
     margin: 2px 0;
     vertical-align: middle;
+  }
+  .acts .long {
+    display: none;
   }
   .acts button {
     height: 32px;

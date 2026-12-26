@@ -45,6 +45,7 @@ export class Rows {
     document.querySelector('.plate')!.after(this.box)
     this.scroll.addEventListener('scroll', () => this.draw(), { passive: true })
     new ResizeObserver(() => this.draw()).observe(this.scroll)
+    stage.entered((room) => room !== 'view' && this.close(false))
     this.box.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.close()
       else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') this.step(e)
@@ -79,12 +80,13 @@ export class Rows {
     this.box.querySelector<HTMLElement>('h2')!.focus({ preventScroll: true })
   }
 
-  close() {
+  close(focus = true) {
     if (!this.sheet) return
     this.sheet = null
     this.box.hidden = true
     document.body.classList.remove('with-rows')
     for (const f of this.after) f()
+    if (!focus) return
     const back = this.from?.isConnected ? this.from : document.getElementById('list-open')
     back?.focus({ preventScroll: true })
   }

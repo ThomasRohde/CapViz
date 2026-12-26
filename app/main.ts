@@ -3,7 +3,7 @@ import type { Atlas, Channel, Detail, ModelInput, Mounted, Scene, View } from '@
 import { questions } from './ask.js'
 import { Check } from './check.js'
 import { decks } from './deck.js'
-import { el, get, light, toast } from './dom.js'
+import { el, get, toast } from './dom.js'
 import { Editor } from './editor.js'
 import { Line } from './line.js'
 import { Notes } from './notes.js'
@@ -14,7 +14,7 @@ import { SharedFiles } from './shared-file.js'
 import { Shelf } from './shelf.js'
 import { Side } from './side.js'
 import { answers } from './stage.js'
-import type { Stage } from './stage.js'
+import type { Room, Stage } from './stage.js'
 import { emptyBin, store } from './store.js'
 import type { Card } from './store.js'
 import { Code, files } from './share.js'
@@ -352,11 +352,20 @@ function select(id: string | null, fromView = false) {
   address()
 }
 
+const enterers: ((room: Room) => void)[] = []
+/** One large thing at a time: the view, the editor or the deck. The others close before it opens. */
+function enter(room: Room) {
+  if (room !== 'editor' && table.open) editor(false)
+  if (room !== 'view' && second) compare(null)
+  for (const f of enterers) f(room)
+}
+
 /** Beside the editor, the view of a large model does not move. Each picture of a movement would hold up the keys. */
 const pace = () => (quiet() || atlas.full.total > 500 ? 0 : 450)
 /** The editor, with the view or a panel beside it. */
 const side = new Side(editor)
 function editor(on: boolean) {
+  if (on) enter('editor')
   if (on && old) lookAt(null)
   document.body.classList.toggle('editing', on)
   const was = table.open
@@ -370,7 +379,7 @@ new Versions(work, side, line, {
   look: lookAt,
   redline: () => {
     // The difference needs the full width.
-    if (side.editing) editor(false)
+    enter('view')
     go('redline')
     scrollTo(0, 0)
   },
@@ -379,7 +388,7 @@ new Versions(work, side, line, {
 })
 /** Show an earlier version in all parts of the page, or the model again. The editor closes, because it changes the model. */
 function lookAt(v: Parameters<Looking['look']>[0]) {
-  if (v && side.editing) editor(false)
+  if (v) enter('view')
   if (v) scrollTo(0, 0)
   old = v && work.atlasOf(v.model)
   model = v?.model ?? work.model
@@ -587,7 +596,12 @@ function fillSecond() {
       second?.update({ view: state.second, encode: encodingOf(state, viewOf(state.second)) })
       address()
     })
-    box.append(el('div', { class: 'second-pick' }, pick))
+    const close = el(
+      'button',
+      { type: 'button', 'aria-label': 'Close the second view', onclick: () => compare(null) },
+      '×',
+    )
+    box.append(el('div', { class: 'second-pick' }, pick, close))
   }
   pick.replaceChildren(...rail.ready.map((id) => new Option(viewOf(id).title, id)))
   if (state.second && !rail.ready.includes(state.second)) {
@@ -601,7 +615,6 @@ function compare(view: string | null) {
   state.second = view
   const box = get('stage-b')
   box.hidden = !view
-  get('stages').classList.toggle('two', !!view)
   document.body.classList.toggle('pair', !!view)
   first.update({ ...look(state.view, !!view), motion: 0 })
   if (!view) {
@@ -637,6 +650,7 @@ function compare(view: string | null) {
 }
 get('compare').addEventListener('click', () => {
   if (second) return compare(null)
+  enter('view')
   const pairs: Record<string, string> = {
     map: 'territory',
     territory: 'iris',
@@ -649,78 +663,7 @@ get('compare').addEventListener('click', () => {
   compare(rail.ready.includes(wish) ? wish : (rail.ready.find((v) => v !== state.view) ?? 'map'))
 })
 
-// Find --------------------------------------------------------------------------------------------
-
-const find = get<HTMLDialogElement>('find')
-light(find)
-function openFind() {
-  const list = el('ul', {})
-  const run = () => {
-    const hits = atlas.search(input.value, 60)
-    const many = atlas.levels.length > 2
-    list.replaceChildren(
-      ...hits.map((hit) =>
-        el(
-          'li',
-          {},
-          el(
-            'button',
-            { type: 'button', onclick: () => pick(hit.id) },
-            hit.name,
-            el(
-              'span',
-              {},
-              [...(many ? ['Level ' + hit.level] : []), hit.path.join(' / ')].filter(Boolean).join(' · '),
-            ),
-          ),
-        ),
-      ),
-      ...(hits.length
-        ? []
-        : [
-            el(
-              'li',
-              { class: 'nothing' },
-              input.value.trim()
-                ? 'No capability has this name'
-                : 'Type a part of a name. The search looks at all ' +
-                    atlas.nodes.length.toLocaleString('en-GB') +
-                    ' capabilities.',
-            ),
-          ]),
-    )
-  }
-  const pick = (id: string) => {
-    find.close()
-    select(id)
-  }
-  const input = el('input', {
-    type: 'search',
-    'aria-label': 'Name of a capability',
-    placeholder: 'Find a capability',
-    oninput: run,
-  })
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') list.querySelector('button')?.click()
-    if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      list.querySelector('button')?.focus()
-    }
-  })
-  list.addEventListener('keydown', (e) => {
-    const all = [...list.querySelectorAll('button')]
-    const at = all.indexOf(document.activeElement as HTMLButtonElement)
-    const to = e.key === 'ArrowDown' ? at + 1 : e.key === 'ArrowUp' ? at - 1 : NaN
-    if (Number.isNaN(to)) return
-    e.preventDefault()
-    ;(all[to] ?? input).focus()
-  })
-  find.replaceChildren(input, list)
-  run()
-  find.showModal()
-  input.focus()
-}
-get('find-open').addEventListener('click', openFind)
+// The keys ------------------------------------------------------------------------------------------
 
 addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement
@@ -739,8 +682,7 @@ addEventListener('keydown', (e) => {
     return
   }
   if (e.ctrlKey || e.metaKey || e.altKey || t.closest('input, select, textarea, dialog')) return
-  if (e.key === '/') openFind()
-  else if (e.key === ']' || e.key === '[') {
+  if (e.key === ']' || e.key === '[') {
     const list = rail.ready
     const at = list.indexOf(state.view)
     go(list[(at + (e.key === ']' ? 1 : -1) + list.length) % list.length])
@@ -823,6 +765,7 @@ const stage: Stage = {
     }
   },
   show(wish) {
+    enter('view')
     state.view = wish.view
     state.params = { ...wish.params }
     state.encode[wish.view] = { ...(wish.encode as Record<string, string>) }
@@ -848,12 +791,18 @@ const stage: Stage = {
     address(true)
   },
   mark(text) {
+    if (text) enter('view')
     where = text
     void mark()
     address(true)
   },
   highlight: (ids) => first.update({ highlight: ids }),
-  select: (id) => select(id),
+  select(id) {
+    if (document.body.classList.contains('decking')) enter('view')
+    select(id)
+  },
+  enter,
+  entered: (f) => void enterers.push(f),
   on: (f) => void hearers.push(f),
 }
 

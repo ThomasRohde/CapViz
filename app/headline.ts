@@ -28,7 +28,7 @@ const narrow = matchMedia('(max-width: 860px)')
 const sizes = [30, 28, 26, 24, 22, 21, 20, 19, 18, 17, 16]
 
 function icon(verdict: Checked['verdict']) {
-  return el('i', { class: 'check ' + verdict, 'aria-hidden': 'true' })
+  return el('i', { class: 'verdict ' + verdict, 'aria-hidden': 'true' })
 }
 const verdicts = {
   true: 'The data says the same.',
@@ -56,10 +56,11 @@ class Heading {
     'button',
     { type: 'button', id: 'headline-change', title: 'Take another headline, or write your own' },
     'Change',
+    el('span', { class: 'long' }, ' the headline'),
   )
   private readonly line = el(
     'h1',
-    { class: 'headline' },
+    { class: 'headline', tabindex: '-1' },
     this.text,
     ' ',
     el('span', { class: 'acts' }, this.mark, this.why, this.change),

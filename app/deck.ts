@@ -198,16 +198,7 @@ class Panel {
     stage.on(() => {
       if (this.shown && this.dark !== stage.dark) this.sync(true)
     })
-    // Another tool of the bar needs the picture, so the deck goes away first.
-    document.querySelector('.bar')!.addEventListener(
-      'click',
-      (e) => {
-        const id = (e.target as HTMLElement).closest('button')?.id ?? ''
-        if (this.shown && ['find-open', 'table-open', 'compare', 'undo', 'redo'].includes(id)) this.close()
-      },
-      { capture: true },
-    )
-    get('tour-open').addEventListener('click', () => this.close(), { capture: true })
+    stage.entered((room) => room !== 'deck' && this.close(false))
     addEventListener('keydown', (e) => this.key(e), { capture: true })
   }
 
@@ -219,6 +210,7 @@ class Panel {
   open(id?: string) {
     if (id) this.at = id
     if (!this.shown) {
+      this.stage.enter('deck')
       this.box.hidden = false
       document.body.classList.add('decking')
       this.taken = null
@@ -228,7 +220,7 @@ class Panel {
     this.changed()
     if (!this.plan) this.box.querySelector<HTMLElement>('[aria-current], .deck-story')?.focus()
   }
-  close() {
+  close(back = true) {
     if (!this.shown) return
     this.planned++
     this.plan = null
@@ -237,7 +229,7 @@ class Panel {
     this.view?.destroy()
     this.view = null
     this.changed()
-    get('deck-open').focus({ preventScroll: true })
+    if (back) get('deck-open').focus({ preventScroll: true })
   }
 
   private key(e: KeyboardEvent) {
