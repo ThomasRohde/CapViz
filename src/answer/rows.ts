@@ -1,3 +1,4 @@
+import { withoutFormula } from '../model/words.js'
 import { xmlEscape } from '../office/xml.js'
 import { writeZip } from '../office/zip.js'
 import { allRows } from './tell.js'
@@ -22,7 +23,7 @@ export function rowsText(proof: Proof, decimal: '.' | ',' = '.'): string {
       : typeof v === 'number'
         ? String(v).replace('.', decimal)
         : // Excel must not start a formula from the name of a capability.
-          v.replace(/\s+/g, ' ').replace(/^(?=[=@+-])/, "'")
+          withoutFormula(v.replace(/\s+/g, ' '))
   return tableOf(proof)
     .map((row) => row.map(cell).join('\t'))
     .join('\n')

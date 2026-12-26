@@ -4,6 +4,7 @@ import type { ColumnReading, Reading, ReadingPlan, SheetReading, SheetUse } from
 import { ModelError } from '../model/types.js'
 import type { Issue, MeasureInput, ModelInput } from '../model/types.js'
 import { plain } from '../model/words.js'
+import { withoutUnseen } from './unseen.js'
 import { amountOf } from './amounts.js'
 import { Reader, settleRoles } from './columns.js'
 import type { Column, Scope, Wish } from './columns.js'
@@ -121,7 +122,8 @@ const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T
  */
 export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
   const { sheet: wish, plan = {}, note, columns: hear, placed: _, ...rest } = options
-  let [sheets, hidden] = [given, options.hidden ?? []]
+  const { sheets: clean, issues: unseen } = withoutUnseen(given)
+  let [sheets, hidden] = [clean, options.hidden ?? []]
   const { name, ...tableOptions } = rest
   const ask = new Questions(plan.answers)
   const useOf = (s: string): SheetUse | undefined => own(plan.sheets, s)
@@ -201,7 +203,7 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
   main = family.main
   table = family.table
 
-  const issues: Issue[] = []
+  const issues: Issue[] = [...unseen]
   const say =
     note ?? ((message: string) => void issues.push({ code: 'sheet-value', severity: 'warning', message }))
   if (main.empty)

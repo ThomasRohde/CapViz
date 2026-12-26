@@ -1,6 +1,7 @@
 import { colorOf, readBands } from './bands.js'
 import { guessRole, measureRoles, setRoles } from './roles.js'
 import { ModelError } from './types.js'
+import { visible } from './words.js'
 import type {
   Aggregate,
   AtlasInput,
@@ -86,7 +87,7 @@ function read(roots: readonly CapabilityInput[], issues: Issue[]) {
   const visit = (input: CapabilityInput, parent: Raw | null, path: string): Raw => {
     if (!input || typeof input !== 'object' || Array.isArray(input))
       throw new ModelError('invalid-capability', 'Expected a capability at ' + path)
-    const name = typeof input.name === 'string' ? input.name.trim() : ''
+    const name = typeof input.name === 'string' ? visible(input.name).trim() : ''
     if (!name) throw new ModelError('missing-name', 'The capability at ' + path + ' has no name')
     let id = typeof input.id === 'number' ? String(input.id) : input.id
     if (typeof id !== 'string' || !id.trim()) {
@@ -462,7 +463,7 @@ export class Atlas {
       return {
         id: r.id,
         name: r.name,
-        short: typeof short === 'string' && short.trim() ? short.trim() : r.name,
+        short: typeof short === 'string' && short.trim() ? visible(short).trim() : r.name,
         description: typeof r.input.description === 'string' ? r.input.description : undefined,
         depth,
         index: 0,

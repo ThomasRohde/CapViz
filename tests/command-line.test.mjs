@@ -623,6 +623,47 @@ test('own words of last month: before and now, a correct count, and none of them
   assert.doesNotMatch(wrong.split('in their order')[1], /weak work|your words|99%|98%/)
 })
 
+test('a CSV file starts no formula, and comes back without a loss', async () => {
+  const cells = [
+    '=1+1',
+    '=HYPERLINK("http://x")',
+    '@SUM(1)',
+    '+Ann',
+    '-Discounts',
+    "'=quoted",
+    "O'Hara",
+    '-',
+  ]
+  const roots = cells.map((name, i) => ({ id: `c${i}`, name, cost: -5 - i, note: `=${i}` }))
+  write('hostile.json', JSON.stringify({ roots }))
+  const told = await text('convert', 'hostile.json', '--out', 'hostile.csv')
+  // Six names and eight notes. The costs are numbers, and Excel can calculate with them.
+  assert.match(told, /14 texts start as a formula, such as =1\+1\. The file has an apostrophe before each/)
+  const lines = read('hostile.csv').trim().split('\n').slice(1)
+  assert.equal(lines.length, 8)
+  for (const l of lines) assert.match(l, /,-(5|6|7|8|9|10|11|12),/)
+  for (const cell of lines.flatMap((l) => l.split(',')))
+    assert.doesNotMatch(cell, /^"?(=|@|\+|-(?!\d|$))/, cell)
+  await text('convert', 'hostile.csv', '--out', 'hostile-2.json')
+  const back = JSON.parse(read('hostile-2.json'))
+  assert.deepEqual(
+    back.roots.map((r) => r.name),
+    cells,
+  )
+  assert.ok(Object.values(back.roots[3]).includes('=3'))
+})
+
+test('a control character in a name is left out, and CapViz names its row', async () => {
+  write('bell.csv', 'Domain,Capability,Maturity,Cost\nA,Alarm,2,5\nA,Bell\u0007 name,2,5\nA,Clock,3,5\n')
+  const said = await text('draw', 'bell.csv', '--view', 'map', '--out', 'bell.svg')
+  assert.match(said, /1 cell has a control character, .+ CapViz leaves it out: row 3 \(Bell name\)/)
+  assert.ok(!read('bell.svg').includes('\u0007'))
+  assert.match(await text('views', 'bell.csv'), /map/)
+  write('bell.json', JSON.stringify({ roots: [{ id: 'a', name: 'Bell\u0007 name', children: [] }] }))
+  assert.match(await text('inspect', 'bell.json'), /1 name has a control character, .+: Bell name/)
+  await text('draw', 'bell.json', '--view', 'map', '--out', 'bell-2.svg')
+})
+
 test('a question in plain words finds the view, also for one domain', async () => {
   const bank = 'sample:retail-bank'
   const firstOf = async (question) =>

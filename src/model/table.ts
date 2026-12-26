@@ -4,7 +4,7 @@ import { guessRole, setRoles } from './roles.js'
 import { ModelError } from './types.js'
 import type { CapabilityInput, Issue, LinkInput, MeasureInput, ModelInput, SetInput } from './types.js'
 import { Places } from './places.js'
-import { plain, put } from './words.js'
+import { fromCell, plain, put } from './words.js'
 
 export type Row = Record<string, unknown>
 
@@ -57,7 +57,7 @@ export const looksLikeData = (first: readonly string[], below: readonly (readonl
 /** Read comma, semicolon or tab separated text. The first row holds the names of the columns. */
 export function parseTable(text: string, { note }: TableNotes = {}): Row[] {
   const { cells, sep } = splitText(text)
-  const full = cells.map((r) => r.map((v) => v.trim())).filter((r) => r.some(Boolean))
+  const full = cells.map((r) => r.map((v) => fromCell(v.trim()))).filter((r) => r.some(Boolean))
   const first = full[0] ?? []
   let grid = full
   if (full.length > 1 && !first.some(isHeading)) {

@@ -18,6 +18,7 @@ import { deckBytes } from '../answer/deck.js'
 import { pictureOf } from '../answer/deck-scene.js'
 import type { SavedDeck } from '../answer/types.js'
 import { modelCount } from '../model/count.js'
+import { withoutFormula } from '../model/words.js'
 import type { Input } from './args.js'
 import { viewFor } from './choose.js'
 import { capability, columnsOf, measureOf, open, partOf, save, setOf, sizeOf, withGap } from './files.js'
@@ -557,11 +558,14 @@ async function write(
   return drawn.map((d, i) => save(path(d), data[i], source))
 }
 
-/** Text with a comma between the cells, as Excel and Google Sheets read it. */
+/** Text with a comma between the cells, as Excel and Google Sheets read it. No cell can start a formula. */
 const csv = (rows: readonly (readonly string[])[], sign: string) =>
   rows
     .map((r) =>
-      r.map((v) => (/["\r\n]/.test(v) || v.includes(sign) ? `"${v.replaceAll('"', '""')}"` : v)).join(sign),
+      r
+        .map(withoutFormula)
+        .map((v) => (/["\r\n]/.test(v) || v.includes(sign) ? `"${v.replaceAll('"', '""')}"` : v))
+        .join(sign),
     )
     .join('\n') + '\n'
 
@@ -625,13 +629,16 @@ export async function convert(input: Input): Promise<Result> {
   const kind = out === '-' ? 'json' : extname(out).slice(1).toLowerCase()
   const lost = kind === 'json' ? [] : missingIn(kind, model)
   let data: string | Uint8Array
+  let formulas: string[] = []
   if (kind === 'json') {
     const { issues: _, ...clean } = model
     data = JSON.stringify(clean, null, 2) + '\n'
   } else if (kind === 'xlsx') data = await toWorkbookBytes(atlas)
   else if (kind === 'csv' || kind === 'tsv') {
     const [sheet] = await readWorkbook(await toWorkbookBytes(atlas))
-    data = csv(withNeeds(sheet.rows, atlas), kind === 'csv' ? ',' : '\t')
+    const rows = withNeeds(sheet.rows, atlas)
+    formulas = rows.flat().filter((v) => withoutFormula(v) !== v)
+    data = csv(rows, kind === 'csv' ? ',' : '\t')
   } else
     throw new Fail(
       'unknown-kind',
@@ -649,6 +656,11 @@ export async function convert(input: Input): Promise<Result> {
         ]
       : []),
     ...(kind === 'xlsx' ? await checked(data as Uint8Array, atlas) : []),
+    ...(formulas.length
+      ? [
+          `${many(formulas.length, 'text')} ${formulas.length === 1 ? 'starts' : 'start'} as a formula, such as ${line(formulas[0])}. The file has an apostrophe before ${formulas.length === 1 ? 'it' : 'each of them'}, so Excel does not calculate. CapViz reads the text without it.`,
+        ]
+      : []),
     ...(lost.length
       ? [
           `This kind of file does not keep ${listed(lost)}. JSON keeps all${kind === 'xlsx' || lost.length < 2 ? '' : ', and .xlsx keeps more'}.`,
