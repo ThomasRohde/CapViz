@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { draw, toSvg } from '../dist/capviz.js'
+import { createAtlas, draw, toSvg } from '../dist/capviz.js'
 
 // A value that is missing is not a low value, and a tie has no single winner. Each test counts the true answer from the
 // model file, not with the code of the view.
@@ -201,7 +201,7 @@ test('Iceberg: a tie of the most needed capability has no single winner', () => 
   const text = say(model, 'iceberg').join(' ')
   assert.ok(
     text.includes(
-      `${best.length} capabilities at level 3 below the water each support ${most} of the ${top.size} capabilities above the water`,
+      `${best.length} capabilities at level 3 below the water each support ${most} of the ${top.size} capabilities that the customer sees`,
     ),
     text,
   )
@@ -386,5 +386,94 @@ test('a tie names the tie, or no winner', () => {
     new RegExp(
       `${number(good)} of ${number(caps.length)} values are still good\\. ${ages.filter((a) => a === oldest).length} are the oldest: ${oldest} months\\.`,
     ),
+  )
+})
+
+test('a group with a target for some parts only has the same gap in all views', () => {
+  const part = ([id, maturity, target]) => ({
+    ...{ id, name: 'Part ' + id, importance: 4, cost: 1 },
+    ...(maturity === undefined ? {} : { maturity }),
+    ...(target === undefined ? {} : { target }),
+  })
+  const group = (name, ...parts) => ({ id: name, name, children: parts.map(part) })
+  // Each part of Cards and of Loans with a target is at its target. The other values of them are high and low, so
+  // that the two means of Loans are not the same.
+  const model = {
+    measures: {
+      maturity: { role: 'maturity', domain: [1, 5] },
+      target: { role: 'target', domain: [1, 5] },
+      importance: { role: 'importance' },
+      cost: { role: 'cost', aggregate: 'sum' },
+    },
+    roots: [
+      group('Cards', ['a1', 2, 2], ['a2', 5]),
+      group('Loans', ['b1', 2, 2], ['b2', 4, 4], ['b3', 1]),
+      group('Pay', ['c1', 3, 4], ['c2', 3, 3], ['c3', undefined, 5]),
+      group('Trade', ['d1', 2, 3], ['d2', 2, 4]),
+    ],
+    links: ['a1', 'b1', 'c1', 'd1'].flatMap((from, i, all) =>
+      all[i + 1] ? [{ from, to: all[i + 1] }] : [],
+    ),
+    sets: {
+      work: {
+        role: 'programmes',
+        items: [
+          { id: 'w', name: 'Up', start: '2026-01', end: '2026-12', capabilities: ['a2', 'b3', 'c1', 'd1'] },
+        ],
+      },
+    },
+  }
+  const top = (view, options) => {
+    const scene = draw(createAtlas(model).with({ level: 1 }), view, { ...size, ...options })
+    return scene.findings.map((f) => f.text)
+  }
+  assert.ok(
+    top('map', { params: { shows: 'gap' } })
+      .at(-1)
+      .startsWith('2 of the 4 capabilities at level 1 are'),
+  )
+  const iris = top('iris')
+  assert.ok(iris.includes('Close these gaps first: Trade and Pay.'))
+  assert.match(iris.at(-1), /^2 of the 4 capabilities at level 1 are at the target now\./)
+  assert.match(top('orchard')[0], /^At level 1, pick these first: Trade and Pay\./)
+  assert.match(top('stadium')[0], /^Start with Trade and Pay\. Their need is 6 and 2,/)
+  assert.match(top('arrivals').join('\n'), /1 of 2 arrivals is for a part only.*\n.*: Trade and Pay\.$/)
+  for (const view of ['eyes', 'arrivals', 'regatta', 'ladders'])
+    assert.doesNotMatch(top(view).join('\n').replace('but it needs Loans', ''), /Cards|Loans/, view)
+})
+
+test('a journey with times is not on the map of the journeys, and Transit says so', () => {
+  const hospital = say(read('city-hospital'), 'transit')
+  assert.equal(
+    hospital[0],
+    'Referrals and Discharge plans are each on 3 of 4 journeys on this map. That is the most.',
+  )
+  assert.equal(
+    hospital.at(-1),
+    '1 more journey is not on this map: Hip fracture. It has times, and the view Score shows them.',
+  )
+  // Without times, all journeys are there.
+  const plain = read('city-hospital')
+  for (const j of Object.values(plain.sets).find((s) => s.role === 'journeys').items)
+    j.capabilities = j.capabilities.map((c) => (typeof c === 'string' ? c : c.capability))
+  const all = say(plain, 'transit').join('\n')
+  assert.match(all, / of 5 journeys\. That is the most\.|all 5 journeys\./)
+  assert.doesNotMatch(all, /on this map/)
+})
+
+test('Pulse does not call a time good when the time beside it is busy', () => {
+  const model = (...lines) => ({
+    measures: { load: { type: 'series', role: 'load', limit: 100, labels: ['Q1', 'Q2', 'Q3', 'Q4'] } },
+    roots: lines.map((load, i) => ({ id: 'g' + i, name: 'Group ' + i, load })),
+  })
+  const text = (...lines) => say(model(...lines), 'pulse').join('\n')
+  const near = text([120, 80, 80, 130], [70, 60, 70, 60])
+  assert.match(
+    near,
+    /No quarter is good for a large change\. In quarter 2 and quarter 3, no group is above the limit, but one is just before or after\./,
+  )
+  assert.match(
+    text([120, 110, 130, 130], [70, 60, 120, 60]),
+    /No quarter is good for a large change\. The best are .*, with 1 part above the limit\./,
   )
 })

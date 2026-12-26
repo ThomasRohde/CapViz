@@ -250,11 +250,18 @@ export const pulse = defineView({
     const timeOf = (q: { i: number }) => name + ' ' + (q.i + 1)
     if (!free && !quiet.length && Number.isFinite(limit)) {
       const same = calm.filter((q) => q.k === least.k)
-      c.find(
-        `No ${name} is good for a large change. ` +
-          (same.length > 1 ? `The best are ${list(same.map(timeOf))}` : `The best is ${timeOf(least)}`) +
-          `, with ${groupCount(deep, least.k)} above the limit.`,
-      )
+      // A time without a group above the limit is not a good one when the time before or after it is busy.
+      const edge = !least.k && list(same.map(timeOf))
+      if (edge)
+        c.find(
+          `No ${name} is good for a large change. In ${edge}, no group is above the limit, but one is just before or after.`,
+        )
+      else
+        c.find(
+          `No ${name} is good for a large change. ` +
+            (same.length > 1 ? `The best are ${list(same.map(timeOf))}` : `The best is ${timeOf(least)}`) +
+            `, with ${groupCount(deep, least.k)} above the limit.`,
+        )
     }
     if (quiet.length && !free) {
       // With more times of the same length than the picture shows, these are not the only best ones.

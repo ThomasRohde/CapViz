@@ -2,7 +2,7 @@ import { atLevel, levelEnd, shareOf } from '../model/count.js'
 import type { ItemSet, Measure, Node } from '../model/types.js'
 import { clamp } from '../scene/geometry.js'
 import { g, path, rect } from '../scene/node.js'
-import { count, decimal, defineView, list } from './view.js'
+import { count, decimal, defineView, list, lower } from './view.js'
 import type { Bound, Context, Data, Param } from './view.js'
 import type { Paint } from './wall.js'
 import { floorPlan, nameSize, titleSize } from './plan.js'
@@ -76,7 +76,8 @@ export const map = defineView({
           ...c.noValue((l) => c.atlas.value(m.measure, l)),
         ],
       })
-    else if (m) c.scaleLegend(m, !!gap)
+    else if (gap) gapLegend(c, gap, value!)
+    else if (m) c.scaleLegend(m)
     if (second)
       c.legends.push({
         type: 'art',
@@ -201,6 +202,27 @@ function gapOf(c: Context, now: Bound): Bound {
     short: decimal,
   }
 }
+/** The legend of the gap. It tells which end is bad, and which of the two values is missing. */
+function gapLegend(c: Context, gap: Bound, now: Bound) {
+  const none = c.atlas.leaves.filter((l) => gap.of(l) === undefined)
+  const blind = none.filter((l) => now.of(l) === undefined).length
+  c.legends.push({
+    type: 'ramp',
+    label: `Gap: ${lower(targetOf(c)!.label)} minus ${lower(now.label)}`,
+    colors: [0, 0.25, 0.5, 0.75, 1].map((t) => c.heat(t)),
+    from: '0 (at the target or above)',
+    to: gap.text(gap.high) + ' (far below)',
+  })
+  const items = [
+    { label: 'No target', count: none.length - blind },
+    { label: 'No ' + lower(now.label), count: blind },
+  ].filter((i) => i.count)
+  if (items.length)
+    c.legends.push({
+      type: 'items',
+      items: items.map((i) => ({ label: `${i.label} (${decimal(i.count)})`, color: c.empty })),
+    })
+}
 /** The largest gaps, and how many capabilities have none. */
 function findGaps(c: Context, gap: Bound) {
   const known = c.atlas.leaves.filter((l) => gap.of(l) !== undefined)
@@ -267,7 +289,7 @@ function drawBoxes(
       const fit = c.name(node, { ...room(p), max: size })
       const own = second?.items.filter((i) => i.nodes.includes(node)).map((i) => i.name)
       const below = own?.length ? c.text.cut(own.join(', '), tiny, w - 8) : undefined
-      const signs = marks.row(node, x + w / 2, y + h - small * 0.95, small * 0.9, w - 6)
+      const signs = marks.row(node, x + w / 2, y + h - small * 0.95, small, w - 6)
       const middle = y + (h - (signs ? small * 1.35 : 0)) / 2
       const extra = (shown ? small : 0) + (below ? small * 1.1 : 0)
       return c.cap(

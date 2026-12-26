@@ -12,6 +12,25 @@ export interface NotesActions {
 
 const text = (v: number) => v.toLocaleString('en-GB', { maximumFractionDigits: 1 })
 
+/** All names of a list. With more than four, the first ones and a button for the rest. */
+function namesOf(names: string[]): (Node | string)[] {
+  if (names.length < 5) return [names.join(', ')]
+  const rest = el('span', { hidden: true }, ', ' + names.slice(3).join(', '))
+  const more = el(
+    'button',
+    {
+      type: 'button',
+      class: 'link',
+      onclick: () => {
+        rest.hidden = false
+        more.remove()
+      },
+    },
+    `and ${names.length - 3} more`,
+  )
+  return [names.slice(0, 3).join(', '), rest, ' ', more]
+}
+
 /** The panel at the right: what the view says, how to read it, and the selected capability. */
 export class Notes {
   private pinned = -1
@@ -85,17 +104,11 @@ export class Notes {
     const path = atlas.path(node).slice(0, -1)
     const rows = [...atlas.measures.values()].flatMap((m) => {
       const v = atlas.value(m, node)
-      if (v === undefined || m.type === 'series') return []
+      // The dates of a group are those of its parts, and there is no mean of dates.
+      if (v === undefined || m.type === 'series' || (m.type === 'date' && !leaf)) return []
       if (m.type !== 'number' || typeof v !== 'number') {
         const label = m.categories.find((c) => c.value === String(v))?.label ?? String(v)
-        return [
-          el(
-            'div',
-            { class: 'fact' },
-            el('dt', {}, m.label),
-            el('dd', {}, m.type === 'date' && !leaf ? '' : label),
-          ),
-        ]
+        return [el('div', { class: 'fact' }, el('dt', {}, m.label), el('dd', {}, label))]
       }
       const [lo, hi] = m.domain
       const own =
@@ -140,7 +153,7 @@ export class Notes {
               'div',
               { class: 'fact' },
               el('dt', {}, s.label),
-              el('dd', {}, items.length > 4 ? String(items.length) : items.map((i) => i.name).join(', ')),
+              el('dd', {}, ...namesOf(items.map((i) => i.name))),
             ),
           ]
         : []
@@ -157,7 +170,7 @@ export class Notes {
             { class: 'path' },
             ...path.flatMap((p, i) => [
               i > 0 && ' / ',
-              el('button', { type: 'button', class: 'link', onclick: () => act.select(p.id) }, p.short),
+              el('button', { type: 'button', class: 'link', onclick: () => act.select(p.id) }, p.name),
             ]),
           ),
         el(

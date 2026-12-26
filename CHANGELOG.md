@@ -43,6 +43,9 @@ There are now 49 views, and all earlier ones are still here. In a large model, t
 - **A failure in an opened part counted only that part.** [Outage](docs/views.md#outage) and [Shock wave](docs/views.md#shock-wave) give the numbers of the full model, and how many of them are in the part.
 - **An unknown value counted as a "no".** [Iceberg](docs/views.md#iceberg), [Fog](docs/views.md#fog), [Sea level](docs/views.md#sea-level), `simulate` and 12 more views now say how many values nobody knows.
 - **A project that has ended counted as work.** [Eyes in the dark](docs/views.md#eyes-in-the-dark), [Snakes and ladders](docs/views.md#snakes-and-ladders), [Arrivals](docs/views.md#arrivals), [Loom](docs/views.md#loom), [Round table](docs/views.md#round-table) and [Regatta](docs/views.md#regatta) now say that it has ended. A project without an end date is not "on time".
+- **A group had a gap that its parts do not have.** When some parts have no target, [Iris](docs/views.md#iris), [Eyes in the dark](docs/views.md#eyes-in-the-dark), [Ascent](docs/views.md#ascent), [Arrivals](docs/views.md#arrivals), [Orchard](docs/views.md#orchard) and [Stadium](docs/views.md#stadium) compared two means of different parts. Now all views use only the parts with both values, as the map does.
+- **The [round table](docs/views.md#round-table) called too many owners.** For a group, it now has only the owners of the parts that the programme changes.
+- [Transit](docs/views.md#transit-map) says which journeys are not on its map. `rank` says how many capabilities have their links only in the group above them.
 - A part of the model where no project works says so. Before, it asked you to add projects.
 - When two or more capabilities share the first place, a sentence names all of them, or none.
 - A domain has exactly the colour that you give, on light, dark and print.
@@ -50,6 +53,8 @@ There are now 49 views, and all earlier ones are still here. In a large model, t
 - [Loom](docs/views.md#loom) does not put a programme without a date in each period.
 - [Pulse](docs/views.md#pulse) cut the top of the first line in a model with two or three groups.
 - One rule for each count: "3,073 capabilities on 5 levels, 2,230 at the lowest level", and "36 of the 90 capabilities at level 2".
+- In Atlas, the panel gives all names of a long list. Find keeps the new selection when the old one is not visible now, and after Find the keys of the picture work at once.
+- Shorter sentences in [Shock wave](docs/views.md#shock-wave), [Iceberg](docs/views.md#iceberg), [Jugglers](docs/views.md#jugglers) and [Snakes and ladders](docs/views.md#snakes-and-ladders). The legend of the gap tells which end is far from the target.
 - A PNG from the command line leaves no folder of the browser in the temporary folder of your computer.
 
 ## 1.5.0 (2026-12-24)

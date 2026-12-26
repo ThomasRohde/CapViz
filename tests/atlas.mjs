@@ -115,6 +115,33 @@ try {
   await page.keyboard.press('Enter')
   assert.match(await text('#notes h2.name'), /Sanctions/)
   assert.equal(at('select'), 'sanctions')
+  assert.ok(
+    await page.evaluate(() => !!document.activeElement.closest('#stage-a')),
+    'the keys work after Find',
+  )
+
+  // The panel has the full names of the path, and all names of a long list.
+  const deep = await open()
+  await deep.goto(base + 'atlas/?model=universal-bank&view=map&focus=11&select=11.5&theme=light')
+  await deep.waitForSelector('#stage-a svg')
+  assert.equal(await deep.textContent('#notes .path'), 'Technology and data')
+  await deep.click('#notes .path button')
+  const long = await deep.locator('#notes dd:has(button)').first().elementHandle()
+  const [, rest] = /and (\d+) more$/.exec(await long.textContent())
+  await (await long.$('button')).click()
+  const names = await long.innerText()
+  assert.equal(names.split(', ').length, 3 + Number(rest), names)
+  assert.equal(await deep.locator('#notes .fact', { hasText: 'Last assessment' }).count(), 0)
+  await deep.keyboard.press('/')
+  await deep.keyboard.type('identity and access')
+  await deep.keyboard.press('Enter')
+  // The group that was selected is not visible now, and that does not clear the new selection.
+  assert.equal(new URL(deep.url()).searchParams.get('select'), '11.5.1')
+  assert.equal(await deep.textContent('#notes h2.name'), 'Identity and access')
+  await deep.waitForTimeout(1200)
+  await deep.keyboard.press('Backspace')
+  await deep.waitForFunction(() => !new URL(location.href).searchParams.get('focus'))
+  await deep.close()
 
   // Two views share the selection.
   await page.click('#compare')

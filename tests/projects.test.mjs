@@ -205,7 +205,11 @@ test('Ladders: a programme that changes a part of a group brings it only a part 
     said.join('\n'),
   )
   assert.ok(!said.some((s) => /A programme lifts each/.test(s)))
-  assert.ok(said.some((s) => /^Programmes lift only a part of Compliance, Lending and Technology/.test(s)))
+  assert.ok(
+    said.some((s) =>
+      /^Programmes lift only a part of these weak capabilities: Compliance, Lending and Technology/.test(s),
+    ),
+  )
 })
 
 test('Ladders: equal ladders have no single winner', () => {
@@ -273,7 +277,10 @@ test('A programme that has ended works on nothing now', () => {
       all.filter((x) => x.goal > x.now && !x.live).length + ' ',
     ),
   )
-  assert.match(says(some, 'ladders', { level: 1 }).join('\n'), /No programme lifts Compliance/)
+  assert.match(
+    says(some, 'ladders', { level: 1 }).join('\n'),
+    /No programme lifts this weak capability: Compliance\./,
+  )
   const now = dated(bank, (i) => (i.end = '2026-12'))
   assert.doesNotMatch(says(now, 'eyes', { level: 2 }).join('\n'), /ended/)
 })
@@ -402,4 +409,54 @@ test('Pulse has room for the highest value of the first line, also with two grou
     for (const [, d] of toSvg(scene(m, 'pulse')).matchAll(/ d="([^"]+)"/g))
       for (const [, y] of d.matchAll(/[ML]-?[\d.]+ (-?[\d.]+)/g))
         assert.ok(+y >= 0, `${y} is above the picture`)
+})
+
+test('Round table: a group brings only the owners of the parts that the programme touches', () => {
+  const parts = { A: ['a1', 'a2'], B: ['b1', 'b2'], C: ['c1'] }
+  const owners = { One: 'a1', Two: 'a2', Three: 'b1', Four: 'b2', Five: 'c1' }
+  const model = {
+    roots: Object.entries(parts).map(([id, ids]) => ({
+      ...{ id, name: 'Area ' + id },
+      children: ids.map((p) => ({ id: p, name: 'Part ' + p })),
+    })),
+    links: [{ from: 'a1', to: 'b1' }],
+    sets: {
+      units: {
+        role: 'units',
+        items: Object.entries(owners).map(([name, id]) => ({ id: name, name, capabilities: [id] })),
+      },
+      work: { role: 'programmes', items: [{ id: 'w', name: 'Upgrade', capabilities: ['a1'] }] },
+    },
+  }
+  for (const level of [1, 2]) {
+    const said = says(model, 'table', { level }).join('\n')
+    assert.match(said, /^Upgrade needs 1 unit at the table\./)
+    assert.match(said, /^Three has no place at the table/m)
+    assert.doesNotMatch(said, /Two|Four|Five|more than one owner/)
+  }
+})
+
+test('A project that has ended does not solve a risk on the map', () => {
+  const rows = (end) => ({
+    asOf: '2026-12',
+    roots: ['a', 'b'].map((id) => ({ id, name: 'Work ' + id })),
+    sets: {
+      risks: {
+        role: 'risks',
+        label: 'Risks',
+        items: [{ id: 'r', name: 'Fraud', capabilities: ['a', 'b'] }],
+      },
+      projects: {
+        role: 'programmes',
+        label: 'Projects',
+        items: [
+          { id: 'p', name: 'Shield', start: '2023-01', end, capabilities: ['a'] },
+          { id: 'q', name: 'Hub', start: '2023-01', end: '2027-06', capabilities: ['b'] },
+        ],
+      },
+    },
+  })
+  const said = (end) => says(rows(end), 'map').at(-1)
+  assert.equal(said('2027-01'), 'Each capability with a risk also has a project.')
+  assert.match(said('2024-06'), /^1 of 2 capabilities has a risk, but no active project: Work a\.$/)
 })

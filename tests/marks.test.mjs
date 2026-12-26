@@ -188,7 +188,7 @@ test('goals, assessments and principles of an ArchiMate file become sets', async
 })
 
 test('the map can show the gap to the target', () => {
-  const rows = 'Domain,Capability,Maturity,Target\nX,A,2,4\nX,B,3,3\nY,C,4,3.5\nY,D,,3'
+  const rows = 'Domain,Capability,Maturity,Target\nX,A,2,4\nX,B,3,3\nY,C,4,3.5\nY,D,,3\nY,E,5,\nY,F,1,'
   const model = createAtlas(fromTable(parseTable(rows)))
   assert.equal(map(model).values.shows, 'value')
   const scene = draw(model, 'map', { params: { shows: 'gap' } })
@@ -197,7 +197,9 @@ test('the map can show the gap to the target', () => {
     '2 of the 3 capabilities with a value are at the target or above it.',
   ])
   const shown = texts(scene)
-  for (const text of ['Gap to the target', '2', '0', '-0.5', 'No value (1)'])
+  // The legend tells which end is bad, and which value is missing.
+  const legend = ['Gap: target minus maturity', '0 (at the target or above)', '2 (far below)']
+  for (const text of ['2', '0', '-0.5', ...legend, 'No target (2)', 'No maturity (1)'])
     assert.ok(shown.includes(text), text)
   // A cost has no target, so the map does not offer the choice.
   const cost = fromTable(parseTable('Capability,Cost,Target\nA,2,4\nB,3,4'))
@@ -275,6 +277,23 @@ test('a sign without a number means one, also when the row has no room', () => {
   assert.ok(row.some((t) => /^\+\d+$/.test(t)))
   assert.ok(all.includes('More marks, without room here'))
   assert.ok(!texts(map(crowd, 'all', { width: 2400, height: 1400 })).some((t) => /^\+/.test(t)))
+})
+
+test('two things on the same number of capabilities are both the first', () => {
+  const said = (cells) => {
+    const rows = cells.map((c, i) => `Work ${i}\t${c}`).join('\n')
+    return says(map(createAtlas(fromTable(parseTable('Capability\tRisks\n' + rows))), 'risks')).join('\n')
+  }
+  assert.match(
+    said(['Fraud; Leak', 'Fraud; Leak', 'Fire']),
+    /^Fraud and Leak are each on 2 capabilities, more than any other risk\.$/m,
+  )
+  assert.match(
+    said(['Fraud; Leak', 'Fraud', 'Fire']),
+    /^Fraud is on 2 capabilities, more than any other risk\.$/m,
+  )
+  // When all are equal, none of them is the first.
+  assert.doesNotMatch(said(['Fraud; Leak', 'Fraud; Leak']), /more than any other/)
 })
 
 test('names that differ only in capitals and spaces are one name', () => {
