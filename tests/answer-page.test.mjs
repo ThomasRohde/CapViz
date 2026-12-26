@@ -564,6 +564,50 @@ test('a clicked sentence and a filter have their marks and their rows in the pag
   assert.deepEqual(filtered.nodes, filtered.marked.ids)
 })
 
+test('the page has all rows of a list, and the rows of a fact are the rows of its sentence', () => {
+  // 40 weak ones with 1 each, and 40 good ones with 3 each: 40 of 160 is 25%. Owners: 60, 15 and 5.
+  const caps = (n, more) =>
+    Array.from({ length: n }, (_, i) => ({ ...more, id: more.name + i, name: more.name + i }))
+  const model = {
+    capabilities: [
+      { id: 'a', name: 'Alpha', children: caps(40, { name: 'w', maturity: 1, cost: 1 }) },
+      { id: 'b', name: 'Beta', children: caps(40, { name: 's', maturity: 4, cost: 3 }) },
+    ],
+  }
+  const own = (name, ids) => ({ name, capabilities: ids })
+  const [weak, good] = model.capabilities.map((c) => c.children.map((x) => x.id))
+  const items = [
+    own('Ann Berg', [...weak, ...good.slice(0, 20)]),
+    own('Bo Holm', good.slice(20, 35)),
+    own('Cleo Dahl', good.slice(35)),
+  ]
+  model.sets = { owners: { label: 'Owners', role: 'owner', items } }
+  const atlas = createAtlas(model)
+  const [line] = headlines(draw(atlas, 'relief', { width: 1000, height: 592 }))
+  assert.match(line.text, /^25% of the cost/)
+  const [{ proof }] = inside(deckPage(kit, atlas, deck(slide('relief', { headline: line.text })))).slides
+  assert.equal(proof.rows.length + proof.rest.length, 40)
+  assert.equal(proof.rest.length, proof.more)
+  const ids = [...proof.rows.map((r) => r.id), ...proof.rest.map(([id]) => id)]
+  assert.deepEqual(ids.sort(), [...weak].sort())
+  for (const [id, name, cost, maturity] of proof.rest)
+    assert.deepEqual([id[0], name, cost, maturity], ['w', '', 1, 1])
+
+  const asked = 'Which owner has the most capabilities?'
+  const page = deckPage(kit, atlas, deck(slide('map', { headline: 'Ann has too much', own: true, asked })))
+  const [{ proof: fact }] = inside(page).slides
+  assert.deepEqual(
+    fact.rows.map((r) => [r.name, r.values[0]]),
+    [
+      ['Ann Berg', 60],
+      ['Bo Holm', 15],
+      ['Cleo Dahl', 5],
+    ],
+  )
+  assert.match(fact.text, /Ann Berg has the most/)
+  assert.match(page.holds.says, /Names of people can be in the owners\.$/)
+})
+
 test('the date is in words', () => {
   assert.equal(dateText('2026-12-01'), '1 December 2026')
   assert.equal(dateText('2026-02'), 'February 2026')

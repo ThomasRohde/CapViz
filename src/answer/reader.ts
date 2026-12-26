@@ -17,7 +17,10 @@ export interface PageProof {
   how: string
   columns: readonly string[]
   rows: readonly { id?: string; name: string; values: readonly (string | number | undefined)[] }[]
+  /** The number of rows after `rows`. */
   more?: number
+  /** These rows, short: the id, the name when the model does not have it for this id, and the values. */
+  rest?: readonly (readonly [string, string, ...(string | number | null | undefined)[]])[]
   /** The sentence that these rows prove, when it is not the headline. */
   text?: string
 }
@@ -172,8 +175,16 @@ const cell = (v: string | number | undefined | null) =>
       : v
 
 const andMore = (rest: number) => `And ${many(rest, 'more row', 'more rows')}.`
-/** The rows behind a sentence. `open` makes a button of a name that is in the picture. */
-function table(proof: PageProof, most = Infinity, open?: (id: string) => void): HTMLElement[] {
+/**
+ * The rows behind a sentence. `open` makes a button of a name that is in the picture, and of the line that counts the
+ * other rows, when the file has them. `nameOf` is the name of a capability in the file.
+ */
+function table(
+  proof: PageProof,
+  most = Infinity,
+  open?: (id: string) => void,
+  nameOf?: (id: string) => string | undefined,
+): HTMLElement[] {
   const rows = proof.rows.slice(0, most)
   if (!rows.length) return []
   // A percentage or an amount with its unit is a text, and it stands to the right like a number.
@@ -182,6 +193,32 @@ function table(proof: PageProof, most = Infinity, open?: (id: string) => void): 
   )
   const kind = (i: number) => (right[i] ? { class: 'number' } : {})
   const rest = (proof.more ?? 0) + proof.rows.length - rows.length
+  const line = ({ id, name, values }: PageProof['rows'][number]) =>
+    el(
+      'tr',
+      {},
+      el('th', { scope: 'row' }, id && open ? button(name, () => open(id)) : name),
+      ...proof.columns.map((_, i) => el('td', kind(i), cell(values[i]))),
+    )
+  const body = el('tbody', {}, ...rows.map(line))
+  const others = open && proof.rest
+  const all = () => {
+    const first = body.rows.length
+    body.append(
+      ...others!.map(([id, name, ...values]) =>
+        line({ id: id || undefined, name: name || nameOf?.(id) || id, values: values.map((v) => v ?? '') }),
+      ),
+    )
+    last.remove()
+    // The button is gone, so the first new row takes the place of the keyboard.
+    body.rows[first].querySelector('button')?.focus()
+  }
+  const last = el(
+    'p',
+    { class: 'more' },
+    andMore(rest),
+    ...(others ? [' ', button(`Show all ${(rows.length + rest).toLocaleString('en-GB')} rows`, all)] : []),
+  )
   return [
     el(
       'table',
@@ -196,20 +233,9 @@ function table(proof: PageProof, most = Infinity, open?: (id: string) => void): 
           ...proof.columns.map((c, i) => el('th', { scope: 'col', ...kind(i) }, c)),
         ),
       ),
-      el(
-        'tbody',
-        {},
-        ...rows.map(({ id, name, values }) =>
-          el(
-            'tr',
-            {},
-            el('th', { scope: 'row' }, id && open ? button(name, () => open(id)) : name),
-            ...proof.columns.map((_, i) => el('td', kind(i), cell(values[i]))),
-          ),
-        ),
-      ),
+      body,
     ),
-    ...(rest ? [el('p', { class: 'more' }, andMore(rest))] : []),
+    ...(rest ? [last] : []),
   ]
 }
 
@@ -314,6 +340,8 @@ export function read(data: PageData, load: Load): void {
     })
     return b
   }
+
+  const nameOf = (id: string) => whole.full.find(id)?.name
 
   /** The file has only some of the new columns, so its own sentence about them has a number that is too small. */
   const fresh = 'Only in this version: '
@@ -482,7 +510,7 @@ export function read(data: PageData, load: Load): void {
     if (proof) {
       get('how').replaceChildren(...(proof.text ? [el('strong', {}, proof.text + '. ')] : []), proof.how)
       get('rows').replaceChildren(
-        ...table(proof, Infinity, reveal),
+        ...table(proof, Infinity, reveal, nameOf),
         ...(s.nodes.length ? [sentence('Show them in the picture', s.nodes)] : []),
       )
     }
@@ -490,7 +518,7 @@ export function read(data: PageData, load: Load): void {
     if (marked) {
       get('marked').textContent = markedText(marked, s.only)
       get('list-how').textContent = marked.how
-      get('list-rows').replaceChildren(...table(marked, Infinity, reveal))
+      get('list-rows').replaceChildren(...table(marked, Infinity, reveal, nameOf))
     }
     get('guide').textContent = `${s.title}. ${s.guide}`
     get('doubt').hidden = !s.doubts.length

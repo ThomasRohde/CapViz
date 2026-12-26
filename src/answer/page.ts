@@ -13,14 +13,16 @@ import type { Encoding, View } from '../views/view.js'
 import { foundLine, sentenceOf } from './deck-scene.js'
 import { doubts } from './doubts.js'
 import { measureOf } from './filter-columns.js'
+import { factOf } from './ask.js'
 import { filterOf, find } from './filter.js'
 import { isOnly } from './only.js'
 import { headlines } from './headline.js'
 import { pageStyle } from './page-style.js'
 import type { PageData, PageProof, PageSlide } from './reader.js'
+import { allRows } from './tell.js'
 import { details, holdsOf, latest, share, usedBy } from './share.js'
 import type { Holds, Used } from './share.js'
-import type { DeckSlide, Headline, Look, Proof, SavedDeck } from './types.js'
+import type { DeckSlide, Headline, Look, Proof, ProofRow, SavedDeck } from './types.js'
 
 /**
  * What a page needs to work alone. The command line has it in its own file. For an app in the browser it is the file
@@ -110,12 +112,27 @@ export function dateText(date: string): string {
 
 /** The same sentence, also when one of them ends with a full stop. */
 const bare = (text: string) => text.trim().replace(/\.$/, '').replace(/\s+/g, ' ')
-const proofOf = ({ how, columns, rows, more }: Proof): PageProof => ({
-  how,
-  columns,
-  rows,
-  ...(more && { more }),
-})
+/** The rows of a proof. A reader can open those that `more` only counts, so the file has them in a short form. */
+const proofOf = (proof: Proof, { full }: Atlas): PageProof => {
+  const { how, columns, rows, more } = proof
+  return {
+    how,
+    columns,
+    rows,
+    ...(more && { more }),
+    ...restOf(allRows(proof).slice(rows.length), more, full),
+  }
+}
+const restOf = (rows: readonly ProofRow[], more: number | undefined, atlas: Atlas) =>
+  more && rows.length === more
+    ? {
+        rest: rows.map(({ id, name, values }): NonNullable<PageProof['rest']>[number] => [
+          id ?? '',
+          id !== undefined && atlas.find(id)?.name === name ? '' : name,
+          ...values,
+        ]),
+      }
+    : {}
 /** The pattern of these views starts from the id of the model: the plan of a game, and the edges of the pieces. */
 const patterned = new Set(['ladders', 'jigsaw'])
 /** This sentence counts links that a file with one part does not have. The picture shows none of them. */
@@ -267,7 +284,9 @@ export function compose(
     const found = s.look.where === undefined ? undefined : marks(given, used, s.look.where, focus[i])
     // The headline can count what the filter finds. Then the list of the marked capabilities is its proof.
     const counts = found?.of && bare(foundLine(found, first[i].atlas).text) === bare(s.headline)
-    const best = counts ? undefined : (mine ?? told ?? lines[0])
+    const fact = s.look.asked === undefined ? undefined : factOf(s.look.asked, given)
+    const best = counts ? undefined : (mine ?? told ?? (fact && within(fact, scene.atlas)) ?? lines[0])
+    const about = fact?.nodes.filter((id) => id !== focus[i] && scene.atlas.full.find(id))
     const lacks = (f: { text: string }) =>
       leaves.test(f.text)
         ? !scene.findings.some((x) => leaves.test(x.text))
@@ -282,16 +301,17 @@ export function compose(
       headline: s.headline,
       ...(s.texts?.length && { texts: s.texts }),
       doubts: doubts(scene.atlas, view, scene.support),
-      nodes: (mine ?? told)?.nodes ?? (counts ? found.ids : []),
+      nodes: (mine ?? told)?.nodes ?? (counts ? found.ids : (about ?? [])),
       ...(first[i].description !== scene.description && { about: first[i].description }),
       ...(beyond && { beyond }),
       look: { ...look, focus: look.focus ?? null },
       ...(s.look.finding !== undefined && {
         marks: told?.nodes ?? [],
       }),
+      ...(s.look.finding === undefined && !found && about?.length && { marks: about }),
       ...(best && {
         proof: {
-          ...proofOf(best.proof),
+          ...proofOf(best.proof, scene.atlas),
           ...(!mine && bare(best.text) !== bare(s.headline) && { text: best.text }),
         },
       }),
@@ -303,11 +323,12 @@ export function compose(
           of: found.of,
           ...{ ...found.proof, rows: found.proof.rows.slice(0, most) },
           more: Math.max(0, found.ids.length - most),
+          ...restOf(allRows(found.proof).slice(most), found.ids.length - most, scene.atlas.full),
         },
       }),
     }
   })
-  const lists = slides.flatMap((s) => s.marked?.columns ?? [])
+  const lists = slides.flatMap((s) => [...(s.marked?.columns ?? []), ...listIn(s.proof, given)])
   const holds = holdsOf(file.model, given, part, lists)
   const kind = words.kind === 'deck' && slides.length === 1 ? 'one' : words.kind
   const dated =
@@ -334,6 +355,25 @@ function tried<T>(draw: () => T): T | undefined {
     if (!(error instanceof ModelError)) throw error
     return undefined
   }
+}
+
+/** The fact with the rows that a page can have: nothing about a capability that is not in the file. */
+function within({ text, proof, ...rest }: Headline, { full }: Atlas): Headline {
+  const every = allRows(proof)
+  const rows = every.filter((r) => r.id === undefined || full.find(r.id))
+  if (rows.length === every.length) return { text, proof, ...rest }
+  return { text, ...rest, proof: { ...proof, rows, more: every.length - rows.length } }
+}
+/** The set that the rows of a proof come from, when they are not capabilities: the owners, or the systems. */
+function listIn(proof: PageProof | undefined, { sets }: Atlas): string[] {
+  const names = proof?.rows.flatMap((r) => (r.id ? [] : [r.name])) ?? []
+  if (!names.length) return []
+  return [...sets.values()]
+    .filter(({ items }) => {
+      const own = new Set(items.map((i) => i.name))
+      return names.every((n) => own.has(n))
+    })
+    .map((s) => s.label)
 }
 
 /**
@@ -491,10 +531,10 @@ export function deckPage(
     // The id is in the address of a slide, so it must name one slide only.
     const id = slide.id && !ids.has(slide.id) ? slide.id : `slide-${i + 1}`
     ids.add(id)
-    const { params, encode, focus, detail, where, finding, only, headline, texts } = slide
+    const { params, encode, focus, detail, where, finding, only, asked, headline, texts } = slide
     try {
       const view = viewOf(slide.view as ViewId)
-      const look = { params, encode, focus, detail, where, finding, only }
+      const look = { params, encode, focus, detail, where, finding, only, asked }
       // New data can lack a column, the opened part or a value of the filter. Then the picture cannot be there.
       const scene = drawView(given, view, { ...screenSize, params, encode, focus, detail, uid: 'p' })
       if (where !== undefined) filterOf(where, given.with({ focus: focus ?? given.options.focus }))

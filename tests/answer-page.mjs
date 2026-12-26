@@ -71,6 +71,29 @@ try {
     await close()
   }
 
+  // The first rows are there at once, and one button gives all of them.
+  {
+    const { page, faults, close } = await open(deck.url + '#s2')
+    await picture(page)
+    const [, count] = /^(\d+) of /.exec(texts[1])
+    const button = page.locator('#rows .more button')
+    assert.equal(await button.innerText(), `Show all ${count} rows`)
+    assert.equal(await page.locator('#rows tbody tr').count(), 12)
+    await button.click()
+    assert.equal(await page.locator('#rows tbody tr').count(), Number(count))
+    assert.equal(await page.locator('#rows .more').count(), 0)
+    const [first, last] = await page
+      .locator('#rows tbody tr button')
+      .evaluateAll((b) => [b.indexOf(document.activeElement), b.at(-1).textContent])
+    assert.equal(first, 12)
+    assert.ok(
+      deck.atlas.leaves.some((l) => l.name === last),
+      last,
+    )
+    assert.deepEqual(faults, [])
+    await close()
+  }
+
   for (const phone of [false, true]) {
     const size = phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : {}
     const { page, faults, close } = await open(deck.url, size)

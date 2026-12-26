@@ -408,7 +408,9 @@ export function holdsOf(
       (m) => /^(text|category)$/.test(m.type) && (personal.test(m.label) || comment.test(m.label)),
     ),
     ...sets.filter((s) => personal.test(s.label) || (s.role === 'owner' && !unit.test(s.label))),
-  ].map((x) => x.label)
+  ]
+    .map((x) => x.label)
+    .concat(marked.filter((m) => personal.test(m) || comment.test(m)))
   const inList = (label: string) => marked.some((m) => m === label || m.startsWith(label + ' ('))
   return {
     names,

@@ -228,7 +228,7 @@ export const commands: readonly Command[] = [
       theme,
       template,
       limit('rows'),
-      { key: 'width', value: 'PIXELS', number: true, text: 'The width of a picture. The default is 1440' },
+      { key: 'width', value: 'PIXELS', number: true, text: 'The width of a picture. Default: 1440' },
       { key: 'height', value: 'PIXELS', number: true, text: 'The height of a picture' },
     ],
     about: [
@@ -339,10 +339,10 @@ export const commands: readonly Command[] = [
         text: 'Your sentence below the title or beside the picture. For one of more views: --text map="SENTENCE"',
       },
       { key: 'poster', text: 'Add the title, the question and the source to a picture' },
-      { key: 'width', value: 'PIXELS', number: true, text: 'The width of a picture. The default is 1440' },
+      { key: 'width', value: 'PIXELS', number: true, text: 'The width of a picture. Default: 1440' },
       { key: 'height', value: 'PIXELS', number: true, text: 'The height of a picture' },
       { key: 'scale', value: 'N', number: true, text: 'Pixels for each unit of a PNG. The default is 2' },
-      { key: 'plain', text: 'A simple SVG for Word, Visio or a drawing tool' },
+      { key: 'plain', text: 'A simple SVG for Word or a drawing tool' },
       {
         key: 'all-columns',
         text: 'All columns in the .html page. The default is those of its views',
