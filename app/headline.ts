@@ -165,7 +165,7 @@ class Heading {
       ? JSON.stringify([
           look.view,
           look.focus,
-          look.detail,
+          this.stage.level,
           look.where,
           scene.values,
           scene.support.encoding,

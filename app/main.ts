@@ -583,7 +583,7 @@ function levels() {
       .map((n, i) => new Option((i ? 'Levels 1 to ' + (i + 1) : 'Level 1') + ' (' + n + ')', String(i + 1)))
       .reverse(),
   )
-  box.value = String(state.level ?? '')
+  box.value = state.level && state.level < list.length ? String(state.level) : ''
 }
 
 function bar() {
@@ -848,13 +848,17 @@ const stage: Stage = {
       ...(finding && { finding }),
     }
   },
+  get level() {
+    return state.level
+  },
   show(wish) {
     enter('view')
     state.view = wish.view
     state.params = { ...wish.params }
     state.encode[wish.view] = { ...(wish.encode as Record<string, string>) }
     state.focus = wish.focus ?? null
-    state.level = typeof wish.detail === 'number' ? wish.detail : null
+    state.level =
+      wish.detail === 'all' ? part().levels.length : typeof wish.detail === 'number' ? wish.detail : null
     where = wish.where ?? null
     finding = wish.finding ?? null
     chosen = ''

@@ -649,7 +649,7 @@ class Asking {
       document.body.classList.add('with-rows')
       this.filter.expect()
     }
-    stage.show(look.detail === 'all' ? { ...look, detail: stage.atlas.levels.length } : look)
+    stage.show(look)
     if (fact) return this.prove(fact)
     // The next Tab goes to the rows behind the answer, and a screen reader says the answer.
     if (!where) document.querySelector<HTMLElement>('.headline')!.focus({ preventScroll: true })

@@ -152,7 +152,7 @@ try {
 
   // New data: CapViz headlines get a new one, and the words of a person never change.
   const mine = 'Our people are the reason'
-  await pick(first.indexOf('garden') + 1)
+  await pick(first.indexOf('orchard') + 1)
   await page.fill('.paper-head', mine)
   await page.evaluate(
     (ids) => {
@@ -174,7 +174,7 @@ try {
       other.reduce((a, v) => a + v.spend, 0),
   )
   assert.match(deck.slides[relief - 1].headline, new RegExp(`^${share}%`))
-  assert.equal(deck.slides.find((s) => s.view === 'garden').headline, mine)
+  assert.equal(deck.slides.find((s) => s.view === 'orchard').headline, mine)
 
   // The deck is there after the page loads again.
   await page.evaluate(() => window.atlasApp.work.flush())
@@ -209,9 +209,14 @@ try {
   assert.equal(await text('.show-notes .own'), 'Thank the finance team.')
   assert.equal(await text('.show-texts p'), own)
   // The presenter points to a capability and sees its values.
-  const box = await page.locator('.show-view [data-cap="pricing"] [data-mark]').boundingBox()
+  const block = page.locator('.show-view [data-cap]:has([data-mark])').last()
+  const pointed = await page.evaluate(
+    (id) => window.atlasApp.stage.atlas.full.find(id).name,
+    await block.getAttribute('data-cap'),
+  )
+  const box = await block.locator('[data-mark]').first().boundingBox()
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-  await wait('.show-view .cv-tip.cv-show', 'Pricing.*Maturity')
+  await wait('.show-view .cv-tip.cv-show', pointed + '.*Maturity')
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#show').count(), 0)
   assert.ok(await page.locator('.deck-title').isVisible())
