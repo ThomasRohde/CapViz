@@ -72,6 +72,8 @@ Atlas stores each change in this browser, at the latest two seconds after it. It
 
 When the browser has no more room, Atlas removes the pictures of the models and then the oldest versions that it kept by itself, but only as many as necessary, and it tells you. When that is not enough, your changes stay in the page, and Atlas asks you to save the model as a file.
 
+When a drawing did not finish and you closed the page, the next start shows the list of your models. The model that you had opens in another view.
+
 The browser can delete the data of a site, for example when the disk is full. **Download a backup of all models** makes one file with all models and all versions, but without the models in the bin. **Open a file** reads it back, and it never replaces a model that you have.
 
 ### One model, two computers
