@@ -546,6 +546,44 @@ try {
   assert.deepEqual(crown.part3, [start.part3[0], 13.055])
   assert.ok(Math.abs(crown.cost - start.cost * 7.46 - 14.92) < 0.1, crown.cost + ' DKK m')
 
+  // An empty cell keeps the owner. The page tells it when the group above gets another one, or when the capability moves
+  // to another group, and one tick gives them the owner of the group.
+  const owned = (lists) => ({
+    ...shop({}),
+    sets: {
+      owners: {
+        label: 'Owners',
+        role: 'units',
+        items: Object.entries(lists).map(([name, capabilities]) => ({ name, capabilities })),
+      },
+    },
+  })
+  await create(months, owned({ Ann: ['r0', 'c00', 'c01'], Bo: ['r1', 'c10', 'c12'] }))
+  const next = applyEdits(owned({ Cy: ['r0', 'c01'], Bo: ['r1'] }), [
+    { do: 'move', id: 'c12', parent: 'r0' },
+  ])
+  await update(json('owners.json', next))
+  assert.deepEqual((await months.locator('.up-group .up-open').allTextContents()).slice(-2), [
+    'Owners, not the same as their group any more2',
+    'Owners, empty in the file1',
+  ])
+  assert.match(await text(months, '.up-list'), /2 of them had the same owner as the group above/)
+  const behind = months.locator('.up-group[data-group^=above]')
+  await behind.locator('.up-open').click()
+  assert.deepEqual(await behind.locator('li .up-step').allTextContents(), ['AnnCy', 'BoCy'])
+  await behind.locator('.up-head input').check()
+  await months.click('#up-take')
+  await months.waitForSelector('#update pre')
+  await months.keyboard.press('Escape')
+  assert.deepEqual(
+    await months.evaluate(() =>
+      [...window.atlasApp.work.atlas.full.sets.get('owners').items].map(
+        (x) => x.name + ': ' + x.nodes.map((n) => n.id).join(' '),
+      ),
+    ),
+    ['Bo: c10 c11 c13', 'Cy: c00 c01 c02 c03 c12'],
+  )
+
   // A model that never had a file does not talk about one.
   await months.evaluate(
     (m) => window.atlasApp.work.create(m, { origin: { kind: 'empty', at: 1 } }),

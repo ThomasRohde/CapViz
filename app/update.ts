@@ -201,6 +201,8 @@ export class Update {
   private mine!: Atlas
   /** The keys of the changes that come in. */
   private taken = new Set<string>()
+  /** The owners that stay while the group above gets another one, with the new one. */
+  private above = new Map<PlannedChange, string[]>()
   private opened = new Set<string>()
   private more = new Map<string, number>()
   /** Only the changes in this capability. The map tells it. */
@@ -567,6 +569,7 @@ export class Update {
     visit(this.plan.file.roots ?? [])
     const at = (c: PlannedChange) => this.rank.get(c.id) ?? (order.get(c.id) ?? 0) + 0.5
     this.plan.changes.sort((a, b) => at(a) - at(b))
+    this.above = this.left()
   }
 
   /** Take changes, or leave them. What needs a change follows it. */
@@ -1063,7 +1066,20 @@ export class Update {
     add('attribute', 'Units and names of columns', 'take', of('attribute'))
     add('about', 'About the model', 'take', of('about'))
     const rest = (c: PlannedChange) => c.by !== 'you'
-    const blank = list.filter((c) => c.hold === 'empty' && rest(c))
+    // An owner that stays is easy to miss when the file gives the group to another person.
+    const behind = list.filter((c) => this.above.has(c) && rest(c))
+    for (const label of new Set(behind.map((c) => c.label ?? '')))
+      add(
+        'above\n' + label,
+        label + ', not the same as their group any more',
+        'rest',
+        behind.filter((c) => (c.label ?? '') === label),
+        {
+          about:
+            'The file gives the group above to another owner, and has an empty cell here. The old owner stays. Tick the box to use the owner of the group.',
+        },
+      )
+    const blank = list.filter((c) => c.hold === 'empty' && rest(c) && !this.above.has(c))
     const labels = [...new Set(blank.map((c) => c.label ?? ''))]
     for (const label of labels)
       add(
@@ -1095,6 +1111,46 @@ export class Update {
           'You changed these, and the file did not. So your model stays as it is. Tick the box to go back to the file.',
       },
     )
+    return out
+  }
+
+  /**
+   * The owners that had the same name as the group above, and do not have it after the update: the file gives the
+   * group to another person, or moves the capability, and its own cell is empty. With each one, the new name above.
+   */
+  private left() {
+    const out = new Map<PlannedChange, string[]>()
+    const { changes, file } = this.plan
+    for (const [set, { role }] of this.mine.sets) {
+      const blank = changes.filter((c) => c.kind === 'list' && c.column === set && c.hold === 'empty')
+      if (role !== 'units' || !blank.length) continue
+      const now = new Map<string, string[]>()
+      for (const item of this.work.model.sets?.[set]?.items ?? [])
+        for (const x of item.capabilities ?? []) {
+          const id = typeof x === 'string' ? x : x.capability
+          now.set(id, [...(now.get(id) ?? []), item.name ?? item.id!])
+        }
+      const next = new Map(now)
+      for (const c of changes)
+        if (c.kind === 'list' && c.column === set && c.take) next.set(c.id, c.to as string[])
+      const above = (roots: ModelInput['roots'], names: ReadonlyMap<string, string[]>) => {
+        const all = new Map<string, string[]>()
+        const visit = (nodes: ModelInput['roots'], up: string[]) => {
+          for (const n of nodes ?? []) {
+            all.set(n.id!, up)
+            visit(n.children, names.get(n.id!) ?? up)
+          }
+        }
+        visit(roots, [])
+        return all
+      }
+      const word = (names: readonly string[] = []) => [...names].sort().join('\n')
+      const [before, after] = [above(this.work.model.roots, now), above(file.roots, next)]
+      for (const c of blank) {
+        const [own, up] = [word(c.from as string[]), after.get(c.id)]
+        if (up?.length && word(up) !== own && word(before.get(c.id)) === own) out.set(c, up)
+      }
+    }
     return out
   }
 
@@ -1332,7 +1388,7 @@ export class Update {
           : step(shown(ends(c.from)), shown(ends(c.to)))
       }
       default:
-        return step(shown(c.from, c.to), shown(c.to, c.from))
+        return step(shown(c.from, c.to), shown(this.above.get(c) ?? c.to, c.from))
     }
   }
 
@@ -1403,6 +1459,12 @@ export class Update {
           ' of the file ' +
           (empty === 1 ? 'is' : 'are') +
           ' empty where the model has a value. Those values stay.',
+      )
+    const behind = this.above.size
+    if (behind)
+      lines.push(
+        number(behind) +
+          ' of them had the same owner as the group above, and the group gets another owner now. See What stays as it is.',
       )
     const gone = plan.changes.filter((c) => c.kind === 'removed' && c.hold === 'unread').length
     if (gone) {
