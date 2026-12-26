@@ -178,6 +178,7 @@ const lines = (text: string) => text.split(/\n+/).flatMap((t) => t.trim() || [])
 const say: Record<Exclude<SlideReview['state'], 'same'>, string> = {
   changed: 'New headline',
   false: 'Not true',
+  look: 'Look',
   gone: 'No picture',
 }
 
@@ -369,10 +370,10 @@ class Panel {
     fit(this.parts.headline)
     this.slides.edit(
       this.at!,
-      ({ own: _, ...s }) => ({
+      ({ own, said, ...s }) => ({
         ...s,
         headline: mine || !review?.now ? text : review.now.text,
-        ...(mine && { own: true }),
+        ...(mine && { own: true, said: review?.now?.text ?? (own ? said : s.headline) }),
       }),
       'Change the headline',
       'headline',
@@ -897,17 +898,27 @@ class Panel {
 
   /** The new headlines, above the slides. The list has a mark at each slide that needs a look. */
   private news() {
-    const fresh = this.slides.news.filter((r) => r.state === 'changed').length
+    const count = (state: SlideReview['state']) => this.slides.news.filter((r) => r.state === state).length
+    const [fresh, looks] = [count('changed'), count('look')]
     const { news } = this.parts
-    news.hidden = !fresh && !this.word
+    news.hidden = !fresh && !looks && !this.word
     put(
       news,
-      fresh > 0 &&
+      fresh + looks > 0 &&
         el(
           'span',
           {},
           el('b', {}, 'The data changed. '),
-          fresh === 1 ? 'One slide has a new headline.' : `${fresh} slides have a new headline.`,
+          [
+            fresh &&
+              (fresh === 1 ? 'One slide has a new headline.' : `${fresh} slides have a new headline.`),
+            looks &&
+              (looks === 1
+                ? 'One slide with your own headline needs a look.'
+                : `${looks} slides with your own headline need a look.`),
+          ]
+            .filter(Boolean)
+            .join(' '),
         ),
       fresh > 0 &&
         el(
@@ -942,7 +953,8 @@ class Panel {
     if (!deck) return
     this.slides.edit(
       review.id,
-      ({ own: _, ...s }) => refreshDeck({ ...deck, slides: [s] }, this.stage.atlas, [review]).slides[0],
+      ({ own: _, said: __, ...s }) =>
+        refreshDeck({ ...deck, slides: [s] }, this.stage.atlas, [review]).slides[0],
       'Take the new headline',
     )
   }
@@ -969,7 +981,7 @@ class Panel {
     const set = (headline: string, own: boolean) =>
       this.slides.edit(
         slide.id,
-        ({ own: _, ...s }) => ({ ...s, headline, ...(own && { own }) }),
+        ({ own: _, said: __, ...s }) => ({ ...s, headline, ...(own && { own, said: now?.text }) }),
         'Change the headline',
       )
     const faults = (c: Checked) => c.claims.filter((q) => q.verdict === 'false')
@@ -998,6 +1010,19 @@ class Panel {
           { class: 'deck-act' },
           act('Take the new one', () => void this.takeNew(review), 'solid'),
           act('Keep the old one', () => set(slide.headline, true)),
+        ),
+      )
+    if (review.state === 'look')
+      return put(
+        check,
+        el('h3', {}, 'Look at your own headline'),
+        el('p', {}, because),
+        checked.verdict === 'true' && el('p', {}, 'The numbers in your words are still true.'),
+        el(
+          'div',
+          { class: 'deck-act' },
+          act('Keep my headline', () => set(slide.headline, true), 'solid'),
+          act('Use the headline of CapViz', () => void this.takeNew(review)),
         ),
       )
     const own = slide.own && checked.verdict === 'false'

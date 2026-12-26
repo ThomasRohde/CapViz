@@ -137,6 +137,11 @@ export interface DeckSlide extends Look {
   headline: string
   /** True when a person wrote the headline. CapViz checks it, and does not change it. */
   own?: boolean
+  /**
+   * The headline that CapViz had for this picture when the person wrote the own one. `reviewDeck` compares it with the
+   * one of now, so a person hears about a new number also when CapViz cannot check the own words.
+   */
+  said?: string
   /** Which headline of the view it is, from 0. With new data, it helps CapViz to find the same one again. */
   nth?: number
   /** The sentences beside the picture. Without them, the findings of the view. */
@@ -154,8 +159,11 @@ export interface SavedDeck {
 /** A slide after a look at the data as it is now. */
 export interface SlideReview {
   id: string
-  /** `same`, `changed`: CapViz has a new headline, `false`: the headline of a person is not true now, `gone`: no data. */
-  state: 'same' | 'changed' | 'false' | 'gone'
+  /**
+   * `same`, `changed`: CapViz has a new headline, `false`: the headline of a person is not true now, `look`: the
+   * headline of a person stays, and the one that CapViz has for this picture is different now, `gone`: no data.
+   */
+  state: 'same' | 'changed' | 'false' | 'look' | 'gone'
   /** The headline that the data gives now. */
   now?: Headline
   checked: Checked

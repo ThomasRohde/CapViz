@@ -608,7 +608,7 @@ body.decking {
   color: var(--ink);
   font-weight: 600;
 }
-.deck-check:is(.false, .changed, .gone) h3 {
+.deck-check:is(.false, .changed, .look, .gone) h3 {
   color: var(--care);
 }
 .deck-check dl {

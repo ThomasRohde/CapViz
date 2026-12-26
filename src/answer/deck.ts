@@ -7,7 +7,7 @@ import { stillGuide } from '../scene/frame.js'
 import { makeTheme, pick } from '../scene/theme.js'
 import type { Param } from '../views/view.js'
 import { checkHeadline } from './check.js'
-import { difference, repeats, successor } from './deck-same.js'
+import { difference, newsFor, repeats, successor } from './deck-same.js'
 import { lost, partOf, pictureOf } from './deck-scene.js'
 import type { Drawn, Paper } from './deck-scene.js'
 import { ringed } from './filter-marks.js'
@@ -43,7 +43,8 @@ function reviewOf(slide: DeckSlide, atlas: Atlas, paper: Paper, taken: ReadonlyS
   const { scene, headlines } = pictureOf(atlas, slide, paper)
   const checked = checkHeadline(text, scene)
   const free = headlines.filter((h) => !taken.has(h.text))
-  const now = successor(text, free, scene.atlas, slide.nth) ?? free[0] ?? headlines[0]
+  const said = slide.own ? slide.said : undefined
+  const now = successor(said ?? text, free, scene.atlas, slide.nth) ?? free[0] ?? headlines[0]
   // The own sentences beside the picture can become false too, and nobody looks at them again.
   const texts = slide.texts?.map((t) => checkHeadline(t, scene))
   const wrong = [slide.own ? checked : nothing, ...(texts ?? [])].filter((c) => c.verdict === 'false')
@@ -54,6 +55,8 @@ function reviewOf(slide: DeckSlide, atlas: Atlas, paper: Paper, taken: ReadonlyS
     )[0]
     return { id, state: 'false', ...more, because: reason ?? 'The data says something else now.' }
   }
+  if (said !== undefined && now && now.text !== said)
+    return { id, state: 'look', ...more, because: newsFor(said, now.text, scene.atlas) }
   if (slide.own || now?.text === text) return { id, state: 'same', ...more }
   if (!now) return { id, state: 'gone', ...more, because: 'The picture gives no clear answer now.' }
   return { id, state: 'changed', ...more, because: difference(text, now.text, scene.atlas) }
@@ -66,7 +69,7 @@ export function reviewDeck(deck: SavedDeck, atlas: Atlas): SlideReview[] {
 
 /**
  * The deck with the headlines that the data gives now. The headlines of a person stay as they are, also when they are
- * not true now: `reviewDeck` tells which ones. A slide without data stays in the deck, and the file leaves it out.
+ * not true now: `reviewDeck` tells which ones. An own headline gets the one of CapViz beside it, in `said`. A slide without data stays in the deck, and the file leaves it out.
  */
 export function refreshDeck(
   deck: SavedDeck,
@@ -78,7 +81,8 @@ export function refreshDeck(
     slides: deck.slides.map((slide, i) => {
       // A person can copy a slide, and then two slides have one id. So the place comes first.
       const review = reviews[i]?.id === slide.id ? reviews[i] : reviews.find((r) => r.id === slide.id)
-      if (slide.own || !review?.now || review.now.text === slide.headline) return slide
+      if (slide.own) return slide.said || !review?.now ? slide : { ...slide, said: review.now.text }
+      if (!review?.now || review.now.text === slide.headline) return slide
       const { nth: _, ...rest } = slide
       const at = pictureOf(atlas, slide).headlines.findIndex((h) => h.text === review.now!.text)
       return { ...rest, headline: review.now.text, ...(at > 0 && { nth: at }) }
@@ -222,6 +226,7 @@ function notesOf(slide: DeckSlide, headline: string, drawn: Drawn, review?: Slid
   const out: string[] = []
   if (slide.notes?.trim()) out.push(slide.notes.trim())
   if (review?.state === 'false') out.push(`Check the text of this slide: ${review.because}`)
+  if (review?.state === 'look') out.push(review.because!)
   if (from?.proof.how) {
     if (!own) out.push(`The data says: ${sentence(from.text)}`)
     const { lines, left } = rowsOf(from.proof, 6, true)

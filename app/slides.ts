@@ -307,7 +307,7 @@ export async function slideNow(
 ): Promise<{ slide: DeckSlide; care?: Care } | null> {
   const { scene, look, atlas } = stage
   if (!scene) return null
-  const { careOf, pictureOf } = await answers()
+  const { careOf, pictureOf, refreshDeck } = await answers()
   const { headline, own } = current()
   const slide: DeckSlide = {
     id: look.view,
@@ -317,6 +317,11 @@ export async function slideNow(
   }
   const place = { ...paper, theme: stage.dark ? ('dark' as const) : undefined }
   // With new data, the number of the sentence helps CapViz to find the same one again.
-  const nth = own ? 0 : pictureOf(atlas, slide, place).headlines.findIndex((h) => h.text === headline)
-  return { slide: { ...slide, ...(nth > 0 && { nth }) }, care: careOf(atlas, slide, place) }
+  const { headlines } = pictureOf(atlas, slide, place)
+  const nth = own ? 0 : headlines.findIndex((h) => h.text === headline)
+  // With an own title, the sentence of CapViz stays beside it, so a new number is not silent.
+  const [first] = slide.own
+    ? refreshDeck({ version: 1, title: '', slides: [slide] }, atlas).slides
+    : [slide]
+  return { slide: { ...first, ...(nth > 0 && { nth }) }, care: careOf(atlas, slide, place) }
 }
