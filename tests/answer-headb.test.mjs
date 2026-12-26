@@ -578,17 +578,18 @@ const first = {
       return assert.equal(size(h), work.length + wait.length)
     }
     const word = leafWord(p)
+    const sure = notAll(p) ? 'known to be ' : ''
     if (!gaps.length) return assert.match(h.text, /is below its target$/)
     if (dark.length && dark.length < gaps.length && / ha(s|ve) no programme$/.test(h.text)) {
       const [one, place] = word.split(/(?= at )/)
-      const end = `${plural(one)}${place ?? ''} below target ${dark.length === 1 ? 'has' : 'have'} no programme`
+      const end = `${plural(one)}${place ?? ''} ${sure}below target ${dark.length === 1 ? 'has' : 'have'} no programme`
       says(h.text, `${big(dark.length)} of the ${big(gaps.length)} ${end}`)
       return assert.equal(size(h), dark.length)
     }
     const start = `${dark.length ? 'no' : 'a'} programme works on `
-    if (gaps.length === 1) return says(h.text, `${start}the only ${word} below its target`)
+    if (gaps.length === 1) return says(h.text, `${start}the only ${word} ${sure}below its target`)
     const mean = p.leaves.some((l) => l.below.length) ? 'with a mean ' : ''
-    const end = `${plural(word)} ${mean}below their target`
+    const end = `${plural(word)} ${mean}${sure}below their target`
     if (!dark.length)
       says(h.text, `${start}${gaps.length === 2 ? 'both' : `each of the ${big(gaps.length)}`} ${end}`)
     else if (dark.length < gaps.length)
@@ -663,9 +664,10 @@ const first = {
     const text = gate ? h.text.replace(gate.short, '').replace(gate.name, '') : h.text
     const late = /(\d+) (is|are) late/.exec(text)
     const closes = ends.length - Number(late?.[1] ?? 0)
+    const sure = notAll(p, gate) ? 'known ' : ''
     const count = p.leaves.some((l) => l.below.length)
-      ? `${big(gaps.length)} ${plural(leafWord(p))} with a mean below their target`
-      : `${big(gaps.length)} gaps ${/ at .*/.exec(leafWord(p))?.[0].trim() ?? 'to the target'}`
+      ? `${big(gaps.length)} ${plural(leafWord(p))} with a mean ${sure && 'known to be '}below their target`
+      : `${big(gaps.length)} ${sure}gaps ${/ at .*/.exec(leafWord(p))?.[0].trim() ?? 'to the target'}`
     if (!ends.length)
       return assert.ok(
         gaps.length < 2 || (/no programme works on any of the /i.test(text) && text.includes(count)),
@@ -872,6 +874,13 @@ const first = {
     assert.equal(size(next), left)
   },
 }
+/** True when a capability has no maturity or no target, so nobody knows its gap. */
+const notAll = (p, gate) =>
+  p.leaves.some(
+    (l) =>
+      (!gate || p.domain(l) === gate) &&
+      ['maturity', 'target'].some((r) => p.value(l, p.measure(r).key) === undefined),
+  )
 /** The gaps to the target that are larger than `more` and at least `least`. */
 const gapsOf = (p, more = 0, least = 0, leaves = p.leaves) => {
   const [now, goal] = [p.measure('maturity').key, p.measure('target').key]
@@ -1166,6 +1175,10 @@ test('a value that is absent is not a low one, and the sentence says that it is 
     const model = withHoles(read(name), 0.4)
     const atlas = new Atlas(model)
     check(model, name + ' with holes', {}, atlas)
+    for (const id of ['eyes', 'arrivals', 'regatta', 'ascent'])
+      for (const h of headlines(picture(atlas, id)))
+        if (/ gaps? | below .*target/.test(h.text) && !/^\d+ .* at or above target/.test(h.text))
+          assert.match(h.text, /known|with both values/, id)
     for (const d of model.roots) check(model, name + ' with holes', { focus: d.id }, atlas)
   }
 })
@@ -1278,7 +1291,7 @@ test('no measures, no sets, empty sets and values that are absent', () => {
   check(sparse, 'sparse')
   // A value that is absent is not a gap of zero, and the proof tells how many there are.
   const [h] = headlines(picture(new Atlas(sparse), 'eyes'))
-  assert.equal(h.text, 'No programme works on 1 of the 2 capabilities below their target')
+  assert.equal(h.text, 'No programme works on 1 of the 2 capabilities known to be below their target')
   assert.match(h.proof.how, /5 capabilities without one of these values do not count/)
   // No programme has a date, and then nobody knows the order. A programme changes one group in Alpha, so it is not
   // true that no programme changes Alpha.

@@ -705,19 +705,22 @@ const outage: Teller = (t) => {
 
   const late = new Map(s.breaches.map((b) => [b.id, b]))
   if (limit && late.size) {
+    // One without a tolerance can be down too long as well.
+    const open = s.outages.filter((o) => o.tolerance === undefined).length
+    const least = open ? 'at least ' : ''
     out.push(
       say(
         fit(
           ...[capabilities, brief].flatMap((some) => [
             upper(
-              `${stop}, ${some(late.size)} ${one(late.size, 'is', 'are')} down longer than ${one(late.size, 'its', 'their')} tolerance`,
+              `${stop}, ${least}${some(late.size)} ${one(late.size, 'is', 'are')} down longer than ${one(late.size, 'its', 'their')} tolerance`,
             ),
-            upper(`${stop}, ${some(late.size)} ${one(late.size, 'is', 'are')} down too long`),
+            upper(`${stop}, ${least}${some(late.size)} ${one(late.size, 'is', 'are')} down too long`),
           ]),
         ),
         nodes([...late.values()]),
         how(
-          `The rows are the ${capabilities(late.size)} that ${one(late.size, 'is', 'are')} down for more hours than their ${lower(limit.label)} permits.`,
+          `The rows are the ${capabilities(late.size)} that ${one(late.size, 'is', 'are')} down for more hours than their ${lower(limit.label)} permits.${open ? ` ${open} of the ${s.outages.length} that stop ${one(open, 'has', 'have')} no ${lower(limit.label)}.` : ''}`,
         ),
         ['Hours down in one stop', `${limit.label} (hours)`],
         [...late.values()].map((b) => id(b, b.hours, b.tolerance)),

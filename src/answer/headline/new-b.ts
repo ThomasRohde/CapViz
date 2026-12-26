@@ -361,7 +361,7 @@ const chains: Teller = (t) => {
     out.push(
       say(
         plain(
-          `${left.length} ${steps ? 'more ' : ''}repairs lift the strength of the weakest ${noun} from ${percent(floor)} to ${percent(last.floor)}`,
+          `${left.length} ${steps ? 'more ' : ''}repairs lift the ${dark.length ? 'known ' : ''}strength of the weakest ${noun} from ${percent(floor)} to ${percent(last.floor)}`,
         ),
         nodes(left.map((r) => r.part)),
         `The rows are the repairs in their order. A repair brings a capability to ${target ? 'its target' : 'the top of the scale'}. The next one is always the weakest capability that helps most ${kinds[1]}.${rule}`,
@@ -609,6 +609,8 @@ const regatta: Teller = (t) => {
     return boats.filter((b) => b.parts.some((p) => own.has(p))).map((b) => b.node)
   }
   const missing = parts.length - both.length
+  // A gap can be there also when one of its values is missing.
+  const known = missing ? 'known ' : ''
   const rule =
     ` A gap is ${lower(target.label)} minus ${label}, when it is above 0. The projects of a capability close its gap in equal parts.` +
     (missing
@@ -637,9 +639,9 @@ const regatta: Teller = (t) => {
     out.push(
       say(
         fit(
-          text(`${name} closes ${shareOf(closes, all)} of the full gap to the target${when}`),
-          text(`${name} closes ${shareOf(closes, all)} of the full gap to the target`),
-          text(`one project closes ${shareOf(closes, all)} of the full gap to the target`),
+          text(`${name} closes ${shareOf(closes, all)} of the full ${known}gap to the target${when}`),
+          text(`${name} closes ${shareOf(closes, all)} of the full ${known}gap to the target`),
+          text(`one project closes ${shareOf(closes, all)} of the full ${known}gap to the target`),
         ),
         seen(own),
         `The rows are the ${capabilities(own.length)} with a gap that this project moves.${rule}`,
@@ -653,7 +655,7 @@ const regatta: Teller = (t) => {
 
   const step = Math.round(Number(t.setting('month') ?? 0)) || 0
   const moment = season.moments[step]
-  const what = `the mean ${label}`
+  const what = `the mean ${known}${label}`
   if (step > 0 && moment) {
     const then = value(placeAt(fleet, moment.time)!)
     const when = /^After/.test(moment.label) ? lower(moment.label) : 'in ' + moment.label
@@ -725,11 +727,14 @@ const regatta: Teller = (t) => {
     const n = alone.length
     const share = openPart(fleet.parts)
     const heads = ['Gap', unitOf(maturity), unitOf(target)]
-    const base = `${n < gaps.length ? partOf(n, gaps.length, lowest) : part(n, n, lowest)} with a gap ${one(n, 'has', 'have')} no project`
+    const base = `${n < gaps.length ? partOf(n, gaps.length, lowest) : part(n, n, lowest)} with a ${known}gap ${one(n, 'has', 'have')} no project`
     out.push(
       n
         ? say(
-            fit(...(n < gaps.length ? [text(`${base}: ${share}% of the full gap`)] : []), text(base)),
+            fit(
+              ...(n < gaps.length ? [text(`${base}: ${share}% of the full ${known}gap`)] : []),
+              text(base),
+            ),
             seen(alone),
             `The rows are the ${capabilities(n)} with a gap and without a project${weight ? ', the most important gap first' : ', the largest gap first'}.${rule}`,
             heads,
@@ -738,7 +743,7 @@ const regatta: Teller = (t) => {
               .map((p) => rowOf(atlas, p.node, round(p.gap), p.now, p.goal)),
           )
         : say(
-            text(`each capability with a gap has a project that moves it`),
+            text(`each capability with a ${known}gap has a project that moves it`),
             seen(gaps),
             `The rows are the ${capabilities(gaps.length)} with a gap.${rule}`,
             [...heads, 'Projects'],
@@ -801,9 +806,11 @@ const regatta: Teller = (t) => {
     out.push(
       say(
         fit(
-          ...(own.length < 4 ? [text(`no project closes a gap in ${listed(namesOf(atlas, own))}`)] : []),
+          ...(own.length < 4
+            ? [text(`no project closes a ${known}gap in ${listed(namesOf(atlas, own))}`)]
+            : []),
           text(
-            `no project closes a gap in ${decimal(own.length)} of the ${counting(top)(atlas.domains.length)}`,
+            `no project closes a ${known}gap in ${decimal(own.length)} of the ${counting(top)(atlas.domains.length)}`,
           ),
         ),
         own,
@@ -833,7 +840,7 @@ const regatta: Teller = (t) => {
     out.push(
       say(
         text(
-          `${nameOf(atlas, b.node)} has the longest way: from ${write(b.now!, fine)} to ${target.text(end).replace(decimal(end), write(end, fine))}`,
+          `${nameOf(atlas, b.node)} has the longest ${known}way: from ${write(b.now!, fine)} to ${target.text(end).replace(decimal(end), write(end, fine))}`,
           true,
         ),
         [b.node],
