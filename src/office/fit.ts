@@ -20,6 +20,18 @@ export interface Place {
   height: number
   /** The place over the full width of the slide, with the sentences below it. Without it, no picture is so wide. */
   wide?: { width: number; height: number }
+  /**
+   * All the room of a slide without sentences. Give it only when the slide can go without them: a picture takes it when
+   * its names have no room beside or above them, and then `isAlone` is true.
+   */
+  whole?: { width: number; height: number }
+}
+
+type Size = Readonly<{ width: number; height: number }>
+/** True when this drawing has the shape of the complete slide, so no sentence has room beside it. */
+export const isAlone = ({ width, height }: Size, { whole, wide }: Place) => {
+  const far = (p: Size) => Math.abs(width / height - p.width / p.height)
+  return whole !== undefined && far(whole) < 0.02 && (!wide || far(whole) < far(wide))
 }
 
 /** The points of one unit of a place on a normal slide. */
@@ -52,6 +64,8 @@ interface Rule {
   low?: number
   /** Each capability has a cell, and a cell without a name says nothing. */
   each?: boolean
+  /** The names of all cells are more important than the sentences beside the picture. */
+  whole?: boolean
   /** Each domain has its name in its colour in the picture, so the legend of the usual colours says nothing new. */
   named?: boolean
   /** The settings that suit a slide. A setting of the person is stronger. */
@@ -66,7 +80,7 @@ const rules: Readonly<Record<string, Rule>> = {
   balance: { sizes: [0.72, 0.65] },
   bedrock: { wide: [1.08, 1] },
   circuit: { most: 40, sizes: [0.84, 0.72], keep: true, grow: true },
-  chains: { keep: true, trim: 7.5, grow: true, wide: [1] },
+  chains: { wide: [1], sizes: [1, 0.84] },
   clockwork: { wide: [0.8] },
   compass: { wide: [1, 0.84, 0.72] },
   division: { wide: [0.9, 0.78], sizes: [0.78] },
@@ -79,11 +93,11 @@ const rules: Readonly<Record<string, Rule>> = {
   contact: { wide: [1], sizes: [0.72] },
   forecast: { sizes: [0.82] },
   loom: { wide: [1] },
-  map: { each: true, most: 48, sizes: [1] },
+  map: { each: true, most: 100, wide: [1], sizes: [1], whole: true },
   orchard: { wide: [0.92, 0.84, 1] },
   mobile: { wide: [0.8, 0.72], sizes: [0.77, 0.72], keep: true },
   outage: { sizes: [0.84] },
-  patchwork: { most: 40 },
+  patchwork: { each: true, most: 40 },
   periodic: { each: true, most: 48 },
   pinball: { sizes: [0.72] },
   pulse: { wide: [1, 0.84, 0.72] },
@@ -103,9 +117,10 @@ const rules: Readonly<Record<string, Rule>> = {
 }
 
 /** The points of one unit of a drawing, in the place that it has on the slide. */
-export const pointsOf = ({ width, height }: { width: number; height: number }, place: Place) => {
+export const pointsOf = ({ width, height }: Size, place: Place) => {
   const { wide = place } = place
-  const across = (p: { width: number; height: number }) => Math.min(p.width / width, p.height / height)
+  const across = (p: Size) => Math.min(p.width / width, p.height / height)
+  if (isAlone({ width, height }, place)) return point * across(place.whole!)
   return point * (across(wide) > across(place) * 1.15 ? across(wide) : across(place))
 }
 
@@ -142,13 +157,18 @@ export function readingOf(scene: Scene, points: number): Reading {
   const known = namesOf(scene.atlas)
   const out = { least: Infinity, small: 0, lack: 0, cut: 0, names: 0, texts: 0, bare: 0 }
   const seen = new Set<string>()
+  /** The cells with a text inside them, and the cut names that stand beside their cell. */
+  const told = new Set<string>()
+  let beside = 0
   const isKnown = (t: string) => known.has(tight(t)) || known.has(tight(t).replace(/-(?=\p{Ll})/gu, ''))
-  const visit = (mark: Mark, scale: number, sign = false) => {
+  const visit = (mark: Mark, scale: number, sign = false, cell?: string) => {
     const move = mark.attrs.transform
     if (move)
       for (const [, s] of String(move).matchAll(/scale\(\s*(-?[\d.]+)/g)) scale *= Math.abs(Number(s))
     if (mark.tag !== 'text') {
-      for (const c of mark.children) if (typeof c !== 'string') visit(c, scale, isSign(mark))
+      const own = mark.attrs['data-cap']
+      const inside = own === undefined ? cell : String(own)
+      for (const c of mark.children) if (typeof c !== 'string') visit(c, scale, isSign(mark), inside)
       return
     }
     const text = wordsOf(mark).trim()
@@ -169,12 +189,14 @@ export function readingOf(scene: Scene, points: number): Reading {
     }
     if (cut) out.cut++
     if (name) out.names++
+    if (cell !== undefined && /\p{L}{2}/u.test(text)) told.add(cell)
+    else if (cut) beside++
   }
   for (const m of scene.marks) visit(m, 1)
   if (rules[scene.view.id]?.each) {
-    const told = (name: string) => seen.has(tight(name).replace(/-(?=\p{Ll})/gu, ''))
-    const bare = scene.atlas.leaves.filter((l) => !told(l.short) && !told(l.name)).length
-    out.bare = Math.max(0, bare - out.cut)
+    const said = (name: string) => seen.has(tight(name).replace(/-(?=\p{Ll})/gu, ''))
+    const bare = scene.atlas.leaves.filter((l) => !told.has(l.id) && !said(l.short) && !said(l.name)).length
+    out.bare = Math.max(0, bare - beside)
   }
   return out
 }
@@ -385,14 +407,20 @@ export function slideScene(
   ]
   /** Another place, and the names in the legend. They are for a slide on which a person can read almost nothing. */
   const others = [...(wide ? [wide] : []), place].flatMap((box) =>
-    [1, 0.84, 0.72, 0.6].map((size) => ({ box, size, legend: true })),
+    // The boxes of a map take the size that their names need, so another size of the space changes nothing.
+    (rule.whole ? [1] : [1, 0.84, 0.72, 0.6]).map((size) => ({ box, size, legend: true })),
   )
+  const alone = rule.whole && place.whole ? [{ box: place.whole, size: 1, legend: false }] : []
   const params = rule.params && { ...rule.params, ...rest.params }
   const drawn: View = rule.least === undefined ? view : { ...view, least: rule.least }
   let best: { scene: Scene; fault: number } | undefined
   for (const detail of slideLevels(part, view, place, options).slice(0, 3)) {
     let here: typeof best
-    for (const { box, size, legend } of [...tries.map((t) => ({ ...t, legend: false })), ...others]) {
+    for (const { box, size, legend } of [
+      ...tries.map((t) => ({ ...t, legend: false })),
+      ...alone,
+      ...others,
+    ]) {
       if (legend && here!.fault < hopeless) break
       const raw = drawView(part, drawn, {
         ...(rule.named && !rest.encode && !legend && { legend: false }),

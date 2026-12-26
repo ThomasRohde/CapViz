@@ -71,7 +71,7 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 | `highlightColor` | A ring in this colour round each capability of `highlight` |
 | `rest` | How much of the other capabilities stays with a `highlight`, from 0 to 1. The default is 0.16 |
 | `controls` | `true` shows form controls for the parameters |
-| `tooltip` | `all` adds each value and list of the capability, such as its owner. `false` shows none. Or give a function that returns a text or an element. CapViz never reads a text as HTML |
+| `tooltip` | `all` adds each value and list of the capability, such as its owner. `false` shows none. Or give a function that returns a text or an element, or `undefined` for the tooltip of `all`. CapViz never reads a text as HTML |
 | `interactive` | `false` gives a picture without a tooltip, a selection or keys |
 | `zoom` | `false` switches off the zoom of the wheel, the keys and the double click. With `wheel`, the wheel zooms without the Ctrl key. Use that when the view fills the window |
 | `alive` | `false` stops the slow movement that some views have when nobody touches them, such as clouds and gears. This movement shows no data. CapViz also stops it when the computer asks for less motion |
@@ -360,6 +360,8 @@ import { rank } from '@trohde/capviz'
 const [worst] = rank(atlas, { hours: 8, coldStart: 4 }) // { id, name, loss, others, breaches, peak, … }
 const systems = rank(atlas, { of: 'systems', by: 'others' })
 ```
+
+`by` is the number that decides: `loss` (the hours down, multiplied by the importance), `hours`, `others` or `breaches`. The [outage](views.md#outage), the headlines and `capviz rank` use `hours` for a failure of 8 hours.
 
 The simulation always uses all levels of the model, also when the atlas shows only some of them. For the invented bank with 3,073 capabilities, one run took about 10 ms, and `rank` 0.5 to 2 seconds. The [outage](views.md#outage) shows a simulation as a picture.
 

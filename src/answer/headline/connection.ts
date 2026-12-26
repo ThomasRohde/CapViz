@@ -1,4 +1,5 @@
 import { duration, simulate } from '../../model/simulate.js'
+import { damage, failedThings, rivals } from '../../model/worst.js'
 import type { Simulation } from '../../model/simulate.js'
 import { chainOf } from '../../model/chain.js'
 import { allLevels, levelName, lowestIn } from '../../model/count.js'
@@ -374,14 +375,14 @@ const longTime = (h: number) =>
 const shockwave: Teller = (t) => {
   const { atlas } = t
   const { leaves, domains } = atlas
-  const { timed, suppliers, reach } = chainOf(atlas)
+  const { timed, reach } = chainOf(atlas)
   const leaf = leafNoun(atlas),
     capabilities = counting(leaf),
     others = countingOthers(leaf)
   const domain = topNoun(atlas)
-  // A group can supply others as one. Then the group stops, and not only its first part.
+  // When a reader chooses a group, all of it stops, as in the picture.
   const found = atlas.find(String(t.setting('capability')))
-  const single = found && suppliers.has(found) ? found : (found?.leaves[0] ?? leaves[0])
+  const single = found ?? leaves[0]
   // When the links stand at a capability above the chosen one, the picture stops that one.
   const above = found && startOf(atlas, found)
   const { start: from, why } = above?.why ? above : startOf(atlas, single)
@@ -784,34 +785,27 @@ const outage: Teller = (t) => {
         [...s.outages].sort((a, b) => back(b)! - back(a)!).map((o) => id(o, back(o), o.restart)),
       ),
     )
-  const worst = t.scene.findings.find((f) => /^It is the worst of [\d,]+ failures/.test(f.text))
-  if (worst && !system) {
-    const n = /[\d,]+/.exec(worst.text)![0]
-    const label = s.loss.measure ? full.measures.get(s.loss.measure)!.label : undefined
-    const weight = (o: (typeof s.outages)[number]) => (o.hours ? o.loss / o.hours : undefined)
-    const [, many] = leafNoun(t.atlas)
-    const level = levelName(t.atlas)
-    if (n !== '1')
+  // The picture says when no other failure stops as many. The rows are all of them, so a reader can compare.
+  if (!system && t.scene.findings.some((f) => /, it is the worst of [\d,]+ failures/.test(f.text))) {
+    const { atlas: at, all } = rivals(t.atlas, fault.id, {
+      tolerance: limit?.id ?? Infinity,
+      restart: t.maybe('restart')?.id ?? 0,
+      measure: t.maybe('weight')?.id ?? (false as const),
+    })
+    const things = failedThings(at, all)
+    const hours = damage(all[0])
+    if (all.length > 1)
       out.push(
         say(
           fit(
-            told(t, `of the ${n} ${many}, none does more harm than ${name} when it stops for ${time}`),
-            // At another level, a stop of another capability can do more harm.
-            ...['a stop of ', ''].map((stop) =>
-              told(
-                t,
-                level
-                  ? `of ${n} stops of ${time} ${level}, none does more harm than ${stop}${name}`
-                  : `no stop of ${time} does more harm than ${stop}${name}`,
-              ),
-            ),
+            told(t, `of the ${things}, none does more damage than ${name}: ${hours} down`),
+            told(t, `of the ${things}, none does more damage than ${name}`),
+            told(t, `no other stop of ${time} does more damage than one of ${name}`),
           ),
           nodes([{ id: fault.id }]),
-          `CapViz lets each of the ${n} ${many} stop in turn for ${time}. The harm is the sum of the hours down of all capabilities${label ? `, each one multiplied by its ${lower(label)}` : ''}. It is ${decimal(s.loss.total)} for ${name}, the sum of the rows, and no other one has more.`,
-          ['Harm', 'Hours down', ...(label ? [label] : [])],
-          [...s.outages]
-            .sort((a, b) => b.loss - a.loss)
-            .map((o) => id(o, o.loss, o.hours, ...(label ? [weight(o)] : []))),
+          `CapViz lets each of the ${things} stop in turn for ${time}, with all that is inside it. The damage is the hours down of all capabilities together. It is ${hours} for ${name}, and less for each other one. The rows are all of them, the worst one first.`,
+          ['Hours down in all', 'Others that stop', 'Down too long'],
+          all.map((r) => id(r, Number(r.hours.toFixed(1)), r.others, r.breaches)),
         ),
       )
   }

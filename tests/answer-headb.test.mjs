@@ -689,10 +689,8 @@ const first = {
       const last = top(ends.flat().map(months))
       has(text, `${monthNames[last % 12]} ${Math.floor(last / 12)}`)
     }
-    assert.equal(
-      sum(h.proof.rows.map((r) => r.values[0])),
-      h.proof.more ? sum(h.proof.rows.map((r) => r.values[0])) : gaps.length,
-    )
+    // The rows are the things that the sentence counts, and not the times.
+    assert.equal(size(h), closes)
   },
   table(p, s, h) {
     const item = p.items('programmes').find((i) => String(i.id) === String(s.values.programme))
@@ -708,7 +706,9 @@ const first = {
     ).size
     const text = h.text.replace(item.name, '')
     if (!seats) return
-    const kind = units.length ? 'unit' : topWord(p)
+    // The model gives the word: the owners of a hospital are its sites.
+    const { label } = [...s.atlas.sets.values()].find((x) => x.role === 'units') ?? {}
+    const kind = units.length ? label.toLowerCase().split(' ').at(-1).replace(/s$/, '') : topWord(p)
     if (/changes the work of/.test(text)) {
       const all = units.length || p.domains.length
       if (all > 1) says(text, `the work of ${share(seats, all, kind, plural(kind))}`)
@@ -758,7 +758,13 @@ const first = {
       const seen = best.filter(p.isInside).map((l) => p.seen(l).id)
       assert.deepEqual([...h.nodes].sort(), [...new Set(seen)].sort())
       if (!/together/.test(h.text)) assert.match(h.text, RegExp(`: ${most} (other|waits? for)`))
-      assert.equal(size(h), free.length)
+      // The rows are the ones that wait. With one name in the sentence, they are as many as its number.
+      const waiting = new Set(best.flatMap((l) => [...after.get(l)].filter(p.isInside)))
+      // The members of a loop start together, so they do not wait for each other.
+      const loop = (l, x) => after.get(l).has(x) && before.get(l).has(x)
+      if (/together/.test(h.text))
+        for (const x of waiting) if (best.some((l) => loop(l, x))) waiting.delete(x)
+      assert.equal(size(h), waiting.size)
     } else if (/can start now/.test(h.text)) {
       const start = free.filter(p.isInside).length
       if (/^(In .*, )?only 1 of the/i.test(h.text)) assert.equal(start, 1)

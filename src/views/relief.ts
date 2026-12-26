@@ -1,4 +1,4 @@
-import { levelEnd, shareOf } from '../model/count.js'
+import { levelEnd, shareOf, shownCount } from '../model/count.js'
 import { mix } from '../scene/color.js'
 import { g, n, path, rect } from '../scene/node.js'
 import { sum } from '../scene/geometry.js'
@@ -269,6 +269,12 @@ export const relief = defineView({
     const open = (inside?.leaves ?? leaves).length - single.length
     const all = sum(single.map((l) => money.of(l)!)),
       low = single.filter((l) => quality.of(l)! < limit)
+    // The blocks of a higher level have their own number. A reader can count them in the picture, so it comes first.
+    if (inside && weak.length && !belowZero(have, m))
+      c.find(
+        `${Math.round((100 * sum(weak.map((l) => m.of(l)!))) / sum(have.map((l) => m.of(l)!)) + 1e-9)}% of ${lower(m.label)} is in the ${shownCount(c.atlas, weak.length)} where the mean ${lower(tone.label)} is below ${tone.text(limit)}.`,
+        weak,
+      )
     if (low.length && !belowZero(single, money))
       c.find(
         `${open ? 'Where both values are known, ' : ''}${Math.round((sum(low.map((l) => money.of(l)!)) / all) * 100)}% of ${lower(m.label)} is in ${inside ? 'the ' : ''}${count(low.length, 'capability')}${inside ? ' ' + inside.level : ''} where ${lower(tone.label)} is below ${tone.text(limit)}.`,

@@ -93,35 +93,56 @@ try {
   const deep = await text('#headline')
   await page.click('#share-open')
   await page.click('[data-file=slide]')
-  await page.waitForSelector('#send[open] >> text=Level 3 has more names than a slide can show')
-  assert.ok((await slideText(await file(() => page.click('#send >> text=Make the slide')))).includes(deep))
+  await page.waitForSelector('#send[open] >> text=Level 3 has more names than this slide can show')
+  await page.waitForSelector('#send[open] >> text=So the slide shows level 2')
+  const higher = await slideText(await file(() => page.click('#send >> text=Make the slide')))
+  // The slide has the picture and the headline of the higher level, and the screen says the same words at that level.
+  assert.equal(higher.includes(deep), false)
+  await page.click('#share-open')
+  await page.click('[data-file=slide]')
+  await page.click('#send >> text=Show level 2 on the screen')
+  await page.waitForFunction(() => window.atlasApp.stage.scene.atlas.options.level === 2)
+  await page.waitForTimeout(500)
+  assert.ok(higher.includes(await text('#headline')))
 
   // Each view that opens, with nothing selected and with a selected capability ------------------------
   const other = await page.evaluate(async () => {
     const { stage } = window.atlasApp
-    const { deckScenes } = await import('@trohde/capviz/answers')
+    const { deckScenes, pictureOf } = await import('@trohde/capviz/answers')
     const main = document.querySelector('script[src*="main"]').src
     const { slideNow } = await import(new URL('./slides.js', main))
     const card = stage.atlas.nodes.find((n) => n.name === 'Card payments').id
-    const out = []
+    const out = [],
+      higher = []
     for (const id of [null, card])
       for (const view of stage.ready) {
         stage.select(id)
-        stage.show({ view })
+        stage.show({ view, detail: undefined })
         await new Promise((done) => setTimeout(done))
-        const { slide } = await slideNow(stage)
+        const { slide, care } = await slideNow(stage)
         const deck = { version: 1, title: '', slides: [slide] }
         const { slides } = await deckScenes(deck, stage.atlas, { cover: false, summary: false })
         const all = (title, { atlas, values, view: v }) =>
           [title, atlas.options.level, atlas.options.focus, v.follows && values[v.follows]].join(' | ')
+        if (care?.level !== undefined) {
+          // The slide has less room than the screen. The person hears the level, and the title is a sentence of this level.
+          higher.push(view)
+          const { headlines, scene } = pictureOf(stage.atlas, { ...slide, detail: care.level })
+          const [{ title, scene: made }] = slides
+          if (made.atlas.options.level !== care.level || !headlines.some((h) => h.text === title))
+            out.push([view, scene.atlas.options.level, title])
+          continue
+        }
         const screen = all(document.querySelector('#headline').textContent, stage.scene)
         const sent = all(slides[0].title, slides[0].scene)
         if (screen !== sent) out.push([view, screen, sent])
       }
-    return { out, views: stage.ready.length }
+    return { out, higher, views: stage.ready.length }
   })
   assert.deepEqual(other.out, [])
   assert.ok(other.views > 35)
+  // This is for the few pictures with the most names. Most slides have the level of the screen.
+  assert.ok(other.higher.length <= 12, other.higher.join(', '))
 
   assert.deepEqual(errors, [])
   console.log('What you see is what you send')

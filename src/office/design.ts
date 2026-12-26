@@ -37,6 +37,8 @@ export interface TextPage extends TextSlide {
   number: number
   /** The relation to the slide of a point, or `undefined` when that slide is not in the file. */
   rels: readonly (string | undefined)[]
+  /** The same for the sentence above the points. */
+  leadRel?: string
 }
 
 /** What the end of a file needs to know about its slides. */

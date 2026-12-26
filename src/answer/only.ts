@@ -85,6 +85,19 @@ function small(part: Atlas, ids: readonly string[]): Atlas {
 }
 
 /**
+ * The found capabilities as a model for a file that other people get. The names and the values of all others are not in
+ * it, and also no owner or system that works on none of the found ones.
+ */
+export function onlyModel(part: Atlas, ids: readonly string[]): Atlas {
+  const { input, options } = small(part, ids)
+  const sets = Object.entries(input.sets ?? {}).map(([id, s]): [string, SetInput] => [
+    id,
+    { ...s, items: s.items?.filter((i) => i.capabilities?.length) },
+  ])
+  return createAtlas({ ...input, sets: Object.fromEntries(sets) }, options)
+}
+
+/**
  * The map with only the capabilities that a filter finds, in their domains. The sentences are about the complete model,
  * and so are the scale of the colours and all values. `draw` makes the picture, such as the one for a slide.
  */

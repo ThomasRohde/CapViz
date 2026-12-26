@@ -249,6 +249,15 @@ const jugglers: Teller = (t) => {
   const how =
     `The number of ${s.many} of each ${word}${m && adds(m) ? `, and the sum of their ${lower(m.label)}` : ''}. One with more than one ${word} counts for each of them${m && adds(m) ? `, with an equal part of the ${lower(m.label)}` : ''}. The mean load is ${sized ? amount(m!, middle) : neat(middle)}.` +
     s.notes(t)
+  const each = `Each row is ${an(word)}. ` + how
+  /** The largest loads in order. With them, a reader sees that no other one has more. */
+  const ranked = () => {
+    const shown = order
+      .slice(0, 5)
+      .map((l) => `${plain(l.item.name)} ${sized ? amount(m!, l.size) : whole(l.count)}`)
+    const more = order.length - shown.length
+    return `The largest loads: ${shown.join('; ')}${more ? `; and ${whole(more)} smaller` : ''}. `
+  }
   const chosen = q.all.find((l) => l.item.id === t.setting('owner'))
   const taken = takenFromGroup(t.atlas, t.set('units')!)
   const nodes = (x: readonly { node: Node }[]) => x.map((b) => b.node)
@@ -368,7 +377,7 @@ const jugglers: Teller = (t) => {
             ? {
                 text: () => `${names(most)} is the only ${word}, with ${part(first)}`,
                 nodes: nodes(partsOf(first)),
-                how,
+                how: each,
                 columns,
                 rows: loads,
               }
@@ -378,7 +387,7 @@ const jugglers: Teller = (t) => {
                     () =>
                       `${most.length === 2 ? 'both' : 'all ' + whole(most.length)} ${words} have the same load: ${part(first)} each`,
                   ],
-                  how,
+                  how: each,
                   columns,
                   rows: loads,
                 }
@@ -396,9 +405,17 @@ const jugglers: Teller = (t) => {
                       `${whole(most.length)} of ${whole(q.all.length)} ${words} have the most: ${part(first)} each`,
                   ],
                   nodes: nodes(most.flatMap(partsOf)),
-                  how,
-                  columns,
-                  rows: loads,
+                  // The sentence counts the capabilities of one owner, so the rows are these capabilities.
+                  ...(most.length === 1
+                    ? {
+                        how:
+                          `The rows are the ${whole(first.count)} ${first.count === 1 ? s.one : s.many} of ${plain(first.item.name)}. ` +
+                          ranked() +
+                          how,
+                        columns: m && adds(m) ? [s.head(m), 'Number of ' + words] : [],
+                        rows: ownRows(first),
+                      }
+                    : { how: each, columns, rows: loads }),
                 },
         ]),
     free.length > 0 && {
@@ -524,27 +541,24 @@ const stadium: Teller = (t) => {
         rows: rows(q.seats),
       },
     ])
+  // The picture shows who needs us most. What to do first is a choice of a person, and other views help with it.
+  const first = (name: Names) => `${name.list(lead.map((x) => x.node))} ${lead.length > 1 ? 'have' : 'has'}`
   return drafts(t, [
     lead.length > 0 && {
       text:
         q.known.length < 2
           ? (name) => `${name(lead[0].node)} is the only one with a known ${q.noun}`
           : [
+              ...(known
+                ? []
+                : [(name: Names) => `${first(name)} the ${q.best} ${q.noun} ${s.among(q.known.length)}`]),
               (name) =>
-                `start with ${name.list(lead.map((x) => x.node))}: the ${q.best} ${q.noun} ${s.among(q.known.length).replace(/ with a value$/, '')}${known}`,
-              (name) =>
-                s.before(
-                  `start with ${name.list(lead.map((x) => x.node))}: the ${q.best} ${known ? 'known ' : ''}${q.noun}`,
-                ),
-              (name) => s.before(`start with ${name.list(lead.map((x) => x.node))}`),
-              (name) => `start with ${name.list(lead.map((x) => x.node))}`,
+                `${first(name)} the ${q.best} ${known ? 'known ' : ''}${q.noun}${s.level && ' ' + s.level}`,
             ],
       brief: (name) =>
-        s.before(
-          lead.length < 2
-            ? `start with ${name(lead[0].node)}: the ${q.best} ${known ? 'known ' : ''}${q.noun}`
-            : `start with ${name(lead[0].node)} and ${whole(lead.length - 1)} more`,
-        ),
+        lead.length < 2
+          ? `${first(name)} the ${q.best} ${known ? 'known ' : ''}${q.noun}${s.level && ' ' + s.level}`
+          : `${name(lead[0].node)} and ${whole(lead.length - 1)} more have the ${q.best} ${known ? 'known ' : ''}${q.noun}${s.level && ' ' + s.level}`,
       nodes: lead.map((x) => x.node),
       how,
       columns,

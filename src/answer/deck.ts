@@ -1,5 +1,4 @@
 import type { Atlas } from '../model/atlas.js'
-import { levelLabel } from '../model/count.js'
 import { ModelError } from '../model/types.js'
 import type { Cover, PptxOptions, SlideInput, TextSlide } from '../office/pptx.js'
 import { slideSize } from '../office/size.js'
@@ -7,12 +6,16 @@ import { stillGuide } from '../scene/frame.js'
 import { makeTheme, pick } from '../scene/theme.js'
 import type { Param } from '../views/view.js'
 import { checkHeadline } from './check.js'
+import type { Page } from './deck-answer.js'
+import { answerOf } from './deck-plan.js'
 import { difference, newsFor, oldNumbers, repeats, successor } from './deck-same.js'
+import { levelAbove, levelSaid } from './deck-level.js'
 import { lost, partOf, pictureOf } from './deck-scene.js'
 import type { Drawn, Paper } from './deck-scene.js'
 import { ringed } from './filter-marks.js'
 import { isOnly } from './only.js'
 import { listed, number } from './say.js'
+import { namesStart } from './start.js'
 import type { Scene } from '../scene/frame.js'
 import type { DeckSlide, Found, Headline, Proof, SavedDeck, SlideReview } from './types.js'
 
@@ -97,8 +100,26 @@ export function refreshDeck(
   }
 }
 
+/**
+ * The answer of a deck in one or two sentences, for the page with all its headlines. The headlines of the deck must be
+ * those of this data, as `refreshDeck` gives them. A deck that a person puts together has no answer of CapViz.
+ */
+export function deckAnswer(deck: SavedDeck, atlas: Atlas, paper: Paper = slideSize): string | undefined {
+  const pages = deck.slides.flatMap((slide): Page[] => {
+    if (lost(atlas.full, slide, paper)) return []
+    const drawn = pictureOf(atlas.full, slide, paper)
+    return [{ slide, title: slide.headline.trim() || drawn.scene.question, drawn }]
+  })
+  return pages.length > 1 ? answerOf(deck, atlas, pages) : undefined
+}
+
 export interface AnswerDeckOptions extends Omit<PptxOptions, 'cover'> {
   cover?: boolean
+  /**
+   * These slides are a part of a deck with more slides. The title of one slide tells where to start, so the sentences
+   * beside a picture name no other start. The default is true for two slides or more.
+   */
+  part?: boolean
   /** One slide after the cover with all headlines. The default is true for three slides or more. */
   summary?: boolean
 }
@@ -182,6 +203,7 @@ function textsOf(
   slide: DeckSlide,
   headline: string,
   { scene, found, headlines }: Drawn,
+  many = false,
 ): readonly string[] {
   if (slide.texts) return slide.texts
   // The title is the first of a ranking, or a total. The rows beside it are the others.
@@ -218,6 +240,7 @@ function textsOf(
     ]
   }
   const { atlas } = scene
+  const level = levelSaid(titleOf(headline, headlines), scene)
   const as = (text: string, nodes: readonly string[]): Headline => ({
     text: text.replace(/\.$/, ''),
     nodes,
@@ -226,17 +249,27 @@ function textsOf(
   const shown: Headline[] = [headlines.find((h) => h.text === headline) ?? as(headline, [])]
   const add = (list: readonly Headline[], most: number) => {
     for (const h of list)
-      if (h.text && shown.length <= most && !shown.some((s) => repeats(s, h, atlas) || twins(s, h)))
+      // The title of one slide in a deck names the start. Another start beside a picture is a second answer.
+      if (
+        !(many && namesStart(h.text)) &&
+        h.text &&
+        shown.length <= most &&
+        !shown.some((s) => repeats(s, h, atlas) || twins(s, h))
+      )
         shown.push(h)
   }
-  add(headlines, 3)
+  add(headlines, level ? 2 : 3)
   if (isWhole(atlas))
     add(
       scene.findings.map((f) => as(stillGuide(f.text), f.nodes)),
       2,
     )
-  return shown.slice(1).map((h) => sentence(h.text))
+  return [...shown.slice(1).map((h) => sentence(h.text)), ...(level ? [level] : [])]
 }
+/** The headline of CapViz with these words, or the own words of a person, which have no rows. */
+const titleOf = (text: string, list: readonly Headline[]): Headline =>
+  list.find((h) => h.text === text) ?? { text, nodes: [], proof: noProof }
+
 /** Two sentences that start with the same words, about the same capabilities. One can have their short names. */
 const twins = (a: Headline, b: Headline) =>
   a.nodes.length > 1 &&
@@ -286,8 +319,9 @@ function settingText(p: Param, value: string | number, atlas: Atlas) {
   return label ?? value + (p.unit === '%' ? '%' : p.unit ? ' ' + p.unit : '')
 }
 
-/** The level of a picture that does not show all levels, such as `Level 2 of 5`. */
-const placeOf = (atlas: Atlas, name: string) => [name, levelLabel(atlas)].filter(Boolean).join('. ')
+/** The name of the model, and the level of a picture that does not show all levels, such as `Level 2 of 5`. */
+const placeOf = (title: Headline, scene: Scene, name: string) =>
+  [name, levelAbove(title, scene)].filter(Boolean).join('. ')
 
 function coverOf(deck: SavedDeck, atlas: Atlas, paper: Paper): Cover {
   const theme = makeTheme(paper.theme)
@@ -337,6 +371,7 @@ export async function deckScenes(
   )
   const summary = options.summary ?? left.length > 2
   const ids = new Set<string>([summaryId])
+  const pages: Page[] = []
   const views = left.map(({ slide, review }): SlideInput & { title: string; question: string } => {
     const drawn = pictureOf(model, slide, paper)
     const { scene } = drawn
@@ -347,26 +382,35 @@ export async function deckScenes(
     let id = slide.id
     for (let n = 2; ids.has(id); n++) id = `${slide.id}-${n}`
     ids.add(id)
+    pages.push({ slide, title, drawn })
+    const told = textsOf(slide, title, drawn, options.part ?? left.length > 1)
     const name = slide.focus === undefined ? model.name : `${scene.atlas.name} in ${model.name}`
     return {
       scene,
       id,
       title,
       question,
-      label: `${question} ${placeOf(scene.atlas, name)}`,
-      findings: textsOf(slide, title, drawn),
+      label: `${question} ${placeOf(titleOf(title, drawn.headlines), scene, name)}`,
+      findings: drawn.alone ? [] : told,
       source: model.source,
-      notes: notesOf(slide, title, drawn, review),
+      notes: [
+        notesOf(slide, title, drawn, review),
+        ...(drawn.alone && told.length ? [`The picture also says: ${told.join(' ')}`] : []),
+      ].join('\n'),
       section: 'The pictures',
       names,
       ...(summary && { links: [{ to: summaryId, label: 'Back to the answer' }] }),
     }
   })
+  const lead = summary ? answerOf(deck, model, pages) : undefined
+  // When one slide says it with the same words, the sentence goes to this slide, and it is not there two times.
+  const same = views.find((v) => v.title === lead)
   const first: TextSlide = {
     id: summaryId,
     title: 'The answer on one page',
     label: deck.title,
-    points: views.map((v) => ({ text: v.title, more: v.question, to: v.id })),
+    ...(lead && { lead: { text: lead, ...(same && { to: same.id }) } }),
+    points: views.filter((v) => v !== same).map((v) => ({ text: v.title, more: v.question, to: v.id })),
     source: model.source,
     section: 'The answer',
     notes:

@@ -1694,14 +1694,8 @@ const arrivals: Teller = (t) => {
     return slots
   }
   const slots = slotsOf(closes)
-  const slotRows = (x: typeof drawn): ProofRow[] => {
-    const nobody = x.rows.length - x.closes.length - x.late.length
-    return [
-      ...[...slotsOf(x.closes)].map(([name, list]) => ({ name, values: [list.length] })),
-      ...(x.late.length ? [{ name: `Late: the last ${word} has ended`, values: [x.late.length] }] : []),
-      ...(nobody ? [{ name: `No ${word}`, values: [nobody] }] : []),
-    ]
-  }
+  const slotRows = (x: typeof drawn): ProofRow[] =>
+    [...slotsOf(x.closes)].map(([name, list]) => ({ name, values: [list.length] }))
   const main = (x: typeof drawn): Headline => {
     const { rows, closes, late } = x
     const n = rows.length
@@ -1743,6 +1737,8 @@ const arrivals: Teller = (t) => {
     ]
     // A programme often changes one part of a capability, and then the other parts do not reach their target.
     const closing = x.combined ? `a ${word} works on ${what}` : `the plan closes ${what}${by}`
+    // The rows are the things that the number counts, the first ones to close first.
+    const counted = closes.length ? [...slotsOf(closes).values()].flat() : rows
     return say(
       closes.length
         ? fit(
@@ -1762,10 +1758,18 @@ const arrivals: Teller = (t) => {
                 : `the plan closes none of ${all}: ${join(rest)}`,
             )
           : text(`no ${word} works on ${n === 1 ? '' : 'any of '}${all}`),
-      seen(closes.length ? closes : rows),
-      `Each row is a time, with the number of gaps that close then. The sum is ${decimal(n)}.${x.rule}`,
-      ['Gaps'],
-      slotRows(x),
+      seen(counted),
+      (closes.length
+        ? `The rows are the ${x.things(closes.length)} with a ${word} that did not end, the first ones first.` +
+          (late.length ? ` For ${decimal(late.length)}, the last ${word} has ended.` : '') +
+          (nobody ? ` ${decimal(nobody)} ${one(nobody, 'has', 'have')} no ${word}.` : '') +
+          ` The sum is ${decimal(n)}.`
+        : `The rows are the ${x.things(n)} with a gap.`) + x.rule,
+      [...x.columns, x.combined ? `The last ${word} ends` : 'Its gap closes'],
+      counted.map((r) => {
+        const row = x.row(r)
+        return { ...row, values: [...row.values, when(r)] }
+      }),
     )
   }
   const hidden = inside(t, 'value', 'target', 'programmes')
@@ -1789,18 +1793,26 @@ const arrivals: Teller = (t) => {
     n < closes.length ? `${decimal(n)} of the ${things(closes.length)}` : part(n, n, drawn.noun)
   if (cause && held.length) {
     const name = nameOf(atlas, cause.node)
-    const later = cause.own.length ? 'which is ready later' : `which no ${word} changes`
+    // Some of these also need another one that is late. The sentence says why the picture names this one.
+    const later = cause.own.length
+      ? 'which is ready later'
+      : cause.over.length
+        ? `and its last ${word} has ended`
+        : `which has no ${word}`
+    const wait = `${one(held.length, 'waits', 'wait')} for ${name}`
     out.push(
       say(
         fit(
-          text(
-            `${those(held.length)} in the plan ${one(held.length, 'waits', 'wait')} for ${name}, ${later}`,
-            true,
-          ),
-          text(`${things(held.length)} in the plan ${one(held.length, 'waits', 'wait')} for ${name}`, true),
+          text(`${those(held.length)} in the plan ${wait}, ${later}`, true),
+          text(`${things(held.length)} in the plan ${wait}, ${later}`, true),
+          text(`${things(held.length)} ${wait}, ${later}`, true),
+          text(`${things(held.length)} in the plan ${wait}`, true),
         ),
         [cause.node, ...nodes(held)],
-        `The rows need ${name}, and reach their target before it does. This looks one link back only.${rule}`,
+        `The rows need ${name}, and reach their target before it does. ` +
+          `When a row needs more than one, the picture names the one that is ready last. ` +
+          (cause.own.length ? '' : `One that no ${word} changes now is never ready, so it comes first. `) +
+          `This looks one link back only.${rule}`,
         waitColumns,
         waitRows(held),
       ),
@@ -1842,7 +1854,7 @@ const arrivals: Teller = (t) => {
         nodes(same.all[0][1]),
         `Each row is a time, with the number of gaps that close then.${rule}`,
         ['Gaps'],
-        slotRows(drawn).slice(0, slots.size),
+        slotRows(drawn),
       ),
     )
   const [next] = [...slots]
@@ -2179,6 +2191,15 @@ const ascent: Teller = (t) => {
       : key.all.length < 4
         ? names
         : undefined
+    // The rows are the ones that wait, because the sentence counts them. The text says why no other one is first.
+    const waiting = new Set(key.all.flatMap((l) => [...p.after.get(l)!]))
+    if (together) for (const l of team.members) waiting.delete(l)
+    const next = order.find((l) => !key.all.includes(l) && !(together && team.members.includes(l)))
+    const why =
+      `The rows are the ${capabilities(waiting.size)} that ${wait(waiting.size)} for ${key.all.length > 1 && !together ? 'one of these' : it}.` +
+      (next
+        ? ` No other ${leaf[0]} that can start now has more: the next one is ${named(next)}, with ${decimal(after(next))}.`
+        : ` Nothing else can start now.`)
     if (who && rest)
       out.push(
         say(
@@ -2188,9 +2209,11 @@ const ascent: Teller = (t) => {
             text(`improve ${who} first: ${decimal(rest)} ${wait(rest)} for ${it}`),
           ),
           see(key.all),
-          `The rows can start now, because they wait for no other ${leaf[0]}${together ? ' outside their loop' : ''}.${rule}`,
-          columns,
-          order.map(row),
+          why + rule,
+          ['Gap', ...(importance ? [importance.label] : [])],
+          [...waiting]
+            .sort((a, b) => gap(b) - gap(a) || a.index - b.index)
+            .map((l) => rowOf(atlas, l, round(gap(l)), ...(importance ? [importance.of(l)] : []))),
         ),
       )
     const start = `${first.length ? `${free}${partOf(first.length, nodes.length, leaf)}` : `no ${leaf[0]}`} ${low} can start now`

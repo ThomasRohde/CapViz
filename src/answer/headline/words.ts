@@ -1,5 +1,5 @@
 import type { Atlas } from '../../model/atlas.js'
-import { allLevels, groupCount, isDeep, levelName } from '../../model/count.js'
+import { allLevels, groupCount, isDeep, levelName, unitNoun } from '../../model/count.js'
 import type { ItemSet, Node } from '../../model/types.js'
 import { decimal } from '../../views/view.js'
 
@@ -109,7 +109,7 @@ const roles: Readonly<Record<string, Noun>> = {
 }
 /** What the items of a set are called: the role of the set, because a view can use products in place of journeys. */
 export const itemNoun = (set: ItemSet | undefined, usual: keyof typeof roles): Noun =>
-  roles[set?.role ?? ''] ?? roles[usual]
+  set?.role === 'units' ? unitNoun(set) : (roles[set?.role ?? ''] ?? roles[usual])
 
 /** A domain can have groups, and also capabilities that are in no group. Then these are only a part of it. */
 export const isRest = (node: Node) => node.implicit && node.leaves.length < node.domain.leaves.length

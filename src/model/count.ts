@@ -201,3 +201,20 @@ export function takenFromGroup(atlas: Atlas, set: ItemSet): Node[] {
   )
   return leaves.filter((l) => has.has(l) && !own.has(l.id))
 }
+
+/**
+ * What the items of a set of owners are called, from the title of the set: `owner` for "Capability owners", `team` for
+ * "Teams", and `unit` for "Organisation units" or for a title that is no English plural.
+ */
+export function unitNoun(set: Pick<ItemSet, 'label'> | undefined): readonly [one: string, more: string] {
+  const [, word = ''] = /(\p{Ll}+)$/u.exec(set?.label.toLowerCase() ?? '') ?? []
+  if (word === 'owner') return ['owner', 'owners']
+  const one = /[^aeiou]ies$/.test(word)
+    ? word.slice(0, -3) + 'y'
+    : /(ch|sh|ss|x)es$/.test(word)
+      ? word.slice(0, -2)
+      : /[^su]s$/.test(word)
+        ? word.slice(0, -1)
+        : ''
+  return one.length > 2 ? [one, word] : ['unit', 'units']
+}

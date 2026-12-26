@@ -66,7 +66,7 @@ Id: `periodic`
 
 ### Patchwork
 
-**Who does this work, and how many times?** Each patch is a capability. Each colour is a unit that does the work. A plain patch has one owner. A patch with many triangles has many units.
+**Who does this work, and how many times?** Each patch is a capability. Each colour is an owner that does the work. A plain patch has one owner. A patch with many triangles has many owners.
 
 ![Patchwork](images/patchwork.webp)
 

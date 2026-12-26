@@ -281,8 +281,12 @@ export class Slides {
     }, wait)
   }
 
+  /** In a deck with more slides, the sentences beside a picture name no other start than the deck. */
+  private get many() {
+    return this.slides.length > 1
+  }
   private keyOf({ id: _, ...slide }: DeckSlide) {
-    return JSON.stringify([slide, this.theme])
+    return JSON.stringify([slide, this.theme, this.many])
   }
   /** The picture and the texts of one slide. The same slide and model give the same drawing again. */
   shown(slide: DeckSlide): Promise<Shown> {
@@ -317,20 +321,22 @@ export class Slides {
     return turn
   }
   private async draw(slide: DeckSlide, atlas: Atlas): Promise<Shown> {
+    const part = this.many
     const { deckScenes, marksFor } = await answers()
     const one = { version: 1 as const, title: '', slides: [slide] }
     const { slides, gone } = await deckScenes(one, atlas, {
       cover: false,
       summary: false,
+      part,
       theme: this.theme,
     })
     const s = slides[0]
     if (!s || !('scene' in s))
       return { scene: null, because: gone[0]?.because, title: slide.headline, texts: [], notes: '' }
-    const part = slide.focus ? atlas.full.with({ focus: slide.focus }) : atlas.full
+    const seen = slide.focus ? atlas.full.with({ focus: slide.focus }) : atlas.full
     return {
       scene: s.scene,
-      over: slide.only ? undefined : marksFor(slide, part),
+      over: slide.only ? undefined : marksFor(slide, seen),
       title: s.title ?? '',
       texts: s.findings ?? [],
       notes: s.notes ?? '',
@@ -338,10 +344,7 @@ export class Slides {
   }
 }
 
-export const careText = ({ says, level }: Care) =>
-  says + (level ? ` On level ${level}, a person can read all of them.` : '')
-
-/** The picture on the screen as a slide. `care` tells what a person cannot read on it. */
+/** The picture on the screen as a slide. `care` tells when the slide has another level, or names that nobody can read. */
 export async function slideNow(
   stage: Stage,
   paper: Paper = slideSize,

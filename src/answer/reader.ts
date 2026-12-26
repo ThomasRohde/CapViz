@@ -9,6 +9,7 @@ import type { ParamValues } from '../views/view.js'
 import type { marksOf } from './filter.js'
 import type { onlyScene } from './only.js'
 import { many, number } from './say.js'
+import { namesStart } from './start.js'
 
 // The page that other people get, in their browser. `page.ts` writes the page, and this module makes it live. It
 // asks for no file, keeps nothing in the browser, and also works in a closed frame, such as a page of SharePoint.
@@ -60,6 +61,8 @@ export interface PageData {
   kind: 'deck' | 'one' | 'views'
   title?: string
   subtitle?: string
+  /** The answer of a deck, above its headlines. */
+  answer?: string
   /** Sentences for all pictures. */
   texts?: readonly string[]
   /** The date of the data in words, such as `Data of 30 November 2026`. */
@@ -71,6 +74,8 @@ export interface PageData {
   options: AtlasOptions
   theme: ThemeInput
   slides: readonly PageSlide[]
+  /** The file has only the capabilities of a list, so a domain has no value of its own in it. */
+  alone?: boolean
   /** What is in the file, in one sentence. */
   says: string
 }
@@ -345,8 +350,10 @@ export function read(data: PageData, load: Load): void {
 
   /** The file has only some of the new columns, so its own sentence about them has a number that is too small. */
   const fresh = 'Only in this version: '
+  /** The title of one slide in a deck tells where to start, so no other sentence names another start. */
+  const starts = (text: string) => kind === 'deck' && slides.length > 1 && namesStart(text)
   const known = ({ findings }: Scene, { beyond }: PageSlide) =>
-    findings.filter((f) => !(beyond?.startsWith(fresh) && f.text.startsWith(fresh)))
+    findings.filter((f) => !(beyond?.startsWith(fresh) && f.text.startsWith(fresh)) && !starts(f.text))
 
   /** The findings of the picture as it is now. */
   function tell(scene: Scene | null) {
@@ -410,6 +417,10 @@ export function read(data: PageData, load: Load): void {
     if (kind === 'views') get('proof').hidden = on || !now?.proof
   }
 
+  const insideText = (id: string) => {
+    const n = whole.full.size(whole.full.find(id)!)
+    return `${many(n, 'capability', 'capabilities')} of the list`
+  }
   function card(id: string | null) {
     const box = get('card')
     const node = id === null ? undefined : (map!.atlas.find(id) ?? map!.atlas.full.find(id))
@@ -419,7 +430,8 @@ export function read(data: PageData, load: Load): void {
     const full = whole.full.find(node.id) ?? node
     const path = whole.full.path(full).slice(0, -1)
     const inside = whole.full.size(full)
-    const rows = values(atlas, map!.view, node)
+    const group = data.alone && inside > 0
+    const rows = group ? [] : values(atlas, map!.view, node)
     const answers = slides.filter((s) => s !== now && s.nodes.includes(node.id))
     box.replaceChildren(
       el(
@@ -449,13 +461,17 @@ export function read(data: PageData, load: Load): void {
             el(
               'p',
               {},
-              `${many(inside, 'capability is', 'capabilities are')} inside. Their values are combined.`,
+              group
+                ? `${insideText(node.id)} ${inside === 1 ? 'is' : 'are'} inside. The file does not have the others, so it has no value for all of it.`
+                : `${many(inside, 'capability is', 'capabilities are')} inside. Their values are combined.`,
             ),
           ]
         : []),
       ...(rows.length
         ? [el('dl', {}, ...rows.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))))]
-        : [el('p', {}, 'The file has no values for it.')]),
+        : group
+          ? []
+          : [el('p', {}, 'The file has no values for it.')]),
       ...(answers.length
         ? [
             el(
@@ -530,7 +546,10 @@ export function read(data: PageData, load: Load): void {
         ...look,
         model: whole,
         controls: true,
-        tooltip: 'all',
+        // A value for a domain would come from the few capabilities of the list, and not from the domain.
+        tooltip: data.alone
+          ? (n) => (whole.full.find(n.id)?.children.length ? `${n.name}: ${insideText(n.id)}` : undefined)
+          : 'all',
         onDraw: (scene) => {
           compare(scene)
           tell(scene)
@@ -758,6 +777,7 @@ export function read(data: PageData, load: Load): void {
       el('p', { class: 'over' }, [name, data.date].filter(Boolean).join(' · ')),
       el('h1', {}, data.title ?? whole.name),
       ...(data.subtitle ? [el('p', { class: 'sub' }, data.subtitle)] : []),
+      ...(data.answer ? [el('p', { class: 'answer' }, data.answer)] : []),
       el('ol', {}, ...slides.map((s) => el('li', {}, s.headline))),
       foot(1),
     )
@@ -765,7 +785,7 @@ export function read(data: PageData, load: Load): void {
       const scene = picture(s, { width: 1000, height: 592, theme: white() })
       const image = el('div', { class: 'image' })
       image.innerHTML = toSvg(scene)
-      const all = s.texts?.length ? s.texts : scene.findings.map((f) => f.text)
+      const all = s.texts?.length ? s.texts : scene.findings.map((f) => f.text).filter((t) => !starts(t))
       const texts = all.filter((t) => !repeats(t, s))
       const { marked } = s
       const proof = s.proof ?? marked

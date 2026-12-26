@@ -3,6 +3,8 @@ import { ModelError } from '../model/types.js'
 import type { Place } from '../office/fit.js'
 import { viewOf } from '../views/index.js'
 import { ask } from './ask.js'
+import { Said } from './deck-answer.js'
+import type { Page } from './deck-answer.js'
 import { repeats } from './deck-same.js'
 import { partOf, pictureOf, ready } from './deck-scene.js'
 import type { Drawn } from './deck-scene.js'
@@ -10,6 +12,7 @@ import { mostUrgent, stories } from './deck-stories.js'
 import type { Choice, Step, Story } from './deck-stories.js'
 import { doubts } from './doubts.js'
 import { listed } from './say.js'
+import { namesStart } from './start.js'
 import type { Asked, DeckSlide, Headline, Look, Purpose, SavedDeck } from './types.js'
 
 /** The reasons to make a deck. Each one has its own order of slides. */
@@ -167,6 +170,24 @@ function drawnOr(model: Atlas, look: Look, paper?: Place): Drawn | undefined {
   }
 }
 
+/** The pictures that can fill a step of a story, with the settings for this part of the model. */
+function wishesOf(step: Step, model: Atlas, part: Atlas, focus: string | undefined): Wish[] {
+  const roles = rolesOf(model)
+  return step.views
+    .filter((v) => typeof v === 'string' || v.role === undefined || roles.has(v.role))
+    .map((v) =>
+      typeof v === 'string'
+        ? { look: { view: v, focus }, tells: step.tells }
+        : {
+            look: { view: v.view, focus, ...v.set?.(part) },
+            tells: v.tells ?? step.tells,
+            needs: v.needs,
+            says: v.says,
+            only: v.only,
+          },
+    )
+}
+
 /** The slides that a question or a story wants, in the order of the deck. */
 function wanted(model: Atlas, { about, focus, paper }: PlanOptions) {
   const text = about.trim()
@@ -221,26 +242,9 @@ function wanted(model: Atlas, { about, focus, paper }: PlanOptions) {
       title = `What must we know about ${partOf(model, { view: 'map', focus }).name}?`
   }
   const part = partOf(model, { view: 'map', focus })
-  const roles = rolesOf(model)
   for (const step of story?.steps ?? [])
-    parts.push({
-      rank: step.rank,
-      step,
-      wishes: step.views
-        .filter((v) => typeof v === 'string' || v.role === undefined || roles.has(v.role))
-        .map((v) =>
-          typeof v === 'string'
-            ? { look: { view: v, focus }, tells: step.tells }
-            : {
-                look: { view: v.view, focus, ...v.set?.(part) },
-                tells: v.tells ?? step.tells,
-                needs: v.needs,
-                says: v.says,
-                only: v.only,
-              },
-        ),
-    })
-  return { story, title, part, parts }
+    parts.push({ rank: step.rank, step, wishes: wishesOf(step, model, part, focus) })
+  return { story, title, part, parts, asked: text }
 }
 
 /** `Bank: what the deck is about`. The name `Bank: business capability model` has a colon of its own. */
@@ -251,9 +255,7 @@ export const named = (name: string, text: string) =>
 function subtitleOf(model: Atlas, { story, part, parts }: ReturnType<typeof wanted>) {
   const name = part.name === model.name ? model.name : `${part.name} in ${model.name}`
   const made = parts.filter((p) => p.slide)
-  // Another set in place of the goals does not answer a question about goals.
-  const lacks = story?.role !== undefined && !rolesOf(model).has(story.role)
-  if (!lacks && made.some((p) => p.direct || p.step?.answers)) {
+  if (!lacksRole(model, story) && made.some((p) => p.direct || p.step?.answers)) {
     const told = [...made].sort((a, b) => a.rank - b.rank).slice(0, 3)
     const cost = [...model.measures.values()].some((m) => m.role === 'cost')
     const tells = made
@@ -261,18 +263,65 @@ function subtitleOf(model: Atlas, { story, part, parts }: ReturnType<typeof want
       .map((p) => (cost ? p.tells! : p.tells!.replace(/money goes/, 'people work')))
     return named(name, listed([...new Set(tells)]))
   }
-  // A deck that does not answer its question must say so, and tell what the model needs.
-  const hint = parts
-    .flatMap((p) => (lacks && p.step?.answers ? p.wishes : []))
+  return `${name}. ${noAnswer(model, story, parts)}`
+}
+
+/** Another set in place of the goals does not answer a question about goals. */
+const lacksRole = (model: Atlas, story: Story | undefined) =>
+  story?.role !== undefined && !rolesOf(model).has(story.role)
+
+/** A deck that does not answer its question must say so, and tell what the model needs. */
+function noAnswer(model: Atlas, story: Story | undefined, parts: readonly Pick<Part, 'step' | 'wishes'>[]) {
+  const answers = parts.filter((p) => p.step?.answers)
+  const hint = answers
+    .flatMap((p) => (lacksRole(model, story) ? p.wishes : []))
     .flatMap((w) => viewOf(w.look.view).channels.filter((c) => c.kind === 'set'))[0]?.hint
   const reasons = hint
     ? [hint]
-    : parts
-        .filter((p) => p.step?.answers)
+    : answers
         .flatMap((p) => p.wishes.map((w) => faults(model, w)))
         .filter((f) => f.length)
         .sort((a, b) => a.length - b.length)[0]
-  return [`${name}. The model cannot answer this question yet.`, ...(reasons ?? [])].join(' ')
+  return ['The model cannot answer this question yet.', ...(reasons ?? [])].join(' ')
+}
+
+/** The story of a deck. A deck from before `about` has the title of its story. */
+function storyOf({ about, title }: SavedDeck): Story | undefined {
+  if (about !== undefined) return stories.find((s) => s.id === about)
+  const told = stories.find((s) => plain(s.title) === plain(title))
+  return (
+    told ??
+    (/^What must we know about .+\?$/.test(title) ? stories.find((s) => s.id === 'domain') : undefined)
+  )
+}
+
+/**
+ * The answer of a deck in one or two sentences, for the page with all its headlines. It has only the numbers and the
+ * names of the slides. The words of a person on the slide that answers are the answer. There is none when a person puts
+ * the deck together, or takes the slide away that answers.
+ */
+export function answerOf(deck: SavedDeck, atlas: Atlas, pages: readonly Page[]): string | undefined {
+  const text = answerIn(deck, atlas, pages)
+  // A headline has no full stop, but two sentences need one each.
+  return text && /[.?!] \p{Lu}/u.test(text) && !/[.?!]$/.test(text) ? text + '.' : text
+}
+function answerIn(deck: SavedDeck, atlas: Atlas, pages: readonly Page[]): string | undefined {
+  const direct = pages.find((p) => p.slide.answers)
+  if (direct) return direct.title
+  const story = storyOf(deck)
+  if (!story) return undefined
+  const model = atlas.full
+  const focus = deck.slides[0]?.focus
+  const part = partOf(model, { view: 'map', focus })
+  const parts = story.steps.map((step) => ({ step, wishes: wishesOf(step, model, part, focus) }))
+  const views = parts.flatMap((p) => (p.step.answers ? p.step.views.map(viewOfStep) : []))
+  const answers = pages.filter((p) => views.includes(p.slide.view))
+  const told = story.answer(new Said(model, pages))
+  if (answers.length && !lacksRole(model, story)) return told ?? answers.at(-1)!.title
+  // The data is there, so a person did not want this slide.
+  const can = parts.some((p) => p.step.answers && p.wishes.some((w) => !faults(model, w).length))
+  if (can && !lacksRole(model, story)) return undefined
+  return [noAnswer(model, story, parts), told].filter(Boolean).join(' ')
 }
 
 /**
@@ -295,12 +344,19 @@ export function* planDeckSteps(atlas: Atlas, options: PlanOptions): Generator<Pl
   const taken: Headline[] = []
   const inDeck = () => parts.flatMap((p) => p.slide ?? [])
   const has = (view: string) => inDeck().some((s) => s.view === view)
+  /**
+   * A deck names one start: on the slide that answers the question of a person, or on its last slide. Two slides with
+   * another start each are two answers to one question.
+   */
+  const mayStart = (part: Part, last: Part | undefined) =>
+    (part.direct || part === last) && !taken.some((t) => namesStart(t.text))
   for (;;) {
     const open = parts.filter((p) => !p.out && usable.get(p)!.length).sort((a, b) => a.rank - b.rank)
     const chosen = new Set(open.slice(0, most))
     // The slides come in the order of the story, so the second one of two with the same news takes other words.
     const next = parts.find((p) => chosen.has(p) && !p.slide)
     if (!next) break
+    const start = mayStart(next, parts.filter((p) => chosen.has(p)).at(-1))
     let best: { wish: Wish; drawn: Drawn; at: number } | undefined
     // The answer to the question is one of these pictures, so the story has told this step.
     const told = parts.some(
@@ -317,7 +373,9 @@ export function* planDeckSteps(atlas: Atlas, options: PlanOptions): Generator<Pl
       // The picture can show a higher level than the data that CapViz looked at first.
       if (!next.direct && doubtsOf(look, scene.atlas, scene.view, scene.support).length) continue
       const fresh = (h: Headline) =>
-        (wish.only?.(h.text) ?? true) && !taken.some((t) => repeats(t, h, drawn.scene.atlas))
+        (wish.only?.(h.text) ?? true) &&
+        (start || !namesStart(h.text)) &&
+        !taken.some((t) => repeats(t, h, drawn.scene.atlas))
       const good = (h: Headline) => fresh(h) && !empty(h)
       const fits = drawn.headlines.findIndex((h) => wish.says?.test(h.text) && fresh(h))
       const at = fits < 0 ? drawn.headlines.findIndex(good) : fits
@@ -343,6 +401,7 @@ export function* planDeckSteps(atlas: Atlas, options: PlanOptions): Generator<Pl
       ...saved(wish.look, drawn),
       headline: headline.text,
       ...(at && { nth: at }),
+      ...(next.direct && { answers: true }),
       ...(care.length && { notes: `Look at this picture with care. ${care.join(' ')}` }),
     }
   }
@@ -357,7 +416,14 @@ export function* planDeckSteps(atlas: Atlas, options: PlanOptions): Generator<Pl
       headline: drawn.headlines[0]?.text ?? drawn.scene.view.question,
     })
   }
-  return { version: 1, title: plan.title, subtitle: subtitleOf(model, plan), slides }
+  return {
+    version: 1,
+    title: plan.title,
+    subtitle: subtitleOf(model, plan),
+    // The words of a person can name a story. Its id stays the same when the deck gets another title.
+    about: parts.some((p) => p.direct) ? plan.asked : (story?.id ?? plan.asked),
+    slides,
+  }
 }
 
 /** Make a deck: the views that answer the question in a good order, each with a true headline. */

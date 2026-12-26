@@ -48,7 +48,8 @@ export async function deckSlides(
   const look = options.template && (await templateLook(options.template))
   const given = options.theme ?? look?.theme
   const theme = makeTheme(given)
-  const size = look?.picture ?? slideSize
+  // Each slide of this deck has its findings, so a picture never takes their room.
+  const { whole: _, ...size } = look?.picture ?? slideSize
   /** The atlas that a view shows on a slide, at the level that has readable names there. */
   const fitted = (a: Atlas, view: View, o?: DrawOptions) => slideAtlas(a, view, size, o)
   const names = new Map(atlas.nodes.map((n) => [n.id, n.name]))

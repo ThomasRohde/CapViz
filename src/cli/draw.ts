@@ -15,7 +15,7 @@ import {
 } from '../capviz.js'
 import type { Atlas, DrawOptions, Encoding, ModelInput, Scene, View } from '../capviz.js'
 import { deckBytes } from '../answer/deck.js'
-import { pictureOf } from '../answer/deck-scene.js'
+import { careOf, pictureOf } from '../answer/deck-scene.js'
 import type { SavedDeck } from '../answer/types.js'
 import { modelCount } from '../model/count.js'
 import { withoutFormula } from '../model/words.js'
@@ -30,6 +30,7 @@ import type { Shown } from './page.js'
 import { pictures } from './png.js'
 import { doubts, levelOf, readAs, uses } from './shape.js'
 import { styleOf } from './style.js'
+import type { Style } from './style.js'
 import { checkedByAll, truthIn } from './truth.js'
 
 /** Pairs such as `hours=12`, from an option that can come more than one time. */
@@ -350,6 +351,7 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
   const files = await write(input, source, drawn, {
     look,
     template: style.template,
+    place: style,
     kind,
     out,
     every,
@@ -428,6 +430,7 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
         ? `The cover has: ${texts.all.join(' ')}`
         : `Look out: a sentence needs its slide, such as --text ${wanted[0].id}="SENTENCE", or a cover with --title. The deck does not have: ${texts.all.join(' ')}`,
     )
+  if (kind === 'pptx' && files[0].holds) text.push(files[0].holds)
   if (kind === 'html')
     text.push(
       `The page is one file that works without a network${drawn.length > 1 ? ', with one button for each view' : ''}. A reader can point to a capability for its values, select, zoom and change settings. Send it only to people who can see the data.`,
@@ -481,6 +484,7 @@ async function write(
   {
     look,
     template,
+    place,
     kind,
     out,
     every,
@@ -489,6 +493,8 @@ async function write(
   }: {
     look: DrawOptions
     template?: Uint8Array
+    /** The place of a picture on the slides. */
+    place: Style
     kind?: string
     out?: string
     every: boolean
@@ -536,7 +542,12 @@ async function write(
         })),
       }
       const bytes = await deckBytes(deck, atlas, { theme: look.theme, template, cover, summary: false })
-      return [{ ...save(out, bytes, source), slides: drawn.length + (cover ? 1 : 0) }]
+      const holds = deck.slides
+        .flatMap((s) => careOf(atlas, s, place)?.says.replace(/^/, `Look out: ${s.id}. `) ?? [])
+        .join('\n')
+      return [
+        { ...save(out, bytes, source), slides: drawn.length + (cover ? 1 : 0), ...(holds && { holds }) },
+      ]
     }
     // A model with many capabilities also gets a slide for each domain here.
     const of = (view: View) => drawn.find((d) => d.view === view)

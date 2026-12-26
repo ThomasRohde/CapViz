@@ -1,6 +1,7 @@
 import { allLevels, levelEnd, levelName } from '../model/count.js'
-import { hasLoop, rank, simulate } from '../model/simulate.js'
+import { hasLoop, simulate } from '../model/simulate.js'
 import type { Outage, Simulation } from '../model/simulate.js'
+import { rivals, usualFailure, worstFailure } from '../model/worst.js'
 import type { Atlas } from '../model/atlas.js'
 import type { Node } from '../model/types.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
@@ -91,7 +92,7 @@ const lastHour = (s: Simulation) =>
   Math.max(0, ...s.outages.map((o) => o.stops[o.stops.length - 1].to ?? s.until))
 const roundEnd = (hour: number) => ends.find((e) => hour <= e) ?? 168
 
-const usual = { hours: 8, coldStart: 4 }
+const usual = usualFailure
 
 /**
  * The attribute of a channel. When no capability of an opened part has a value, the channel is not bound. But the
@@ -112,19 +113,20 @@ const options = (data: Data) => ({
   measure: attribute(data, 'weight') ?? (false as const),
 })
 
-/** All failures of the full model, the worst one of the picture, and the last hour of the axis that shows it in full. */
+/** The worst failure of the picture, and the last hour of the axis that shows it in full. */
 const worst = (data: Data) => {
   const { atlas } = data
   const o = options(data)
-  const key = 'worst outage ' + Object.values(o).join('|')
-  return atlas.memo(key, () => {
-    // Each opened part has the same list.
-    const list = atlas.wide.memo('all ' + key, () => rank(atlas.wide, { ...o, ...usual }))
-    const own = atlas.options.focus === undefined ? list : list.filter((r) => atlas.find(r.id))
-    const id = (own.find((r) => r.others) ?? own[0])?.id ?? atlas.leaves[0].id
+  return atlas.memo('worst outage ' + Object.values(o).join('|'), () => {
+    const id = worstFailure(atlas, o)?.id ?? atlas.leaves[0].id
     const s = failure(data, id, usual.hours, usual.coldStart)
-    return { id, list, end: roundEnd(lastHour(s)) }
+    return { id, end: roundEnd(lastHour(s)) }
   })
+}
+
+const rankOf = (data: Data, id: string) => {
+  const { atlas, all } = rivals(data.atlas, id, options(data))
+  return rankText(atlas, all, id)
 }
 
 /** What happens when one thing stops. */
@@ -874,8 +876,7 @@ export const outage = defineView({
     c.domainLegend()
 
     const nodesOf = (ids: readonly string[]) => [...new Set(ids.flatMap((id) => see(id) ?? []))]
-    const place =
-      system || hours !== usual.hours ? undefined : rankText(c.atlas, first.list, s.faults[0].id)
+    const place = system || hours !== usual.hours ? undefined : rankOf(c, s.faults[0].id)
     const own = new Set(s.faults[0].capabilities)
     const others = s.outages.filter((o) => !own.has(o.id))
     if (why) c.find(why, nodesOf([source]))

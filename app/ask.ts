@@ -477,7 +477,9 @@ class Asking {
             ? 'Your data can answer these questions:'
             : 'No view answers this question. Try other words, or one of these questions that your data can answer.',
         ),
+      // The line of a list is the complete answer, and the pictures below it show all capabilities.
       !!together?.length &&
+        !list &&
         el(
           'p',
           {},
@@ -521,6 +523,7 @@ class Asking {
     const heading = (text: string) =>
       this.list.append(el('li', { class: 'ask-more ask-heading', role: 'presentation' }, text))
     if (answers.length && lacks && !named) heading('Near to your question')
+    else if (list && answers.some((_, i) => i !== map)) heading('Pictures of all capabilities')
     else if (answers.length && fact) heading('Pictures that tell more')
     for (const [at, a] of answers.entries()) {
       // The first line opens this view with the marks and the list.

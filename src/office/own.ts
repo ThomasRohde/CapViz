@@ -230,12 +230,16 @@ const viewLayout = () =>
 export const mostPoints = 8
 /** The place for the sentences of a slide with text, in inches. */
 const answers = { x: 0.5, y: 1.56, width: 12.33, height: 5.2 }
+/** The sentence above them has the first part of this place, with a line at its left side. */
+const above = { height: 1.1, bar: 0.05, inset: 0.18, gap: 0.24 }
+const leadHolder = 'type="body" sz="quarter" idx="20"'
 const pointHolder = (i: number) => `type="body" sz="quarter" idx="${21 + i}"`
 
 const textLayout = () => {
   const text = (n: number, size: number, color: string, more: string, before: number) =>
     `<a:lvl${n}pPr marL="0" indent="0"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="${before}"/></a:spcBef><a:buNone/><a:defRPr sz="${size}"${more}><a:solidFill><a:schemeClr val="${color}"/></a:solidFill><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl${n}pPr>`
-  const high = answers.height / mostPoints
+  const top = answers.y + above.height + above.gap
+  const high = (answers.y + answers.height - top) / mostPoints
   return (
     declaration +
     `<p:sldLayout ${spaces} preserve="1" userDrawn="1"><p:cSld name="Text">` +
@@ -250,12 +254,21 @@ const textLayout = () => {
           style: level(12, 'tx2', '', '<a:spcBef><a:spcPts val="0"/></a:spcBef>'),
           text: paragraph('Label'),
         }) +
+        holder({
+          id: 9,
+          name: 'Answer',
+          ph: leadHolder,
+          spot: { ...answers, height: above.height },
+          body: flush('ctr'),
+          style: text(1, 2400, 'tx1', ' b="1"', 0),
+          text: paragraph('Click to edit the answer'),
+        }) +
         Array.from({ length: mostPoints }, (_, i) =>
           holder({
             id: 10 + i,
             name: 'Sentence ' + (i + 1),
             ph: pointHolder(i),
-            spot: { ...answers, y: answers.y + i * high, height: high },
+            spot: { ...answers, y: top + i * high, height: high },
             body: flush('ctr'),
             style: text(1, 2200, 'tx1', ' b="1"', 0) + text(2, 1400, 'tx2', ' b="0"', 300),
             text: paragraph('Click to edit sentence ' + (i + 1)),
@@ -392,8 +405,13 @@ const numbered = (id: number, n: number) =>
 /** The parts that a slide with a view and a slide with text have in common. */
 const titled = (p: { title: string; label?: string; source?: string; number: number }) => {
   const { text, size } = fitTitle(p.title)
-  const small = (id: number, name: string, idx: number, text: string | undefined) =>
-    text ? holder({ id, name, ph: `type="body" sz="quarter" idx="${idx}"`, text: paragraph(text) }) : ''
+  const small = (id: number, name: string, idx: number, text: string | undefined, look = '') =>
+    text
+      ? holder({ id, name, ph: `type="body" sz="quarter" idx="${idx}"`, text: paragraph(text, '', look) })
+      : ''
+  // The label is one line above the title. A long name of a model takes smaller letters, and not a second line.
+  const room = spots.label.width * 72 * 0.97
+  const line = [12, 11, 10].find((s) => linesOf(p.label ?? '', s, room, { font: 'Arial' }) === 1) ?? 10
   return {
     title: holder({
       id: 2,
@@ -401,14 +419,14 @@ const titled = (p: { title: string; label?: string; source?: string; number: num
       ph: 'type="title"',
       text: paragraph(text, '', size === 28 ? '' : ` sz="${size * 100}"`),
     }),
-    label: small(3, 'Label', 12, p.label),
+    label: small(3, 'Label', 12, p.label, line === 12 ? '' : ` sz="${line * 100}"`),
     source: small(6, 'Source', 13, p.source),
     number: numbered(7, p.number),
   }
 }
 
 /** A size for the sentences and the lines below them, with the height of each row. */
-function fitPoints(points: TextPage['points'], width: number, height: number) {
+function fitPoints(points: TextPage['points'], width: number, height: number, largest = 24) {
   const smaller = (size: number) => Math.max(10, Math.round(size * 0.64))
   const tall = (size: number) =>
     points.map(
@@ -422,20 +440,55 @@ function fitPoints(points: TextPage['points'], width: number, height: number) {
   const single = (s: number) =>
     points.every((p) => linesOf(p.text, s, width, { font: 'Arial', bold: true }) === 1)
   const size =
-    [24, 22, 20, 19, 18].find((s) => single(s) && fits(s)) ??
-    sizeFor([24, 22, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8], fits)
+    [24, 22, 20, 19, 18].find((s) => s <= largest && single(s) && fits(s)) ??
+    sizeFor(
+      [24, 22, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8].filter((s) => s <= largest),
+      fits,
+    )
   // A few short sentences stay together at the top, and do not float over the slide.
   const pad = Math.max(0, Math.min(size * 0.85, (height - sum(size)) / (2 * Math.max(1, points.length))))
   return { size, small: smaller(size), rows: tall(size).map((h) => h + 2 * pad) }
+}
+
+/** The answer above the sentences: the largest letters that need three lines or less. */
+function leadShapes(text: string, rel: string | undefined, own: (s: number, normal: number) => string) {
+  const x = answers.x + above.inset
+  const width = answers.width - above.inset
+  const lines = (s: number) => linesOf(text, s, width * 72 * 0.97, { font: 'Arial', bold: true })
+  const size =
+    [24, 22].find((s) => lines(s) <= 2) ?? [22, 20, 18, 16, 14, 12].find((s) => lines(s) <= 3) ?? 12
+  const height = (lines(size) * size * 1.2) / 72 + 0.08
+  const bar = { x: answers.x, y: answers.y, width: above.bar, height }
+  return {
+    size,
+    end: answers.y + height,
+    xml:
+      `<p:sp><p:nvSpPr><p:cNvPr id="8" name="Line at the answer"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${frameXml(bar)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent1"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>` +
+      holder({
+        id: 9,
+        name: 'Answer',
+        ph: leadHolder,
+        spot: { x, y: answers.y, width, height },
+        text: paragraph(text, '', own(size, 24)),
+        link: rel,
+      }),
+  }
 }
 
 function textShapes(p: TextPage) {
   const parts = titled(p)
   const arrow = p.rels.some((r) => r) ? 0.45 : 0
   const room = answers.width - arrow
-  const { size, small, rows } = fitPoints(p.points, room * 72 * 0.97, answers.height * 72)
   const own = (s: number, normal: number) => (s === normal ? '' : ` sz="${s * 100}"`)
-  let y = answers.y
+  const lead = p.lead && leadShapes(p.lead.text, p.leadRel, own)
+  let y = lead ? lead.end + above.gap : answers.y
+  const { size, small, rows } = fitPoints(
+    p.points,
+    room * 72 * 0.97,
+    (answers.y + answers.height - y) * 72,
+    // The answer is the largest sentence of the page.
+    lead && lead.size - 2,
+  )
   const points = p.points.map((point, i) => {
     const height = rows[i] / 72
     const spot = { x: answers.x, y, width: room, height }
@@ -465,7 +518,7 @@ function textShapes(p: TextPage) {
         : '')
     )
   })
-  return parts.title + parts.label + points.join('') + parts.source + parts.number
+  return parts.title + parts.label + (lead?.xml ?? '') + points.join('') + parts.source + parts.number
 }
 
 const linkText = (id: number, link: { label: string; rel: string }) =>

@@ -450,19 +450,25 @@ export const commands: readonly Command[] = [
     reads: true,
     options: [
       { key: 'of', value: 'LIST', text: 'What fails: capabilities, or a list such as systems' },
-      { key: 'hours', value: 'HOURS', number: true, text: 'How long each fault lasts. The default is 24' },
+      { key: 'hours', value: 'HOURS', number: true, text: 'How long each fault lasts. The default is 8' },
       {
         key: 'by',
         value: 'KEY',
-        choices: ['loss', 'others', 'breaches'],
-        text: 'What makes a failure bad',
+        choices: ['hours', 'others', 'loss', 'breaches'],
+        text: 'What makes a failure bad. The default is hours',
+      },
+      {
+        key: 'level',
+        value: 'N|all',
+        text: 'The level that fails in turn. Without it, it is the last one with 200 capabilities or fewer',
       },
       ...failure,
       limit('results'),
     ],
     about: [
-      'Each capability fails in turn, alone. loss is the hours down, multiplied by the importance when the model has it.',
-      'others counts the capabilities that stop too. breaches counts those that are down longer than their tolerance.',
+      'Each capability fails in turn, with all that is inside it. The worst one has the most hours down in all, as in the view outage.',
+      'others counts the capabilities that stop too. loss is the hours down, multiplied by the importance when the model has it.',
+      'breaches counts those that are down longer than their tolerance.',
     ],
     examples: [
       ['rank bank.json', 'The worst capabilities'],

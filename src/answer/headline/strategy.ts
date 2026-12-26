@@ -173,11 +173,11 @@ const territory: Teller = (t) => {
 
 const relief: Teller = (t) => {
   // The part of the amount is the one of the last level, as in the picture. The border comes from there too.
-  const s = last(t, 'height', 'color')
-  const scores = s.leaves
+  const base = last(t, 'height', 'color')
+  const scores = base.leaves
     .flatMap((node) => {
-      const score = s.measure('color').of(node)
-      return s.measure('height').of(node) === undefined || score === undefined ? [] : [score]
+      const score = base.measure('color').of(node)
+      return base.measure('height').of(node) === undefined || score === undefined ? [] : [score]
     })
     .sort((x, y) => x - y)
   if (!scores.length) return []
@@ -197,21 +197,35 @@ const relief: Teller = (t) => {
     return { s, m, tone, list, total, weak, known }
   }
   type Read = NonNullable<ReturnType<typeof read>>
+  // Beside a picture of a higher level, a small model names its lowest level too.
+  const deepest = base.drawn || base.level ? '' : 'at the lowest level'
   const about = ({ s, m, tone, total, weak, list, known }: Read): Draft | undefined => {
     if (!weak.length) return undefined
     const part = sum(weak.map((x) => x.value))
     const label = s.label(tone)
     const what = lower(m.label) + (known ? '' : ' with a known ' + lower(tone.label))
+    const many = s.many + (deepest && s === base ? ' ' + deepest : '')
+    const before = (words: string) => (deepest && s === base ? `${deepest}, ${words}` : s.before(words))
     return {
       text: [
+        // A reader can count the capabilities of the picture, so the sentence has their number.
+        ...(s.drawn && s.combined
+          ? [
+              () =>
+                `${share(part, total)} of the ${what} is in the ${s.count(weak.length)} with ${a(label)} below ${limit(tone, line)}`,
+            ]
+          : []),
         () =>
-          `${share(part, total)} of the ${what} is in ${s.many} with ${a(label)} below ${limit(tone, line)}`,
-        () => `${share(part, total)} of the ${what} is where the ${label} is below ${limit(tone, line)}`,
+          `${share(part, total)} of the ${what} is in ${many} with ${a(label)} below ${limit(tone, line)}`,
+        () =>
+          before(
+            `${share(part, total)} of the ${what} has ${known ? a(label) : 'one'} below ${limit(tone, line)}`,
+          ),
       ],
       nodes: weak.map((x) => x.node),
       how:
         `${capital(s.part(weak.length, list.length).text)} ${weak.length === 1 ? 'has' : 'have'} ${a(label)} below ${limit(tone, line)}. They have ${amount(m, part)} of ${amount(m, total)}.` +
-        ` The border of the picture is ${limit(tone, line)}: with all ${whole(list.length)} in order from low to high, it is the ${label} of number ${whole(Math.floor(list.length / 2) + 1)}, with one decimal.` +
+        ` The border of the picture is ${limit(tone, line)}: with ${s === base ? `all ${whole(scores.length)}` : `the ${base.count(scores.length)}${deepest && ' ' + deepest}`} in order from low to high, it is the ${base.label(tone)} of number ${whole(Math.floor(scores.length / 2) + 1)}, with one decimal.` +
         s.notes(t, m, tone),
       columns: [s.head(m), s.head(tone), partHead],
       rows: weak.map((x) => ({
@@ -221,7 +235,7 @@ const relief: Teller = (t) => {
     }
   }
   const now = read(drawn(t))
-  const deep = s.drawn ? now : read(s)
+  const deep = base.drawn ? now : read(base)
   if (!now || !deep) return []
   const { m, tone, weak } = now
   const label = now.s.label(tone)
@@ -234,7 +248,10 @@ const relief: Teller = (t) => {
   const height = sum(costed.map((x) => x.value))
   return drafts(t, [
     // With own limits, those of the person are better than the middle of the picture.
-    tone.bands && moneyInBand(t, s, deep.m, deep.tone),
+    tone.bands && moneyInBand(t, base, deep.m, deep.tone),
+    // The picture must prove the first sentence, so that one is about the level of the picture. When all of its means
+    // are high, only the lowest level has something to say.
+    now !== deep && about(now),
     about(deep),
     most?.all.length === 1 &&
       !divided(now.s, m) && {

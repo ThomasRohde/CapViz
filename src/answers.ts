@@ -4,6 +4,7 @@ export { ask, factOf, questionIn, suggest } from './answer/ask.js'
 export type { AskOptions } from './answer/ask.js'
 export { checkHeadline } from './answer/check.js'
 export {
+  deckAnswer,
   deckBytes,
   deckScenes,
   planDeck,

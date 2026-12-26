@@ -1,3 +1,4 @@
+import { slideSize } from '@trohde/capviz'
 import type { Mounted } from '@trohde/capviz'
 import type { DeckSlide } from '@trohde/capviz/answers'
 import { isWide, live, shrink } from './deck.js'
@@ -126,13 +127,32 @@ export function show(stage: Stage, slides: Slides) {
       c.note ? el('small', { class: 'show-note' }, c.note) : '',
     )
   }
-  function answersPage() {
-    const all = pages.flatMap((p, i) => (p.slide ? [{ p, i }] : []))
+  /** A button that opens a page of the show. */
+  const openAt = (i: number) => ({
+    type: 'button',
+    onclick: (e: Event) => {
+      e.stopPropagation()
+      go(i)
+    },
+  })
+  function answersPage(answer: string | undefined) {
+    const every = pages.flatMap((p, i) => (p.slide ? [{ p, i }] : []))
+    // When one slide says it with the same words, the sentence is the button of this slide, and it is not there two times.
+    const same = every.find(({ p }) => p.shown!.title === answer)
+    const all = every.filter((a) => a !== same)
     list.style.setProperty('--n', String(all.length))
+    list.style.setProperty('--room', answer ? '33.5' : '42')
     list.style.setProperty('--long', String(Math.max(60, ...all.map(({ p }) => p.shown!.title.length))))
     list.replaceChildren(
       el('p', { class: 'show-label' }, deck.title),
       el('h1', {}, 'The answer on one page'),
+      (answer &&
+        el(
+          same ? 'button' : 'p',
+          { class: answer.length > 130 ? 'show-answer long' : 'show-answer', ...(same && openAt(same.i)) },
+          answer,
+        )) ||
+        '',
       el(
         'ol',
         {},
@@ -142,13 +162,7 @@ export function show(stage: Stage, slides: Slides) {
             {},
             el(
               'button',
-              {
-                type: 'button',
-                onclick: (e: Event) => {
-                  e.stopPropagation()
-                  go(i)
-                },
-              },
+              openAt(i),
               el('b', {}, p.shown!.title),
               // With many slides, the questions would be too small to read from a chair.
               all.length > 10 ? '' : el('small', {}, p.shown!.scene!.question),
@@ -329,7 +343,7 @@ export function show(stage: Stage, slides: Slides) {
   go(0)
 
   void (async () => {
-    const { deckScenes } = await answers()
+    const { deckAnswer, deckScenes } = await answers()
     // The cover does not need the pictures, so it comes first.
     const { cover: c } = await deckScenes({ ...deck, slides: [] }, stage.atlas, { theme: slides.theme })
     if (c && !signal.aborted) first(c)
@@ -350,7 +364,9 @@ export function show(stage: Stage, slides: Slides) {
     }
     pages = [{ kind: 'cover' }, ...(made.length > 1 ? [{ kind: 'list' as const }] : []), ...made]
     ready = true
-    answersPage()
+    // The answer comes from the titles of the slides that the show has.
+    const told = made.map(({ slide, shown }) => ({ ...slide!, headline: shown!.title }))
+    answersPage(deckAnswer({ ...deck, slides: told }, stage.atlas, { ...slideSize, theme: slides.theme }))
     go(at)
   })().catch((error: unknown) => {
     end()

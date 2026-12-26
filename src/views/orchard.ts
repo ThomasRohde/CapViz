@@ -271,7 +271,11 @@ function layout(c: Context): Plan {
   const { domains } = c.atlas
   const left = clamp(c.width * 0.082, 40, 118)
   const wide = c.width > 820
-  const strip = wide ? clamp(c.height * 0.175, 78, 150) : clamp(c.height * 0.19, 110, 210)
+  // Below narrow trees, the crates stand in rows of three. Each one is high enough for its fruit and its name.
+  const crate = 26 + 1.8 * Math.max(9.5, c.text.floor)
+  const strip = wide
+    ? clamp(c.height * 0.175, 78, 150)
+    : Math.max(clamp(c.height * 0.19, 110, 210), 42 + crate * Math.ceil(crates(c) / 3))
   const space = c.height - strip
   let rows = 1,
     best = 0
@@ -882,12 +886,10 @@ function basket(
   const ink = c.on(look.grass)
   const { given, taken } = shares(picks, fruits)
   const wide = c.width > 820
-  const side = wide ? clamp(c.width * 0.135, 92, 200) : 0
   const top = plan.field + (wide ? 8 : 40)
   const cols = wide ? picks.length : Math.min(3, picks.length)
   const rows = Math.ceil(picks.length / cols)
   const gap = 12
-  const w = Math.min(380, (c.width - side - gap * (cols - 1)) / cols)
   const tall = (c.height - top - 2) / rows
   const peek = Math.min(plan.big * 2.3, tall * 0.42)
   const size = Math.min(clamp(c.width * 0.034, 18, 52), (c.height - top - peek) * 0.48)
@@ -897,6 +899,10 @@ function basket(
     [taken + '%', 'of the effort'],
   ]
   const widest = Math.max(...total.map(([big]) => c.text.width(big, size, 700)))
+  // The crates start after this text. A low picture on a slide has large letters for its width.
+  const said = widest + 8 + Math.max(...total.map(([, small]) => c.text.width(small, word, 600)))
+  const side = wide ? Math.max(clamp(c.width * 0.135, 92, 200), said * 1.04 + gap) : 0
+  const w = Math.min(380, (c.width - side - gap * (cols - 1)) / cols)
   return [
     wide
       ? total.map(([big, small], i) => {

@@ -1,6 +1,6 @@
 import type { Atlas } from '../model/atlas.js'
 import { insideText, levelName, modelCount } from '../model/count.js'
-import { rank } from '../model/simulate.js'
+import { damage, failedThings, failing, failures, usualFailure } from '../model/worst.js'
 import type { Item, ItemSet, Measure, Node } from '../model/types.js'
 import type { Match } from './ask-names.js'
 import { inside, maybeColumn, namesOf } from './filter-columns.js'
@@ -156,31 +156,32 @@ const sets: readonly [RegExp, string, string][] = [
   [/\b(?:goals?|objectives?)\b/i, 'goals', 'goal'],
 ]
 
-/** The hours that the ranking of failures takes when nobody gives them, as in the command `rank`. */
-const outage = 24
-/** People start a loop by hand after this time, as in the picture of an outage and in the command. */
-const coldStart = 4
 /** `What are our single points of failure?` It is the ranking of all failures, the worst one first. */
 export function failureFact(question: string, names: readonly Match[], atlas: Atlas): Fact | undefined {
   if (!/\bsingle[- ]points?[- ]of[- ]failures?\b/i.test(question) || names.length) return undefined
   if (!atlas.full.written.length) return undefined
-  const all = rank(atlas, { hours: outage, coldStart })
+  // The picture of an outage and the command `rank` take the same failures, so they name the same one.
+  const at = failing(atlas)
+  const all = failures(at)
   const rows = all.filter((r) => r.others)
   const [worst] = rows
   if (!worst) return undefined
+  const { hours } = usualFailure
+  const tie = rows.filter((r) => Math.abs(r.hours - worst.hours) < 1e-6).length > 1
+  const things = failedThings(at, all)
   return {
-    text: `${worst.name} is the worst single point of failure: ${many(worst.others, 'other capability stops', 'other capabilities stop')} too when it stops for ${outage} hours`,
+    text: `${worst.name} is ${tie ? 'one of the worst single points' : 'the worst single point'} of failure: ${many(worst.others, 'other capability stops', 'other capabilities stop')} too, with ${damage(worst)} down in all`,
     nodes: [worst.id],
     proof: {
-      how: `CapViz stops each of the ${number(all.length)} capabilities and groups with links for ${outage} hours, and follows the links. The worst one has the most hours down in all, and an important capability counts more. The rows are the ${number(rows.length)} that stop others.`,
-      columns: ['Others that stop', 'Down too long', 'Hours down in all'],
+      how: `CapViz stops each of the ${things} for ${hours} hours, with all that is inside it, and follows the links. The worst one has the most hours down in all, at the lowest level of the model. The rows are the ${number(rows.length)} that stop others, the worst one first.`,
+      columns: ['Hours down in all', 'Others that stop', 'Down too long'],
       rows: rows.map((r) => ({
         id: r.id,
         name: r.name,
-        values: [r.others, r.breaches, Number(r.hours.toFixed(1))],
+        values: [Number(r.hours.toFixed(1)), r.others, r.breaches],
       })),
     },
-    look: { view: 'outage', params: { capability: worst.id, hours: outage }, asked: question },
+    look: { view: 'outage', params: { capability: worst.id, hours }, asked: question },
   }
 }
 

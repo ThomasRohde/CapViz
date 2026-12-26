@@ -56,9 +56,13 @@ export interface MountOptions extends DrawOptions {
   interactive?: boolean
   /**
    * Show a tooltip, or make your own. A string is shown as text, never as HTML. `all` also gives the values that
-   * the view does not show, such as the owner.
+   * the view does not show, such as the owner. A function that gives `undefined` for a capability leaves it the
+   * tooltip of `all`, and `null` is no tooltip.
    */
-  tooltip?: boolean | 'all' | ((node: Capability, atlas: Atlas, view: View) => string | HTMLElement | null)
+  tooltip?:
+    | boolean
+    | 'all'
+    | ((node: Capability, atlas: Atlas, view: View) => string | HTMLElement | null | undefined)
   /** The time of a movement between views in milliseconds. 0 is no movement. */
   motion?: number
   /**
@@ -1154,7 +1158,7 @@ export class Mounted {
     const make = this.options.tooltip
     if (typeof make === 'function') {
       const own = make(node, this.atlas, this.view)
-      return typeof own === 'string' ? document.createTextNode(own) : own
+      if (own !== undefined) return typeof own === 'string' ? document.createTextNode(own) : own
     }
     const box = document.createElement('div')
     const el = (tag: string, text: string) => {
@@ -1168,7 +1172,9 @@ export class Mounted {
     const data = new Data(this.atlas, this.view, this.state.encoding, this.options.bands)
     const own = [...(this.scene?.notes.get(node.id) ?? []), ...facts(data, node)]
     const rows =
-      make === 'all' ? [...own, ...others(this.atlas, this.view, node, new Set(own.map(([k]) => k)))] : own
+      make === 'all' || typeof make === 'function'
+        ? [...own, ...others(this.atlas, this.view, node, new Set(own.map(([k]) => k)))]
+        : own
     if (rows.length) {
       const dl = document.createElement('dl')
       for (const [k, v] of rows) dl.append(el('dt', k), el('dd', v))
