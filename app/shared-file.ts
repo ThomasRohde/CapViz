@@ -425,7 +425,7 @@ export class SharedFiles {
       merged,
     }
     this.put('waiting')
-    const choice = await work.settle(dispute, apart(extra).extra ?? {}, apart(other.extra).extra)
+    const choice = await work.settle(dispute, apart(extra), apart(other.extra))
     // The next look must read the file again, so the link stays as it was.
     if (choice === 'later') return 'two'
     await work.flush()
@@ -760,9 +760,13 @@ export class SharedFiles {
         versions.push([{ ...v, id: here.has(v.id) ? ownVersionId(v.id, id) : v.id, model: id }, kept])
     }
     const now = Date.now()
-    const { extra, plan, root, made = now, origin = about.origin } = beside
+    const { extra, plan, root, dropped, made = now, origin = about.origin } = beside
     const changed = Math.min(beside.changed ?? now, now)
-    await this.work.add(model, { extra, plan, root, made, changed, ...about, origin, id }, versions)
+    await this.work.add(
+      model,
+      { extra, plan, root, dropped, made, changed, ...about, origin, id },
+      versions,
+    )
   }
   private async isGone(handle: Handle) {
     return handle.getFile().then(

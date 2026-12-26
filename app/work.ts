@@ -87,6 +87,8 @@ export function mergeExtra(
   return { extra, both }
 }
 
+/** What belongs to a state of a model, and is not in the model itself. */
+type Facts = Pick<Card, 'extra' | 'plan'>
 /** Both sides changed the model, and the user must say what stays. */
 export interface Dispute {
   /** The other side: a file with this name, or another tab. */
@@ -348,7 +350,7 @@ export class Work {
   async add(
     input: ModelInput,
     about: Partial<
-      Pick<Card, 'id' | 'name' | 'origin' | 'plan' | 'extra' | 'made' | 'changed' | 'root'>
+      Pick<Card, 'id' | 'name' | 'origin' | 'plan' | 'extra' | 'made' | 'changed' | 'root' | 'dropped'>
     > = {},
     versions: readonly (readonly [version: Version, body: unknown])[] = [],
   ): Promise<{ card: Card; model: ModelInput }> {
@@ -702,7 +704,8 @@ export class Work {
       this.take(merged.model, { ...other, extra }, 'Change from another tab', changed)
       return
     }
-    await this.settle({ file: null, mine, theirs, base: null, merged }, extra, other.extra)
+    const { plan } = other
+    await this.settle({ file: null, mine, theirs, base: null, merged }, { extra, plan }, other)
   }
   /** Both sides together, without a question. */
   join(
@@ -714,19 +717,23 @@ export class Work {
     return { merged, ...mergeExtra(base?.extra, mine.extra, theirs.extra) }
   }
 
-  /** Keep both states as versions, and ask the user which one stays. */
-  async settle(d: Dispute, extra: Record<string, unknown>, theirExtra: Card['extra']): Promise<Choice> {
+  /**
+   * Keep both states as versions, and ask the user which one stays. `both` and `theirs` have what belongs to a state
+   * and is not in its model.
+   */
+  async settle(d: Dispute, both: Facts, theirs: Facts): Promise<Choice> {
     const from = d.file ? 'the file' : 'the other tab'
     const id = this.id
     await this.once('My state, before ' + from, d.mine, this.card?.extra)
-    await this.once('The state in ' + from, d.theirs, theirExtra)
+    await this.once('The state in ' + from, d.theirs, theirs.extra)
     const choice = await this.choose(d)
     if (this.id !== id) return 'later'
     // A change from the moment before the question is not in the version yet.
     if (this.model !== d.mine && choice !== 'mine' && choice !== 'later') this.guard('Before: ' + from)
-    if (choice === 'theirs') this.take(d.theirs, { extra: theirExtra }, 'Take the state in ' + from, true)
+    const { extra, plan } = choice === 'theirs' ? theirs : both
+    if (choice === 'theirs') this.take(d.theirs, { extra, plan }, 'Take the state in ' + from, true)
     if (choice === 'both' && d.merged.model)
-      this.take(d.merged.model, { extra }, 'Put both states together', true)
+      this.take(d.merged.model, { extra, plan }, 'Put both states together', true)
     // The user can change more while the question is open. All of that is his own state.
     if (choice === 'mine' || (choice === 'later' && !d.file)) this.note({})
     return choice

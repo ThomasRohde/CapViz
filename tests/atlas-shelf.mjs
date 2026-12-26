@@ -787,6 +787,28 @@ try {
     await look(p)
     await p.waitForTimeout(1500)
     assert.equal((await list(a)).length, count)
+    // A new model from the file knows it too.
+    const third = (extra) => ({ ...atlas, trail, versions: without, dropped: [dropped], ...extra })
+    await put(p, 'c.capviz.json', JSON.stringify({ ...later, atlas: third() }))
+    const own = await take('c.capviz.json')
+    assert.ok(![a, b].includes(own))
+    assert.deepEqual(await p.evaluate(() => window.atlasApp.work.card.dropped), [dropped])
+    // Both sides changed. The state that the user takes brings its way to read the next file.
+    const from = structuredClone(later)
+    for (const [i, answer] of ['Use the one in the file', 'Use both together'].entries()) {
+      await rename(p, 'pricing', 'Mine ' + i)
+      await stays(p, 'Saved in the file')
+      const plan = { answers: { cost: 'way ' + i } }
+      trail.push('w-0a0b0c0d0f0' + i)
+      flat(from.roots).find((x) => x.id === 'pricing').name = 'Theirs ' + i
+      await put(p, 'c.capviz.json', JSON.stringify({ ...from, atlas: third({ plan }) }))
+      await look(p)
+      await p.waitForSelector('.two[open]')
+      await p.click('text=' + answer)
+      await named(p, 'pricing', i ? 'Mine 1' : 'Theirs 0')
+      await until(p, async (way) => window.atlasApp.work.card.plan?.answers.cost === way, plan.answers.cost)
+      await stays(p, 'Saved in the file')
+    }
     await c.close()
   }
 

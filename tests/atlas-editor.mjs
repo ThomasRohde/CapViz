@@ -1137,12 +1137,13 @@ try {
       'Maturity goes from 1 to 5. The old value stays',
     )
     assert.equal(await value('Market research', 'maturity'), 4)
+    // The browser takes a closed sheet away a moment later, so for a moment there are two.
     await page.getByRole('button', { name: 'Add below' }).tap()
-    await page.locator('.ed-sheet input').fill('From the phone')
-    await page.locator('.ed-sheet .solid').tap()
+    await page.locator('.ed-sheet[open] input').fill('From the phone')
+    await page.locator('.ed-sheet[open] .solid').tap()
     assert.equal(await value('From the phone', 'parent'), 'Market insight')
     // The message has an undo, because the one of the page is far above the list.
-    await page.locator('.ed-sheet').getByRole('button', { name: 'Remove' }).tap()
+    await page.locator('.ed-sheet[open]').getByRole('button', { name: 'Remove' }).tap()
     assert.equal(await value('From the phone', 'parent'), null)
     await page.locator('#toast button').tap()
     assert.equal(await value('From the phone', 'parent'), 'Market insight')
