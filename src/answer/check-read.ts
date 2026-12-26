@@ -9,6 +9,7 @@ import { agrees } from './check-words.js'
 import type { Quantity } from './check-words.js'
 import { compare, nounOf, textOf } from './check-world.js'
 import type { Metric, Place, UnitWord, World } from './check-world.js'
+import { wordsOf } from './ask-things.js'
 import { columnOf } from './filter-columns.js'
 import { bandNamed, limit } from './filter-words.js'
 import { number } from './say.js'
@@ -119,6 +120,14 @@ export class Reader {
   }
   private at(a: Symbol, b = a): [number, number] {
     return [a.from, b.to]
+  }
+  /** The word of a thing that a model has many of, straight after a number. */
+  private get counted(): RegExp {
+    const { full } = this.judge.world
+    return full.memo('words of things', () => {
+      const own = [...full.sets.values()].map(wordsOf).join('|')
+      return new RegExp(`^ (?:capabilit(?:y|ies)|domains?|groups?${own && '|' + own})\\b`, 'i')
+    })
   }
   private written(at: readonly [number, number]) {
     return this.text.slice(at[0], at[1])
@@ -284,7 +293,9 @@ export class Reader {
         const own = part.slice(0, part.indexOf(x))
         while (/^(?:be|at|of|:|mean)$/.test(own.at(-1)?.sign ?? '')) own.pop()
         const metric = own.at(-1)?.metric
-        const off = metric && !x.unit?.points && offScale(this.judge.world, metric, x.quantity!)
+        // `The mean maturity of the 12 owners` counts the owners.
+        const counts = this.counted.test(this.text.slice(at[1]))
+        const off = metric && !counts && !x.unit?.points && offScale(this.judge.world, metric, x.quantity!)
         if (off) return this.claim(at, { verdict: 'false', because: off })
         return this.claim(at, {
           verdict: 'unknown',

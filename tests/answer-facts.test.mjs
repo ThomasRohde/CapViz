@@ -1,7 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ask, factOf, find, filterOf, refreshDeck, reviewDeck, deckScenes } from '../dist/answers.js'
-import { createAtlas, viewOf, support } from '../dist/capviz.js'
+import {
+  ask,
+  checkHeadline,
+  factOf,
+  find,
+  filterOf,
+  refreshDeck,
+  reviewDeck,
+  deckScenes,
+} from '../dist/answers.js'
+import { createAtlas, draw, viewOf, support } from '../dist/capviz.js'
 
 // A model that is small enough to work out each number by hand.
 const c = (id, Maturity, Target, Cost, Importance) => ({ id, name: id, Maturity, Target, Cost, Importance })
@@ -258,6 +267,41 @@ test('what the data does not have gets an honest no, with what it has', () => {
   assert.match(
     ask('Which applications run out of support before the end of 2027?', plain).lacks,
     /the date when the support/,
+  )
+})
+
+test('CapViz calls no fact of its own false', () => {
+  const scene = draw(atlas, 'map')
+  for (const question of [
+    'Which owner has the lowest maturity?',
+    'Which level 2 capability has the lowest maturity?',
+    'Which domain is the most mature?',
+    'What does Ann Hill cost?',
+  ]) {
+    const { claims, text } = checkHeadline(says(question), scene)
+    assert.deepEqual(
+      claims.filter((x) => x.verdict === 'false'),
+      [],
+      text,
+    )
+  }
+  // A number that is not on the scale is false as before.
+  assert.equal(checkHeadline('The mean maturity of Alpha is 12', scene).verdict, 'false')
+})
+
+test('a vendor chooses applications, and one name can stand two times in a list', () => {
+  assert.equal(says('How many applications come from Xeno?'), '2 of the 3 applications have vendor Xeno')
+  assert.equal(
+    says('What do we pay Xeno per year?'),
+    'The total yearly cost of the 2 applications with vendor Xeno is 8 EUR m',
+  )
+  assert.equal(says('When does the support of Orbit end?'), 'Orbit has its end of support on 1 May 2027')
+  assert.equal(says('What is the gap to target of Alpha?'), 'The mean gap to the target of Alpha is 1')
+  const two = structuredClone(input)
+  two.sets.projects.items.push({ ...two.sets.projects.items[0], 'Budget (EUR m)': 1, capabilities: ['a2'] })
+  assert.match(
+    says('What is the budget of Renew alpha?', createAtlas(two)),
+    /^Renew alpha \(2 projects\) has a budget of 8 EUR m/,
   )
 })
 

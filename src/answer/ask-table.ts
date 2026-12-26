@@ -1221,7 +1221,13 @@ function overall(question: string, s: Sentence, kinds: readonly Kind[], atlas: A
   const mean = s.has(/\b(?:average|mean)\b/)
   if (!s.has(/\b(?:total|sum|how much|what|average|mean|altogether)\b/) || s.has(/\b(?:which|who)\b/))
     return undefined
-  const kind = kinds.find((k) => k.things.set && s.has(new RegExp(`\\b(?:${k.words})\\b`)))
+  const kind =
+    kinds.find((k) => k.things.set && s.has(new RegExp(`\\b(?:${k.words})\\b`))) ??
+    // `What do we pay Litware?` is about the applications of Litware, and their list has the money.
+    kinds.find(
+      (k) =>
+        k.things.set && itemsOf(k.things.set, atlas).more !== k.things.more && !k.things.list[0]?.items,
+    )
   if (!kind) return undefined
   const { things } = kind
   const rest = new Sentence(s.text.replace(new RegExp(`\\b(?:${kind.words})\\b`), ' '))
