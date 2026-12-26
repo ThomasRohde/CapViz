@@ -144,7 +144,7 @@ export async function deckSlides(
   slides.splice(overview + 1, 0, ...inside)
   if (options.cover === false) return { slides }
 
-  const many = parts.length > 0
+  const many = parts.length > 0 && atlas.total > 200
   const countOf = (d: Node) => (many ? atlas.size(d) + 1 : d.leaves.length)
   const all = atlas.domains.reduce((sum, d) => sum + countOf(d), 0)
   const cover: Cover = {

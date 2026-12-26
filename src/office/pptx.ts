@@ -250,7 +250,8 @@ async function build(input: readonly (Scene | Slide)[], options: PptxOptions): P
     let image: string | undefined
     if (!native) {
       const svg = toPlainSvg(scene, { ground })
-      const wide = Math.round(Math.min(2400, scene.width * 1.7))
+      // About 180 pixels for each inch of the slide, also when the drawing itself is small.
+      const wide = Math.round(Math.min(2400, Math.max(scene.width * 1.7, (1000 * scene.width) / scene.height)))
       const pixels = await png!(svg, wide, Math.round((wide * scene.height) / scene.width))
       const file = design.media + (i + 1)
       parts.add(file + '.png', pixels, true)

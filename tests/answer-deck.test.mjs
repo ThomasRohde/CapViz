@@ -12,7 +12,7 @@ import {
   refreshDeck,
   reviewDeck,
 } from '../dist/answers.js'
-import { createAtlas, draw, toSvg, slideSize, toPptxBytes, viewOf } from '../dist/capviz.js'
+import { createAtlas, drawSlide, toSvg, slideSize, toPptxBytes, viewOf } from '../dist/capviz.js'
 import { difference, patternOf, repeats, successor } from '../dist/answer/deck-same.js'
 import { readZip } from '../dist/office/zip.js'
 import { json } from './samples.mjs'
@@ -33,7 +33,7 @@ const picture = (slide, atlas) => {
   drawn.set(atlas, pictures)
   const key = JSON.stringify([view, params, focus, detail, encode])
   if (!pictures.has(key))
-    pictures.set(key, draw(atlas, view, { ...slideSize, params, focus, detail, encode }))
+    pictures.set(key, drawSlide(atlas, view, { params, focus, detail, encode }))
   return pictures.get(key)
 }
 const said = (slide, atlas) => headlines(picture(slide, atlas)).map((h) => h.text)
@@ -50,7 +50,7 @@ const visit = (input, change) => {
 const changed = (name, change) => createAtlas(visit(structuredClone(inputs[name]), change))
 
 test('the purposes are questions, and each one says for whom it is', () => {
-  assert.ok(purposes.length >= 6 && purposes.length <= 8)
+  assert.ok(purposes.length >= 6 && purposes.length <= 9)
   assert.equal(new Set(purposes.map((p) => p.id)).size, purposes.length)
   for (const p of purposes) {
     assert.match(p.title, /^[A-Z].*\?$/)
@@ -308,7 +308,10 @@ test('the slides have the headline, the level, the findings and the notes', asyn
     assert.ok(
       s.notes.indexOf('Where the number comes from: ') < s.notes.indexOf('How to read the picture: '),
     )
-    assert.deepEqual([s.scene.width, s.scene.height], [slideSize.width, slideSize.height])
+    // The drawing has the shape of one of the two places: beside the sentences, or above them.
+    const shape = s.scene.width / s.scene.height
+    const near = (place) => Math.abs(shape - place.width / place.height) < 0.02
+    assert.ok(near(slideSize) || near(slideSize.wide), `${s.scene.view.id} ${shape}`)
   }
   assert.deepEqual(rest[0].findings, ['My own sentence.'])
   assert.match(rest[0].notes, /^Say hello first\.\nWhere the number comes from: /)
