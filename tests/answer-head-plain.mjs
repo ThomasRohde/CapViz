@@ -18,7 +18,7 @@ export function picture(atlas, id, options) {
   try {
     return draw(atlas, viewOf.get(id), options)
   } catch (e) {
-    if (/needs more data/.test(e.message)) return undefined
+    if (e.code === 'missing-data') return undefined
     throw e
   }
 }
@@ -131,6 +131,20 @@ export class Plain {
     const [key, m] = Object.entries(this.model.measures ?? {}).find(([, m]) => m.role === role) ?? []
     return key && { key, ...m }
   }
+  /**
+   * What a unit works on. The nearest owner counts: a unit of a domain is not the one of a capability in it that has a
+   * unit itself. A capability of the picture has all units of its lowest parts.
+   */
+  owned(unit, set) {
+    const ids = (i) => (i.capabilities ?? []).map((c) => c.capability ?? c)
+    this.owners ??= new Map()
+    if (!this.owners.has(set)) {
+      const named = new Set(set.items.flatMap(ids))
+      const near = (n) => this.way(n).findLast((x) => named.has(x.id))?.id
+      this.owners.set(set, new Map(this.leaves.map((l) => [l, new Set(this.ends(l).map(near))])))
+    }
+    return this.leaves.filter((l) => ids(unit).some((id) => this.owners.get(set).get(l).has(id)))
+  }
   items(role) {
     const set = Object.entries(this.model.sets ?? {}).find(
       ([key, s]) => s.role === role || key === role,
@@ -141,7 +155,13 @@ export class Plain {
           const s = typeof c === 'string' ? { capability: c } : c
           return this.resolve(s.capability).map((node) => ({ ...s, node }))
         })
-        return { ...i, id: i.id ?? String(k + 1), steps, nodes: [...new Set(steps.map((s) => s.node))] }
+        const nodes = [...new Set(steps.map((s) => s.node))]
+        return {
+          ...i,
+          id: i.id ?? String(k + 1),
+          steps,
+          nodes: role === 'units' ? this.owned(i, set) : nodes,
+        }
       })
       .filter((i) => i.nodes.length)
   }
@@ -158,6 +178,17 @@ export class Plain {
   /** The same capability in this tree, or the one above it that the picture shows. Undefined outside the part. */
   seen = (n) => this.way(this.all.get(n.id)).find((x) => this.shown.has(x))
   isInside = (n) => !this.focus || this.way(this.all.get(n.id)).includes(this.focus)
+  /** Each two capabilities or groups that the JSON joins with a link, once, with both ends in this part. */
+  written() {
+    const out = new Map()
+    for (const { from, to } of this.model.links ?? []) {
+      const [a, b] = [this.all.get(from), this.all.get(to)]
+      const here = (n) => n && this.domains.includes(this.way(n)[this.shift])
+      if (here(a) && here(b) && !this.way(a).includes(b) && !this.way(b).includes(a))
+        out.set(a.id + '>' + b.id, { from: a, to: b })
+    }
+    return [...out.values()]
+  }
   /** Each pair of leaves with a link, once, with the shortest delay. */
   links() {
     const out = new Map()
@@ -199,7 +230,9 @@ export const share = (n, all, one, many = plural(one)) =>
 export const big = (n) => n.toLocaleString('en-GB')
 export const lower = (s) => s[0].toLowerCase() + s.slice(1)
 /** True when a sentence has a part, also at its start. */
-export const says = (text, part) => has(lower(text).replace(/^(in|at) .*?, /, '') + '\n' + text, part)
+export const says = (text, part) => has(lower(bare(text)) + '\n' + text, part)
+/** The sentence without the name of the open part before it. A name in quotes can have a comma. */
+export const bare = (text) => text.replace(/^(In|At) (“.*?”|.*?), /, '')
 
 export const isEnd = (state) => /^end(ed|\W*of.*)?$|unsupported|retire/i.test(state ?? '')
 export const isOld = (state) => /age|old|limited|^ending|deprecated|expir|extended/i.test(state ?? '')
@@ -210,9 +243,8 @@ const deepest = (p) => top(p.domains.flatMap(p.ends).map((e) => levelOf(p, e.dep
 export const isDeep = (p) => deepest(p) > 3
 /** What the parts at the top of the picture are called. A list has only capabilities. */
 export const topWord = (p) => {
-  const inside = p.domains.filter((d) => d.below.length)
-  if (!inside.length) return 'capability'
-  return !p.focus ? 'domain' : inside.length === p.domains.length && !isDeep(p) ? 'group' : 'part'
+  if (!p.domains.some((d) => d.below.length)) return 'capability'
+  return p.focus ? 'part' : 'domain'
 }
 /** The word for a leaf. One that stands for others has its level, and in a deep model, each count has one. */
 export const leafWord = (p) => {
@@ -224,9 +256,10 @@ export const leafWord = (p) => {
 /** In a picture with groups, a domain without a group stands beside them. */
 export const groupWord = (p) => {
   const groups = p.groups()
+  if (p.focus && !isDeep(p) && p.domains.some((d) => d.below.length)) return 'group'
   if (!groups.some((g) => p.isGroup(g))) return topWord(p)
   const all = groups.every((g) => p.isGroup(g))
-  if (p.focus && isDeep(p) && !all) return 'capability'
+  if (p.focus && isDeep(p) && !all) return topWord(p)
   const word = all || p.focus ? 'group' : 'domain or group'
   const depths = new Set(groups.map((g) => (p.isGroup(g) ? g.depth : 0)))
   return isDeep(p) && all && depths.size === 1 ? `group at level ${levelOf(p, [...depths][0])}` : word
@@ -284,7 +317,7 @@ export function sound(atlas, scene, list, where) {
       const k = h.proof.rows[0].values.findIndex((v) => typeof v === 'number')
       const named = h.proof.rows.filter((r) => h.text.includes(r.name)).length
       const each = /are each| each,/.test(h.text)
-        ? named || Number(/^(?:In .*?, )?(\d+) /.exec(h.text)?.[1] ?? h.nodes.length)
+        ? Math.max(named, Number(/^\d+(?= )/.exec(bare(h.text))?.[0] ?? h.nodes.length))
         : 1
       const [a, b] = [h.proof.rows[0], h.proof.rows[each]].map((r) => r?.values[k])
       if (each < 4 && k >= 0 && b !== undefined)
@@ -384,4 +417,16 @@ export function randomModel(seed) {
       },
     },
   }
+}
+
+/** The same model without a part of its values, as in a sheet that people have not completed. */
+export function withHoles(model, part, seed = 7) {
+  let r = seed
+  const next = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648
+  const walk = (n) => {
+    for (const key of Object.keys(model.measures ?? {})) if (filled(n[key]) && next() < part) delete n[key]
+    n.children?.forEach(walk)
+  }
+  model.roots.forEach(walk)
+  return model
 }

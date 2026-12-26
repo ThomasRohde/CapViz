@@ -5,13 +5,13 @@ import type { Difference } from '../../model/compare.js'
 import { verdict } from '../../model/roles.js'
 import type { Verdict } from '../../model/roles.js'
 import type { Item, ItemSet, Node, Step } from '../../model/types.js'
-import { climbersOf, gapOf, planFor } from '../../views/ascent-parts.js'
+import { climbersOf, gapOf, planFor, unknownGaps } from '../../views/ascent-parts.js'
 import type { Plan } from '../../views/ascent-plan.js'
 import { readForecast, stormsIn } from '../../views/forecast-air.js'
 import type { Known } from '../../views/forecast-air.js'
 import { lower, month } from '../../views/parts.js'
-import { count, decimal } from '../../views/view.js'
-import type { Bound, Data } from '../../views/view.js'
+import { count, Data, decimal } from '../../views/view.js'
+import type { Bound } from '../../views/view.js'
 import { say } from '../tell.js'
 import type { Teller, Telling } from '../tell.js'
 import type { Headline, ProofRow } from '../types.js'
@@ -41,6 +41,7 @@ import {
   join,
   leafNoun,
   listed,
+  lowestNoun,
   nameOf,
   namesOf,
   none,
@@ -88,7 +89,8 @@ const pulse: Teller = (t) => {
   const inside = all.length > data.length ? all : data
   if (!inside.length) return []
   const steps = Math.max(2, ...inside.map((r) => r.v.length))
-  const groups = groupNoun(inside === data ? atlas : atlas.with({ level: undefined }))
+  const shown = inside === data ? atlas : atlas.with({ level: undefined })
+  const groups = groupNoun(shown)
   const [noun, nouns] = groups
   const things = counting(groups)
   const unit =
@@ -115,10 +117,19 @@ const pulse: Teller = (t) => {
           6,
         )
   const text = (words: string, named = false) => told(t, words, named)
-  const without = atlas.groups.length - data.length
-  const note = without
-    ? ` ${counting(groupNoun(atlas))(without)} ${one(without, 'has', 'have')} no ${lower(load.label)} in the model.`
-    : ''
+  // Nobody knows when a capability without a value is busy, so the others are not "all", and a time is not surely calm.
+  const without = shown.groups.length - inside.length
+  const { leaves } = atlas.with({ level: undefined })
+  const dark = leaves.filter((l) => !Array.isArray(atlas.full.value(m, l))).length
+  const sure = dark ? ` with a known ${lower(load.label)}` : ''
+  const share = (n: number) => (without ? things(n) : part(n, inside.length, groups))
+  const note =
+    (without
+      ? ` ${things(without)} ${one(without, 'has', 'have')} no ${lower(load.label)} in the model.`
+      : '') +
+    (dark
+      ? ` ${counting(lowestNoun(atlas))(dark)} ${one(dark, 'has', 'have')} no ${lower(load.label)}, so nobody knows when ${one(dark, 'it is', 'they are')} busy.`
+      : '')
   const number = (v: number | undefined) => (v === undefined ? undefined : Math.round(v * 10) / 10)
   const nodes = (list: readonly { group: Node }[]) =>
     seenAs(
@@ -165,7 +176,7 @@ const pulse: Teller = (t) => {
   if (!ever)
     return [
       say(
-        text(`no ${noun} has more work than its limit at any time`),
+        text(`no ${noun}${sure} has more work than its limit at any time`),
         [],
         `Each row is a ${noun} with its highest value.${rule}`,
         [`Highest ${lower(withUnit(load))}`],
@@ -179,7 +190,7 @@ const pulse: Teller = (t) => {
     (r) => r.k,
   )
   const when = peak.all.map((r) => r.i)
-  const who = part(peak.most, inside.length, groups)
+  const who = share(peak.most)
   const over = (n: number) => `${one(n, 'has', 'have')} more work than ${one(n, 'its', 'their')} limit`
   const busy = above[when[0]]
   if (inside.length > 1)
@@ -200,9 +211,11 @@ const pulse: Teller = (t) => {
                 text(`in ${times(when)}, ${who} ${over(peak.most)}`),
               )
             : text(
-                peak.most === inside.length
-                  ? `${who} have more work than their limit at the same time, in ${part(when.length, steps, [unit, unit + 's'])}`
-                  : `never more than ${who} ${over(peak.most)} at the same time`,
+                without
+                  ? `${peak.most === 1 ? `one ${noun} at a time ${over(1)}` : `${who} ${over(peak.most)} at the same time`}, in ${part(when.length, steps, [unit, unit + 's'])}`
+                  : peak.most === inside.length
+                    ? `${who} have more work than their limit at the same time, in ${part(when.length, steps, [unit, unit + 's'])}`
+                    : `never more than ${who} ${over(peak.most)} at the same time`,
               ),
         nodes(busy),
         when.length === 1
@@ -231,9 +244,9 @@ const pulse: Teller = (t) => {
       say(
         fit(
           text(
-            `no ${noun} has more work than its limit in ${time(a, b)}, ${best.length === 1 ? 'the best time' : 'a good time'} for a large change`,
+            `no ${noun}${sure} has more work than its limit in ${time(a, b)}, ${best.length === 1 ? 'the best time' : 'a good time'} for a large change`,
           ),
-          text(`no ${noun} has more work than its limit in ${time(a, b)}`),
+          text(`no ${noun}${sure} has more work than its limit in ${time(a, b)}`),
         ),
         [],
         `Each row is one ${unit}, with the highest value of all ${nouns} in it. ${
@@ -277,19 +290,21 @@ const pulse: Teller = (t) => {
     }
   }
   const worst = tops(often, (r) => r.k)
-  const share =
+  const span =
     worst.most === steps ? every(steps, [unit, unit + 's']) : `${worst.most} of ${steps} ${unit}s`
+  // One without a value can be busy more often.
+  const most = dark ? ['', ''] : [`, more than any other ${noun}`, ', the most of all']
   if (worst.all.length < 4 && often.length > 1)
     out.push(
       say(
         worst.all.length === 1
           ? fit(
               text(
-                `${nameOf(atlas, worst.all[0].group)} has more work than its limit in ${share}, more than any other ${noun}`,
+                `${nameOf(atlas, worst.all[0].group)} has more work than its limit in ${span}${most[0]}`,
                 true,
               ),
               text(
-                `${nameOf(atlas, worst.all[0].group)} has more work than its limit in ${share}, the most of all`,
+                `${nameOf(atlas, worst.all[0].group)} has more work than its limit in ${span}${most[1]}`,
                 true,
               ),
             )
@@ -300,11 +315,11 @@ const pulse: Teller = (t) => {
                     atlas,
                     worst.all.map((r) => r.group),
                   ),
-                )} each have more work than their limit in ${share}, the most of all`,
+                )} each have more work than their limit in ${span}${most[1]}`,
                 true,
               ),
               text(
-                `${things(worst.all.length)} each have more work than their limit in ${share}, the most of all`,
+                `${things(worst.all.length)} each have more work than their limit in ${span}${most[1]}`,
                 true,
               ),
             ),
@@ -317,10 +332,10 @@ const pulse: Teller = (t) => {
   out.push(
     say(
       text(
-        ever < inside.length
-          ? `${part(ever, inside.length, groups)} ${over(ever)} in one ${unit} or more`
+        without || ever < inside.length
+          ? `${share(ever)} ${over(ever)} in one ${unit} or more`
           : inside.length === 1
-            ? `${nameOf(atlas, inside[0].group)} has more work than its limit in ${share}`
+            ? `${nameOf(atlas, inside[0].group)} has more work than its limit in ${span}`
             : `${every(ever, groups)} have more work than their limit in one ${unit} or more`,
         inside.length === 1,
       ),
@@ -958,18 +973,20 @@ const zipper: Teller = (t) => {
       v: say ? verdict(d.atlas.value(say, group)) : 'open',
     }))
   }
-  // A line of the picture can hide different decisions. Then the picture counts the capabilities that have them.
-  const choices = decision && (inside(t, 'decision')?.data ?? t)
-  const single = choices ? read(choices, choices.atlas.leaves) : []
+  // A line of the picture can hide more than one decision. Then the picture counts them where people made them.
+  const lowest = t.atlas.with({ level: undefined })
+  const made = decision && t.atlas.with({ level: lowest.deepest({ measure: decision.id }) })
+  const single = made ? read(new Data(made, t.view, t.encoding), made.leaves) : []
   const kindsIn = new Map<Node, Set<Verdict>>()
   for (const r of single) {
     const { group } = t.atlas.visible(r.group.id) ?? r.group
     kindsIn.set(group, (kindsIn.get(group) ?? new Set()).add(r.v))
   }
-  const deep = [...kindsIn.values()].some((x) => x.size > 1) && choices
-  const atlas = deep ? deep.atlas : t.atlas
-  const rows = deep ? single : read(t, atlas.groups).filter((r) => r.a !== undefined && r.b !== undefined)
-  if (!rows.length) return []
+  const mixed = [...kindsIn.values()].some((x) => x.size > 1)
+  const deep = made && (mixed || single.length !== t.atlas.groups.length)
+  const atlas = deep ? made : t.atlas
+  const rows = deep ? single : read(t, atlas.groups)
+  if (!decision && !rows.some((r) => r.a !== undefined && r.b !== undefined)) return []
   const groups = deep ? leafNoun(atlas) : groupNoun(atlas)
   const [noun, nouns] = groups
   const text = (words: string, named = false) => told(t, words, named)
@@ -1199,7 +1216,10 @@ function gapsOf(t: Telling, s: Data, [value, target]: readonly [string, string])
     ...{ atlas, now, goal, importance, items, who, gaps, known, heavy, noun, things, combined, missing },
     dark: heavy(gaps.filter((w) => !w.own.length)),
     /** `below their target`. A value of many capabilities is a mean, and the sentence says so. */
-    below: (n: number) => `${combined ? 'with a mean ' : ''}below ${one(n, 'its', 'their')} target`,
+    below: (n: number) =>
+      `${combined ? 'with a mean ' : ''}${missing ? 'known to be ' : ''}below ${one(n, 'its', 'their')} target`,
+    /** A gap can be there also when one of its values is missing. */
+    sure: missing ? 'known ' : '',
     rule:
       ` A gap is ${lower(goal.label)} minus ${lower(now.label)}, when it is above 0.${lost}` +
       (atlas === t.atlas ? valueNote(t, now, goal) : countedBelow(t, noun)),
@@ -1249,14 +1269,10 @@ const eyes: Teller = (t) => {
     return say(
       !dark.length
         ? n === 1
-          ? text(
-              `a ${word} works on the only ${x.noun[0]} below its target: ${nameOf(x.atlas, gaps[0].node)}`,
-            )
+          ? text(`a ${word} works on the only ${x.noun[0]} ${below(1)}: ${nameOf(x.atlas, gaps[0].node)}`)
           : text(`a ${word} works on ${n === 2 ? 'both' : `each of the ${n}`} ${x.noun[1]} ${below(2)}`)
         : n === 1
-          ? text(
-              `no ${word} works on the only ${x.noun[0]} below its target: ${nameOf(x.atlas, dark[0].node)}`,
-            )
+          ? text(`no ${word} works on the only ${x.noun[0]} ${below(1)}: ${nameOf(x.atlas, dark[0].node)}`)
           : dark.length === n
             ? text(
                 n === 2
@@ -1315,7 +1331,9 @@ const eyes: Teller = (t) => {
   out.push(main(g))
   if (dark.length > 1) {
     const top = tops(dark, (w) => w.need)
-    const kind = importance ? 'most important' : 'largest'
+    // One without a value can be more important.
+    const unsure = g.missing || dark.some((w) => importance && importance.of(w.node) === undefined)
+    const kind = (importance ? 'most important ' : 'largest ') + (unsure ? 'known ' : '')
     const [w] = top.all
     const from = `from ${now.text(now.of(w.node))} to ${goal.text(goal.of(w.node))}`
     if (top.all.length < 4 && top.most > 0)
@@ -1323,10 +1341,10 @@ const eyes: Teller = (t) => {
         say(
           top.all.length === 1
             ? fit(
-                text(`the ${kind} gap without a ${word} is ${nameOf(atlas, w.node)}: ${from}`),
-                text(`the ${kind} gap without a ${word} is ${nameOf(atlas, w.node)}`),
+                text(`the ${kind}gap without a ${word} is ${nameOf(atlas, w.node)}: ${from}`),
+                text(`the ${kind}gap without a ${word} is ${nameOf(atlas, w.node)}`),
               )
-            : text(`the ${kind} gaps without a ${word} are ${listed(namesOf(atlas, nodes(top.all)))}`),
+            : text(`the ${kind}gaps without a ${word} are ${listed(namesOf(atlas, nodes(top.all)))}`),
           nodes(top.all),
           `The rows are in the order of the gap${importance ? `, multiplied by the ${lower(importance.label)}` : ''}.${g.rule}`,
           g.columns,
@@ -1342,7 +1360,7 @@ const eyes: Teller = (t) => {
           text(
             dark.length
               ? `${things(done.length)} at or above target ${one(done.length, 'has', 'have')} a ${word}, and ${decimal(dark.length)} below it ${one(dark.length, 'has', 'have')} none`
-              : `${things(done.length)} at or above target ${one(done.length, 'has', 'have')} a ${word}, and so has each one below it`,
+              : `${things(done.length)} at or above target ${one(done.length, 'has', 'have')} a ${word}, and so has each one ${g.missing ? 'known to be ' : ''}below it`,
             true,
           ),
           text(
@@ -1366,15 +1384,15 @@ const eyes: Teller = (t) => {
         own.length < dark.length
           ? fit(
               text(
-                `${own.length} of the ${dark.length} gaps without a ${word} are in ${nameOf(atlas, d)}, the most of all`,
+                `${own.length} of the ${dark.length} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}, the most of all`,
                 true,
               ),
               text(
-                `${own.length} of the ${dark.length} gaps without a ${word} are in ${nameOf(atlas, d)}`,
+                `${own.length} of the ${dark.length} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}`,
                 true,
               ),
             )
-          : text(`all ${dark.length} gaps without a ${word} are in ${nameOf(atlas, d)}`),
+          : text(`all ${dark.length} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}`),
         nodes(own),
         `Each row is a ${top[0]}, with the number of its ${noun[1]} that have a gap and no ${word}.${g.rule}`,
         ['Gaps'],
@@ -1420,7 +1438,10 @@ const forecast: Teller = (t) => {
       : '') +
     ` CapViz adds the load in percent of the ${limit === undefined ? 'highest load' : 'limit'}${causes.length ? ', ' : ''}${causes.join(', and ')}. A sum above 100 is too much, and the picture shows a storm.` +
     valueNote(t, t.measure('load'), maturity)
-  const share = (n: number) => part(n, known.length, place)
+  // Nobody knows the load of the others, so the ones on the map are not "all".
+  const absent = stations.length - known.length
+  const sure = absent ? ` with a known ${lower(t.measure('load').label)}` : ''
+  const share = (n: number) => (absent && n ? things(n) : part(n, known.length, place))
   const nodes = (list: readonly Known[]) => list.map((s) => s.node)
   const columns = [
     limit === undefined ? 'Load (% of the highest)' : 'Load (% of the limit)',
@@ -1511,10 +1532,11 @@ const forecast: Teller = (t) => {
   } else
     out.push(
       say(
-        text(
-          periods.length === 1
-            ? `no ${noun} has ${tooMuch}`
-            : `no ${noun} has ${tooMuch} in any of the ${counting(units)(periods.length)}`,
+        fit(
+          ...(periods.length === 1
+            ? ['']
+            : [` in any of the ${counting(units)(periods.length)}`, ` in any ${unit}`]
+          ).map((when) => text(`no ${noun}${sure} has ${tooMuch}${when}`)),
         ),
         [],
         `Each row is a ${noun} in its worst ${unit}.${rule}`,
@@ -1537,7 +1559,8 @@ const forecast: Teller = (t) => {
     if (top.all.length === 1) {
       const [{ s, p, air }] = top.all
       const n = air.programmes.length
-      const base = `${nameOf(atlas, s.node)} ${periods[p].when} has the most load${set ? ' and change' : ''} of all`
+      // The sum also has the points for a low maturity, so another one can have a higher load.
+      const base = `${nameOf(atlas, s.node)} ${absent ? 'has the highest known strain' : 'is under the most strain'} ${periods[p].when}`
       const load = `${Math.round(air.load)}% of the ${limit === undefined ? 'highest load' : 'limit'}`
       out.push(
         say(
@@ -1574,8 +1597,7 @@ const forecast: Teller = (t) => {
   // It says nothing new when the same places have a storm all the time.
   const same = worst.all.length === periods.length && worst.most === always.length
   if (always.length && periods.length > 1 && !same) {
-    const near = (n: number) =>
-      `${one(n, 'is', 'are')} near ${one(n, 'its', 'their')} limit or above it in ${every(periods.length, units)}`
+    const near = (n: number) => `${have(n)} much or ${tooMuch} in ${every(periods.length, units)}`
     out.push(
       say(
         fit(
@@ -1670,8 +1692,8 @@ const arrivals: Teller = (t) => {
     const all = x.combined
       ? `the ${n === 1 ? 'only ' + x.noun[0] : x.things(n)} ${x.below(n)}`
       : n === 1
-        ? 'the only gap to the target'
-        : `the ${decimal(n)} gaps ${/ at the lowest level$/.exec(x.noun[1])?.[0].trim() ?? 'to the target'}`
+        ? `the only ${x.sure}gap to the target`
+        : `the ${decimal(n)} ${x.sure}gaps ${/ at the lowest level$/.exec(x.noun[1])?.[0].trim() ?? 'to the target'}`
     const ends = closes.flatMap((r) => (r.end === undefined ? [] : [r.end]))
     const by = ends.length === closes.length && ends.length ? ` by ${momentOf(set, Math.max(...ends))}` : ''
     const what =
@@ -1705,7 +1727,7 @@ const arrivals: Teller = (t) => {
         : late.length
           ? text(
               n === 1
-                ? `the only gap to the target is still open, and its last ${word} has ended`
+                ? `the only ${x.sure}gap to the target is still open, and its last ${word} has ended`
                 : `the plan closes none of ${all}: ${join(rest)}`,
             )
           : text(`no ${word} works on ${n === 1 ? '' : 'any of '}${all}`),
@@ -2027,21 +2049,25 @@ const ascent: Teller = (t) => {
   const p: Plan = planFor(t, least)
   const nodes = [...p.team.keys()].filter((x) => mine.has(x)).sort((a, b) => a.index - b.index)
   const points = goal.unit && goal.unit !== '%' ? goal.text(least) : count(least, 'point')
-  const low = `with a gap of ${points} or more`
+  // A capability without a value can have a gap too, and then others can wait for it.
+  const open = unknownGaps(t)
+  const known = open.length ? 'known ' : ''
+  const size = `a ${known}gap of ${points} or more`
+  const low = 'with ' + size
   const see = (list: readonly Node[]) => [...new Set(list.flatMap((x) => home(x) ?? []))]
   const named = (l: Node) => nameOf(atlas, l) + (mine.has(l) ? '' : ' (outside it)')
   const note = hiddenNote(t) || valueNote(t, now, goal)
   const text = (words: string, named = false) => told(t, words, named)
-  const rule = ` Only a gap of ${points} or more counts, from ${lower(now.label)} to ${lower(goal.label)}. A ${leaf[0]} waits for each one with such a gap that it needs, directly or through others.${note}`
+  const rule = ` Only a gap of ${points} or more counts, from ${lower(now.label)} to ${lower(goal.label)}. A ${leaf[0]} waits for each one with such a gap that it needs, directly or through others.${open.length ? ` The gap of ${capabilities(open.length)} is not known.` : ''}${note}`
   const round = (v: number) => Math.round(v * 100) / 100
   const wait = (n: number) => one(n, 'waits', 'wait')
   if (!nodes.length)
     return [...mine].some((l) => now.of(l) !== undefined && goal.of(l) !== undefined)
       ? [
           say(
-            text(`no ${leaf[0]} has a gap of ${points} or more to its target`),
+            text(`no ${leaf[0]} has ${size} to its target`),
             [],
-            `The gap is ${lower(goal.label)} minus ${lower(now.label)}. The rows have a smaller gap.${note}`,
+            `The gap is ${lower(goal.label)} minus ${lower(now.label)}. The rows have a smaller gap.${open.length ? ` For ${capabilities(open.length)}, it is not known.` : ''}${note}`,
             ['Gap'],
             [...mine]
               .filter((l) => gap(l) > 0)
@@ -2053,7 +2079,7 @@ const ascent: Teller = (t) => {
   if (nodes.length === 1)
     return [
       say(
-        text(`only ${nameOf(atlas, nodes[0])} has a gap of ${points} or more to its target`),
+        text(`only ${nameOf(atlas, nodes[0])} has ${size} to its target`),
         see(nodes),
         `The row is the only one.${rule}`,
         ['Gap'],
@@ -2143,8 +2169,8 @@ const ascent: Teller = (t) => {
           text(`${start}, and ${decimal(nodes.length - first.length)} must wait`, !free && !!first.length),
           text(start, !free && !!first.length),
           text(
-            `${free}${decimal(first.length)} of the ${decimal(nodes.length)} ${low} can start now`,
-            !free,
+            `${first.length ? free + decimal(first.length) : 'none'} of the ${decimal(nodes.length)} ${low} can start now`,
+            !free && !!first.length,
           ),
         ),
         see(first.length ? first : nodes),
@@ -2159,8 +2185,10 @@ const ascent: Teller = (t) => {
     out.push(
       say(
         fit(
-          text(`the longest chain to the target has ${steps} steps, from ${named(low1)} to ${named(high)}`),
-          less(text(`the longest chain to the target has ${steps} steps`)),
+          text(
+            `the longest ${known}chain to the target has ${steps} steps, from ${named(low1)} to ${named(high)}`,
+          ),
+          less(text(`the longest ${known}chain to the target has ${steps} steps`)),
         ),
         see(p.route),
         `The rows are one of the longest chains. The step before must be ready first.${rule}`,
@@ -2212,21 +2240,30 @@ const ascent: Teller = (t) => {
     const able = top.filter((l) => p.team.get(l)!.camp === 1)
     if (top.length > 2 && able.length * 2 <= top.length) {
       const who = `the ${decimal(top.length)} most important`
+      // One without a value can be more important.
+      const unsure = nodes.some((l) => importance.of(l) === undefined)
+      const few = able.length ? `only ${able.length}` : 'none'
       out.push(
         say(
           fit(
-            ...(able.length === 1
+            ...(unsure
               ? [
-                  text(`of ${who} ${leaf[1]} ${low}, only ${nameOf(atlas, able[0])} can start now`),
-                  text(`only ${nameOf(atlas, able[0])} can start now, of ${who} ${low}`),
+                  text(
+                    `${few} of the ${decimal(top.length)} with the highest known importance and a ${known}gap can start now`,
+                  ),
                 ]
-              : []),
-            ...[
-              text(
-                `${able.length ? `only ${able.length}` : 'none'} of ${who} ${leaf[1]} ${low} can start now`,
-              ),
-            ],
-            less(text(`${able.length ? `only ${able.length}` : 'none'} of ${who} ${low} can start now`)),
+              : able.length === 1
+                ? [
+                    text(`of ${who} ${leaf[1]} ${low}, only ${nameOf(atlas, able[0])} can start now`),
+                    text(`only ${nameOf(atlas, able[0])} can start now, of ${who} ${low}`),
+                  ]
+                : []),
+            ...(unsure
+              ? []
+              : [
+                  text(`${few} of ${who} ${leaf[1]} ${low} can start now`),
+                  less(text(`${few} of ${who} ${low} can start now`)),
+                ]),
           ),
           see(top),
           `The rows have the highest ${lower(importance.label)} of those with a gap: ${importance.text(importance.of(top[0]))}. The ones that can start now come first.${rule}`,

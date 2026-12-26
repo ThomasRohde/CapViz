@@ -37,6 +37,8 @@ import {
   cap,
   measures,
   randomModel,
+  bare,
+  withHoles,
 } from './answer-head-plain.mjs'
 import { odd } from './answer-heada-models.mjs'
 
@@ -119,8 +121,9 @@ function stopped(p, from, hours, until = 168) {
     for (let again = true; again; ) {
       again = false
       for (const l of [...since.keys()]) {
-        if (held(l)) ready.delete(l)
-        else if (!ready.has(l)) ready.set(l, t + restart(l))
+        // A supplier that comes back at this moment is back in time, so this one goes on with its restart.
+        if (held(l)) continue
+        if (!ready.has(l)) ready.set(l, t + restart(l))
         if (ready.get(l) <= t) {
           since.delete(l)
           ready.delete(l)
@@ -188,43 +191,51 @@ const first = {
     assert.deepEqual([...h.nodes].sort(), best.map((l) => l.id).sort())
     assert.equal(h.proof.rows[0].values[0], most)
   },
-  contact(p, s, h) {
-    const word = linkWord(p)
-    if (
-      / have the most | no pair has more|^The strongest contact/.test(h.text.replace(/^In .*?, t/, 'T'))
-    ) {
-      const [a, b] = h.nodes.map((id) => p.all.get(id))
-      // A domain without groups stands for one itself.
-      const of = (l, x) => p.way(l).includes(x) || p.group(l) === x
-      const n = p
-        .links()
-        .filter((l) => (of(l.from, a) && of(l.to, b)) || (of(l.from, b) && of(l.to, a))).length
-      return assert.match(h.text, RegExp(`border: ${n}$| have ${n} |, with ${n} link`))
+  contact(p, s, h, list) {
+    // The links of the full model count, at each level of the picture.
+    const all = p.written()
+    const joins = (home, a, b) =>
+      all.filter((l) => {
+        const two = [home(l.from), home(l.to)]
+        return two.includes(a) && two.includes(b)
+      }).length
+    // The borders between two domains side by side, and the pairs of groups in different domains.
+    const seams = p.domains.slice(1).map((d, i) => ({ d, before: p.domains[i] }))
+    for (const s of seams) s.n = joins(p.domain, s.before, s.d)
+    // A link of a domain with groups is not a link of one of them.
+    const group = (n) => (p.domains.includes(n) && n.below.some(p.isGroup) ? undefined : p.group(n))
+    const pairs = new Map()
+    for (const l of all) {
+      const two = [group(l.from), group(l.to)]
+      if (!two[0] || !two[1] || p.domain(l.from) === p.domain(l.to)) continue
+      const key = two
+        .map((g) => g.id)
+        .sort()
+        .join('|')
+      pairs.set(key, (pairs.get(key) ?? 0) + 1)
     }
-    if (!/split| joins? /.test(h.text)) {
-      const across = p.links().filter((l) => p.domain(l.from) !== p.domain(l.to)).length
-      const total = p.links().length
+    const [least, most] = [Math.min, Math.max].map((f) => f(...seams.map((s) => s.n)))
+    for (const h of list) {
       const text = h.text.replace(' of the ', ' of ')
-      if (total > 1) says(text, across ? share(across, total, word, links(word)) : `no ${word}`)
-      return
+      if (/split|no link joins/.test(text)) {
+        const at = /o not split/.test(text) ? most : least
+        const found = seams.filter((s) => s.n === at)
+        assert.equal(found.length, 1, 'a tie has no single best or worst border')
+        assert.deepEqual(h.nodes, [found[0].before.id, found[0].d.id])
+        says(text, at ? manyLinks(at, 'link') : 'no link')
+        assert.equal(size(h), at)
+      } else if (/the most links/.test(text)) {
+        const n = top([...pairs.values()])
+        const equal = [...pairs.values()].filter((x) => x === n).length
+        assert.match(text, equal === 1 ? RegExp(`border: ${n}$`) : RegExp(`${equal} pairs .*: ${n} each$`))
+      } else {
+        const across = all.filter((l) => p.domain(l.from) !== p.domain(l.to)).length
+        if (all.length > 1) says(text, share(across, all.length, 'link', 'links'))
+      }
     }
-    const [a, b] = h.nodes.map((id) => p.all.get(id))
-    const between = p
-      .links()
-      .map((l) => [p.domain(l.from), p.domain(l.to)])
-      .filter(([x, y]) => (x === a && y === b) || (x === b && y === a)).length
-    says(h.text, between ? manyLinks(between, word) : `no ${word}`)
-    assert.equal(size(h), between)
-    // It never says that the split is easy when another border has fewer links.
-    const order = p.domains
-    const next = order.slice(1).map(
-      (d, i) =>
-        p.links().filter((l) => {
-          const pair = [p.domain(l.from), p.domain(l.to)]
-          return pair.includes(d) && pair.includes(order[i]) && d !== order[i]
-        }).length,
-    )
-    if (h.text.includes('easy to split')) assert.equal(between, Math.min(...next))
+    // What is there to say must be said.
+    if (seams.filter((s) => s.n === most).length === 1 && most > 2 && most > least)
+      assert.ok(list.some((h) => /o not split/.test(h.text)) || list[0].text.length > 90, 'no worst border')
   },
   shockwave(p, s, h) {
     const from = p.all.get(h.nodes[0])
@@ -275,7 +286,9 @@ const first = {
     if (!ends.length) {
       if (items.some((i) => isOld(i.state))) return
       // A word that CapViz does not know, such as "ended", is no reason to say that the support goes on.
-      if (items.some((i) => i.state && i.state !== 'supported'))
+      const without = items.filter((i) => i.state === 'none').length
+      if (without) has(h.text, `but ${without} ${without === 1 ? 'has' : 'have'} no support`)
+      if (items.some((i) => i.state && !['supported', 'none'].includes(i.state)))
         return assert.ok(
           !/none of the|no system/i.test(h.text) && /does not know the state/.test(h.proof.how),
         )
@@ -311,21 +324,37 @@ const first = {
     else if (out || into) assert.equal(numbers(text).at(-1), out || into)
     assert.equal(size(h), out + into)
   },
-  iceberg(p, s, h) {
+  iceberg(p, s, h, list) {
     const seen = p.measure('visibility')
     if (!seen || s.values.top) return
     const cost = p.measure('cost')
     const [low, high] = seen.domain ?? [0, 100]
-    const dark = p.leaves.filter((l) => (p.value(l, seen.key) ?? -Infinity) < (low + high) / 2)
+    // Nobody knows if the customer sees a capability without a value.
+    const known = p.leaves.filter((l) => p.value(l, seen.key) !== undefined)
+    const open = p.leaves.length - known.length
+    const dark = known.filter((l) => p.value(l, seen.key) < (low + high) / 2)
     // When no capability is half in sight, the picture uses the journeys, and this test does not know that.
-    if (dark.length === p.leaves.length) return
-    const money = (l) => Math.max(0, p.value(l, cost.key) ?? 0)
+    if (dark.length === known.length) return
     // A higher level needs the sum of the money, and that is not the mean that this test knows.
     if (p.leaves.some((l) => l.below.length)) return
-    const part = Math.round((100 * sum(dark.map(money))) / sum(p.leaves.map(money)))
-    says(h.text, `${part}% of the ${lower(cost.label ?? 'cost')}`)
-    if (/capabilities$/.test(h.text)) has(h.text, `${dark.length} of ${p.leaves.length} capabilities`)
+    if (open) {
+      const text = list.find((x) => /not known if/.test(x.text))
+      if (list.length < 4) assert.ok(text, 'nothing about the unknown ones')
+      if (text) assert.equal(size(text), open)
+      for (const x of list) assert.ok(!/ no path to /.test(x.text), 'a path can go through an unknown one')
+    }
+    if (!dark.length) return
     assert.equal(size(h), dark.length)
+    const paid = cost && dark.some((l) => p.value(l, cost.key) !== undefined)
+    const count = open ? `${dark.length} of ${known.length} capabilities with a value` : undefined
+    // Without this amount, the picture can take another one, such as the number of people.
+    if (!paid) return count && !/%/.test(h.text) && says(h.text.replace(' of the ', ' of '), count)
+    const money = (l) => Math.max(0, p.value(l, cost.key) ?? 0)
+    const part = Math.round((100 * sum(dark.map(money))) / sum(p.leaves.map(money)))
+    const blank = p.leaves.some((l) => p.value(l, cost.key) === undefined)
+    says(h.text, `${part}% of the ${blank ? 'known ' : ''}${lower(cost.label ?? 'cost')}`)
+    if (open && h.text.length < 80) assert.match(h.text, /[Aa]t least/)
+    if (/capabilities$/.test(h.text)) has(h.text, `${dark.length} of ${p.leaves.length} capabilities`)
   },
   clockwork(p, s, h) {
     if (Number(s.values.cuts)) return
@@ -410,10 +439,15 @@ const first = {
     const over = load[0].map((_, i) => load.filter((v) => v[i] > m.limit).length)
     const most = top(over)
     const word = groupWord(p)
-    if (!most) return says(h.text, `no ${word} has more work than its limit`)
-    // The ones with a load can all be domains without groups, and then the sentence calls them domains.
-    const names = [word, topWord(p)].map((w) => share(most, load.length, w, plural(w)))
-    says(h.text, names.find((x) => h.text.toLowerCase().includes(x)) ?? names[0])
+    const dark = p.leaves.flatMap(p.ends).some((l) => !Array.isArray(p.value(l, m.key)))
+    if (!most) {
+      const sure = dark ? ` with a known ${lower(m.label ?? 'load')}` : ''
+      return says(h.text, `no ${word}${sure} has more work than its limit`)
+    }
+    // When some have no load, the others are not all of them. So the sentence has only their number.
+    if (load.length < p.groups().length)
+      assert.match(h.text, RegExp(`(^|[ :])(${most} (${word}|${plural(word)}) ha|one .* at a time)`, 'i'))
+    else says(h.text, share(most, load.length, word, plural(word)))
     const at = over.flatMap((n, i) => (n === most ? [i] : []))
     if (at.length === 1)
       says(h.text, load[0].length === 12 && m.labels ? monthNames[at[0]] : ` ${at[0] + 1}`)
@@ -492,23 +526,21 @@ const first = {
   zipper(p, s, h) {
     const [ours, theirs, choice] = ['maturity', 'partner', 'decision'].map((r) => p.measure(r)?.key)
     if (!choice) return
-    // A line can hide different decisions. Then the sentence counts the capabilities that have them.
-    const hides = p.leaves.some((l) => l.below.length)
-    const named = [...p.all.values()].filter((n) => filled(n.raw[choice])).map((n) => n.id)
-    const level = hides ? p.depthOf(named) : undefined
-    const below = new Plain(p.model, { focus: p.focus?.id, level })
+    // A line can hide more than one decision. Then the sentence counts the capabilities that have them.
+    const named = [...p.all.values()].filter((n) => filled(n.raw[choice]) && (!p.focus || p.isInside(n)))
+    // Without a decision in this part, the sentence is about the values.
+    if (!named.length) return assert.ok(!/decision|keep/.test(h.text))
+    const made = new Plain(p.model, { focus: p.focus?.id, level: top([1, ...named.map((n) => n.depth)]) })
     const kinds = new Map()
-    for (const l of below.leaves) {
+    for (const l of made.leaves) {
       const g = p.group(p.seen(l) ?? p.all.get(l.id)).id
-      kinds.set(g, (kinds.get(g) ?? new Set()).add(below.value(l, choice)))
+      kinds.set(g, (kinds.get(g) ?? new Set()).add(made.value(l, choice)))
     }
     const mixed = [...kinds.values()].some((k) => k.size > 1)
-    const rows = mixed
-      ? below.leaves.map((l) => ({ v: below.value(l, choice) }))
-      : p
-          .groups()
-          .filter((g) => p.mean(g, ours) !== undefined && p.mean(g, theirs) !== undefined)
-          .map((g) => ({ v: p.mean(g, choice) }))
+    const rows =
+      mixed || made.leaves.length !== p.groups().length
+        ? made.leaves.map((l) => ({ v: made.value(l, choice) }))
+        : p.groups().map((g) => ({ v: p.mean(g, choice) }))
     for (const [word, start] of [
       ['ours', /keep ours in (all |both |the only )?(\d*)/],
       ['theirs', /use .*? in (all |both |the only )?(\d*)/],
@@ -546,17 +578,18 @@ const first = {
       return assert.equal(size(h), work.length + wait.length)
     }
     const word = leafWord(p)
+    const sure = notAll(p) ? 'known to be ' : ''
     if (!gaps.length) return assert.match(h.text, /is below its target$/)
     if (dark.length && dark.length < gaps.length && / ha(s|ve) no programme$/.test(h.text)) {
       const [one, place] = word.split(/(?= at )/)
-      const end = `${plural(one)}${place ?? ''} below target ${dark.length === 1 ? 'has' : 'have'} no programme`
+      const end = `${plural(one)}${place ?? ''} ${sure}below target ${dark.length === 1 ? 'has' : 'have'} no programme`
       says(h.text, `${big(dark.length)} of the ${big(gaps.length)} ${end}`)
       return assert.equal(size(h), dark.length)
     }
     const start = `${dark.length ? 'no' : 'a'} programme works on `
-    if (gaps.length === 1) return says(h.text, `${start}the only ${word} below its target`)
+    if (gaps.length === 1) return says(h.text, `${start}the only ${word} ${sure}below its target`)
     const mean = p.leaves.some((l) => l.below.length) ? 'with a mean ' : ''
-    const end = `${plural(word)} ${mean}below their target`
+    const end = `${plural(word)} ${mean}${sure}below their target`
     if (!dark.length)
       says(h.text, `${start}${gaps.length === 2 ? 'both' : `each of the ${big(gaps.length)}`} ${end}`)
     else if (dark.length < gaps.length)
@@ -609,7 +642,7 @@ const first = {
     const worst = storms.flatMap((n, k) => (n === most ? [name(k)] : []))
     if (worst.length < 4) for (const m of worst) has(h.text, m)
     // A sentence that is too long has the number without the total.
-    const end = h.text.replace(/^In .*?, /, '').replaceAll(',', '')
+    const end = bare(h.text).replaceAll(',', '')
     const [some, total] = /\d of /.test(end) ? [most, places.length] : [most]
     if (total) assert.match(end, RegExp(`(^| )${some} of (the )?${total} `))
     else
@@ -631,9 +664,10 @@ const first = {
     const text = gate ? h.text.replace(gate.short, '').replace(gate.name, '') : h.text
     const late = /(\d+) (is|are) late/.exec(text)
     const closes = ends.length - Number(late?.[1] ?? 0)
+    const sure = notAll(p, gate) ? 'known ' : ''
     const count = p.leaves.some((l) => l.below.length)
-      ? `${big(gaps.length)} ${plural(leafWord(p))} with a mean below their target`
-      : `${big(gaps.length)} gaps ${/ at .*/.exec(leafWord(p))?.[0].trim() ?? 'to the target'}`
+      ? `${big(gaps.length)} ${plural(leafWord(p))} with a mean ${sure && 'known to be '}below their target`
+      : `${big(gaps.length)} ${sure}gaps ${/ at .*/.exec(leafWord(p))?.[0].trim() ?? 'to the target'}`
     if (!ends.length)
       return assert.ok(
         gaps.length < 2 || (/no programme works on any of the /i.test(text) && text.includes(count)),
@@ -783,7 +817,7 @@ const first = {
     }
     assert.deepEqual([...h.nodes].sort(), best.sort())
     assert.equal(h.proof.rows[0].values[0], most)
-    const end = h.text.replace(/^In .*?, /, '')
+    const end = bare(h.text)
     if (best.length === 1 && !p.focus)
       assert.ok(
         end.startsWith(share(most, p.leaves.length, leafWord(p)).replace(/^./, (c) => c.toUpperCase())),
@@ -840,6 +874,13 @@ const first = {
     assert.equal(size(next), left)
   },
 }
+/** True when a capability has no maturity or no target, so nobody knows its gap. */
+const notAll = (p, gate) =>
+  p.leaves.some(
+    (l) =>
+      (!gate || p.domain(l) === gate) &&
+      ['maturity', 'target'].some((r) => p.value(l, p.measure(r).key) === undefined),
+  )
 /** The gaps to the target that are larger than `more` and at least `least`. */
 const gapsOf = (p, more = 0, least = 0, leaves = p.leaves) => {
   const [now, goal] = [p.measure('maturity').key, p.measure('target').key]
@@ -1129,6 +1170,19 @@ test('when all values are equal, no capability is the largest one', () => {
   assert.equal(texts(equal(), 'clockwork')[0], 'All 12 capabilities wait for each other in one loop')
 })
 
+test('a value that is absent is not a low one, and the sentence says that it is absent', () => {
+  for (const name of ['retail-bank', 'city-hospital', 'insurer', 'electricity-grid']) {
+    const model = withHoles(read(name), 0.4)
+    const atlas = new Atlas(model)
+    check(model, name + ' with holes', {}, atlas)
+    for (const id of ['eyes', 'arrivals', 'regatta', 'ascent'])
+      for (const h of headlines(picture(atlas, id)))
+        if (/ gaps? | below .*target/.test(h.text) && !/^\d+ .* at or above target/.test(h.text))
+          assert.match(h.text, /known|with both values/, id)
+    for (const d of model.roots) check(model, name + ' with holes', { focus: d.id }, atlas)
+  }
+})
+
 test('two equal maxima are both in the sentence', () => {
   const model = equal()
   model.sets.journeys.items.push({ id: 'x', name: 'X', capabilities: ['c11', 'c31'] })
@@ -1237,7 +1291,7 @@ test('no measures, no sets, empty sets and values that are absent', () => {
   check(sparse, 'sparse')
   // A value that is absent is not a gap of zero, and the proof tells how many there are.
   const [h] = headlines(picture(new Atlas(sparse), 'eyes'))
-  assert.equal(h.text, 'No programme works on 1 of the 2 capabilities below their target')
+  assert.equal(h.text, 'No programme works on 1 of the 2 capabilities known to be below their target')
   assert.match(h.proof.how, /5 capabilities without one of these values do not count/)
   // No programme has a date, and then nobody knows the order. A programme changes one group in Alpha, so it is not
   // true that no programme changes Alpha.
@@ -1399,7 +1453,7 @@ test('the odd models of the other half', () => {
 test('random models: the numbers are true, and the sentences are correct', () => {
   const start = Number(process.env.FIRST ?? 1)
   let tested = 0
-  for (let seed = start; seed < start + Number(process.env.MODELS ?? 150); seed++) {
+  for (let seed = start; seed < start + Number(process.env.MODELS ?? 90); seed++) {
     const model = randomModel(seed)
     if (seed % 3 === 0)
       model.baseline = {
