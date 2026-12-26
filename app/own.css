@@ -262,8 +262,9 @@
 .own-asks > * + h3 {
   margin-top: 28px;
 }
-.own-asks > h3 + p {
+:is(.own-asks, .up-reading) > h3 + p {
   margin-top: 2px;
+  color: var(--page-hush);
   font-size: 14.5px;
 }
 :is(.own-asks, .up-reading) {

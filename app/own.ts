@@ -8,7 +8,7 @@ import type {
   SheetReading,
   SheetUse,
 } from '@trohde/capviz'
-import { ask, swap } from './asks.js'
+import { ask, checks, swap } from './asks.js'
 import { el, get, light, painted, plural } from './dom.js'
 import { meanings } from './editor-dialogs.js'
 import { optionsFor, sheetUses, valueOf } from './meaning.js'
@@ -25,8 +25,9 @@ const button = (label: string, onclick: () => void, props: Record<string, unknow
   el('button', { type: 'button', onclick, ...props }, label)
 
 /** What a file is, in some words. */
-function kindOf({ kind, reading }: Source) {
+function kindOf({ kind, reading, file }: Source) {
   if (kind === 'workbook') return 'Excel workbook, ' + plural(reading?.sheets.length ?? 1, 'sheet')
+  if (kind === 'table' && /\.[ct]sv$/i.test(file)) return 'CSV file'
   return { archimate: 'ArchiMate model', json: 'JSON', table: 'Rows of text' }[kind]
 }
 
@@ -400,7 +401,7 @@ export class Own {
   // The questions -----------------------------------------------------------------------------------
 
   private questions(source: Source) {
-    const { asks, checks, tells, alsoDid } = source
+    const { asks, tells, alsoDid } = source
     const choose = (q: Question, id: string) => void this.change((s) => s.answer(q, id))
     const out: HTMLElement[] = []
     if (asks.length)
@@ -414,14 +415,8 @@ export class Own {
         ),
         ...asks.map((q) => ask(source, q, choose)),
       )
-    if (checks.length)
-      out.push(
-        el('h3', {}, 'Look at ' + plural(checks.length, 'thing') + ' in the file'),
-        el('p', {}, 'There is nothing to choose, but the map can be incomplete or wrong.'),
-        ...checks.map((q) => ask(source, q, choose)),
-      )
-    if (!asks.length && !checks.length && source.reading)
-      out.push(el('h3', {}, 'CapViz has no question about your data'))
+    out.push(...checks(source))
+    if (!out.length && source.reading) out.push(el('h3', {}, 'CapViz has no question about your data'))
     if (alsoDid.length) {
       const say = (n: string) => el('li', {}, n.replace(/\.?$/, '.'))
       out.push(

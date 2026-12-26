@@ -1,5 +1,5 @@
 import type { Question } from '@trohde/capviz'
-import { el } from './dom.js'
+import { el, plural } from './dom.js'
 import type { Source } from './source.js'
 
 /** The sentence of a question, with a stop at its end. */
@@ -64,6 +64,17 @@ export function ask(source: Source, q: Question, choose: (q: Question, choice: s
         )
       : el('p', { class: 'ask-only' }, stop(q.choices[0].label)),
   )
+}
+
+/** What CapViz could not read. The user can only correct it in the file. */
+export function checks(source: Source) {
+  const all = source.checks
+  if (!all.length) return []
+  return [
+    el('h3', {}, 'Look at ' + plural(all.length, 'thing') + ' in the file'),
+    el('p', {}, 'There is nothing to choose, but the map can be incomplete or wrong.'),
+    ...all.map((q) => ask(source, q, () => {})),
+  ]
 }
 
 /** Put the elements with `data-key` in place of the old ones, at the same height and with the same focus. */

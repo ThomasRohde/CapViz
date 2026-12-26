@@ -7,9 +7,10 @@ import type {
   PlannedChange,
   PlanQuestion,
   Question,
+  ReadingPlan,
   UpdatePlan,
 } from '@trohde/capviz'
-import { ask, swap } from './asks.js'
+import { ask, checks, swap } from './asks.js'
 import { copy, el, get, painted, plural, toast } from './dom.js'
 import { samples } from './samples.js'
 import { Source, pasted, topQuestion, why } from './source.js'
@@ -163,7 +164,7 @@ export class Update {
     private readonly work: Work,
     private readonly go: {
       /** Open the dialog for a new model, with a file or without one. */
-      own: (file?: File) => void
+      own: (file?: File, plan?: ReadingPlan) => void
       /** Open a file that the user chose. It can also be a file of Atlas. */
       take: (file: File) => void
       /** Show the changes in the view Redline. */
@@ -333,7 +334,8 @@ export class Update {
       work.name + ' stays in the list of your models.',
       () => {
         this.dialog.close()
-        this.go.own(file)
+        // A copy of the same model is read in the same way.
+        this.go.own(file, near ? work.card?.plan : undefined)
       },
     )
     const ways = near ? [update, other] : [other, update]
@@ -375,6 +377,7 @@ export class Update {
   }
 
   private async start(session: Session) {
+    if (this.session !== session) this.session?.done(false)
     this.session = session
     const { base } = session.origin
     this.base = base ? { model: base, name: 'the last state that both had' } : await this.lastFile()
@@ -1160,6 +1163,14 @@ export class Update {
           el('h3', {}, plural(asks.length, 'new question') + ' about reading the file'),
           el('p', {}, 'The most probable answer is chosen. With another answer, Atlas compares again.'),
           ...asks.map((q) => ask(source, q, choose)),
+        ),
+      )
+    if (source?.checks.length)
+      parts.push(
+        el(
+          'section',
+          { class: 'up-reading', 'aria-label': 'What to look at in the file' },
+          ...checks(source),
         ),
       )
     const tells = source?.tells ?? []

@@ -161,7 +161,7 @@ const shelf = new Shelf(work, live, {
   dark: () => state.dark,
 })
 const update = new Update(work, {
-  own: (file) => (file ? void own.take(file) : own.show()),
+  own: (file, plan) => (file ? void own.take(file, plan) : own.show()),
   take: (file) => void take(file),
   show: () => go('redline'),
 })
