@@ -163,8 +163,10 @@ test('"Important" has one border in all sentences: the two highest of four steps
   const fortress = tell(steps(), 'fortress', { params: { limit: 1.2 } })
   assert.equal(
     fortress.heads[0],
-    '2 of the 3 important capabilities with a known maturity have a maturity below 1.2',
+    '2 important capabilities have a maturity below 1.2, and both are in Sales',
   )
+  const [{ proof }] = headlines(fortress.scene)
+  assert.match(proof.how, /4 of 6 capabilities have that\. 1 of these has no maturity\./)
 })
 
 test('An owner that comes from the group is not an owner that somebody gave', () => {
