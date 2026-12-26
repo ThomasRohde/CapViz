@@ -74,7 +74,7 @@ try {
   await says(answer)
 
   // A new question to the picture is not about the last filter ------------------------------------------
-  await ask('Which capability has the lowest maturity?')
+  await ask('Only the weak and important ones of Anna. Give me the list, and mark them on the map')
   await page.locator('.ask-row.found').first().click()
   await says(' of 2,230 capabilities fit')
   await page.click('#rows .close')
