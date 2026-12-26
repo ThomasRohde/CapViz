@@ -85,6 +85,13 @@ const rules: Readonly<Record<string, Rule>> = {
   zipper: { wide: true, sizes: [1] },
 }
 
+/** The points of one unit of a drawing, in the place that it has on the slide. */
+export const pointsOf = ({ width, height }: { width: number; height: number }, place: Place) => {
+  const { wide = place } = place
+  const across = (p: { width: number; height: number }) => Math.min(p.width / width, p.height / height)
+  return point * (across(wide) > across(place) * 1.15 ? across(wide) : across(place))
+}
+
 /** What is wrong with the texts of a drawing on a slide. */
 export interface Reading {
   /** The smallest text in points. */
@@ -195,6 +202,17 @@ export function slideLevels(
   return out.length ? out : ['auto']
 }
 
+/** The part and the first level of the model that a slide can show. It does not draw, so it is fast. */
+export function slideAtlas(
+  atlas: Atlas,
+  view: View,
+  place: Place = slideSize,
+  options: Pick<DrawOptions, 'detail' | 'encode'> = {},
+): Atlas {
+  const [detail] = slideLevels(atlas, view, place, options)
+  return detailed(atlas, view, place.width, place.height, detail, options.encode)
+}
+
 /**
  * Draw a view for a slide, with names of 10 points or more. The picture has the shape of its place, or the shape of
  * the wide place. When a person chose the level, it stays.
@@ -223,8 +241,8 @@ export function slideScene(
         height: Math.round(box.height * size),
         ...(!rule.keep && { minText: ((leastName - near) * size) / point }),
       })
-      const scene = rule.trim ? trimmed(raw, point / size) : raw
-      const fault = faultOf(readingOf(scene, point / size), scene)
+      const scene = rule.trim ? trimmed(raw, pointsOf(raw, place)) : raw
+      const fault = faultOf(readingOf(scene, pointsOf(scene, place)), scene)
       if (!here || fault < here.fault) here = { scene, fault }
       if (!fault) break
     }

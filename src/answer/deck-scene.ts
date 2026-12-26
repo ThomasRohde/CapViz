@@ -1,8 +1,8 @@
 import type { Atlas } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
+import { faultOf, pointsOf, readingOf, slideAtlas, slideScene } from '../office/fit.js'
+import type { Place } from '../office/fit.js'
 import { slideSize } from '../office/size.js'
-import { detailed } from '../scene/detail.js'
-import { drawView } from '../scene/frame.js'
 import type { Scene } from '../scene/frame.js'
 import { random } from '../scene/geometry.js'
 import type { ThemeInput } from '../scene/theme.js'
@@ -15,9 +15,7 @@ import { many, number } from './say.js'
 import type { Found, Headline, Look } from './types.js'
 
 /** How the drawings look: the size of the place on the slide, and the colours. */
-export interface Paper {
-  width: number
-  height: number
+export interface Paper extends Place {
   theme?: ThemeInput
 }
 /** A picture with all that a slide needs from it. */
@@ -27,11 +25,22 @@ export interface Drawn {
   headlines: readonly Headline[]
   /** What the filter of the slide finds. */
   found?: Found
+  /** True when a board cannot read the names of this model in this view. */
+  hard: boolean
+}
+/** A few small numbers are no problem. Many small or cut names are one. */
+const hardOf = (scene: Scene, place: Place) => {
+  const reading = readingOf(scene, pointsOf(scene, place))
+  return faultOf(reading, scene) > Math.max(3, reading.names * 0.15)
 }
 
 /** The part of the model that a picture is about, with all its levels. */
 export const partOf = (atlas: Atlas, look: Look) =>
   look.focus === undefined ? atlas.full : atlas.full.with({ focus: look.focus })
+
+/** A long list of names needs the side of the slide, so a picture with a filter is never over the full width. */
+const placeOf = ({ where }: Look, { width, height, wide }: Paper): Place =>
+  wide && where === undefined ? { width, height, wide } : { width, height }
 
 /** Can this view show the model at the size of a slide? It does not draw, so it is fast. */
 export function ready(
@@ -40,7 +49,7 @@ export function ready(
   paper: Paper = slideSize,
 ): { view: View; shows: Atlas; support: Support } {
   const view = viewOf(look.view)
-  const shows = detailed(partOf(atlas, look), view, paper.width, paper.height, look.detail, look.encode)
+  const shows = slideAtlas(partOf(atlas, look), view, placeOf(look, paper), look)
   return { view, shows, support: support(shows, view, look.encode) }
 }
 
@@ -123,15 +132,14 @@ function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
   const pictures = kept.get(full) ?? new Map<string, Drawn>()
   kept.set(full, pictures)
   const { view, params, encode, focus, detail, where, finding } = look
-  const { width, height, theme } = paper
-  const key = JSON.stringify([view, params, encode, focus, detail, where, finding, width, height, theme])
+  const { theme } = paper
+  const place = placeOf(look, paper)
+  const key = JSON.stringify([view, params, encode, focus, detail, where, finding, place, theme])
   let drawn = pictures.get(key)
   if (!drawn) {
     const part = partOf(full, look)
     const found = where === undefined ? undefined : find(filterOf(where, part), part)
-    const scene = drawView(part, viewOf(view), {
-      width,
-      height,
+    const scene = slideScene(part, viewOf(view), place, {
       theme,
       params,
       encode,
@@ -142,6 +150,7 @@ function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
     })
     drawn = {
       scene,
+      hard: hardOf(scene, place),
       headlines: found?.of ? [foundLine(found, scene.atlas), ...headlines(scene)] : headlines(scene),
       found: found?.of ? found : undefined,
     }
