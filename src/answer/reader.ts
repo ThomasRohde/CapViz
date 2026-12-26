@@ -84,7 +84,7 @@ export function ageText(day: string | undefined, today: Date): string | undefine
 type Load = (module: string) => Record<string, unknown>
 
 /** On a phone, a view becomes high, so that its names stay readable: its width, its height for a width of 1, and its smallest name. */
-const small: Readonly<Record<string, readonly [width: number, ratio: number, text: number]>> = {
+export const phoneForms: Readonly<Record<string, readonly [width: number, ratio: number, text: number]>> = {
   map: [360, 3.5, 10.5],
   redline: [360, 3.5, 10.5],
   wordmap: [360, 2.6, 0],
@@ -127,6 +127,13 @@ const small: Readonly<Record<string, readonly [width: number, ratio: number, tex
   arrivals: [380, 2.1, 0],
   table: [420, 2.4, 0],
   ascent: [380, 1.95, 0],
+  tenants: [400, 1.9, 0],
+  jugglers: [400, 1.6, 0],
+  stadium: [400, 1.7, 0],
+  jigsaw: [400, 1.8, 0],
+  chains: [400, 2, 0],
+  freight: [400, 1.9, 0],
+  regatta: [400, 1.9, 0],
 }
 
 /** The height of a slide on paper for a width of 1: 185 mm of A4 for the 257 mm of Letter, so that it fits on both. */
@@ -418,7 +425,7 @@ export function read(data: PageData, load: Load): void {
 
   /** The place and the form of the picture. */
   function form(s: PageSlide) {
-    const own = phone.matches ? small[s.view] : undefined
+    const own = phone.matches ? phoneForms[s.view] : undefined
     const many = whole.with({ focus: s.look.focus ?? data.options.focus }).with({
       level: s.look.detail === 'all' ? undefined : s.look.detail,
     }).leaves.length

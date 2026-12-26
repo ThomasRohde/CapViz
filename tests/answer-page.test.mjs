@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createAtlas, draw, overview, toSvg, viewOf, views } from '../dist/capviz.js'
 import { dateText, deckPage, find, filterOf, headlines } from '../dist/answers.js'
-import { ageText } from '../dist/answer/reader.js'
+import { ageText, phoneForms } from '../dist/answer/reader.js'
 
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'))
 const kit = json('dist/page-kit.json')
@@ -513,6 +513,14 @@ test('each kind of page says how old its data is', () => {
   assert.equal(inside(one).day, '2027-01')
   const { asOf: _, ...undated } = structuredClone(bank)
   assert.deepEqual(dates(deckPage(kit, undated, deck(slide('map'))).html), ['The data has no date'])
+})
+
+test('each view has a form for a phone', () => {
+  // Without one, the picture has the width of a computer, and its names are too small to read.
+  assert.deepEqual(
+    views.map((v) => v.id).filter((id) => !(id in phoneForms)),
+    [],
+  )
 })
 
 test('the date is in words', () => {
