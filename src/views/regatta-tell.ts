@@ -1,7 +1,7 @@
 import type { Item, Node } from '../model/types.js'
 import { sum } from '../scene/geometry.js'
 import { lower } from './parts.js'
-import { covered, digitsFor, endOf, never, openPart, placeAt, write } from './regatta-course.js'
+import { covered, digitsFor, endOf, never, openPart, placeAt, readyAt, write } from './regatta-course.js'
 import type { Boat, Part, Season } from './regatta-course.js'
 import type { Stage } from './regatta-plan.js'
 import { count, decimal, list } from './view.js'
@@ -129,7 +129,7 @@ function arrived(c: Context, season: Season) {
 /** A later month: where the boats are then, and which projects are still at work. */
 function later({ c, season, step, time }: Stage) {
   const { what, now, goal, text } = means(c, season)
-  const { fleet, items, moments, parts } = season
+  const { fleet, live, moments, parts } = season
   const then = text(placeAt(fleet, time)!)
   const { label } = moments[step]
   const today = then === now ? ', the same as now' : `. Now, it is ${now}`
@@ -137,19 +137,26 @@ function later({ c, season, step, time }: Stage) {
     `${/^After/.test(label) ? label : 'In ' + label}, ${what} is ${then}${today}. The mean target is ${goal}.`,
   )
 
-  const over = items.filter((i) => endOf(i) <= time).length,
-    left = items.length - over
+  const over = live.filter((i) => endOf(i) <= time).length,
+    left = live.length - over
   const reached = parts.filter((p) => p.legs.length && p.legs[p.legs.length - 1].to <= time)
+  const more = season.over ? 'more ' : ''
   const done = over
-    ? count(over, 'project has', 'projects have') + ' ended by then'
-    : 'No project has ended by then'
+    ? count(over, more + 'project has', more + 'projects have') + ' ended by then'
+    : `No ${more}project has ended by then`
   const there = reached.length
     ? `, and ${count(reached.length, 'capability', 'capabilities')}${levelOf(season)} came to the target`
     : ''
   const rest = left
     ? count(left, 'project still works or starts later', 'projects still work or start later')
     : 'No project is left'
-  c.find(`${done}${there}. ${rest}.`, holders(season, reached))
+  // The boats go on day by day, so the mean is higher than the one of the projects that are ready.
+  const ready = text(readyAt(fleet, time)!)
+  const part =
+    ready === then
+      ? ''
+      : ` The mean counts the part of their work that is done. Without it, the mean is ${ready}.`
+  c.find(`${done}${there}. ${rest}.${part}`, holders(season, reached))
 }
 
 /** The gaps that no project closes, and the ones to look at first. */
@@ -208,10 +215,12 @@ function ended(c: Context, season: Season) {
   const left = season.parts.filter((p) => p.over.length && p.gap > 0 && !p.legs.length)
   if (!left.length) return
   const over = new Set<Item>(left.flatMap((p) => p.over)).size
+  const parts = count(left.length, 'capability', 'capabilities') + levelOf(season)
   c.find(
-    `${count(over, 'project is', 'projects are')} over, but ` +
-      `${count(left.length, 'capability', 'capabilities')}${levelOf(season)} that ${over === 1 ? 'it' : 'they'} changed ` +
-      `${left.length === 1 ? 'is' : 'are'} still below the target, and no other project follows.`,
+    over < season.over
+      ? `${count(season.over, 'project')} are over. ${over === 1 ? 'One' : decimal(over)} of them left ${parts} below the target, and no other project follows there.`
+      : `${count(over, 'project is', 'projects are')} over, but ${parts} that ${over === 1 ? 'it' : 'they'} changed ` +
+          `${left.length === 1 ? 'is' : 'are'} still below the target, and no other project follows.`,
     holders(season, left),
   )
 }

@@ -4,7 +4,7 @@ import { clamp, mean, range, sum } from '../scene/geometry.js'
 import { month } from './parts.js'
 import { decimal } from './view.js'
 import type { Data } from './view.js'
-import { idleText, lift, piecesOf } from './work.js'
+import { idleText, lift, piecesOf, splitOf } from './work.js'
 import type { Piece } from './work.js'
 
 /*
@@ -66,6 +66,10 @@ export interface Season {
   planned: boolean
   /** The projects that are not over and change something here, in the order in which they end. */
   items: Item[]
+  /** All projects of the picture that are not over, also those that close no gap. */
+  live: Item[]
+  /** The number of projects that are over. */
+  over: number
   /** Why no project works in the picture, or an empty text. */
   idle: string
   moments: Moment[]
@@ -91,6 +95,10 @@ const done = ({ from, to }: Leg, time: number) =>
 export const gained = (p: Part, time: number) =>
   p.legs.length ? (p.gap * sum(p.legs.map((l) => done(l, time)))) / p.legs.length : 0
 
+/** The same without the work of projects that are still not ready: only a project that has ended brings a part on. */
+const finished = (p: Part, time: number) =>
+  p.legs.length ? (p.gap * p.legs.filter((l) => l.to <= time).length) / p.legs.length : 0
+
 /** Parts that sail together, with their mean values. */
 const crewOf = (parts: Part[], now: number | undefined, goal: number | undefined): Crew => ({
   parts,
@@ -105,17 +113,19 @@ const crewOf = (parts: Part[], now: number | undefined, goal: number | undefined
  * The maturity of a boat at a time. It is a mean over its parts, as the model combines maturity. No project
  * brings a part past its own target. But the mean can pass the mean target, when other parts are above theirs.
  */
-export function placeAt(boat: Crew, time: number): number | undefined {
+export function placeAt(boat: Crew, time: number, way = gained): number | undefined {
   const { now, moved, known } = boat
   if (now === undefined) return undefined
   return (
     now +
     lift(
-      moved.map((p) => gained(p, time)),
+      moved.map((p) => way(p, time)),
       known,
     )
   )
 }
+/** The same when only the projects that have ended count. */
+export const readyAt = (boat: Crew, time: number) => placeAt(boat, time, finished)
 
 /** `idle` is a boat of a model without projects: nobody knows if it has wind. */
 export type State = 'wind' | 'calm' | 'idle' | 'arrived' | 'unknown'
@@ -243,6 +253,7 @@ export const readSeason = (data: Data): Season =>
         .map((i): [Item, Item] => [i, { ...i, end: Math.floor(today) + 1 - 1e-6 }]),
     )
 
+    const whole = new Map((set?.items ?? []).map((i) => [i.id, i]))
     const pieces = piecesOf(atlas, maturity.measure, target.measure, set)
     const partOf = (piece: Piece): Part => {
       const live = piece.gap > eps ? piece.live.map((i) => near.get(i) ?? i) : []
@@ -272,6 +283,7 @@ export const readSeason = (data: Data): Season =>
       return boat
     })
     const parts = boats.flatMap((b) => b.parts)
+    const { live, over } = splitOf(atlas, data.set('programmes'))
     const items = [...new Set(parts.flatMap((p) => p.legs.map((l) => l.item)))]
     items.sort((a, b) => endOf(a) - endOf(b) || a.index - b.index)
     const fleet = fleetOf(parts)
@@ -282,6 +294,8 @@ export const readSeason = (data: Data): Season =>
       digits: digitsFor(fleet.now ?? 0, placeAt(fleet, never) ?? 0),
       planned: set !== undefined,
       items,
+      live: live.map((i) => near.get(whole.get(i.id) ?? i) ?? i),
+      over: over.length,
       idle: idleText(atlas, data.set('programmes'), 'project'),
       moments: items.length ? momentsOf(set, items, today, !!set?.dated && atlas.today() > 0) : [],
       last: items.length ? Math.max(...items.map(endOf)) : undefined,

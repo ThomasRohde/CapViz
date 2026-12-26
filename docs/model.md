@@ -172,7 +172,7 @@ A set is a list of things that use or change capabilities. CapViz knows nine rol
 ```
 
 - For a journey, the order of the capabilities is the order of the steps. To get a [score](views.md#score), give each step a time: `{ "capability": "booking", "start": 2, "end": 5 }`. `stages` and `mood` are optional.
-- For a system, `state` tells how long it has support: `supported`, `ageing`, `end` or `none`. CapViz also reads other words, such as ending, ended, invest, migrate and eliminate. A date in `end` also counts, when the model has a date. With an empty state or a word that CapViz does not know, a view says that nobody knows.
+- For a system, `state` tells how long it has support: `supported`, `ageing`, `end` or `none`. CapViz also reads other words, such as ending, ended, invest, migrate and eliminate. A date in `end` also counts, when the model has a date: support that ends within 12 months ends soon. With an empty state or a word that CapViz does not know, a view says that nobody knows.
 - For a programme, `start` and `end` are dates or numbers on one time axis.
 - `color` gives an item its own colour.
 

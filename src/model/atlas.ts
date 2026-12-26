@@ -1067,24 +1067,37 @@ export class Atlas {
   }
 
   /**
-   * The capabilities that a node needs, and those that need it, each with the shortest delay. They stand where the
-   * model has the link, so one of them can be a group. A link of the group above the node counts too, and a link
-   * between two parts of the node does not.
+   * The links of a node: `into` has one for each capability that it needs, and `out` has one for each that needs it.
+   * The other end stands where the model has the link, so it can be a group. The end of the node is the node itself,
+   * a part of it, or a group above it. A link between two parts of the node is not one of its links.
    */
-  partners(node: Node): { needs: Map<Node, number | undefined>; neededBy: Map<Node, number | undefined> } {
+  linksOf(node: Node): { into: Link[]; out: Link[] } {
     const mine = (n: Node) =>
       node.implicit ? node.leaves.includes(n) || within(node, n) : within(n, node) || within(node, n)
-    const [needs, neededBy] = [new Map<Node, number | undefined>(), new Map<Node, number | undefined>()]
-    const add = (to: Map<Node, number | undefined>, n: Node, delay: number | undefined) =>
-      to.set(n, to.has(n) ? Math.min(to.get(n) ?? Infinity, delay ?? Infinity) : delay)
-    for (const { from, to, delay } of this.written) {
-      const [a, b] = [mine(from), mine(to)]
-      if (b && !a) add(needs, from, delay)
-      if (a && !b) add(neededBy, to, delay)
+    const [into, out] = [new Map<Node, Link>(), new Map<Node, Link>()]
+    const add = (to: Map<Node, Link>, n: Node, l: Link) => {
+      const old = to.get(n)
+      if (!old) to.set(n, { ...l })
+      else {
+        old.weight += l.weight
+        if (l.delay !== undefined) old.delay = Math.min(old.delay ?? Infinity, l.delay)
+      }
     }
-    for (const side of [needs, neededBy])
-      for (const [n, delay] of side) if (delay === Infinity) side.set(n, undefined)
-    return { needs, neededBy }
+    for (const l of this.written) {
+      const [a, b] = [mine(l.from), mine(l.to)]
+      if (b && !a) add(into, l.from, l)
+      if (a && !b) add(out, l.to, l)
+    }
+    return { into: [...into.values()], out: [...out.values()] }
+  }
+
+  /** The capabilities that a node needs, and those that need it, each with the shortest delay: see `linksOf`. */
+  partners(node: Node): { needs: Map<Node, number | undefined>; neededBy: Map<Node, number | undefined> } {
+    const { into, out } = this.linksOf(node)
+    return {
+      needs: new Map(into.map((l) => [l.from, l.delay])),
+      neededBy: new Map(out.map((l) => [l.to, l.delay])),
+    }
   }
 
   /**

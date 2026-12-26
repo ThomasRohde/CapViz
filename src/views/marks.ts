@@ -96,6 +96,10 @@ interface Kind {
   color: string
   one: string
   many: string
+  /** The things with a sign: those on a capability, without the projects that have ended. */
+  items: readonly Item[]
+  /** The number of projects that have ended. */
+  over: number
   /** The number of each thing, when the legend has the names. */
   numbers?: ReadonlyMap<Item, number>
 }
@@ -129,18 +133,24 @@ export class Marks {
     const sets = usable(c).filter((s) => (value === ALL ? isSign(s) : s.id === value))
     this.kinds = sets.map((set) => {
       const { shape, color } = signs[set.role ?? ''] ?? plain
-      const there = set.items.filter((i) => i.nodes.length)
-      const named = sets.length === 1 && there.length <= mostNames
+      // A project that has ended works on nothing now, so it has no sign.
+      const { live, over } =
+        set.role === 'programmes'
+          ? splitOf(c.atlas, set)
+          : { live: set.items.filter((i) => i.nodes.length), over: [] }
+      const named = sets.length === 1 && live.length > 0 && live.length <= mostNames
       return {
         set,
         shape,
         color,
         ...words(set),
-        ...(named ? { numbers: new Map(there.map((item, i) => [item, i + 1])) } : {}),
+        items: live,
+        over: over.length,
+        ...(named ? { numbers: new Map(live.map((item, i) => [item, i + 1])) } : {}),
       }
     })
     for (const kind of this.kinds)
-      for (const item of kind.set.items)
+      for (const item of kind.items)
         for (const node of item.nodes) {
           const all = this.own.get(node) ?? new Map<Kind, Item[]>()
           this.own.set(node, all.set(kind, [...(all.get(kind) ?? []), item]))
@@ -270,15 +280,14 @@ export class Marks {
   explain() {
     const { c } = this
     for (const kind of this.kinds) {
-      const { set, numbers } = kind
-      const there = set.items.filter((i) => i.nodes.length)
+      const { set, numbers, items } = kind
       const icon = [
         circle(11, 12, 10, { fill: paper, stroke: ink, 'stroke-width': 0.8 }),
         sign(kind, 5.2, 6.2, 11.6),
       ]
       c.legends.push({
         type: 'art',
-        label: numbers ? set.label + ':' : `${set.label} (${decimal(there.length)})`,
+        label: numbers ? set.label + ':' : `${set.label} (${decimal(items.length)})`,
         width: 22,
         height: 24,
         marks: icon,
@@ -334,6 +343,13 @@ export class Marks {
         : `${shareOf(c.atlas, marked.length)} ${verb(marked.length, serves)} ${an(what)}.`
     c.find(start + this.top(marked, serves), marked)
     if (single) this.widest(first)
+    for (const { over, items, one, many } of kinds)
+      if (over)
+        c.find(
+          items.length
+            ? `${decimal(over)} ${over === 1 ? one + ' has' : many + ' have'} ended, and ${over === 1 ? 'has' : 'have'} no sign here.`
+            : `${over === 1 ? 'The only ' + one + ' has' : 'All ' + decimal(over) + ' ' + many + ' have'} ended.`,
+        )
     this.unsolved()
     this.unused()
   }
@@ -349,7 +365,7 @@ export class Marks {
     const [first] = this.kinds
     const one = tops.length === 1
     if (this.kinds.length === 1) {
-      const all = first.set.items.filter((i) => i.nodes.length).length
+      const all = first.items.length
       const share = most < all ? `${decimal(most)} of the` : most === 2 ? 'both' : 'all'
       const count = [share, all > 2 && decimal(all), first.many].filter(Boolean).join(' ')
       return one
@@ -367,9 +383,7 @@ export class Marks {
   /** The one thing that is on the most capabilities. */
   private widest(kind: Kind) {
     const { atlas } = this.c
-    const sorted = kind.set.items
-      .filter((i) => i.nodes.length)
-      .sort((a, b) => b.nodes.length - a.nodes.length)
+    const sorted = [...kind.items].sort((a, b) => b.nodes.length - a.nodes.length)
     const [most] = sorted
     const same = sorted.filter((i) => i.nodes.length === most.nodes.length)
     if (sorted.length < 2 || most.nodes.length < 2 || same.length > 3 || same.length === sorted.length)
