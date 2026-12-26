@@ -61,6 +61,7 @@ There are now 49 views, and all earlier ones are still here. In a large model, t
 - Shorter sentences in [Shock wave](docs/views.md#shock-wave), [Iceberg](docs/views.md#iceberg), [Jugglers](docs/views.md#jugglers) and [Snakes and ladders](docs/views.md#snakes-and-ladders). The legend of the gap tells which end is far from the target.
 - A PNG from the command line leaves no folder of the browser in the temporary folder of your computer.
 - A list of 500 or more names without levels stopped the page for minutes, or gave an empty picture. The [map](docs/views.md#capability-map), [Territory](docs/views.md#territory-map), [Sea level](docs/views.md#sea-level), [Forecast](docs/views.md#forecast) and [Jigsaw](docs/views.md#jigsaw) now draw 3,000 such names, and [Clockwork](docs/views.md#clockwork) no longer stops with an error.
+- In Atlas, the change from one view to the next one in a model with 2,000 capabilities on the page takes half of the time.
 - With more than 40 domains, the legend does not list them all, and the names in [Territory](docs/views.md#territory-map) no longer stand on top of each other.
 - On the wall map, a domain with nothing inside has the colour of its value.
 
