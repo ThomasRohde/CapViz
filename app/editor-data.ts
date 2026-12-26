@@ -1,5 +1,13 @@
 // What the editor shows and what its actions change, without the page. Node can run all of this in a test.
-import type { Atlas, CapabilityNode, Edit, Measure, ModelInput, SetInput } from '@trohde/capviz'
+import type {
+  Atlas,
+  CapabilityNode,
+  Edit,
+  Measure,
+  MeasureInput,
+  ModelInput,
+  SetInput,
+} from '@trohde/capviz'
 
 export type ColumnType = 'name' | 'number' | 'category' | 'date' | 'text' | 'series' | 'names'
 /** One column of the grid: the name, an attribute, a set such as the owners, or a text such as the description. */
@@ -533,6 +541,12 @@ export function read(sheet: Sheet, c: Column, text: string, comma?: boolean): Pa
   if (!t)
     return c.kind === 'name' ? { ok: false, why: 'A capability needs a name' } : { ok: true, value: null }
   if (c.type === 'names') return { ok: true, value: readNames(t, sheet.known(c)) }
+  if (mixed(sheet, c)) {
+    // One text such as `TBD` makes a text of all numbers. A new number stays a number, and with the last text gone,
+    // the column has numbers again.
+    const v = readNumber(t, comma ?? usesComma([t], sheet.usual(c)))
+    if (v !== null) return { ok: true, value: v }
+  }
   if (c.type === 'number') {
     const v = readNumber(t, comma ?? commaIn(sheet, c, [t]))
     if (v === null) return { ok: false, why: '“' + short(t, 24) + '” is not a number' }
@@ -577,13 +591,56 @@ export function put(c: Column, id: string, value: unknown): Edit {
     ? { do: 'list', set: c.id, id, names: (value as string[] | null) ?? [] }
     : { do: 'set', id, values: { [c.id]: value } }
 }
+/** A column without a declared type that has numbers and also some other text. */
+export const mixed = (sheet: Sheet, c: Column) =>
+  c.kind === 'measure' &&
+  c.type === 'text' &&
+  !sheet.atlas.input.measures?.[c.id]?.type &&
+  sheet.nodes.some((n) => typeof n.data[c.id] === 'number')
+
+/** The types that a user can choose for a column with one value for each capability. */
+export const typeNames = { number: 'Number', category: 'Category', date: 'Date', text: 'Text' } as const
+/**
+ * The edits that give a column another type, with its values in the new form. When some values do not fit, it is the
+ * number of these.
+ */
+export function retype(sheet: Sheet, c: Column, type: keyof typeof typeNames): Edit[] | number {
+  const all = sheet.nodes.filter((n) => given(n.data[c.id]))
+  const texts = all.map((n) => String(n.data[c.id]))
+  const comma = usesComma(
+    texts.filter((_, i) => typeof all[i].data[c.id] !== 'number'),
+    sheet.usual(c),
+  )
+  const edits: Edit[] = []
+  let wrong = 0
+  all.forEach((n, i) => {
+    const old = n.data[c.id]
+    const next =
+      type === 'number'
+        ? typeof old === 'number'
+          ? old
+          : readNumber(texts[i], comma)
+        : type === 'date'
+          ? readDate(texts[i])
+          : texts[i]
+    if (next === null) wrong++
+    else if (next !== old) edits.push({ do: 'set', id: n.id, values: { [c.id]: next } })
+  })
+  if (wrong) return wrong
+  const values = { type, ...(c.type === 'number' && { domain: null, bands: null, high: null, unit: null }) }
+  return [{ do: 'measure', id: c.id, values: values as MeasureInput }, ...edits]
+}
+
 /**
  * A column that nobody declared gets its type from its values. The edit keeps the type, so that one new value
  * cannot make a text of all numbers.
  */
 export function keepType(sheet: Sheet, columns: Iterable<Column>): Edit[] {
   return [...new Set(columns)].flatMap((c): Edit[] =>
-    c.kind !== 'measure' || sheet.atlas.input.measures?.[c.id]?.type || c.type === 'number'
+    c.kind !== 'measure' ||
+    sheet.atlas.input.measures?.[c.id]?.type ||
+    c.type === 'number' ||
+    mixed(sheet, c)
       ? []
       : [{ do: 'measure', id: c.id, values: { type: c.type } }],
   )

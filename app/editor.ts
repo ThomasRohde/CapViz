@@ -62,7 +62,9 @@ interface Draft {
 interface Cell {
   id: string | null
   column: Column
-  input: HTMLInputElement
+  input: HTMLInputElement | HTMLTextAreaElement
+  /** The text at the time when the cell opened. A field can change the line ends, and that is no change of a user. */
+  was: string
   box: HTMLElement
   suggest?: Suggest
   /** The user started to write at once, so the arrows leave the cell. */
@@ -1746,8 +1748,10 @@ export class Editor {
     const box = this.at()
     if (!box) return
     const quick = text !== undefined
-    const input = el('input', {
-      type: 'text',
+    const long = c.type === 'text' && c.id !== 'short'
+    const input = el(long ? 'textarea' : 'input', {
+      type: long ? undefined : 'text',
+      rows: long ? 1 : undefined,
       class: 'ed-input',
       inputmode: c.type === 'number' ? 'decimal' : undefined,
       autocomplete: 'off',
@@ -1757,25 +1761,34 @@ export class Editor {
       value: quick || !n ? (text ?? '') : this.sheet!.plain(c, n, true),
     })
     const suggest =
-      c.type === 'names' || c.type === 'category'
+      input instanceof HTMLInputElement && (c.type === 'names' || c.type === 'category')
         ? new Suggest(input, () => this.sheet!.known(c), {
             many: c.type === 'names',
             closed: c.type === 'category',
             done: () => this.commit(0, 0),
           })
         : undefined
-    this.cell = { id: this.row, column: c, input, box, suggest, quick }
+    this.cell = { id: this.row, column: c, input, was: input.value, box, suggest, quick }
     box.classList.add('write')
     box.append(input)
-    input.addEventListener('keydown', (e) => this.cellKey(e))
-    input.addEventListener('input', () => this.fine())
+    input.addEventListener('keydown', (e) => this.cellKey(e as KeyboardEvent))
+    // The field of a long text is as high as the text.
+    const grow = () => {
+      input.style.height = 'auto'
+      input.style.height = Math.min(220, input.scrollHeight) + 'px'
+    }
+    input.addEventListener('input', () => {
+      this.fine()
+      if (long) grow()
+    })
     input.addEventListener('blur', () => {
       // Another window has the focus now, and the user comes back to this cell.
       if (document.activeElement === input || this.cell?.input !== input) return
       this.finish()
       if (document.activeElement === document.body) this.focus()
     })
-    input.addEventListener('paste', (e) => this.pasteName(e))
+    input.addEventListener('paste', (e) => this.pasteName(e as ClipboardEvent))
+    if (long) grow()
     input.focus({ preventScroll: true })
     if (!quick) input.select()
     // A list that is short helps at once.
@@ -1795,6 +1808,16 @@ export class Editor {
       return
     }
     const across = cell.quick && (cell.column.type === 'number' || cell.column.type === 'date')
+    if (cell.input instanceof HTMLTextAreaElement) {
+      // In a text with more lines, the arrows go from line to line. Alt and Enter makes a new line, as in Excel.
+      if (/^Arrow(Up|Down)$/.test(e.key) && cell.input.offsetHeight > 34) return e.stopPropagation()
+      if (e.key === 'Enter' && (e.altKey || e.shiftKey)) {
+        e.preventDefault()
+        e.stopPropagation()
+        cell.input.setRangeText('\n', cell.input.selectionStart, cell.input.selectionEnd, 'end')
+        return void cell.input.dispatchEvent(new Event('input'))
+      }
+    }
     if (e.key === 'Escape') this.close(true)
     else if (e.key === 'Enter' && cell.id === null) this.commitDraft(true)
     else if (e.key === 'Tab' && cell.id === null) this.draftLevelBy(e.shiftKey ? -1 : 1)
@@ -1859,7 +1882,8 @@ export class Editor {
     const n = sheet.node(cell.id)
     const c = cell.column
     const text = cell.input.value
-    if (!n || text.trim() === sheet.plain(c, n, true).trim()) {
+    const same = !cell.quick && text === cell.was
+    if (!n || same || text.trim() === sheet.plain(c, n, true).trim()) {
       this.close(false, true)
       return true
     }
@@ -1869,17 +1893,19 @@ export class Editor {
       return false
     }
     this.close(false, true)
-    this.setOne(c, n, to.value, text)
+    const note = this.setOne(c, n, to.value, text)
+    if (note) toast(note)
     return true
   }
-  private setOne(c: Column, n: CapabilityNode, value: unknown, text = '') {
+  /** Give one cell its new value. The answer is what the user must know about it. */
+  private setOne(c: Column, n: CapabilityNode, value: unknown, text: string): string {
     const edits = [...keepType(this.sheet!, [c]), put(c, n.id, value)]
     // The views show the short name, and it belongs to the old name.
     const old = c.kind === 'name' && typeof n.data.short === 'string' ? n.data.short : ''
     if (old) edits.push({ do: 'set', id: n.id, values: { short: null } })
-    if (!this.change(edits, this.label(c, [n], value))) return
-    if (old) toast('The short name “' + short(old) + '” went away with the old name')
-    if (c.type === 'number' && twoWays(text, value)) toast(twoWays(text, value))
+    if (!this.change(edits, this.label(c, [n], value))) return ''
+    if (old) return 'The short name “' + short(old) + '” went away with the old name'
+    return c.type === 'number' ? twoWays(text, value) : ''
   }
   private why(text: string) {
     const { cell } = this
@@ -1929,7 +1955,7 @@ export class Editor {
     const text = Array.isArray(value)
       ? value.join('; ')
       : (c.measure?.categories.find((x) => x.value === value)?.label ?? String(value))
-    return 'Set ' + c.label + ' of ' + who + ' to ' + short(text)
+    return 'Set ' + c.label + ' of ' + who + ' to ' + short(text.replace(/\s+/g, ' '))
   }
 
   /** Each change of the model goes through here. */
@@ -1948,9 +1974,26 @@ export class Editor {
   private arrangeAs(edits: readonly Edit[], label: string, said = '') {
     const before = this.sheet!
     if (!this.change(edits, label)) return false
-    const say = [said, amounts(before, this.sheet!)].filter(Boolean).join('. ')
-    if (say) toast(say)
+    this.say([said, amounts(before, this.sheet!)].filter(Boolean).join('. '))
     return true
+  }
+  /** Say what happened. On a phone, the undo of the page is far above the list, so the message has one too. */
+  private say(text: string, hint = '') {
+    if (!phone.matches) return void (text && toast(text + hint))
+    const last = this.work.undoes
+    toast(text || (last ?? ''), true)
+    const box = get('toast')
+    const undo = el(
+      'button',
+      { type: 'button', onclick: () => this.work.undoes === last && this.work.undo() },
+      'Undo',
+    )
+    box.append(undo)
+    setTimeout(() => {
+      if (!undo.isConnected) return
+      box.classList.remove('show')
+      undo.remove()
+    }, 8000)
   }
   private save() {
     // The first change of a sample gives it a place for the columns.
@@ -2208,7 +2251,7 @@ export class Editor {
     const label = 'Remove ' + this.withAll(ids)
     this.safe(gone, label)
     if (next) this.put(next, this.col)
-    if (this.change(edits, label)) toast(label.replace('Remove', 'Removed') + '. Undo brings it back')
+    if (this.change(edits, label)) this.say(label.replace('Remove', 'Removed'), '. Undo brings it back')
     if (this.sheet!.blank) {
       this.placeDraft({ parent: null, at: 0 })
       this.write('')
@@ -2836,7 +2879,7 @@ export class Editor {
         label,
       )
     )
-      toast('Removed ' + c.label + (n ? ' with ' + plural(n, 'value') : '') + '. Undo brings it back')
+      this.say('Removed ' + c.label + (n ? ' with ' + plural(n, 'value') : ''), '. Undo brings it back')
     this.after()
   }
 
@@ -2864,10 +2907,8 @@ export class Editor {
       },
       set: (c, id, text) => {
         const to = read(this.sheet!, c, text)
-        if (!to.ok) return to.why
-        const node = this.sheet!.node(id)!
-        this.setOne(c, node, to.value, text)
-        return null
+        if (!to.ok) return { ok: false, say: to.why + '. The old value stays' }
+        return { ok: true, say: this.setOne(c, this.sheet!.node(id)!, to.value, text) }
       },
       below: () => {
         const p = this.node?.parent?.id ?? null

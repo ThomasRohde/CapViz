@@ -436,6 +436,15 @@
 :is(.text, .names) .ed-input {
   min-width: 260px;
 }
+/* The last column has no space at its right. */
+:is(.text, .names):last-child .ed-input {
+  left: auto;
+}
+textarea.ed-input {
+  padding-block: 5px;
+  line-height: 19px;
+  resize: none;
+}
 .category .ed-input {
   min-width: 150px;
 }
@@ -846,6 +855,17 @@
   border-radius: 7px;
   background-color: var(--page);
 }
+.ed-dialog textarea {
+  display: block;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--page-rule);
+  border-radius: 7px;
+  background: var(--page);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
 .ed-dialog select {
   padding-right: 26px;
   text-overflow: ellipsis;
@@ -1118,6 +1138,34 @@
     height: 44px;
     font-size: 16px;
   }
+  .ed-sheet textarea {
+    font-size: 16px;
+  }
+  .ed-note:empty {
+    display: none;
+  }
+  .ed-note.bad {
+    color: #b3372b;
+    font-weight: 600;
+  }
+  [data-theme='dark'] .ed-note.bad {
+    color: #ff9c8f;
+  }
+  .editing .toast {
+    width: max-content;
+    max-width: calc(100vw - 32px);
+  }
+  .toast.show button {
+    margin-left: 14px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    pointer-events: auto;
+  }
   .ed-sheet footer {
     flex-wrap: wrap;
     justify-content: flex-start;
@@ -1131,8 +1179,17 @@
   .ed-sheet .ed-values {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    align-items: end;
     gap: 0 12px;
+  }
+  /* The label, the field and what the user must know: in one line with those beside it. */
+  .ed-values > .ed-field {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    align-items: end;
+  }
+  .ed-values .ed-note {
+    align-self: start;
   }
   .ed-values :is(.name, .text, .names) {
     grid-column: 1 / -1;

@@ -106,3 +106,47 @@ test('a text is one number, or none, and the column tells which one of two', () 
   )
   assert.deepEqual(data.read(large, spend, '1,250'), { ok: true, value: 1250 })
 })
+
+test('one text does not make a text of a column with numbers, and a column can change its type', () => {
+  const make = (values, measure) =>
+    new Sheet(
+      createAtlas({
+        measures: { maturity: { label: 'Maturity', ...measure } },
+        roots: values.map((maturity, i) => ({ id: 'c' + i, name: 'Part ' + i, maturity })),
+      }),
+    )
+  const column = (sheet) => data.columnsOf(sheet.atlas).find((c) => c.id === 'maturity')
+  const type = (sheet, id, text) => {
+    const c = column(sheet)
+    const to = data.read(sheet, c, text)
+    return after(sheet, [...data.keepType(sheet, [c]), data.put(c, id, to.value)])
+  }
+  const mix = make([3, 4, 2, 'TBD', 'n/a'])
+  assert.equal(column(mix).type, 'text')
+  const one = type(mix, 'c3', '3')
+  assert.equal(one.node('c3').data.maturity, 3)
+  assert.equal(type(mix, 'c3', 'ask Anna').node('c3').data.maturity, 'ask Anna')
+  const all = type(one, 'c4', '')
+  assert.equal(column(all).type, 'number')
+  assert.equal(all.atlas.measures.get('maturity').role, 'maturity')
+  // A column with words stays a column with words.
+  const words = make(['low', 'high', 'low', 'high', 'low', 'high'])
+  assert.deepEqual(data.read(words, column(words), '3'), { ok: true, value: '3' })
+
+  const texts = make(['3', '2,5', '4'], { type: 'text' })
+  const numbers = after(texts, data.retype(texts, column(texts), 'number'))
+  assert.deepEqual(
+    numbers.nodes.map((n) => n.data.maturity),
+    [3, 2.5, 4],
+  )
+  assert.equal(column(numbers).type, 'number')
+  assert.equal(data.retype(texts, column(texts), 'date'), 3)
+  assert.equal(data.retype(mix, column(mix), 'number'), 2)
+  const back = after(numbers, data.retype(numbers, column(numbers), 'text'))
+  assert.deepEqual(
+    back.nodes.map((n) => n.data.maturity),
+    ['3', '2.5', '4'],
+  )
+  const dates = make(['2026-01', '12/2026', '1 Mar 2025'], { type: 'text' })
+  assert.equal(data.retype(dates, column(dates), 'date'), 1)
+})

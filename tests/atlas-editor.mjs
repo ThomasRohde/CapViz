@@ -389,7 +389,7 @@ try {
     // Groups keep their calculated value, and a row that has the value already is not a change.
     assert.equal(
       await ui.toast(),
-      'Target of 19 capabilities changed. 11 capabilities have it already, 10 capabilities keep their calculated value',
+      'Target of 19 capabilities changed. 11 capabilities have it already. 10 capabilities keep their calculated value',
     )
     assert.equal(await value('Customer offboarding', 'target'), 4)
     assert.equal(await value('Customer strategy', 'target'), undefined)
@@ -620,6 +620,79 @@ try {
     await ui.close()
   }
 
+  // What a person types: numbers with a comma, long texts, and a column with one text ---------------------
+  {
+    const ui = await start('?model=retail-bank')
+    const { page, keys, type, cell, value, undo, clip } = ui
+    const spend = async (text) => {
+      await cell('Market research', 'm:spend').click()
+      await type(text)
+      await keys('Enter')
+      return value('Market research', 'spend')
+    }
+    assert.equal(await spend('0,250'), 0.25)
+    assert.equal(await spend('1,250'), 1.25)
+    assert.equal(await ui.toast(), 'Atlas reads “1,250” as 1.25. If it is 1250, write 1250')
+    assert.equal(await spend('12..5'), 1.25)
+    assert.match(await page.locator('.ed-why').textContent(), /is not a number/)
+    await keys('Escape')
+    await clip('0,280\r\n0,125\r\n1,600\r\n')
+    await cell('Market research', 'm:spend').click()
+    await keys('Control+v')
+    assert.deepEqual(
+      [await value('Market research', 'spend'), await value('Customer behaviour analytics', 'spend')],
+      [0.28, 1.6],
+    )
+    await undo(/^Paste Yearly spend for 3 capabilities$/)
+
+    // A definition with line ends does not change when a person only looks at it.
+    await page.locator('#ed-columns').click()
+    await page.getByRole('menuitemcheckbox', { name: 'Description' }).click()
+    await keys('Escape')
+    const text = 'The study of markets.\nIt has surveys.'
+    await cell('Market research', 'f:description').click()
+    await clip('"' + text + '"\r\n')
+    await keys('Control+v')
+    const last = await ui.undoes()
+    await keys('F2')
+    assert.equal(await page.locator('.ed-input').inputValue(), text)
+    await keys('Enter')
+    assert.equal(await value('Market research', 'description'), text)
+    assert.equal(await ui.undoes(), last)
+    await cell('Market research', 'f:description').dblclick()
+    await keys('End', 'Alt+Enter')
+    await type('And data.')
+    await keys('Enter')
+    assert.equal(await value('Market research', 'description'), text + '\nAnd data.')
+    await ui.close()
+  }
+  {
+    const roots = ['Pipeline', 'Offers', 'Pricing', 'Partners'].map((name, i) => ({
+      id: 's' + i,
+      name,
+      maturity: [3, 4, 2, 'TBD'][i],
+    }))
+    const ui = await start('', { model: { name: 'Workshop', roots } })
+    const { page, keys, type, cell, value } = ui
+    await cell('Partners', 'm:maturity').click()
+    await type('3')
+    await keys('Enter')
+    assert.equal(await value('Partners', 'maturity'), 3)
+    await page.locator('.ed-head [data-col="m:maturity"]').click()
+    await page.getByRole('menuitem', { name: 'Settings…' }).click()
+    const holds = page.getByLabel('It holds')
+    assert.equal(await holds.inputValue(), 'number')
+    await holds.selectOption('text')
+    await page.locator('.ed-dialog .solid').click()
+    assert.equal(await value('Partners', 'maturity'), '3')
+    await page.locator('.ed-head [data-col="m:maturity"]').click()
+    await page.getByRole('menuitem', { name: 'Settings…' }).click()
+    await holds.selectOption('number')
+    await page.locator('.ed-dialog .solid').click()
+    assert.equal(await value('Partners', 'maturity'), 3)
+    await ui.close()
+  }
+
   // Unusual models ------------------------------------------------------------------------------------
   {
     const ui = await start('', { model: { name: 'Empty', roots: [{ id: 'new', name: 'New capability' }] } })
@@ -780,9 +853,22 @@ try {
     await page.keyboard.press('Enter')
     assert.equal(await value('Market research', 'maturity'), 4)
     assert.equal(await wide(), 0)
+    // A wrong value says so in the sheet, because the sheet is in front of the page.
+    await page.locator('.ed-sheet').getByLabel('Maturity').fill('15')
+    await page.keyboard.press('Enter')
+    assert.equal(
+      await page.locator('.ed-note.bad').textContent(),
+      'Maturity goes from 1 to 5. The old value stays',
+    )
+    assert.equal(await value('Market research', 'maturity'), 4)
     await page.getByRole('button', { name: 'Add below' }).tap()
     await page.locator('.ed-sheet input').fill('From the phone')
     await page.locator('.ed-sheet .solid').tap()
+    assert.equal(await value('From the phone', 'parent'), 'Market insight')
+    // The message has an undo, because the one of the page is far above the list.
+    await page.locator('.ed-sheet').getByRole('button', { name: 'Remove' }).tap()
+    assert.equal(await value('From the phone', 'parent'), null)
+    await page.locator('#toast button').tap()
     assert.equal(await value('From the phone', 'parent'), 'Market insight')
     await ui.close()
   }

@@ -1,6 +1,6 @@
 import { applyEdits, createAtlas, light as lightTheme, overview, viewOf, views } from '@trohde/capviz'
 import type { CapabilityNode, Edit, Measure, MeasureInput, ModelInput } from '@trohde/capviz'
-import { el, light, plural, toast } from './dom.js'
+import { el, light, plural } from './dom.js'
 import {
   capabilities,
   commaIn,
@@ -8,11 +8,14 @@ import {
   groupsOf,
   isBlank,
   keepCalculated,
+  mixed,
   nameKey,
   put,
   read,
   readNumber,
+  retype,
   twoWays,
+  typeNames,
   usesComma,
   short,
   shows,
@@ -383,6 +386,19 @@ function settings(o: ColumnDialog, c: Column) {
     paint()
   })
   paint()
+  // Another type is possible when all values fit. The others say why not.
+  const holds = el('select', {})
+  if (c.kind === 'measure' && c.type !== 'series')
+    for (const [type, label] of Object.entries(typeNames)) {
+      const to = type === c.type ? [] : retype(o.sheet, c, type as keyof typeof typeNames)
+      const option = new Option(
+        typeof to === 'number' ? label + ', but ' + plural(to, 'value') + ' cannot be this' : label,
+        type,
+      )
+      option.disabled = typeof to === 'number'
+      holds.append(option)
+    }
+  holds.value = c.type
   const says = el('p', { class: 'ed-says', role: 'status' })
   const filled =
     c.kind === 'set'
@@ -421,18 +437,27 @@ function settings(o: ColumnDialog, c: Column) {
       if (limits && high.value !== (wasHigh ?? usual()))
         Object.assign(values, { bands: limits, high: high.value === usual() ? null : high.value })
     }
+    const other = holds.options.length > 0 && holds.value !== c.type
+    const type = other ? retype(o.sheet, c, holds.value as keyof typeof typeNames) : []
     box.close()
-    if (!Object.keys(values).length) return
+    if (typeof type === 'number' || (!Object.keys(values).length && !type.length)) return
     const what =
-      Object.keys(values).length === 1 && values.label
+      Object.keys(values).length === 1 && values.label && !type.length
         ? 'Rename the column ' + c.label + ' to ' + label
         : 'Change the column ' + label
+    // The words in the form belong to the old type.
+    if (other) for (const k of Object.keys(values)) if (k !== 'label' && k !== 'role') delete values[k]
     o.save(
       [
         c.kind === 'set'
           ? { do: 'define', set: c.id, values }
           : // The type stays, also when the first values change.
-            { do: 'measure', id: c.id, values: { type: c.type, ...values } as MeasureInput },
+            {
+              do: 'measure',
+              id: c.id,
+              values: { ...(!mixed(o.sheet, c) && { type: c.type }), ...values } as MeasureInput,
+            },
+        ...type,
       ],
       what,
     )
@@ -448,7 +473,9 @@ function settings(o: ColumnDialog, c: Column) {
   box.append(
     el('h2', {}, c.label),
     field('Name', name),
-    field('Meaning for the views', meaning),
+    holds.options.length
+      ? el('div', { class: 'ed-two' }, field('Meaning for the views', meaning), field('It holds', holds))
+      : field('Meaning for the views', meaning),
     ...(number
       ? [
           el(
@@ -879,8 +906,8 @@ interface PhoneSheet {
   id: string | null
   columns: readonly Column[]
   add: (name: string) => string | null
-  /** Gives a sentence when the text does not fit. */
-  set: (c: Column, id: string, text: string) => string | null
+  /** `say` is a sentence for the user, for example when the text does not fit. */
+  set: (c: Column, id: string, text: string) => { ok: boolean; say: string }
   below: () => void
   inside: () => void
   move: () => void
@@ -923,13 +950,18 @@ export function phoneSheet(o: PhoneSheet) {
             f.classList.add(c.type)
             return f
           }
-          const input = el('input', {
-            type: 'text',
+          const long = c.type === 'text' && c.id !== 'short'
+          const input = el(long ? 'textarea' : 'input', {
+            type: long ? undefined : 'text',
+            rows: long ? 3 : undefined,
             inputmode: c.type === 'number' ? 'decimal' : undefined,
             autocomplete: 'off',
             value: n ? sheet.plain(c, n, true) : '',
             placeholder: n && c.kind !== 'name' ? sheet.shown(c, n).text : c.kind === 'name' ? 'Name' : '',
           })
+          let was = input.value
+          // The sheet is in front of the page, so what the user must know stands below the field.
+          const note = el('small', { class: 'ed-note', role: 'status' })
           const store = () => {
             const text = input.value
             if (id === null) {
@@ -938,12 +970,12 @@ export function phoneSheet(o: PhoneSheet) {
               return draw()
             }
             const now = node()
-            if (!now || text.trim() === o.sheet().plain(c, now, true).trim()) return
-            const why = o.set(c, id, text)
-            if (why) {
-              toast(why + '. The old value stays')
-              input.value = o.sheet().plain(c, now, true)
-            }
+            note.textContent = ''
+            if (!now || text === was || text.trim() === o.sheet().plain(c, now, true).trim()) return
+            const { ok, say } = o.set(c, id, text)
+            note.textContent = say
+            note.classList.toggle('bad', !ok)
+            input.value = was = o.sheet().plain(c, node() ?? now, true)
           }
           if (c.type === 'category' && n) {
             const pick = el('select', { onchange: () => o.set(c, n.id, pick.value) })
@@ -951,13 +983,17 @@ export function phoneSheet(o: PhoneSheet) {
             pick.value = sheet.plain(c, n, true)
             return line(pick)
           }
-          if (c.type === 'names') {
+          if (c.type === 'names' && input instanceof HTMLInputElement) {
             const suggest = new Suggest(input, () => o.sheet().known(c), { many: true })
             input.addEventListener('keydown', (e) => suggest.key(e) && e.preventDefault())
           }
           input.addEventListener('change', store)
-          input.addEventListener('keydown', (e) => e.key === 'Enter' && !e.defaultPrevented && input.blur())
-          return line(input)
+          input.addEventListener('keydown', (e) => {
+            if (!long && (e as KeyboardEvent).key === 'Enter' && !e.defaultPrevented) input.blur()
+          })
+          const f = line(input)
+          f.append(note)
+          return f
         }),
       ),
       el(
