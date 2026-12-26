@@ -6,6 +6,12 @@ export { dateIn, isoDay, today }
 /** A date as the model has it: `2026-11-30`, or `2026-11` when nobody told the day. */
 export const dateOf = (value: unknown) => (isoDay(value) ? String(value).slice(0, 10) : undefined)
 
+/** The day for the field, which cannot show only a month. This month has not ended, so its day is today. */
+export function lastDay(value: unknown) {
+  const day = isoDay(value)
+  return day && String(value).length < 8 && day > today() ? today() : day
+}
+
 /** `26 December 2026`, or `November 2026` */
 export const inFull = (value: string) =>
   new Date(value.slice(0, 7) + (value.slice(7) || '-01') + 'T12:00').toLocaleDateString('en-GB', {

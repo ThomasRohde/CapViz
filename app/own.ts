@@ -9,7 +9,7 @@ import type {
   SheetUse,
 } from '@trohde/capviz'
 import { ask, checks, swap } from './asks.js'
-import { dateField, isoDay, today } from './dates.js'
+import { dateField, lastDay, today } from './dates.js'
 import { el, get, light, painted, plural } from './dom.js'
 import { meanings } from './editor-dialogs.js'
 import { optionsFor, sheetUses, valueOf } from './meaning.js'
@@ -346,7 +346,7 @@ export class Own {
       return
     }
     if (!this.named) this.name.value = source.title
-    if (!this.dated) this.date.input.value = isoDay(source.date) ?? today()
+    if (!this.dated) this.date.input.value = lastDay(source.date) ?? today()
     this.date.says(this.dated ? '' : source.dated)
     this.back.hidden = !source.changed
     this.head.replaceChildren(

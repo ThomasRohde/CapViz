@@ -23,7 +23,7 @@ import type {
   UpdatePlan,
 } from '@trohde/capviz'
 import { ask, checks, swap } from './asks.js'
-import { dateField, dateOf, inFull, isoDay, today } from './dates.js'
+import { dateField, dateOf, inFull, isoDay, lastDay, today } from './dates.js'
 import { copy, el, get, painted, plural, toast } from './dom.js'
 import { optionsFor, sheetUses, valueOf } from './meaning.js'
 import { samples } from './samples.js'
@@ -482,7 +482,7 @@ export class Update {
       this.date.says(all ? (session.origin.source?.dated ?? '') : '')
     }
     this.old = file && mine && isoDay(file)! < isoDay(mine)! ? file : ''
-    this.date.input.value = isoDay(session.asOf) ?? ''
+    this.date.input.value = lastDay(session.asOf) ?? ''
     this.draw()
   }
 

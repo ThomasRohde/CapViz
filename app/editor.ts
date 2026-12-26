@@ -1,6 +1,6 @@
 import { modelCount } from '@trohde/capviz'
 import type { CapabilityInput, CapabilityNode, Edit } from '@trohde/capviz'
-import { dateField, isoDay } from './dates.js'
+import { dateField, lastDay } from './dates.js'
 import { copy as copyText, el, get, plural, toast } from './dom.js'
 import {
   called,
@@ -1046,7 +1046,7 @@ export class Editor {
     this.bulk.hidden = !many
     this.status.hidden = this.date.box.hidden = many
     if (document.activeElement !== this.date.input)
-      this.date.input.value = isoDay(this.work.model.asOf) ?? ''
+      this.date.input.value = lastDay(this.work.model.asOf) ?? ''
     if (many) this.showBulk(list)
     if (sheet.blank) this.status.textContent = 'An empty model'
     // A filter finds rows of each level, also domains and groups. The words for the model are those of the picture.
