@@ -111,6 +111,11 @@ export function apart(all: Card['extra']): Facts {
     plan: isObject(plan) ? (plan as unknown as ReadingPlan) : undefined,
   }
 }
+/** The same facts, in any order. */
+export function sameFacts(a: Facts, b: Facts): boolean {
+  const [x, y] = [together(a) ?? {}, together(b) ?? {}]
+  return Object.keys({ ...x, ...y }).every((k) => same(x[k], y[k]))
+}
 /** The facts of a version. They are complete. Null: the version has only the model. */
 export const factsOf = (v: Version): Facts | null => (v.extra ? apart(together(v)) : null)
 
@@ -818,12 +823,12 @@ export class Work {
     if (choice === 'mine' || (choice === 'later' && !d.file)) this.note({})
     return choice
   }
-  /** Keep a version, but not two times the same one. */
-  private async once(name: string, model: ModelInput, facts: Facts) {
-    for (const v of (await this.versions()).slice(0, 4))
-      if (v.why === 'update' && v.extra && same(together(v), together(facts)))
+  /** Keep a state with its facts as a version, but not two times the same one. */
+  async once(name: string, model: ModelInput, facts: Facts, id = this.id) {
+    for (const v of (await this.versions(id)).slice(0, 4))
+      if (v.why === 'update' && v.extra && sameFacts(v, facts))
         if (same(await this.body(v.id), model)) return v
-    return this.record(this.id, name, 'update', model, undefined, Date.now(), facts)
+    return this.record(id, name, 'update', model, undefined, Date.now(), facts)
   }
 
   /**
@@ -860,7 +865,7 @@ export class Work {
   /** The last step also changed what stands beside the model. `before` is how that was. */
   private beside(before: Card['extra']) {
     const after = together(this.card ?? {})
-    if (!same(before, after)) this.past.at(-1)!.facts = { before, after }
+    if (!sameFacts(apart(before), apart(after))) this.past.at(-1)!.facts = { before, after }
   }
 
   // Versions ----------------------------------------------------------------------------------------
@@ -984,7 +989,7 @@ export class Work {
     if (!body) throw new Error('Atlas cannot read this version')
     const facts = factsOf(v)
     const now = apart(together(this.card ?? {}))
-    const other = facts && !same(together(now), together(facts)) ? now : undefined
+    const other = facts && !sameFacts(now, facts) ? now : undefined
     if (this.kept !== this.model || other)
       await this.keep('Before I went back to ' + v.name, 'restore', this.model, undefined, other)
     const before = together(this.card ?? {})
