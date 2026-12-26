@@ -24,7 +24,7 @@ import type { Depths } from './iceberg-depth.js'
 import { freeze, holds, mould } from './iceberg-ice.js'
 import type { Cut, Facet, Ice, Layer, Piece } from './iceberg-ice.js'
 import { lower } from './parts.js'
-import { count, defineView } from './view.js'
+import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
 
 /**
@@ -62,6 +62,8 @@ interface World {
   dry: readonly string[]
   /** The ice below the water, for each depth, from shadow to light. */
   wet: readonly (readonly string[])[]
+  /** The ice that nobody measured. It is almost the water. */
+  dim: readonly string[]
   foam: string
   boat: readonly [string, string]
 }
@@ -78,6 +80,7 @@ const day: World = {
     ['#1F5F84', '#286B90', '#33779B'],
     ['#2C527B', '#386089', '#466F99'],
   ],
+  dim: ['#164C69', '#1A526F'],
   foam: '#FFFFFF',
   boat: ['#0C3853', '#FFFFFF'],
 }
@@ -94,11 +97,16 @@ const night: World = {
     ['#1D5878', '#256484', '#2F7192'],
     ['#334D68', '#3F5A76', '#4C6884'],
   ],
+  dim: ['#10364B', '#143C52'],
   foam: '#BCD9E3',
   boat: ['#06141D', '#DDE9E6'],
 }
 
-const depths = ['', '1 step away', '2 steps away', '3 steps or more']
+const depths = ['', '1 step away', '2 steps away', '3 steps or more', 'Not known']
+/** The customer can also see one of the capabilities without a value, and then the way is shorter. */
+const sureDepths = ['', '1 step away', '2 known steps away', '3 known steps or more', 'Not known']
+/** The layer for the capabilities without a value. */
+const open = 4
 
 export const iceberg = defineView({
   id: 'iceberg',
@@ -141,6 +149,7 @@ export const iceberg = defineView({
       kind: 'set',
       roles: ['journeys'],
       optional: true,
+      whole: true,
       hint: 'Add the journeys of a customer. The first step of each one is above the water.',
     },
   ],
@@ -172,7 +181,7 @@ export const iceberg = defineView({
     const { atlas } = c
     const size = c.maybe('size')
     const depth = depthsOf(c)
-    const { parts, home, hidden, steps } = depth
+    const { parts, home, hidden, steps, unknown } = depth
     const who = viewer(c)
     const top = atlas.find(String(c.param('top')))
     // With one capability in focus, the pieces that do not support it become pale.
@@ -185,34 +194,50 @@ export const iceberg = defineView({
     // A capability without an amount gets a small piece of ice, but it does not count in the sums.
     const small = Math.min(...parts.map(worth).filter((v) => v > 0))
     const value = (l: Node) => Math.max(Number.isFinite(small) ? small * 0.5 : 1, worth(l))
+    /** The layer of a part: 0 is above the water. */
+    const place = (l: Node) => {
+      const far = steps.get(l)
+      return unknown.has(l) ? open : far && Math.min(3, far)
+    }
     const layer = (test: (s: number | undefined) => boolean): Layer => {
-      const nodes = parts.filter((l) => test(steps.get(l)))
+      const nodes = parts.filter((l) => test(place(l)))
       return { nodes, pieces: joined(nodes, value, [home]), value: sum(nodes.map(value)) }
     }
     const tip = layer((s) => s === 0)
-    const levels = [1, 2, 3]
-      .map((key) => ({ key, ...layer((s) => s !== undefined && Math.min(3, s) === key) }))
+    const levels = [1, 2, 3, open]
+      .map((key) => ({ key, ...layer((s) => s === key) }))
       .filter((l) => l.nodes.length)
     const loose = layer((s) => s === undefined)
 
     const total = sum(parts.map(worth)) || 1
     const share = (nodes: readonly Node[]) => Math.round((sum(nodes.map(worth)) / total) * 100)
+    /** True when the model has no amount for these. */
+    const lacks = (nodes: readonly Node[]) =>
+      !!size && !!nodes.length && nodes.every((l) => size.of(l) === undefined)
     const percent = (nodes: readonly Node[]) =>
       share(nodes) === 0 && nodes.some((l) => worth(l) > 0) ? 'less than 1%' : share(nodes) + '%'
     const role = size?.measure.role
+    const blank = size ? parts.filter((l) => size.of(l) === undefined) : []
+    // Without all amounts, a percentage is a part of the amounts that the model has.
+    const sure = blank.length ? 'known ' : ''
     const what =
       role === 'cost'
-        ? 'the money'
+        ? 'the ' + sure + 'money'
         : role === 'people'
-          ? 'the staff'
+          ? 'the ' + sure + 'staff'
           : size
-            ? 'the ' + lower(size.label)
+            ? 'the ' + sure + lower(size.label)
             : 'the capabilities'
 
     const be = size ? ' is ' : ' are '
 
     const carry = carryOf(c)
-    const key = atlas.memo(['iceberg key', source, size?.id].join(' '), () => widest(c, carry.above))
+    const key = atlas.memo(['iceberg key', source, size?.id].join(' '), () =>
+      widest(
+        c,
+        [...carry.above].filter(([l]) => !unknown.has(l)),
+      ),
+    )
 
     const wide = c.width >= 1000
     const column = wide ? clamp(c.width * 0.125, 150, 230) : clamp(c.width * 0.17, 112, 140)
@@ -269,13 +294,19 @@ export const iceberg = defineView({
       levels.map((l) => l.key),
     )
     const cuts = [ice.tip, ...ice.body, ...(ice.loose ? [ice.loose] : [])]
-    const tones = [world.dry, ...levels.map((l) => world.wet[l.key - 1]), world.wet[3]]
+    const tones = [
+      world.dry,
+      ...levels.map((l) => (l.key === open ? world.dim : world.wet[l.key - 1])),
+      world.wet[3],
+    ]
+    const kinds = ['dry', ...levels.map((l) => (l.key === open ? 'open' : 'wet')), 'wet'] as const
     // What a large piece holds, or what one capability costs.
     const amount = (f: Facet) => {
       if (chain && (f.facets || hidden)) {
         const mine = f.leaves.filter((l) => !pale(l)).length
         return mine + ' of ' + f.leaves.length
       }
+      if (lacks(f.leaves)) return undefined
       return size
         ? size.text(sum(f.leaves.map(worth)))
         : f.facets || hidden
@@ -283,7 +314,9 @@ export const iceberg = defineView({
           : undefined
     }
     const names: Names = new Map(
-      cuts.flatMap((cut, k) => cut.facets.map((f) => [f, nameOf(c, f, amount(f), !k, large)])),
+      cuts.flatMap((cut, k) =>
+        cut.facets.map((f) => [f, nameOf(c, f, amount(f), !k || cut.facets.length === 1, large)]),
+      ),
     )
     const clip = 'tip-' + c.uid
     if (ice.tip.facets.some((f) => f.open || f.facets?.some((v) => v.open)))
@@ -295,9 +328,9 @@ export const iceberg = defineView({
     c.add(
       cuts.map((cut, k) =>
         large
-          ? regions(c, cut, tones[k], !k, names, pale, top ?? key?.node, mean > 1400)
+          ? regions(c, cut, tones[k], kinds[k], names, pale, top ?? key?.node, mean > 1400)
           : cut.facets.map((f) =>
-              facet(c, f, ramp(tones[k], f.light), !k, names.get(f), f.leaves.every(pale)),
+              facet(c, f, ramp(tones[k], f.light), kinds[k], names.get(f), f.leaves.every(pale)),
             ),
       ),
       surface(c, world, ice, boat),
@@ -309,15 +342,28 @@ export const iceberg = defineView({
       return chain ? nodes.filter((l) => !pale(l)).length + ' of ' + all : all
     }
     const labels = [
-      ...ice.body.map((b, i) => ({ ...b, name: depths[levels[i].key], nodes: levels[i].nodes })),
-      ...(ice.loose ? [{ ...ice.loose, name: 'No path to ' + who, nodes: loose.nodes }] : []),
+      ...ice.body.map((b, i) => ({
+        ...b,
+        name: (unknown.size ? sureDepths : depths)[levels[i].key],
+        nodes: levels[i].nodes,
+      })),
+      ...(ice.loose
+        ? [
+            {
+              ...ice.loose,
+              name: (unknown.size ? 'No known path to ' : 'No path to ') + who,
+              nodes: loose.nodes,
+            },
+          ]
+        : []),
     ].map((l) => {
       const part = percent(l.nodes)
-      const rows = chain
-        ? [many(l.nodes)]
-        : l.bottom - l.top > 62
-          ? [part + ' of ' + what, many(l.nodes)]
-          : [part + ', ' + many(l.nodes)]
+      const rows =
+        chain || lacks(l.nodes)
+          ? [many(l.nodes)]
+          : l.bottom - l.top > 62
+            ? [part + ' of ' + what, many(l.nodes)]
+            : [part + ', ' + many(l.nodes)]
       return sideLabel(c, (l.top + l.bottom) / 2, l.name, rows, column)
     })
     spread(labels, ice.water + 8, c.height - 4)
@@ -338,14 +384,17 @@ export const iceberg = defineView({
 
     // The answer is the number below the water, so it is the larger one.
     const above = share(tip.nodes)
-    const under = above === 100 && tip.nodes.length < parts.length ? 'less than 1%' : 100 - above + '%'
+    const dark = parts.filter((l) => unknown.has(l))
+    const wet = parts.filter((l) => steps.get(l) !== 0 && !unknown.has(l))
+    const under = lacks(wet) ? undefined : dark.length || above === 100 ? percent(wet) : 100 - above + '%'
+    const unsure = `it is not known if ${who} sees ${dark.length === 1 ? 'it' : 'them'}.`
     const numbers =
       top && chain
         ? [
             giant(
               c,
               ice,
-              percent([...own]),
+              lacks([...own]) ? '?' : percent([...own]),
               'of ' + what + ': ' + top.short + (hidden ? ', above the water' : ''),
               high * 0.6,
               true,
@@ -353,15 +402,35 @@ export const iceberg = defineView({
             giant(
               c,
               ice,
-              percent([...chain]),
-              'of ' + what + be + 'below the water and ' + (size ? 'supports it' : 'support it'),
+              lacks([...chain]) ? '?' : percent([...chain]),
+              'of ' +
+                what +
+                be +
+                (dark.length ? 'lower in the ice and ' : 'below the water and ') +
+                (size ? 'supports it' : 'support it'),
               high,
               false,
             ),
           ]
         : [
-            giant(c, ice, percent(tip.nodes), 'of ' + what + be + 'above the water', high * 0.6, true),
-            giant(c, ice, under, 'of ' + what + be + 'below the water', high, false),
+            lacks(tip.nodes)
+              ? giant(c, ice, '?', 'The amount above the water is not known', high * 0.6, true)
+              : giant(c, ice, percent(tip.nodes), 'of ' + what + be + 'above the water', high * 0.6, true),
+            dark.length && !wet.length
+              ? giant(c, ice, '?', `For ${count(dark.length, 'capability')}, ${unsure}`, high, false)
+              : under === undefined
+                ? giant(c, ice, '?', 'The amount below the water is not known', high, false)
+                : giant(
+                    c,
+                    ice,
+                    under,
+                    dark.length
+                      ? `of ${what}${be}in work that ${who} does not see. ` +
+                          `For ${sum(dark.map(worth)) > 0 ? percent(dark) : count(dark.length, 'capability')}, it is not known.`
+                      : 'of ' + what + be + 'below the water',
+                    high,
+                    false,
+                  ),
           ]
     for (const number of numbers) {
       if (!number) continue
@@ -377,58 +446,96 @@ export const iceberg = defineView({
         (large
           ? ', and each small plane is ' + (tiny ? 'a group' : 'a capability') + levelEnd(atlas)
           : '') +
-        (hidden ? '. A capability has a piece at each depth where it has parts' : ''),
+        (hidden ? '. A capability has a piece at each depth where it has parts' : '') +
+        (blank.length ? '. A capability without a value has a small piece' : ''),
       items: [],
     })
+    if (dark.length)
+      c.legends.push({
+        type: 'items',
+        items: [
+          {
+            label: 'Not known if ' + who + ' sees it (' + decimal(dark.length) + ')',
+            color: c.quiet,
+            shape: 'dash',
+          },
+        ],
+      })
     if (hidden) partNotes(c, depth, who)
     else
       for (const l of parts) {
         const far = steps.get(l)
         if (far === 0) {
           c.note(l, 'Seen by ' + who, 'yes')
-          c.note(l, 'Supported by', count(carry.below.get(l) ?? 0, 'capability') + ' below the water')
+          const more = carry.open.get(l)
+          c.note(
+            l,
+            'Supported by',
+            count(carry.below.get(l) ?? 0, 'capability') +
+              ' below the water' +
+              (more ? ', and ' + decimal(more) + ' not known' : ''),
+          )
         } else {
-          c.note(l, 'Steps from ' + who, far === undefined ? 'no path' : String(far))
+          if (unknown.has(l)) c.note(l, 'Seen by ' + who, 'not known')
+          else
+            c.note(
+              l,
+              (unknown.size && far !== 1 ? 'Known steps from ' : 'Steps from ') + who,
+              far === undefined ? 'no path' : String(far),
+            )
           const needs = carry.above.get(l) ?? 0
           if (needs) c.note(l, 'Supports', needs + ' of ' + tip.nodes.length + ' above the water')
         }
       }
-    findings(c, { depth, loose: loose.nodes, key, what, who, below: under, percent, top, chain })
+    findings(c, {
+      depth,
+      loose: loose.nodes,
+      key,
+      what,
+      who,
+      below: under,
+      percent,
+      top,
+      chain,
+      wet,
+      blank,
+    })
     c.description =
       'An iceberg. ' +
-      above +
-      '% of ' +
-      what +
-      be +
-      'above the water, where ' +
-      who +
-      (size ? ' sees it.' : ' sees them.') +
-      (tip.nodes.length < parts.length
-        ? ' The rest is in ' +
-          count(levels.length + (loose.nodes.length ? 1 : 0), 'layer') +
-          ' below the water.'
-        : '')
+      (lacks(tip.nodes)
+        ? 'The amount above the water is not known.'
+        : above +
+          '% of ' +
+          what +
+          be +
+          'above the water, where ' +
+          who +
+          (size ? ' sees it.' : ' sees them.')) +
+      (dark.length
+        ? ` For ${count(dark.length, 'capability')}${depth.level}, ${unsure}`
+        : tip.nodes.length < parts.length
+          ? ' The rest is in ' +
+            count(levels.length + (loose.nodes.length ? 1 : 0), 'layer') +
+            ' below the water.'
+          : '')
   },
 })
 
 /** How the parts of a visible capability are, for its tooltip. */
-function partNotes(c: Context, { parts, home, steps }: Depths, who: string) {
+function partNotes(c: Context, { parts, home, steps, unknown }: Depths, who: string) {
   const all = new Map<Node, Node[]>()
   for (const x of parts) all.set(home(x), [...(all.get(home(x)) ?? []), x])
   for (const [l, own] of all) {
-    const of = (test: (steps: number | undefined) => boolean) =>
-      own.filter((x) => test(steps.get(x))).length + ' of ' + count(own.length, 'part')
+    const of = (test: (x: Node) => boolean) => own.filter(test).length + ' of ' + count(own.length, 'part')
     c.note(
       l,
       'Seen by ' + who,
-      of((s) => s === 0),
+      of((x) => steps.get(x) === 0),
     )
-    if (own.some((x) => !steps.has(x)))
-      c.note(
-        l,
-        'No path to ' + who,
-        of((s) => s === undefined),
-      )
+    const open = (x: Node) => unknown.has(x)
+    if (own.some(open)) c.note(l, 'Not known', of(open))
+    const lost = (x: Node) => !steps.has(x) && !open(x)
+    if (own.some(lost)) c.note(l, 'No path to ' + who, of(lost))
   }
 }
 
@@ -481,15 +588,20 @@ function giant(c: Context, ice: Ice, value: string, words: string, most: number,
 
 /** The capability below the water that the most capabilities above the water need. */
 interface Key {
+  /** The one with the largest amount, when others have the same number. */
   node: Node
   above: number
+  /** All that have this number, with the largest amount first. */
+  same: readonly Node[]
 }
-function widest(c: Context, carried: ReadonlyMap<Node, number>): Key | undefined {
+function widest(c: Context, carried: readonly (readonly [Node, number])[]): Key | undefined {
   const size = c.maybe('size')
   const worth = (l: Node) => size?.of(l) ?? 0
-  return [...carried]
-    .map(([node, above]) => ({ node, above }))
-    .sort((a, b) => b.above - a.above || worth(b.node) - worth(a.node) || a.node.index - b.node.index)[0]
+  const above = Math.max(0, ...carried.map(([, n]) => n))
+  const same = carried
+    .flatMap(([node, n]) => (n === above ? [node] : []))
+    .sort((a, b) => worth(b) - worth(a) || a.index - b.index)
+  return same.length ? { node: same[0], above, same } : undefined
 }
 
 interface Reading {
@@ -498,80 +610,137 @@ interface Reading {
   key: Key | undefined
   what: string
   who: string
-  /** The part that is below the water. */
-  below: string
+  /** The part that is below the water, when the model has an amount for it. */
+  below: string | undefined
   percent: (nodes: readonly Node[]) => string
   top: Node | undefined
   chain: ReadonlySet<Node> | undefined
+  /** The parts that the customer does not see. */
+  wet: readonly Node[]
+  /** The parts without an amount. */
+  blank: readonly Node[]
 }
 
-function findings(c: Context, { depth, loose, key, what, who, below, percent, top, chain }: Reading) {
-  const { parts, home, dry: tip, steps, level, nameOf, seen: shown } = depth
+function findings(c: Context, r: Reading) {
+  const { depth, loose, key, what, who, below, percent, top, chain, wet, blank } = r
+  const { parts, home, dry: tip, steps, level, nameOf, seen: shown, unknown } = depth
   const size = c.maybe('size')
-  const seen = new Set(tip)
-  const under = parts.filter((l) => !seen.has(l))
+  const dark = parts.filter((l) => unknown.has(l))
   const some = (value: number) => count(value, 'capability') + level
-  if (top && chain)
+  const Who = who[0].toUpperCase() + who.slice(1)
+  const take = (nodes: readonly Node[]) =>
+    size && nodes.some((l) => size.of(l) !== undefined)
+      ? (nodes.length === 1 ? ' It takes ' : ' They take ') + percent(nodes) + ' of ' + what + '.'
+      : ''
+  if (top && chain) {
+    const open = dark.filter((l) => chain.has(l)).length
     c.find(
       chain.size
         ? top.short +
             ' needs ' +
             some(chain.size) +
-            ' below the water, directly or through others.' +
-            (size
-              ? (chain.size === 1 ? ' It takes ' : ' They take ') +
-                percent([...chain]) +
-                ' of ' +
-                what +
-                '.'
-              : '')
+            (open ? '' : ' below the water') +
+            ', directly or through others.' +
+            (open ? ` For ${decimal(open)} of them, it is not known if ${who} sees them.` : '') +
+            take([...chain])
         : top.short + ' needs nothing below the water.',
       [...new Set([top, ...shown(chain)])],
     )
-  if (!under.length) c.find('The work is visible: ' + who + ' sees each capability.', shown(tip))
-  else {
-    const many = under.length + (level ? ' of the ' : ' of ') + some(parts.length)
+  }
+  const inWork = size && below !== undefined
+  if (dark.length) {
+    // Only those with a value can be below the water. The others are not a "no".
+    const of = `${decimal(wet.length)} of the ${some(tip.length + wet.length)} with a value`
+    if (wet.length)
+      c.find(
+        inWork
+          ? `${below} of ${what} is in work that ${who} does not see: ${of}.`
+          : `${Who} does not see ${of}.`,
+        shown(wet),
+      )
+    else if (tip.length)
+      c.find(
+        tip.length === 1
+          ? `${Who} sees ${nameOf(tip[0])}, the only capability${level} with a value.`
+          : `${Who} sees all ${some(tip.length)} with a value.`,
+        shown(tip),
+      )
     c.find(
-      size
+      `For ${decimal(dark.length)} of ${level ? 'the ' : ''}${some(parts.length)}, it is not known if ${who} sees ${dark.length === 1 ? 'it' : 'them'}.` +
+        take(dark),
+      shown(dark),
+    )
+  } else if (!wet.length) c.find('The work is visible: ' + who + ' sees each capability.', shown(tip))
+  else if (!tip.length) c.find(`${Who} sees none of the ${some(parts.length)}.`, shown(wet))
+  else {
+    const many = wet.length + (level ? ' of the ' : ' of ') + some(parts.length)
+    c.find(
+      inWork
         ? below + ' of ' + what + ' is in work that ' + who + ' does not see: ' + many + '.'
-        : who[0].toUpperCase() + who.slice(1) + ' does not see ' + many + ': ' + below + '.',
-      shown(under),
+        : Who + ' does not see ' + many + (size ? '.' : ': ' + below + '.'),
+      shown(wet),
     )
   }
   const worth = (l: Node) => (size ? (size.of(l) ?? 0) : 1)
-  const hidden = key?.node
-  if (key && key.above > 1)
+  // The capability with a name in the sentence about the support. It is not necessary to tell its amount again.
+  let told: Node | undefined
+  if (key && key.above > 1) {
+    const { node, above, same } = key
+    const all =
+      (above < tip.length ? above + ' of the ' : tip.length > 2 ? 'all ' : 'both ') +
+      (above < tip.length || tip.length > 2 ? tip.length + ' ' : '') +
+      'capabilities above the water'
+    const way = ', directly or through others.'
+    if (same.length === 1) {
+      told = node
+      c.find(`${nameOf(node)} is below the water, but ${all} need it${way}`, [home(node)])
+    } else if (same.length < 4)
+      c.find(
+        `${list(same.map(nameOf))} are below the water, but ${all} need each of them${way}`,
+        shown(same),
+      )
+    else {
+      if (size && worth(node) > worth(same[1])) told = node
+      c.find(
+        `${some(same.length)} below the water each support ${all}${way}` +
+          (told ? ` The largest of these is ${nameOf(node)}: ${size!.text(worth(node))}.` : ''),
+        shown(same),
+      )
+    }
+  }
+  const most = Math.max(0, ...wet.map(worth))
+  const large = wet.filter((l) => worth(l) === most)
+  // One of the capabilities without a value can have a larger amount below the water.
+  if (!chain && !dark.length && size && most > 0 && !(large.length === 1 && large[0] === told)) {
+    const [first] = large
+    const far = steps.get(first)
     c.find(
-      nameOf(key.node) +
-        ' is below the water, but ' +
-        (key.above < tip.length ? key.above + ' of the ' : tip.length > 2 ? 'all ' : 'the ') +
-        tip.length +
-        ' capabilities above the water need it, directly or through others.',
-      [home(key.node)],
-    )
-  const large = [...under].sort((a, b) => worth(b) - worth(a))[0]
-  if (!chain && size && large && large !== hidden && worth(large) > 0) {
-    const far = steps.get(large)
-    c.find(
-      'The largest amount below the water is ' +
-        nameOf(large) +
-        ': ' +
-        size.text(size.of(large)) +
-        ', ' +
-        (far ? count(far, 'step') + ' from ' + who : 'with no path to ' + who) +
-        '.',
-      [home(large)],
+      large.length > 3
+        ? `${some(large.length)} share the largest amount below the water: ${size.text(most)} each.`
+        : large.length > 1
+          ? `The largest amount below the water is ${size.text(most)}, in each of ${list(large.map(nameOf))}.`
+          : `The largest amount below the water is ${nameOf(first)}: ${size.text(most)}` +
+            (far === undefined ? `, with no path to ${who}.` : `, ${count(far, 'step')} from ${who}.`),
+      shown(large),
     )
   }
-  const part = (start: string) => (size ? ' ' + start + percent(loose) + ' of ' + what + '.' : '')
-  if (loose.length)
+  if (loose.length) {
+    const path = dark.length ? 'no known path to ' : 'no path to '
     c.find(
-      loose.length === 1
-        ? nameOf(loose[0]) + ' has no path to ' + who + '.' + part('It takes ')
-        : some(loose.length) + ' have no path to ' + who + '.' + part('They take '),
+      (loose.length === 1 ? nameOf(loose[0]) + ' has ' : some(loose.length) + ' have ') +
+        path +
+        who +
+        '.' +
+        take(loose),
       shown(loose),
     )
-  else if (under.length) c.find('Each capability below the water has a path to ' + who + '.', shown(under))
+  } else if (wet.length && !dark.length)
+    c.find('Each capability below the water has a path to ' + who + '.', shown(wet))
+  if (blank.length)
+    c.find(
+      `${some(blank.length)} ${blank.length === 1 ? 'has' : 'have'} no ${lower(size!.label)}, so the percentages do not have ${blank.length === 1 ? 'it' : 'them'}.`,
+      shown(blank),
+    )
 }
 
 /** Some lines at the left side: a name and its numbers. */
@@ -842,10 +1011,13 @@ const touches = (p: Polygon, b: Box) =>
   p.some(([x, y]) => x > b.x - 3 && x < b.x + b.width + 3 && y > b.y && y < b.y + b.height) ||
   [0, 0.5, 1].some((t) => [0, 1].some((u) => holds(p, [b.x + b.width * t, b.y + b.height * u])))
 
-/** The name of a facet at its best size, or nothing when the facet is too small. */
-function nameOf(c: Context, f: Facet, amount: string | undefined, dry: boolean, large: boolean) {
+/**
+ * The name of a facet at its best size, or nothing when the facet is too small. The ice above the water can have a
+ * notch, and a layer with one piece has the wave of the layer below it.
+ */
+function nameOf(c: Context, f: Facet, amount: string | undefined, notched: boolean, large: boolean) {
   const big = clamp(Math.sqrt(area(f.shape)) / 6, 10.5, 20)
-  const find = dry ? boxInside : boxIn
+  const find = notched ? boxInside : boxIn
   const long =
     big > (large ? 11 : 14) && amount
       ? nameIn(c, f.node.short, f.shape, big, 26, c.text.width(amount, 12), find)
@@ -899,8 +1071,14 @@ const boxOf = (shape: Polygon): Box => {
 /** A piece between two peaks ends where the ice ends. */
 const air = (c: Context, f: Facet) => (f.open ? { 'clip-path': 'url(#tip-' + c.uid + ')' } : {})
 
+/** Ice above the water, ice below it, and the ice that nobody measured: an outline of dashes without planes. */
+type Kind = 'dry' | 'wet' | 'open'
+const edgeOf = (kind: Kind, fill: string) =>
+  kind === 'dry' ? mix(fill, '#4C8BAA', 0.55) : mix(fill, '#FFFFFF', kind === 'open' ? 0.72 : 0.62)
+const dashes = '5 4'
+
 /** One piece of ice: flat planes that meet at one point, and that take more or less light. */
-function facet(c: Context, f: Facet, fill: string, dry: boolean, name: Name, pale: boolean): Mark {
+function facet(c: Context, f: Facet, fill: string, kind: Kind, name: Name, pale: boolean): Mark {
   const [x, y] = centroid(f.shape)
   // A capability can have a piece at more than one depth. Its first place is the one that other views use.
   return c.cap(
@@ -909,15 +1087,16 @@ function facet(c: Context, f: Facet, fill: string, dry: boolean, name: Name, pal
     pale ? { opacity: 0.22 } : {},
     path(draw(f.shape), {
       fill,
-      stroke: dry ? mix(fill, '#4C8BAA', 0.55) : mix(fill, '#FFFFFF', 0.62),
-      'stroke-width': dry ? 1 : 1.2,
+      stroke: edgeOf(kind, fill),
+      'stroke-width': kind === 'dry' ? 1 : 1.2,
+      'stroke-dasharray': kind === 'open' ? dashes : null,
       'stroke-linejoin': 'round',
       'data-mark': 1,
       ...air(c, f),
     }),
     g(
       { 'pointer-events': 'none', ...air(c, f) },
-      planesOf(f, fill, dry),
+      kind !== 'open' && planesOf(f, fill, kind === 'dry'),
       name
         ? words(c, f, name, fill)
         : area(f.shape) > 60 && circle(x, y, 3.2, { fill: c.color(f.node), stroke: '#FFFFFF' }),
@@ -933,20 +1112,22 @@ function regions(
   c: Context,
   cut: Cut,
   tones: readonly string[],
-  dry: boolean,
+  kind: Kind,
   names: Names,
   pale: (l: Node) => boolean,
   key: Node | undefined,
   detail: boolean,
 ): Mark[] {
-  const edge = (fill: string) => (dry ? mix(fill, '#4C8BAA', 0.55) : mix(fill, '#FFFFFF', 0.62))
+  const dry = kind === 'dry'
+  const dash = kind === 'open' ? dashes : null
   const plane = (f: Facet) => {
     const fill = ramp(tones, f.light)
     const attrs = f.leaves.every(pale) ? { opacity: 0.22 } : {}
     const shape = path(draw(f.shape), {
       fill,
-      stroke: edge(fill),
+      stroke: edgeOf(kind, fill),
       'stroke-width': 0.6,
+      'stroke-dasharray': dash,
       'stroke-linejoin': 'round',
       'data-mark': 1,
       ...air(c, f),
@@ -965,6 +1146,7 @@ function regions(
         fill: 'none',
         stroke: dry ? '#5F93AC' : mix(ramp(tones, 1), '#FFFFFF', 0.72),
         'stroke-width': dry ? 1.5 : 1.8,
+        'stroke-dasharray': dash,
         'stroke-linejoin': 'round',
         'pointer-events': 'none',
         ...air(c, f),

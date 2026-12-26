@@ -1,8 +1,9 @@
-import { groupShare, groupWords } from '../model/count.js'
+import { allLevels, groupCount, groupShare, groupWords } from '../model/count.js'
 import { circle, g, n, path } from '../scene/node.js'
 import { mean, random } from '../scene/geometry.js'
 import { At, insideOf, standsFor } from './inside.js'
 import { lower, rowsOf } from './parts.js'
+import { leaders, shareOrAll } from './unknown.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context } from './view.js'
 
@@ -98,7 +99,8 @@ export const garden = defineView({
           const values = aspects.map((a) => a.part(group))
           const have = values.filter((v): v is number => v !== undefined)
           const m = have.length ? mean(have) : 0
-          const lo = have.length ? Math.min(...have) : -1
+          // The only known aspect is not a weak one, and equal aspects have no weakest one.
+          const lo = Math.max(...have) > Math.min(...have) ? Math.min(...have) : -1
           if (have.length === k) {
             scores.push({ group, mean: m })
             values.forEach(
@@ -249,20 +251,50 @@ export const garden = defineView({
         ),
       ],
     })
-    c.legends.push({ type: 'items', items: [{ label: 'Weakest aspect', color: '#FFFFFF' }] })
+    const full = allLevels(c.atlas)
+    const open = full.leaves.filter((l) => aspects.some((a) => full.number(a.id, l) === undefined))
+    const partial = scores.length < groups.length
+    c.legends.push({
+      type: 'items',
+      items: [
+        { label: partial ? 'Weakest of the known aspects' : 'Weakest aspect', color: '#FFFFFF' },
+        ...(partial ? [{ label: 'Not known', color: c.quiet, shape: 'dash' as const }] : []),
+      ],
+    })
+    // Only a group with all its aspects can say which one is the weakest.
+    const [one] = groupWords(c.atlas)
+    const share = (value: number) =>
+      !partial
+        ? groupShare(c.atlas, value)
+        : scores.length === 1
+          ? `the only ${one} with all aspects`
+          : `${value} of the ${groupCount(c.atlas, scores.length)} with all aspects`
     const order = [...weakest].sort((a, b) => b[1] - a[1])
-    if (order.length)
-      c.find(order[0][0] + ' is the weakest aspect in ' + groupShare(c.atlas, order[0][1]) + '.')
-    scores.sort((a, b) => a.mean - b.mean)
-    if (scores.length > 2)
+    const first = order.filter((q) => q[1] === order[0][1])
+    if (first.length === 1) c.find(`${first[0][0]} is the weakest aspect in ${share(first[0][1])}.`)
+    else if (first.length === k) c.find(`Each aspect is the weakest one in ${share(first[0][1])}.`)
+    else if (first.length)
       c.find(
-        'The smallest flowers are ' +
-          list(scores.slice(0, 3).map((q) => q.group.short)) +
-          '. The best is ' +
-          scores[scores.length - 1].group.short +
-          '.',
-        scores.slice(0, 3).map((q) => standsFor(q.group)),
+        `${list(first.map((q) => q[0]))} are the weakest aspects, ${first.length === 2 ? 'both' : 'each'} in ${share(first[0][1])}.`,
       )
+    else if (scores.length) c.find('No aspect is weaker than another one.')
+    else c.find(`No ${one} has a value for each aspect, so the weakest one is not known.`)
+    scores.sort((a, b) => a.mean - b.mean)
+    const rank = (q: (typeof scores)[number]) => q.mean.toFixed(6)
+    const small = leaders(scores, rank, 3),
+      [top] = leaders([...scores].reverse(), rank, 1)
+    if (scores.length > 2 && (small.length || top))
+      c.find(
+        [
+          small.length &&
+            `The smallest flower${small.length > 1 ? 's are' : ' is'} ${list(small.map((q) => q.group.short))}.`,
+          top && `The best is ${top.group.short}.`,
+        ]
+          .filter(Boolean)
+          .join(' '),
+        small.map((q) => standsFor(q.group)),
+      )
+    if (open.length) c.find(`For ${shareOrAll(full, open.length)}, one aspect or more is not known.`)
     tellInside(c)
     c.description =
       count(groups.length, 'flower') +
@@ -289,16 +321,20 @@ function tellInside(c: Context) {
     const values = aspects.map((a) => a.part(node))
     if (values.some((v) => v === undefined)) return []
     const low = Math.min(...(values as number[]))
-    return [{ node, low, weak: aspects.filter((_, i) => values[i] === low) }]
+    const least = aspects.filter((_, i) => values[i] === low)
+    // Equal aspects have no weakest one.
+    return [{ node, low, least, weak: least.length < aspects.length ? least : [] }]
   })
-  if (!all.length) return
+  if (!all.some((q) => q.weak.length)) return
   const times = aspects
     .map((a) => ({ a, n: all.filter((q) => q.weak.includes(a)).length }))
     .sort((p, q) => q.n - p.n)
   const [first] = [...all].sort((p, q) => p.low - q.low)
+  const weak = times.filter((q) => q.n === times[0].n)
+  const known = all.length < inside.leaves.length ? ' with all aspects' : ''
   c.find(
-    `${At(inside)}, ${times[0].a.label} is the weakest in ${times[0].n} of ${count(all.length, 'capability')}. ` +
-      `One of the shortest petals is ${first.weak[0].label} in ${inside.name(first.node)}: ${first.weak[0].text(first.weak[0].of(first.node))}.`,
+    `${At(inside)}, ${list(weak.map((q) => q.a.label))} ${weak.length > 1 ? 'are each' : 'is'} the weakest in ${times[0].n} of ${count(all.length, 'capability')}${known}. ` +
+      `One of the shortest petals is ${first.least[0].label} in ${inside.name(first.node)}: ${first.least[0].text(first.least[0].of(first.node))}.`,
     [inside.holder(first.node)],
   )
 }

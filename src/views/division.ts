@@ -142,7 +142,9 @@ export const division = defineView({
     const depth = (x: number, y: number) => -(tall ? far(y, x) : far(x, y))
     const money = (nodes: readonly Node[]) => {
       if (!cost) return ''
-      const text = cost.text(sum(nodes.map(weigh)))
+      const open = nodes.filter((l) => cost.of(l) === undefined).length
+      if (open && open === nodes.length) return lower(cost.label) + ' not known'
+      const text = (open ? 'at least ' : '') + cost.text(sum(nodes.map(weigh)))
       return cost.unit ? text : lower(cost.label) + ' ' + text
     }
     const leaving = new Set(s.own)
@@ -729,7 +731,14 @@ export const division = defineView({
       })
     if (real.hidden)
       c.legends.push({ type: 'items', label: 'Each circle is a capability' + level, items: [] })
-    if (cost) c.legends.push({ type: 'items', label: 'Area: ' + lower(cost.label), items: [] })
+    if (cost) {
+      const open = parts.filter((l) => cost.of(l) === undefined).length
+      c.legends.push({
+        type: 'items',
+        label: 'Area: ' + lower(cost.label) + (open ? '. ' + open + ' without a value are small' : ''),
+        items: [],
+      })
+    }
     const copied = new Map(s.copies.map((x) => [x.node, x]))
     const cut = new Map<Node, number>()
     for (const x of s.copies)
@@ -835,7 +844,9 @@ function findings(c: Context, s: Split, splits: readonly Split[], cost?: Bound) 
   // The surprise: the part takes little with it, and leans on much more that stays.
   const lent = s.copies.filter((x) => !x.leaves).map((x) => x.node)
   const total = (nodes: readonly Node[]) => sum(nodes.map((l) => cost?.of(l) ?? 0))
-  if (cost?.unit && s.own.length && total(lent) > total(s.own))
+  const open = (nodes: readonly Node[]) => nodes.some((l) => cost?.of(l) === undefined)
+  // The part can take more with it when one of its own amounts is not known.
+  if (cost?.unit && s.own.length && !open(s.own) && total(lent) > total(s.own))
     c.find(
       s.name +
         ' takes ' +
@@ -845,18 +856,21 @@ function findings(c: Context, s: Split, splits: readonly Split[], cost?: Bound) 
         ' with it. It also needs ' +
         count(lent.length, 'capability') +
         (lent.length === 1 ? ' that stays, which takes ' : ' that stay, which take ') +
+        (open(lent) ? 'at least ' : '') +
         cost.text(total(lent)) +
         '.',
       seen(lent),
     )
-  const strong = [...s.copies].sort((x, y) => y.ends.length - x.ends.length)[0]
-  if (strong?.ends.length > 1 && !(s.loose.length && c.findings.length > 2))
+  const ends = Math.max(0, ...s.copies.map((x) => x.ends.length))
+  const strong = s.copies.filter((x) => x.ends.length === ends)
+  if (ends > 1 && strong.length < 4 && !(s.loose.length && c.findings.length > 2))
     c.find(
-      nameOf(strong.node) +
-        ' is the strongest tie. ' +
-        strong.ends.length +
-        ' capabilities on the other side need it.',
-      seen([strong.node, ...strong.ends]),
+      list(strong.map((x) => nameOf(x.node))) +
+        (strong.length > 1 ? ' are the strongest ties. ' : ' is the strongest tie. ') +
+        ends +
+        ' capabilities on the other side need ' +
+        (strong.length > 1 ? 'each of them.' : 'it.'),
+      seen(strong.flatMap((x) => [x.node, ...x.ends])),
     )
   if (s.loose.length)
     c.find(
@@ -871,19 +885,16 @@ function findings(c: Context, s: Split, splits: readonly Split[], cost?: Bound) 
     )
   else {
     const same = splits.filter((x) => x.kind === s.kind && x !== s)
-    const easy = same.reduce<Split | undefined>(
-      (a, b) => (!a || b.copies.length < a.copies.length ? b : a),
-      undefined,
-    )
-    if (easy && easy.copies.length < many && c.findings.length < 4)
+    const few = Math.min(...same.map((x) => x.copies.length))
+    const easy = same.filter((x) => x.copies.length === few)
+    if (easy.length && few < many && c.findings.length < 4)
       c.find(
-        easy.name +
-          ' is the easiest ' +
-          s.kind +
+        list(easy.map((x) => x.name)) +
+          (easy.length > 1 ? ` are the easiest ${s.kind}s` : ` is the easiest ${s.kind}`) +
           ' to separate, with ' +
-          (easy.copies.length ? count(easy.copies.length, 'copy', 'copies') : 'no copy') +
-          '.',
-        seen(easy.own.length ? easy.own : easy.common),
+          (few ? count(few, 'copy', 'copies') : 'no copy') +
+          (easy.length > 1 && few ? ' each.' : '.'),
+        seen(easy.flatMap((x) => (x.own.length ? x.own : x.common))),
       )
   }
 }

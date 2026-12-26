@@ -1,4 +1,4 @@
-import { shareOf, shownCount } from '../model/count.js'
+import { levelEnd, shownCount } from '../model/count.js'
 import { g, h, path } from '../scene/node.js'
 import { clamp, draw } from '../scene/geometry.js'
 import { mix } from '../scene/color.js'
@@ -7,6 +7,12 @@ import { count, decimal, defineView, list } from './view.js'
 import type { Context } from './view.js'
 import { At, insideOf } from './inside.js'
 import { lower, month } from './parts.js'
+import { insideLacking, lacking, leaders, shareKnown } from './unknown.js'
+
+/** How much fog lies on a value of this age, from 0 to 1. */
+const fogAt = (age: number, good: number) => clamp((age / good - 0.357) / 1.071, 0, 1)
+/** With this much fog or more, a value is old, and a reader does not see it. */
+const lost = 0.6
 
 export const fog = defineView({
   id: 'fog',
@@ -74,11 +80,16 @@ export const fog = defineView({
     const r = map.radius
     // Warm, so that nobody takes old data for a low value.
     const veil = c.theme.dark ? '#5B6D76' : '#E8E1D6'
+    // Fog lies on a value. A capability without one has no colour that the fog can hide.
+    const known = leaves.filter((l) => m.of(l) !== undefined)
+    const none = leaves.filter((l) => m.of(l) === undefined)
+    const dated = known.filter((l) => age.of(l) !== undefined)
     const old = leaves.map((l) => {
       const a = age.of(l)
-      return a === undefined ? 1 : clamp(((a + plus) / good - 0.357) / 1.071, 0, 1)
+      if (m.of(l) === undefined) return 0
+      return a === undefined ? 1 : fogAt(a + plus, good)
     })
-    const clear = leaves.filter((l, i) => old[i] < 0.6 && m.of(l) !== undefined)
+    const clear = leaves.filter((l, i) => m.of(l) !== undefined && old[i] < lost)
     const id = c.uid + '-fog'
     c.defs.push(
       h(
@@ -165,7 +176,7 @@ export const fog = defineView({
           c.label(
             x,
             y - total / 2 + fit.height + num * 0.95,
-            old[i] < 0.6 && value !== undefined ? m.short(value) : '?',
+            value === undefined ? 'no value' : old[i] < lost ? m.short(value) : '?',
             num,
             { 'text-anchor': 'middle', fill: ink },
           ),
@@ -189,34 +200,77 @@ export const fog = defineView({
       items: domains.map((d) => ({ label: d.short, color: c.color(d), shape: 'line' })),
     })
     c.scaleLegend(m)
-    c.legends.push({ type: 'items', items: [{ label: 'Old data (?)', color: veil }] })
+    c.legends.push({
+      type: 'items',
+      items: [
+        { label: dated.length < known.length ? 'Old data, or no date (?)' : 'Old data (?)', color: veil },
+      ],
+    })
+    // The date of the model is not always the day on which a person reads it.
+    const when = plus
+      ? 'After ' + count(plus, 'month') + ' with no new assessments, '
+      : 'In ' + month(c.atlas.today()) + ', '
+    const undated = known.length - dated.length
     c.find(
-      // The date of the model is not always the day on which a person reads it.
-      (plus
-        ? 'After ' + count(plus, 'month') + ' with no new assessments, '
-        : 'In ' + month(c.atlas.today()) + ', ') +
-        (clear.length === 1 ? 'the value of ' : 'the values of ') +
-        shareOf(c.atlas, clear.length) +
-        (clear.length === 1 ? ' is still good.' : ' are still good.'),
-      clear,
+      when +
+        (known.length === 1 && leaves.length > 1
+          ? clear.length
+            ? 'the only value is still good.'
+            : undated
+              ? 'the only value has no date.'
+              : 'the only value is old.'
+          : clear.length || known.length === leaves.length
+            ? (clear.length === 1 ? 'the value of ' : 'the values of ') +
+              shareKnown(c.atlas, clear.length, known.length) +
+              (clear.length === 1 ? ' is still good.' : ' are still good.')
+            : undated
+              ? 'no value is known to be still good.'
+              : `none of the ${decimal(known.length)} values${levelEnd(c.atlas)} is still good.`) +
+        (undated && known.length > 1 ? ' ' + lacking(undated, 'date') : ''),
+      known.length > 1 ? clear : known,
     )
-    const lost = leaves
+    if (none.length)
+      c.find(
+        (none.length === 1
+          ? none[0].short + ' has no '
+          : count(none.length, 'capability') + levelEnd(c.atlas) + ' have no ') +
+          lower(m.label) +
+          (none.length === 1 ? '.' : ': ' + list(none.map((l) => l.short)) + '.'),
+        none,
+      )
+    const past = known
       .filter((l) => !clear.includes(l))
       .sort((a, b) => (age.of(b) ?? 1e9) - (age.of(a) ?? 1e9))
-    if (lost.length)
-      c.find('Assess these first: ' + list(lost.slice(0, 5).map((l) => l.short)) + '.', lost.slice(0, 5))
+    // Those with the same age as the fifth one are in the list too.
+    const fifth = past[4] && age.of(past[4])
+    const first = past.filter((l, i) => i < 5 || age.of(l) === fifth)
+    if (past.length && (known.length > 1 || !none.length))
+      c.find(
+        (none.length
+          ? 'Of those with a value, assess ' + (first.length > 1 ? 'these first: ' : '')
+          : 'Assess these first: ') +
+          list(first.map((l) => l.short)) +
+          (none.length && first.length === 1 ? ' first.' : '.'),
+        first,
+      )
     tellInside(c, plus, good)
+    const hidden = insideLacking(c, 'value')
+    if (hidden) c.find(hidden)
     const byDomain = domains
       .map((d) => ({ d, part: d.leaves.filter((l) => clear.includes(l)).length / d.leaves.length }))
       .sort((a, b) => a.part - b.part)
-    if (byDomain.length > 1 && byDomain[0].part < 0.6)
-      c.find('The ' + lower(m.label) + ' is least certain in ' + byDomain[0].d.name + '.', [byDomain[0].d])
+    const least = leaders(byDomain, (q) => q.part, 2)
+    if (byDomain.length > least.length && least.length && byDomain[0].part < 0.6) {
+      const low = least.filter((q) => q.part === least[0].part).map((q) => q.d)
+      c.find(`The ${lower(m.label)} is least certain in ${list(low.map((d) => d.name))}.`, low)
+    }
     c.description =
       'A hexagon map of ' +
       shownCount(c.atlas) +
       '. Colour shows ' +
       lower(m.label) +
-      '. Fog shows old assessments.'
+      '. Fog shows old assessments.' +
+      (none.length ? ' ' + lacking(none.length) : '')
   },
 })
 
@@ -227,12 +281,16 @@ function tellInside(c: Context, plus: number, good: number) {
   const age = inside.data.measure('assessed'),
     m = inside.data.measure('value')
   const dated = inside.leaves.filter((l) => age.of(l) !== undefined && m.of(l) !== undefined)
-  const still = dated.filter((l) => age.of(l)! + plus <= good)
-  const [oldest] = [...dated].sort((a, b) => age.of(b)! - age.of(a)!)
-  if (!oldest) return
+  const still = dated.filter((l) => fogAt(age.of(l)! + plus, good) < lost)
+  const months = Math.max(...dated.map((l) => age.of(l)!))
+  const oldest = dated.filter((l) => age.of(l) === months)
+  if (!oldest.length) return
+  const time = count(Math.round(months + plus), 'month')
   c.find(
-    `${At(inside)}, ${decimal(still.length)} of ${count(inside.leaves.length, 'value')} ${still.length === 1 ? 'is' : 'are'} still good. ` +
-      `The oldest is ${inside.name(oldest)}: ${count(Math.round(age.of(oldest)! + plus), 'month')}.`,
-    [inside.holder(oldest)],
+    `${At(inside)}, ${decimal(still.length)} of ${count(dated.length, 'value')} ${still.length === 1 ? 'is' : 'are'} still good. ` +
+      (oldest.length === 1
+        ? `The oldest is ${inside.name(oldest[0])}: ${time}.`
+        : `${decimal(oldest.length)} are the oldest: ${time}.`),
+    oldest.map(inside.holder),
   )
 }

@@ -5,6 +5,7 @@ import { circle, n, path, rect } from '../scene/node.js'
 import type { Point } from '../scene/geometry.js'
 import { standsFor } from './inside.js'
 import { halo, lower } from './parts.js'
+import { shareLacking } from './unknown.js'
 import { count, decimal, defineView, list } from './view.js'
 
 /** A smooth value between two points of a series. */
@@ -51,6 +52,10 @@ export const pulse = defineView({
     const all = full === c.atlas ? data : loads(full)
     const inside = all.length > data.length ? all : data
     const deep = inside === all ? full : c.atlas
+    // A group without a load is not a quiet one. Nobody knows when it is busy.
+    const none = full.leaves.filter((l) => !Array.isArray(full.value(m, l)))
+    const sure = none.length ? ' with a value' : ''
+    const empty = c.atlas.groups.filter((group) => !data.some((r) => r.group === group))
     const many = data.length > 48
     const rows = many ? data.slice(0, 48) : data
     const steps = Math.max(2, ...rows.map((r) => r.v.length))
@@ -204,14 +209,24 @@ export const pulse = defineView({
               inside === data
                 ? { label: 'Above ' + limit + (m.unit ? ' ' + m.unit : ''), color: '#FF8552' }
                 : { label: 'Groups inside above the limit', color: '#FF8552', shape: 'dot' as const },
-              ...(quiet.length ? [{ label: 'No group is above the limit', color: '#2F4F5D' }] : []),
+              ...(quiet.length ? [{ label: `No group${sure} is above the limit`, color: '#2F4F5D' }] : []),
             ]
           : []),
         { label: m.label, color: '#FFFFFF', shape: 'line' as const },
+        ...(empty.length
+          ? [
+              {
+                label: 'No value: ' + list(empty.map((q) => q.short)),
+                color: c.quiet,
+                shape: 'dash' as const,
+              },
+            ]
+          : []),
       ],
     })
     // Without a quiet time, the numbers below the lines show the least busy one.
-    const least = over.map((r, i) => ({ i, k: r.length })).sort((a, b) => a.k - b.k)[0]
+    const calm = over.map((r, i) => ({ i, k: r.length })).sort((a, b) => a.k - b.k)
+    const [least] = calm
     if (inside !== data && !quiet.length && Number.isFinite(limit) && (x1 - x0) / steps > 26) {
       c.add(
         c.label(x0 - 12, c.height - 6, 'In total', 13, {
@@ -229,37 +244,41 @@ export const pulse = defineView({
       )
     }
     const free = quiet.length === 1 && quiet[0][1] - quiet[0][0] === steps - 1
-    if (!free && !quiet.length && Number.isFinite(limit))
+    const timeOf = (q: { i: number }) => name + ' ' + (q.i + 1)
+    if (!free && !quiet.length && Number.isFinite(limit)) {
+      const same = calm.filter((q) => q.k === least.k)
       c.find(
-        'No ' +
-          name +
-          ' is good for a large change. The best is ' +
-          name +
-          ' ' +
-          (least.i + 1) +
-          ', with ' +
-          groupCount(deep, least.k) +
-          ' above the limit.',
+        `No ${name} is good for a large change. ` +
+          (same.length > 1 ? `The best are ${list(same.map(timeOf))}` : `The best is ${timeOf(least)}`) +
+          `, with ${groupCount(deep, least.k)} above the limit.`,
       )
-    if (quiet.length && !free)
-      c.find('The best times for a large change: ' + list(quiet.map((q) => span(q).toLowerCase())) + '.')
-    const peak = over.map((r, i) => ({ i, r })).sort((a, b) => b.r.length - a.r.length)[0]
-    if (peak?.r.length)
+    }
+    if (quiet.length && !free) {
+      // With more times of the same length than the picture shows, these are not the only best ones.
+      const last = quiet[quiet.length - 1]
+      const more = runs.filter((q) => q[1] - q[0] === last[1] - last[0]).some((q) => !quiet.includes(q))
       c.find(
-        'The busiest time is ' +
-          name +
-          ' ' +
-          (peak.i + 1) +
-          '. ' +
+        `${more ? 'Good' : 'The best'} times for a large change: ${list(quiet.map((q) => span(q).toLowerCase()))}.`,
+      )
+    }
+    const [peak] = over.map((r, i) => ({ i, r })).sort((a, b) => b.r.length - a.r.length)
+    if (peak?.r.length) {
+      const same = over.map((r, i) => ({ i, r })).filter((q) => q.r.length === peak.r.length)
+      const above = [...new Set(same.flatMap((q) => q.r.map((r) => r.group)))]
+      const all = above.length === peak.r.length
+      c.find(
+        (same.length > 1 ? 'The busiest times are ' : 'The busiest time is ') +
+          list(same.map(timeOf)) +
+          (same.length > 1 && !all ? '. In each, ' : '. ') +
           groupCount(deep, peak.r.length) +
           (peak.r.length === 1 ? ' is' : ' are') +
-          ' above the limit: ' +
-          list(peak.r.map((r) => r.group.short)) +
+          ' above the limit' +
+          (all ? ': ' + list(above.map((q) => q.short)) : '') +
           '.',
-        peak.r.map((r) => r.group),
+        above,
       )
-    else if (Number.isFinite(limit))
-      c.find('No ' + groupWords(deep)[0] + ' is above the limit, at any time.')
+    } else if (Number.isFinite(limit))
+      c.find(`No ${groupWords(deep)[0]}${sure} is above the limit, at any time.`)
     else {
       const top = rows
         .map((r) => ({ g: r.group as Node, v: Math.max(...r.v) }))
@@ -279,6 +298,7 @@ export const pulse = defineView({
     const [worst] = often
     if (worst?.k) {
       const same = often.filter((r) => r.k === worst.k)
+      const top = same.filter((r) => r.v === worst.v)
       const times = ' above the limit in ' + worst.k + ' of ' + steps + ' ' + name + 's'
       c.find(
         same.length === 1
@@ -286,14 +306,20 @@ export const pulse = defineView({
           : groupCount(deep, same.length) +
               ' are' +
               times +
-              '. The highest ' +
-              lower(m.label) +
-              ' of these is in ' +
-              worst.g.name +
-              '.',
+              '.' +
+              (top.length === 1 ? ` The highest ${lower(m.label)} of these is in ${worst.g.name}.` : ''),
         same.map((r) => r.g),
       )
     }
+    if (none.length)
+      c.find(
+        shareLacking(
+          full,
+          none.length,
+          lower(m.label),
+          `, so nobody knows when ${none.length === 1 ? 'it is' : 'they are'} busy`,
+        ),
+      )
     c.description = 'Ridge lines of ' + lower(m.label) + ' for ' + groupCount(c.atlas, rows.length) + '.'
   },
 })

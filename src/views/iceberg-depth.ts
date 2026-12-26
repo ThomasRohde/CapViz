@@ -2,7 +2,7 @@ import { chainOf } from '../model/chain.js'
 import type { Node } from '../model/types.js'
 import { realOf } from './real.js'
 import type { Real } from './real.js'
-import type { Data } from './view.js'
+import type { Bound, Data } from './view.js'
 
 /**
  * How deep each part of the model is. The parts are the capabilities at the level where the links are written,
@@ -13,6 +13,8 @@ export interface Depths extends Pick<Real, 'parts' | 'home' | 'hidden' | 'level'
   /** The parts that the customer sees, and the rule that decides it. */
   dry: readonly Node[]
   rule: string
+  /** The parts for which the model does not say if the customer sees them. They are not below the water. */
+  unknown: ReadonlySet<Node>
   /** The number of links to the nearest part that the customer sees. */
   steps: ReadonlyMap<Node, number>
 }
@@ -25,46 +27,76 @@ export const depthsOf = (data: Data): Depths =>
     const { parts } = real
     // An open part of the model can also have its way to the customer outside it.
     const outside = units.filter((x) => !home(x))
-    const { test, rule } = ruleOf(data, parts)
+    const { test, open, rule } = ruleOf(data, [...parts, ...outside])
     const found = [...parts, ...outside].filter(test)
-    const dry = found.filter((x) => real.order.has(x))
-    // There is always some ice above the water.
-    if (!dry.length) {
-      dry.push(parts[0])
-      found.push(parts[0])
-    }
     const at = stepsTo(found)
     return {
       ...{ parts, home: real.home, hidden: real.hidden, level: real.level },
       ...{ nameOf: real.nameOf, seen: real.seen },
-      dry,
+      dry: found.filter((x) => real.order.has(x)),
+      unknown: new Set(parts.filter(open)),
       rule,
       steps: new Map(parts.flatMap((x) => (at(x) === undefined ? [] : [[x, at(x)!] as const]))),
     }
   })
 
-/** What the customer sees, by the best data that the model has. */
-function ruleOf(data: Data, parts: readonly Node[]): { test: (x: Node) => boolean; rule: string } {
+interface Rule {
+  test: (x: Node) => boolean
+  /** True when nobody knows it. The rules without a value know it for each part. */
+  open: (x: Node) => boolean
+  rule: string
+}
+
+/**
+ * What the customer sees, by the best data that the full model has. An opened part has the rule of its model, so
+ * the answer for a capability is the same in each picture.
+ */
+function ruleOf(data: Data, all: readonly Node[]): Rule {
   const { atlas } = data
-  const { unitsOf, piecesOf, needs } = chainOf(atlas)
-  const seen = data.maybe('seen')
+  const { full } = atlas
+  const { unitsOf, needs } = chainOf(atlas)
+  const seen = seenOf(data)
   const clear = (x: Node) => (seen?.part(x) ?? 0) >= 0.5
-  if (parts.some(clear)) return { test: clear, rule: 'Visibility of 50% or more' }
+  if (all.some(clear))
+    return { test: clear, open: (x) => seen?.of(x) === undefined, rule: 'Visibility of 50% or more' }
+  const never = () => false
+  const { journeys } = data.encoding
   const first = new Set(
-    data.set('journeys')?.items.flatMap(({ steps: [step] }) => {
-      if (!step) return []
-      const named = atlas.full.find(String(step.data.capability))
-      const own = piecesOf(step.node)
-      // The journey can name a part of a visible capability.
-      const units = own.length > 1 && named ? new Set(unitsOf(named)) : undefined
-      return units ? own.filter((x) => units.has(x)) : own
+    full.sets.get(String(journeys))?.items.flatMap(({ steps: [step] }) => {
+      const named = step && full.find(String(step.data.capability))
+      return named ? [named.id] : []
     }),
   )
-  if (first.size) return { test: (x) => first.has(x), rule: 'The first step of each journey' }
-  const rule = 'No other capability needs them'
+  if (first.size) {
+    // The step can be a part of a unit, or a group with some units in it.
+    const holds = new Set([...first].flatMap((id) => trail(full.find(id)).map((n) => n.id)))
+    return {
+      test: (x) => holds.has(x.id) || trail(full.find(x.id)).some((n) => first.has(n.id)),
+      open: never,
+      rule: 'The first step of each journey',
+    }
+  }
   const supplies = new Set(needs.map((l) => l.from))
   const last = (x: Node) => !unitsOf(x).some((u) => supplies.has(u))
-  return { test: last, rule }
+  // When all capabilities are in loops, no one is at the end, and nobody knows what the customer sees.
+  const none = !all.some(last)
+  return { test: last, open: none ? () => true : never, rule: 'No other capability needs them' }
+}
+
+/** How much the customer sees. An opened part without a value still has the measure of its model. */
+function seenOf(data: Data): Bound | undefined {
+  const own = data.maybe('seen')
+  const { measures, full } = data.atlas
+  if (own || full === data.atlas) return own
+  const m = [...measures.values()].find((m) => m.role === 'visibility' && !m.coverage)
+  return m && full.measures.get(m.id)?.coverage ? data.bind(m) : undefined
+}
+
+/** A capability and all that are above it. */
+function trail(node: Node | null | undefined): Node[] {
+  const out: Node[] = []
+  for (let n = node; n; n = n.parent) out.push(n)
+  return out
 }
 
 /**
@@ -72,7 +104,7 @@ function ruleOf(data: Data, parts: readonly Node[]): { test: (x: Node) => boolea
  * patient" gives "the patient".
  */
 export function viewer(data: Data) {
-  const word = /\bby (?:the |an? |our )?(\w+)$/i.exec(data.maybe('seen')?.label ?? '')?.[1]
+  const word = /\bby (?:the |an? |our )?(\w+)$/i.exec(seenOf(data)?.label ?? '')?.[1]
   return 'the ' + (word?.toLowerCase() ?? 'customer')
 }
 
@@ -90,16 +122,21 @@ export interface Support {
   above: ReadonlyMap<Node, number>
   /** For each part above the water, the number of parts below the water that it needs. */
   below: ReadonlyMap<Node, number>
+  /** The same for the parts of which nobody knows if the customer sees them. */
+  open: ReadonlyMap<Node, number>
 }
 export const carryOf = (data: Data): Support =>
   data.atlas.memo(['iceberg carry', data.encoding.seen, data.encoding.journeys].join(' '), () => {
-    const { dry } = depthsOf(data)
+    const { dry, unknown } = depthsOf(data)
     const above = new Map<Node, number>(),
-      below = new Map<Node, number>()
+      below = new Map<Node, number>(),
+      open = new Map<Node, number>()
     for (const top of dry) {
       const all = supportFor(data, [top])
-      below.set(top, all.size)
+      const dark = [...all].filter((x) => unknown.has(x)).length
+      below.set(top, all.size - dark)
+      open.set(top, dark)
       for (const x of all) above.set(x, (above.get(x) ?? 0) + 1)
     }
-    return { above, below }
+    return { above, below, open }
   })
