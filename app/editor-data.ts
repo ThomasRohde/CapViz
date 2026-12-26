@@ -3,6 +3,7 @@ import type {
   Atlas,
   CapabilityNode,
   Edit,
+  ItemInput,
   Measure,
   MeasureInput,
   ModelInput,
@@ -1220,18 +1221,21 @@ function dataThen(then: Sheet, now: Sheet) {
 function placesThen(then: Sheet, now: Sheet, twin: ReadonlyMap<string, string>): Edit[] {
   return Object.entries(now.atlas.input.sets ?? {}).flatMap(([set, { items }]): Edit[] => {
     const next = [...(items ?? [])]
+    const before = then.atlas.input.sets?.[set]?.items ?? []
+    // An item can have a new name now. It is still the same item. Two items can also have one name.
+    const same = (a: ItemInput | undefined, b: ItemInput) =>
+      !!a && a.id === b.id && (!!b.id || a.name === b.name)
     let any = false
-    ;(then.atlas.input.sets?.[set]?.items ?? []).forEach((it, i) => {
+    before.forEach((it, i) => {
       const more = (it.capabilities ?? []).flatMap((c) => {
         const id = twin.get(typeof c === 'string' ? c : c.capability)
         return id === undefined ? [] : [typeof c === 'string' ? id : { ...c, capability: id }]
       })
       if (!more.length) return
       any = true
-      // An item can have a new name now. It is still the same item. Two items can also have one name.
-      const same = (x: typeof it | undefined) => !!x && x.id === it.id && (!!it.id || x.name === it.name)
-      const at = same(next[i]) ? i : next.findIndex(same)
-      const by = at < 0 ? next.findIndex((x) => x.name === it.name) : at
+      const at = same(next[i], it) ? i : next.findIndex((x) => same(x, it))
+      // When it went away, a new one with its name can stand in its place, but not one that was another item before.
+      const by = at < 0 ? next.findIndex((x) => x.name === it.name && !before.some((o) => same(o, x))) : at
       if (by < 0) next.push({ ...it, capabilities: more })
       else next[by] = { ...next[by], capabilities: [...(next[by].capabilities ?? []), ...more] }
     })

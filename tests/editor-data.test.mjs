@@ -521,7 +521,7 @@ test('a copy has the state from the moment of the copy, also when the row change
     }),
   )
   const paste = (...edits) => {
-    const sheet = after(then, edits)
+    const sheet = edits.reduce((s, e) => after(s, [typeof e === 'function' ? e(s) : e]), then)
     const { edits: made, ids } = data.copies(sheet, ['a'], null, sheet.kids(null).length, then)
     const now = after(sheet, made)
     const n = now.node(ids[0])
@@ -590,6 +590,18 @@ test('a copy has the state from the moment of the copy, also when the row change
   // An owner that nobody has any more comes back with the copy.
   const alone = paste({ do: 'list', set: 'owners', id: 'a', names: [] })
   assert.deepEqual(places(alone, 'owners'), [['b'], ['a-copy']])
+  // A system that went away comes back as it was. The other one with its name is not in its place.
+  const lost = { do: 'item', set: 'systems', item: 's2', values: null }
+  assert.deepEqual(places(paste(lost), 'systems'), [['b'], ['a-copy', 'a1-copy']])
+  // A new one with the same name is in its place.
+  const again = paste(lost, { do: 'list', set: 'owners', id: 'a', names: [] }, (sheet) => ({
+    do: 'define',
+    set: 'owners',
+    values: {
+      items: [...sheet.atlas.input.sets.owners.items, { id: 'o9', name: 'Anna', capabilities: ['a1'] }],
+    },
+  }))
+  assert.deepEqual(places(again, 'owners'), [['b'], ['a1', 'a-copy']])
   // A column with another unit has other numbers now, and a column that went away does not come back.
   const unit = paste(
     { do: 'measure', id: 'cost', values: { unit: 'EUR k' } },
