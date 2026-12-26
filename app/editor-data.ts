@@ -1172,16 +1172,12 @@ export function copies(
   const used = new Set(taken)
   const made: string[] = []
   const twin = new Map<string, string>()
-  const sets = Object.keys(sheet.atlas.input.sets ?? {})
   const visit = (n: CapabilityNode): { id: string; name: string } => {
     let id = n.id + '-copy'
     for (let i = 2; used.has(id); i++) id = n.id + '-copy-' + i
     used.add(id)
     twin.set(n.id, id)
-    for (const set of sets) {
-      const names = sheet.names(set, n.id)
-      if (names.length) edits.push({ do: 'list', set, id, names })
-    }
+    edits.push({ do: 'places', id, of: n.id })
     const { children: _, ...data } = n.data as { children?: unknown }
     return { ...data, name: n.name, id, ...(n.children.length ? { children: n.children.map(visit) } : {}) }
   }

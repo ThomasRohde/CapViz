@@ -417,6 +417,36 @@ test('a copy of rows keeps their links, and a link between two of the copies is 
   assert.deepEqual(now.links.texts('needs', 'a-copy'), sheet.links.texts('needs', 'a'))
 })
 
+test('a copy of a row goes to the same items, also when two of them have one name', () => {
+  const sheet = new Sheet(
+    createAtlas({
+      sets: {
+        systems: {
+          items: [
+            { id: 'x', name: 'CRM', vendor: 'Lindgren', capabilities: ['a'] },
+            { id: 'y', name: 'CRM', vendor: 'Own build', capabilities: ['b', 'b1'] },
+          ],
+        },
+        journeys: {
+          items: [{ id: 'j', name: 'Buy', capabilities: ['a', { capability: 'b1', stage: 'Pay' }] }],
+        },
+      },
+      roots: [
+        { id: 'a', name: 'Alpha' },
+        { id: 'b', name: 'Beta', children: [{ id: 'b1', name: 'Beta one' }] },
+      ],
+    }),
+  )
+  const { sets } = after(sheet, data.copies(sheet, ['b'], null, 2).edits).atlas.input
+  const [x, y] = sets.systems.items
+  assert.deepEqual([x.capabilities, y.capabilities], [['a'], ['b', 'b1', 'b-copy', 'b1-copy']])
+  assert.deepEqual(sets.journeys.items[0].capabilities, [
+    'a',
+    { capability: 'b1', stage: 'Pay' },
+    { capability: 'b1-copy', stage: 'Pay' },
+  ])
+})
+
 test('a group keeps an amount that nobody divided, and a sentence says which part of it the others get', () => {
   const sheet = new Sheet(
     createAtlas({
