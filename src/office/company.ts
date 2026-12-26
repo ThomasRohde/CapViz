@@ -12,6 +12,7 @@ import { declaration, fieldId, flush, holder, jump, office, packaged, paragraph,
 import type { Spot } from './slide.js'
 import { areaOf, isText, isTitle, Template } from './template.js'
 import type { Ground, Layout, Place } from './template.js'
+import { slideSize } from './size.js'
 import { themeFor } from './tones.js'
 import { childOf, childrenOf, piecesOf, prefixed, xmlEscape } from './xml.js'
 import type { XmlNode } from './xml.js'
@@ -233,8 +234,8 @@ function lookOf(t: Template, c: Choice) {
   return { theme, ...ground }
 }
 
-/** The units of a drawing in one inch of a normal slide. A drawing of 1000 units is 9.3 inches wide. */
-const units = 1000 / 9.3
+/** The units of a drawing in one inch of a normal slide. A drawing of 800 units is 9.3 inches wide. */
+const units = slideSize.width / 9.3
 
 /**
  * Read the template of a company, and get the theme and the size for the drawings. Draw with them, and give
