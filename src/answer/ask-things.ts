@@ -76,7 +76,9 @@ export function wordsOf(set: ItemSet): string {
 }
 /** A list of bad things. Its worst item has the highest severity, and not the weakest capabilities. */
 export const isBad = (set: ItemSet) =>
-  /\b(?:risks?|threats?|issues?|incidents?|problems?|findings?|pain points?|vulnerabilit\w+)\b/i.test(set.label)
+  /\b(?:risks?|threats?|issues?|incidents?|problems?|findings?|pain points?|vulnerabilit\w+)\b/i.test(
+    set.label,
+  )
 
 /** The role that a word asks for, also when the model has no such set. */
 export const roleAsked = (word: string) =>
