@@ -42,6 +42,7 @@ export {
   groupCount,
   groupShare,
   groupWords,
+  insideText,
   levelEnd,
   modelCount,
   shareOf,

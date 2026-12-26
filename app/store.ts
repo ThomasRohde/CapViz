@@ -7,10 +7,8 @@ export interface Card {
   /** The times in milliseconds. */
   made: number
   changed: number
-  /** The number of capabilities at all levels. */
-  count: number
-  /** The number of levels. */
-  levels?: number
+  /** Its size in the words of all texts: `87 capabilities in 8 domains and 24 groups`. */
+  size: string
   /** A single capability at the top is a domain of the map. Without this, it is the company, and the map hides it. */
   root?: boolean
   /**
@@ -84,6 +82,14 @@ const finished = (change: IDBTransaction) =>
       fail(change.error ?? new Error('The browser did not store the data'))
   })
 
+/** The words of the browser about its room are for a program. These are for the user. */
+const problem = (error: unknown) =>
+  isFull(error)
+    ? new DOMException('This browser has no more room for data of Atlas', 'QuotaExceededError')
+    : error
+export const isFull = (error: unknown) =>
+  error instanceof DOMException && error.name === 'QuotaExceededError'
+
 /** A database of this browser, or only the memory of the page when the browser refuses one. */
 class Store {
   private db: Promise<IDBDatabase | null> | null = null
@@ -93,6 +99,10 @@ class Store {
   lasting = true
   /** A newer Atlas in another tab changed the database, so this page must load again. */
   outdated = false
+  /** True when the memory of this page holds a model that goes away with the page. */
+  get loose() {
+    return !this.lasting && this.memory.get('cards')!.size > 0
+  }
   /** Why the data goes away with the page. */
   get refused() {
     return this.outdated
@@ -151,6 +161,11 @@ class Store {
     if (!db) return [...this.memory.get(table)!.values()] as T[]
     return wait(db.transaction(table).objectStore(table).getAll() as IDBRequest<T[]>)
   }
+  async keys(table: Table): Promise<string[]> {
+    const db = await this.open()
+    if (!db) return [...this.memory.get(table)!.keys()]
+    return wait(db.transaction(table).objectStore(table).getAllKeys() as IDBRequest<string[]>)
+  }
   /** Write some values together: all of them, or none. `undefined` removes a value. */
   async put(values: readonly Write[]): Promise<void> {
     await this.write(values)
@@ -202,9 +217,11 @@ class Store {
       } catch {
         // It ended by itself.
       }
-      throw error
+      throw problem(error)
     }
-    await end
+    await end.catch((error) => {
+      throw problem(error)
+    })
     return null
   }
 
@@ -232,6 +249,50 @@ export const page = newId('w')
 export async function cards(gone = false): Promise<Card[]> {
   const all = await store.all<Card>('cards')
   return all.filter((c) => !!c.gone === gone).sort((a, b) => b.changed - a.changed)
+}
+
+// The last words of a page -------------------------------------------------------------------------
+
+/** A state of a model that the store and one page both had. */
+export type Common = { model: ModelInput; extra: Card['extra'] } | null
+/** What a page keeps in a hurry when it closes. The database needs more time than the page has. */
+export interface Late {
+  by: string
+  card: Card
+  /** Only when the model has a change that the store does not have. */
+  model?: ModelInput
+  /** The last state that the store and this page both had. */
+  base?: Common
+}
+const lateKey = (id: string, by: string) => 'capviz-atlas-late ' + id + ' ' + by
+export const late = {
+  /** The last words about one model, or about all of them. */
+  all(id?: string): Late[] {
+    const start = id ? lateKey(id, '') : 'capviz-atlas-late '
+    try {
+      return Object.keys(localStorage)
+        .filter((key) => key.startsWith(start))
+        .map((key) => JSON.parse(localStorage.getItem(key)!) as Late)
+    } catch {
+      return []
+    }
+  },
+  put(words: Late) {
+    // Without the common state, Atlas asks more questions, but the change is there.
+    for (const w of [words, { ...words, base: null }])
+      try {
+        return localStorage.setItem(lateKey(w.card.id, w.by), JSON.stringify(w))
+      } catch {
+        // This place has less room than the database.
+      }
+  },
+  drop(id: string, by: string) {
+    try {
+      localStorage.removeItem(lateKey(id, by))
+    } catch {
+      // The browser refuses. Then there is nothing in it.
+    }
+  },
 }
 
 // Small bodies -------------------------------------------------------------------------------------
@@ -321,24 +382,74 @@ export async function emptyBin(now = Date.now()) {
   for (const c of await cards(true)) if (now - c.gone! > binDays * 24 * hour) await erase(c.id)
 }
 
-/** Make room when the browser is full: the pictures, and half of the automatic versions, the oldest first. */
-export async function makeRoom() {
-  const all = await store.all<Version>('versions')
-  const auto = all.filter((v) => v.why === 'auto' || v.why === 'restore').sort((a, b) => a.at - b.at)
-  const pictures = await store.all<{ id: string }>('pictures')
-  const old = auto.slice(0, Math.ceil(auto.length / 2)).map((v) => v.id)
-  await store.put([
-    ...remove(
-      'pictures',
-      pictures.map((p) => p.id),
-    ),
-    ...remove('versions', old),
-    ...remove('bodies', old),
-  ])
+/** So many versions did not help the last time. */
+let useless = 0
+/** Versions that went for nothing, and that the browser did not take back. They wait for the next write. */
+let owed: Write[] = []
+
+/**
+ * Write, also when the browser is full: first without the pictures, and then without the oldest versions that Atlas
+ * kept by itself, only as many as necessary. When that does not help, they come back. `cut` hears how many went.
+ */
+export async function withRoom<T>(write: () => Promise<T>, cut: (n: number) => void): Promise<T> {
+  const done = (answer: T) => {
+    useless = 0
+    if (owed.length)
+      void store.put(owed).then(
+        () => (owed = []),
+        () => {},
+      )
+    return answer
+  }
+  let full: unknown
+  /** The answer in a list, or null when the browser is still full. */
+  const go = async () => {
+    try {
+      return [done(await write())] as const
+    } catch (error) {
+      if (!isFull(error)) throw error
+      full = error
+      return null
+    }
+  }
+  let answer = await go()
+  if (answer) return answer[0]
+  const pictures = await store.keys('pictures')
+  if (pictures.length) {
+    await store.put(remove('pictures', pictures))
+    if ((answer = await go())) return answer[0]
+  }
+  // A state from before the user went back to an older one has no other copy, so it stays.
+  const auto = (await store.all<Version>('versions'))
+    .filter((v) => v.why === 'auto')
+    .sort((a, b) => a.at - b.at)
+  if (auto.length <= useless) throw full
+  const gone: Write[] = []
+  for (const [i, v] of auto.entries()) {
+    gone.push(['versions', v.id, v], ['bodies', v.id, await store.get('bodies', v.id)])
+    await dropVersions([v.id])
+    if ((answer = await go())) {
+      cut(i + 1)
+      return answer[0]
+    }
+    // Does the browser take the first one back? If not, no other one may go.
+    if (!i)
+      try {
+        await store.put(gone)
+        await dropVersions([v.id])
+      } catch {
+        break
+      }
+  }
+  useless = auto.length
+  await store.put(gone).catch(() => owed.push(...gone))
+  throw full
 }
 
 /** Atlas before version 1.6 kept one model, in another place. Take it over one time. */
-export async function takeOld(count: (m: ModelInput) => number) {
+let old: Promise<void> | null = null
+export const takeOld = (size: (m: ModelInput) => string) => (old ??= moveOld(size))
+async function moveOld(size: (m: ModelInput) => string) {
   const key = 'capviz-atlas-model'
   try {
     const text = localStorage.getItem(key)
@@ -350,7 +461,7 @@ export async function takeOld(count: (m: ModelInput) => number) {
       name: model.name ?? 'My model',
       made: now,
       changed: now,
-      count: count(model),
+      size: size(model),
       origin: { at: now },
     }
     await store.put([

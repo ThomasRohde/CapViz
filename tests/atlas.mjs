@@ -127,6 +127,57 @@ try {
   assert.match(await text('#notes h2.name'), /pricing/i)
   assert.equal(await page.locator('dialog[open]').count(), 0)
 
+  // The panel at the right: small numbers, the date of a group, and a text that belongs to a capability above.
+  await page.evaluate(() =>
+    window.atlasApp.work.create({
+      name: 'Notes',
+      measures: {
+        cost: { type: 'number', aggregate: 'sum', unit: 'EUR m' },
+        budget: { type: 'number', aggregate: 'sum', unit: 'EUR m' },
+        reviewed: { type: 'date' },
+        comment: { type: 'category' },
+      },
+      roots: [
+        {
+          id: 's',
+          name: 'Sales',
+          comment: 'Talk to Ann first',
+          budget: 9,
+          children: [
+            { id: 'p', name: 'Pricing', cost: 0.06, reviewed: '2026-01-10' },
+            { id: 'q', name: 'Quotes', cost: 12.34, reviewed: '2026-03-10', comment: 'Fine' },
+            { id: 'o', name: 'Orders', cost: 1 },
+          ],
+        },
+        {
+          id: 'l',
+          name: 'Legal',
+          children: [
+            { id: 'c', name: 'Contracts', comment: 'New team' },
+            { id: 'd', name: 'Claims', comment: 'Old tool' },
+          ],
+        },
+      ],
+    }),
+  )
+  const facts = async (id) => {
+    await page.evaluate((id) => window.atlasApp.view().options.onSelect(id), id)
+    return (await page.locator('#notes .facts').innerText()).replace(/\s+/g, ' ')
+  }
+  await page.waitForFunction(() => window.atlasApp.work.name === 'Notes')
+  assert.equal(
+    await facts('p'),
+    'Cost 0.06 EUR m Budget 3 EUR m its part of Sales Reviewed 2026-01-10 Comment Talk to Ann first from Sales',
+  )
+  assert.equal(
+    await facts('s'),
+    'Cost 13.4 EUR m Budget 9 EUR m Reviewed 2026-02 Comment Talk to Ann first',
+  )
+  assert.match(await text('#notes .capability'), /3 capabilities\. Values are combined/)
+  assert.equal(await facts('l'), 'Comment 2 different values')
+  await page.goto(base + 'atlas/?theme=light')
+  await view('map')
+
   // An address with a column that is not there shows the usual one. Almost the same name is enough.
   await page.goto(base + 'atlas/?view=map&by-color=no-such-column&theme=light')
   await view('map')
