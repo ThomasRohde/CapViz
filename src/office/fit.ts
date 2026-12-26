@@ -50,6 +50,8 @@ interface Rule {
   grow?: boolean
   /** The least height of a place. In a lower one, the parts of the drawing lie over each other. */
   low?: number
+  /** Each domain has its name in its colour in the picture, so the legend of the usual colours says nothing new. */
+  named?: boolean
   /** The settings that suit a slide. A setting of the person is stronger. */
   params?: Readonly<Record<string, string | number>>
 }
@@ -67,14 +69,14 @@ const rules: Readonly<Record<string, Rule>> = {
   eyes: { trim: 9 },
   fortress: { sizes: [0.84] },
   garden: { wide: [1, 0.84, 0.72] },
-  iris: { sizes: [0.84] },
+  iris: { sizes: [0.95, 0.84], named: true },
   ladders: { low: 380, wide: [0.92, 0.76] },
   contact: { sizes: [0.72] },
   forecast: { sizes: [0.82] },
   loom: { wide: [1] },
   map: { most: 48, sizes: [1] },
   orchard: { wide: [0.92, 0.84, 1] },
-  mobile: { wide: [0.8, 0.72], sizes: [0.77, 0.72] },
+  mobile: { wide: [0.8, 0.72], sizes: [0.77, 0.72], keep: true },
   outage: { sizes: [0.84] },
   patchwork: { most: 40 },
   pinball: { sizes: [0.72] },
@@ -366,6 +368,7 @@ export function slideScene(
     let here: typeof best
     for (const { box, size } of tries) {
       const raw = drawView(part, drawn, {
+        ...(rule.named && !rest.encode && { legend: false }),
         ...rest,
         ...(params && { params }),
         detail,
