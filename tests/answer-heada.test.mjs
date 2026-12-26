@@ -562,10 +562,13 @@ const every = {
     const items = p.items(s.support.encoding.units)
     const cost = using(p, s, 'size')
     const n = p.leaves.length
-    const money = (nodes) => sum([...new Set(nodes)].map((l) => p.amount(l, cost.key) ?? 0))
+    // The owners of one capability share its money equally, so all owners together never have more than there is.
+    const owners = (l) => items.filter((i) => i.nodes.includes(l)).length
+    const money = (nodes) => sum(nodes.map((l) => p.amount(l, cost.key) ?? 0))
+    const shares = (nodes) => sum(nodes.map((l) => (p.amount(l, cost.key) ?? 0) / owners(l)))
     const most = top(items.map((i) => i.nodes.length))
     if (/ the most: /.test(h.text) && s.values.load === 'size') {
-      const loads = items.map((i) => money(i.nodes))
+      const loads = items.map((i) => shares(i.nodes))
       has(h.text, `: ${figure(top(loads))} of ${figure(money(p.leaves))} `)
       near(Number(/ ([\d.]+) times the mean/.exec(h.text)?.[1] ?? 1), top(loads) / mean(loads))
       return true
@@ -579,7 +582,7 @@ const every = {
       return true
     }
     if (/ more than one$| more than one \w+$/.test(h.text)) {
-      const two = p.leaves.filter((l) => items.filter((i) => i.nodes.includes(l)).length > 1).length
+      const two = p.leaves.filter((l) => owners(l) > 1).length
       if (!/^(In .*, )?each capability .*has more/i.test(h.text)) part(h.text, two, n, p)
       assert.equal(size(h), two)
       return true
@@ -590,9 +593,9 @@ const every = {
       has(h.text, `${few} of ${items.length} `)
       // The proof has their names. With two equal ones, each order is right.
       const order = h.proof.rows.map((r) => items.find((i) => i.name === r.name))
-      const others = items.filter((i) => !order.includes(i)).map((i) => money(i.nodes))
-      assert.ok(least(order.map((i) => money(i.nodes))) >= top([0, ...others]) - 1e-9)
-      const got = (k) => money(order.slice(0, k).flatMap((i) => i.nodes)) / money(p.leaves)
+      const others = items.filter((i) => !order.includes(i)).map((i) => shares(i.nodes))
+      assert.ok(least(order.map((i) => shares(i.nodes))) >= top([0, ...others]) - 1e-9)
+      const got = (k) => shares(order.slice(0, k).flatMap((i) => i.nodes)) / money(p.leaves)
       assert.equal(own[1], percent(got(few)))
       assert.ok(got(few) >= 0.5 - 1e-9 && got(few - 1) < 0.5)
       return true
@@ -749,7 +752,7 @@ function check(model, name, options = {}, atlas = new Atlas(model), ids = mine) 
 /** The views whose first sentence is about the level of the picture, also when it counts nothing. */
 const countsShown = new Set([
   ...['map', 'constellations', 'garden', 'ladders', 'mobile', 'fortress', 'orchard', 'autumn', 'balance'],
-  ...['tenants', 'jugglers', 'stadium'],
+  ...['tenants', 'stadium'],
 ])
 
 for (const name of samples)

@@ -2,7 +2,7 @@ import type { Node } from '../../model/types.js'
 import { allLowest, article, complete, kindsOf, missing, percent } from '../../views/jigsaw-facts.js'
 import type { Fact } from '../../views/jigsaw-facts.js'
 import { loadsOf } from '../../views/jugglers-load.js'
-import type { Load } from '../../views/jugglers-load.js'
+import type { Load, Loads } from '../../views/jugglers-load.js'
 import { loadOf } from '../../views/jugglers-plan.js'
 import { adds } from '../../views/jugglers-load.js'
 import { an, wordOf } from '../../views/jugglers-report.js'
@@ -218,20 +218,22 @@ const tenants: Teller = (t) => {
 // Jugglers ------------------------------------------------------------------------------------------------------
 
 const jugglers: Teller = (t) => {
-  const s = drawn(t)
-  const m = t.maybe('size')
+  // The view counts the capabilities at the lowest level in each picture, because the parts of one can have
+  // different owners.
+  const s = at(t, t.atlas.levels.length)
+  const m = s.maybe('size')
   const sized = t.setting('load') === 'size' && !!m && adds(m)
-  const q = loadsOf(t, m)
+  const q = loadsOf(t, t.maybe('size'))
   const word = wordOf(t as unknown as Context)
   const words = word.endsWith('y') && !/[aeiou]y$/.test(word) ? word.slice(0, -1) + 'ies' : word + 's'
-  const all = s.leaves.length
+  const all = q.parts.length
   const load = (l: Load) => loadOf(l, sized)
-  const total = sized ? sum(s.leaves.map((l) => Math.max(0, m!.of(l) ?? 0))) : all
+  const total = sized ? sum(q.parts.map((p) => p.money ?? 0)) : all
   const middle = q.all.length ? sum(q.all.map(load)) / q.all.length : 0
   const part = (l: Load) =>
     sized
       ? `${amount({ ...m!, unit: '' }, l.size)} of ${amount(m!, total)}`
-      : s.part(l.balls.length, all).text
+      : s.part(l.count, all).text
   const against = (l: Load) => {
     const times = Math.round((load(l) / middle) * 10) / 10
     return times === 1 ? ', near the mean load' : `, ${exact(times)} times the mean load`
@@ -242,48 +244,47 @@ const jugglers: Teller = (t) => {
   const columns = [capital(s.many), ...(m && adds(m) ? [s.head(m)] : [])]
   const loads = order.map((l) => ({
     name: l.item.name,
-    values: [l.balls.length, ...(m && adds(m) ? [cell(l.size)] : [])],
+    values: [l.count, ...(m && adds(m) ? [cell(l.size)] : [])],
   }))
   const how =
-    `The number of ${s.many} of each ${word}${m && adds(m) ? `, and the sum of their ${lower(m.label)}` : ''}. One with more than one ${word} counts for each of them. The mean load is ${sized ? amount(m!, middle) : neat(middle)}.` +
+    `The number of ${s.many} of each ${word}${m && adds(m) ? `, and the sum of their ${lower(m.label)}` : ''}. One with more than one ${word} counts for each of them${m && adds(m) ? `, with an equal part of the ${lower(m.label)}` : ''}. The mean load is ${sized ? amount(m!, middle) : neat(middle)}.` +
     s.notes(t)
   const chosen = q.all.find((l) => l.item.id === t.setting('owner'))
   const nodes = (x: readonly { node: Node }[]) => x.map((b) => b.node)
-  const ballRows = (l: Load) =>
-    [...l.balls]
-      .sort((a, b) => b.size - a.size || a.node.index - b.node.index)
-      .map((b) => ({ node: b.node, values: m && adds(m) ? [cell(m.of(b.node))] : [] }))
+  const partsOf = (l: Load) => l.balls.flatMap((b) => b.parts)
+  const known = (l: { money: number | undefined }) => l.money ?? -1
+  const ownRows = (l: Load) =>
+    partsOf(l)
+      .sort((a, b) => known(b) - known(a) || a.node.index - b.node.index)
+      .map((p) => ({ node: p.node, values: m && adds(m) ? [cell(p.money), p.owners] : [] }))
   const one = (l: Load): Draft => ({
     text: [
       () => `${plain(l.item.name)} has ${part(l)}${q.all.length > 1 ? against(l) : ''}`,
       () => `${plain(l.item.name)} has ${part(l)}`,
     ],
-    nodes: nodes(l.balls),
+    nodes: nodes(partsOf(l)),
     how,
-    columns: m && adds(m) ? [s.head(m)] : [],
-    rows: ballRows(l),
+    columns: m && adds(m) ? [s.head(m), 'Number of ' + words] : [],
+    rows: ownRows(l),
   })
-  const shared = [...new Set(q.all.flatMap((l) => l.balls))].filter((b) => b.owners > 1)
-  const freeMoney = m && adds(m) ? sum(q.free.map((b) => b.size)) : 0
-  const f = s.part(q.free.length, all),
+  const shared = q.parts.filter((p) => p.owners > 1)
+  const free = q.parts.filter((p) => !p.owners)
+  const freeMoney = sum(free.map((p) => p.money ?? 0))
+  const least = free.some((p) => p.money === undefined) ? 'at least ' : ''
+  const f = s.part(free.length, all),
     p = s.part(shared.length, all)
   const nobody = word === 'owner' ? 'nobody owns' : `no ${word} has`
 
-  // The fewest owners that have half of the money. A capability with two owners counts one time.
+  // The fewest owners that have half of the money. The owners of one capability share its money equally.
   const money = (): Draft | undefined => {
     if (!m || !adds(m) || q.all.length < 4) return undefined
-    const sumOf = sum(s.leaves.map((l) => Math.max(0, m.of(l) ?? 0)))
-    const seen = new Set<Load['balls'][number]>()
+    const sumOf = sum(q.parts.map((p) => p.money ?? 0))
     const few: Load[] = []
     let got = 0
     for (const l of [...q.all].sort((a, b) => b.size - a.size)) {
       if (got >= sumOf / 2) break
       few.push(l)
-      for (const b of l.balls)
-        if (!seen.has(b)) {
-          seen.add(b)
-          got += b.size
-        }
+      got += l.size
     }
     if (!(sumOf > 0) || got < sumOf / 2 || few.length > q.all.length / 2) return undefined
     const what = (s.known(m).length < all ? 'known ' : '') + lower(m.label)
@@ -294,9 +295,9 @@ const jugglers: Teller = (t) => {
         () =>
           `${few.length === 1 ? 'one' : whole(few.length)} of ${whole(q.all.length)} ${words} ${few.length === 1 ? 'has' : 'have'} ${share(got, sumOf)} of the ${what}`,
       ],
-      nodes: nodes([...seen]),
+      nodes: nodes(few.flatMap(partsOf)),
       how:
-        `The ${words} with the most ${what} first, until they have half of ${amount(m, sumOf)}. Together they have ${amount(m, got)}, and a capability with two ${words} counts one time.` +
+        `The ${words} with the most ${what} first, until they have half of ${amount(m, sumOf)}. Together they have ${amount(m, got)}, and a capability with two ${words} gives each of them half of its ${lower(m.label)}.` +
         s.notes(t, m),
       columns: [s.head(m), 'Part of the total (%)'],
       rows: few.map((l) => ({ name: l.item.name, values: [cell(l.size), percentOf(l.size, sumOf)] })),
@@ -306,14 +307,14 @@ const jugglers: Teller = (t) => {
   const weakest = (): Draft | undefined => {
     const { rule } = q
     if (!rule || q.all.length < 2) return undefined
-    const partOf = (balls: Load['balls']) => {
-      const known = balls.filter((b) => b.weak !== undefined)
+    const partOf = (parts: Loads['parts']) => {
+      const known = parts.filter((b) => b.weak !== undefined)
       const weak = known.filter((b) => b.weak)
       return { known, weak, part: known.length ? weak.length / known.length : 0 }
     }
-    const usual = partOf([...new Set([...q.all.flatMap((l) => l.balls), ...q.free])])
+    const usual = partOf(q.parts)
     const [worst, next] = q.all
-      .map((l) => ({ l, ...partOf(l.balls) }))
+      .map((l) => ({ l, ...partOf(partsOf(l)) }))
       .filter((x) => x.known.length > 4)
       .sort((a, b) => b.part - a.part)
     if (!worst || worst.weak.length < 2 || worst.part <= usual.part * 1.15) return undefined
@@ -347,7 +348,7 @@ const jugglers: Teller = (t) => {
           q.all.length === 1
             ? {
                 text: () => `${names(most)} is the only ${word}, with ${part(first)}`,
-                nodes: nodes(first.balls),
+                nodes: nodes(partsOf(first)),
                 how,
                 columns,
                 rows: loads,
@@ -375,26 +376,26 @@ const jugglers: Teller = (t) => {
                     () =>
                       `${whole(most.length)} of ${whole(q.all.length)} ${words} have the most: ${part(first)} each`,
                   ],
-                  nodes: nodes(most.flatMap((l) => l.balls)),
+                  nodes: nodes(most.flatMap(partsOf)),
                   how,
                   columns,
                   rows: loads,
                 },
         ]),
-    q.free.length > 0 && {
+    free.length > 0 && {
       text: [
-        ...(q.free.length < 4 && all > 1
-          ? [(name: Names) => s.before(`${nobody} ${name.list(nodes(q.free))}`)]
+        ...(free.length < 4 && all > 1
+          ? [(name: Names) => s.before(`${nobody} ${name.list(nodes(free))}`)]
           : []),
-        ...(freeMoney > 0 && m!.unit ? [() => `${nobody} ${f.text}, with ${amount(m!, freeMoney)}`] : []),
+        ...(freeMoney > 0 && m!.unit ? [() => `${nobody} ${f.text}, with ${least}${amount(m!, freeMoney)}`] : []),
         () => `${nobody} ${f.text}`,
       ],
-      nodes: nodes(q.free),
+      nodes: nodes(free),
       how: `The ${s.many} that no item of ${t.set('units')!.label} has.` + s.notes(t, ...(m ? [m] : [])),
       columns: m && adds(m) ? [s.head(m)] : [],
-      rows: q.free.map((b) => ({ node: b.node, values: m && adds(m) ? [cell(m.of(b.node))] : [] })),
+      rows: free.map((p) => ({ node: p.node, values: m && adds(m) ? [cell(p.money)] : [] })),
     },
-    !q.free.length &&
+    !free.length &&
       q.all.length > 1 && {
         text: [
           () =>
