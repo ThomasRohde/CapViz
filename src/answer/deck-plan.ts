@@ -1,6 +1,6 @@
 import type { Atlas } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
-import type { Place } from '../office/fit.js'
+import type { Place } from '../scene/slide.js'
 import { viewOf } from '../views/index.js'
 import { ask } from './ask.js'
 import { Said } from './deck-answer.js'

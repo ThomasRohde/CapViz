@@ -10,8 +10,8 @@ import {
   slideAtlas,
   slideLevels,
   slideScene,
-} from '../office/fit.js'
-import type { Place } from '../office/fit.js'
+} from '../scene/slide.js'
+import type { Place } from '../scene/slide.js'
 import { screenSize, slideSize } from '../office/size.js'
 import type { Detail } from '../scene/detail.js'
 import { drawView, stillGuide } from '../scene/frame.js'

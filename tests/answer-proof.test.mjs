@@ -15,7 +15,7 @@ import {
 } from '../dist/answers.js'
 import { createAtlas, draw, openFile, rank, support, templateLook, viewOf, views } from '../dist/capviz.js'
 import { namesStart } from '../dist/answer/start.js'
-import { clashesIn, pointsOf, readingOf } from '../dist/office/fit.js'
+import { clashesIn, pointsOf, readingOf } from '../dist/scene/slide.js'
 import { slideSize } from '../dist/office/size.js'
 import { systemFonts, TextTools } from '../dist/scene/text.js'
 import { xmlText } from '../dist/office/xml.js'

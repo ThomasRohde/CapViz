@@ -11,7 +11,7 @@ import type { View } from '../views/view.js'
 import { templateLook } from './company.js'
 import { breathe, pptxType, toPptxBytes } from './pptx.js'
 import type { Cover, PptxOptions, SlideInput, SlideLink } from './pptx.js'
-import { slideAtlas, slideScene } from './fit.js'
+import { slideAtlas, slideScene } from '../scene/slide.js'
 import { slideSize } from './size.js'
 
 export interface DeckOptions extends Omit<PptxOptions, 'cover'> {
