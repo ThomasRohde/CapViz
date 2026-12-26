@@ -504,6 +504,8 @@ test('the text of a link leads back to the same capability, also when an id is t
         { id: 'b', name: 'Payments' },
         { id: 'c', name: 'a' },
         { id: 'd', name: 'Sales' },
+        { id: 's', name: 'Support' },
+        { id: 't', name: 'Support (24 h)' },
         { id: 'g', name: 'Gone', children: [{ id: 'e', name: 'Fees' }] },
         { id: 'f', name: 'Gone / Fees', children: [{ id: 'h', name: 'Fees' }] },
       ],
@@ -513,19 +515,54 @@ test('the text of a link leads back to the same capability, also when an id is t
         { from: 'e', to: 'd' },
         // No capability has this id, but one has this name.
         { from: 'gone', to: 'd' },
+        // With its delay, the name of the first one is the name of the second one.
+        { from: 's', to: 'd', delay: 24 },
+        { from: 't', to: 'd', delay: 24 },
       ],
     }),
   )
   const c = column(sheet, 'l:needs')
   const text = sheet.plain(c, sheet.node('d'), true)
-  assert.equal(text, '#a (4 h); b; e; #gone')
+  assert.equal(text, '#a (4 h); b; e; #gone; #s (24 h); Support (24 h) (24 h)')
   const same = data.read(sheet, c, text, undefined, 'd')
   assert.deepEqual(data.put(sheet, c, 'd', same.value), [])
   // One end less is one edit, and it is the right one.
-  const less = data.read(sheet, c, 'b; e; #gone', undefined, 'd')
+  const less = data.read(sheet, c, text.replace('#a (4 h); ', ''), undefined, 'd')
   assert.deepEqual(data.put(sheet, c, 'd', less.value), [{ do: 'unlink', from: 'a', to: 'd' }])
   // The name of a capability is still the name.
   const other = data.read(sheet, c, 'a', undefined, 'd')
   assert.deepEqual(other.value, ['a'])
   assert.equal(data.put(sheet, c, 'd', other.value)[0].from, 'c')
+})
+
+test('the text of the links comes back as the same links in models with confusing names', () => {
+  let seed = 7
+  const pick = (list) => list[(seed = (seed * 48271) % 2147483647) % list.length]
+  // An id with a delay at its end, such as `Support (24 h)`, has no clear text. No file gives such ids.
+  const ids = ['a', 'b', 'c', 'd', '1', 'Fees', '#a', 'Support', 'a / b', 'Loans']
+  const words = [...'aAb', 'Fees', 'Fees, Loans', 'Loans', 'a, b', 'Support', 'Support (24 h)', '#a']
+  words.push('Fees / Loans', 'a / b', 'x; y', '(4 h)', 'gone', 'Fees (2 d)')
+  for (let run = 0; run < 1000; run++) {
+    const roots = []
+    const nodes = [...new Set(Array.from({ length: 7 }, () => pick(ids)))].map((id) => {
+      return { id, name: pick(words), children: [] }
+    })
+    nodes.forEach((n, i) => (i && pick([0, 1]) ? pick(nodes.slice(0, i)).children : roots).push(n))
+    const links = Array.from({ length: 4 }, () => ({
+      from: pick([...nodes, { id: 'gone' }]).id,
+      to: pick(nodes).id,
+      delay: pick([undefined, 0.5, 4, 24, 48]),
+    })).filter(
+      (l, i, all) => l.from !== l.to && i === all.findIndex((o) => o.from === l.from && o.to === l.to),
+    )
+    const sheet = new Sheet(createAtlas({ roots, links }))
+    for (const c of ['l:needs', 'l:feeds'].flatMap((key) => column(sheet, key) ?? []))
+      for (const n of sheet.nodes) {
+        const text = sheet.plain(c, n, true)
+        const to = data.read(sheet, c, text, undefined, n.id)
+        const about = text + ' ' + JSON.stringify({ roots, links })
+        assert.ok(to.ok, about)
+        assert.deepEqual(data.put(sheet, c, n.id, to.value), [], about)
+      }
+  }
 })
