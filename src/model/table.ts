@@ -867,10 +867,19 @@ export function withLists(
       if (!list && (clear ? onlyGrades(role, cells) : !namesComeBack(key, cells))) continue
       const split = list ? (t: string) => t.split(';') : byComma(cells, role) ? commas : undefined
       const items = new Map<string, { id: string; number: number }[]>()
+      const read = own.map((n) => parts(n[key], split).map(entry))
+      const forms = oneForm(read.flatMap((all) => all.map((e) => e.name)))
       own.forEach((n, i) => {
-        for (const e of parts(n[key], split).map(entry))
-          items.set(e.name, [...(items.get(e.name) ?? []), { id: n.id, number: e.number ?? i }])
+        const here = new Set<string>()
+        for (const e of read[i]) {
+          const name = forms.get(sameName(e.name))!
+          // "Late data; late data" in one cell is one name.
+          if (e.name !== name && here.has(name)) continue
+          here.add(name)
+          items.set(name, [...(items.get(name) ?? []), { id: n.id, number: e.number ?? i }])
+        }
       })
+      issues.push(...withForms(key, read.flat(), forms))
       if (!list && split !== commas) issues.push(...withCommas(key, role, items))
       sets[list?.id ?? slug(key)] = {
         // `Owner` becomes `Owners`. A word of another language that stands for more than one keeps its form.
@@ -928,6 +937,35 @@ function suppliers(text: string, to: string, places: Places, comma: boolean): (E
   }
   if (found.some((e) => e.id)) return found
   return comma ? parts(text, commas).map(entry) : [entry(text)]
+}
+
+/** Names that differ only in capitals and spaces are one name. People type them like this in a workshop. */
+const sameName = (name: string) => name.normalize('NFC').toLowerCase().replace(/\s+/g, ' ')
+
+/** The most usual form of each name. When two are as usual as each other, it is the first one. */
+function oneForm(names: readonly string[]): Map<string, string> {
+  const counts = new Map<string, number>()
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1)
+  const best = new Map<string, string>()
+  for (const [name, count] of counts) {
+    const old = best.get(sameName(name))
+    if (old === undefined || count > counts.get(old)!) best.set(sameName(name), name)
+  }
+  return best
+}
+
+/** Tell which names became one. */
+function withForms(key: string, read: readonly Entry[], forms: ReadonlyMap<string, string>): Issue[] {
+  const others = [...new Set(read.map((e) => e.name))].filter((name) => forms.get(sameName(name)) !== name)
+  if (!others.length) return []
+  const more = others.length > 1 ? ` and ${others.length - 1} more like it` : ''
+  return [
+    {
+      code: 'same-name',
+      severity: 'warning',
+      message: `${key}: CapViz reads "${others[0]}" as "${forms.get(sameName(others[0]))}"${more}. Only the capitals or the spaces are different`,
+    },
+  ]
 }
 
 /** Tell about names with a comma, when they can be two names. */

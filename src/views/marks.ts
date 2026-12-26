@@ -43,6 +43,8 @@ const plain = { shape: 'M5 .6A4.4 4.4 0 1 1 4.99 .6Z', color: '#42525A', one: 'i
 const asked = ['issues', 'risks', 'policies']
 /** With more things than this, a legend with all names takes too much of the picture. */
 const mostNames = 12
+/** The size of a row that needs more room, as a part of the usual one. */
+const smallest = 0.8
 const paper = '#FFFFFF'
 const ink = '#102B35'
 
@@ -107,9 +109,9 @@ function words(set: ItemSet): { one: string; many: string } {
   return { one, many: one.replace(/y$/, 'ie') + 's' }
 }
 
-/** What stands in one box. */
+/** What stands in one box. Without a kind, it tells how many more marks there are. */
 interface Piece {
-  kind: Kind
+  kind?: Kind
   /** A number of the legend, or the count of a kind with more than one thing here. */
   text: string
   width: number
@@ -118,6 +120,8 @@ interface Piece {
 export class Marks {
   readonly kinds: readonly Kind[]
   private readonly own = new Map<Node, Map<Kind, Item[]>>()
+  /** True when a row has no room for all its marks. */
+  private short = false
 
   constructor(private readonly c: Context) {
     const value = String(c.param('marks') ?? NONE)
@@ -183,15 +187,32 @@ export class Marks {
         const s = count > 1 ? String(count) : ''
         return { kind, text: s, width: size * 0.95 + (s ? size * 0.14 + wide(s) : 0) }
       })
-    if (widthOf(icons, size) + size * 0.7 <= room) return icons
-    return icons.map((p) => ({ ...p, text: '', width: size * 0.95 }))
+    // A sign without a number means one, so no number goes away. The row gets a little smaller, and then the last
+    // signs become one number for all of them.
+    const fits = (all: readonly Piece[]) => (widthOf(all, size) + size * 0.7) * smallest <= room
+    const more = (from: number) => {
+      const text =
+        '+' +
+        sum(
+          this.kinds
+            .map((k) => this.of(node, k).length)
+            .filter((n) => n)
+            .slice(from),
+        )
+      return { text, width: wide(text) }
+    }
+    for (let n = icons.length; n > 0; n--) {
+      const some = n < icons.length ? [...icons.slice(0, n), more(n)] : icons
+      if (fits(some)) return some
+    }
+    return icons.length ? [more(0)] : []
   }
 
   /** The width of the row of a capability, with its own ground. */
   width(node: Node, size: number, room = Infinity): number {
     const all = this.pieces(node, size, room)
     if (!all.length) return 0
-    return widthOf(all, size) + (all[0].kind.numbers ? 0 : size * 0.7)
+    return widthOf(all, size) + (all[0].kind?.numbers ? 0 : size * 0.7)
   }
 
   /** The row of one capability. `x` is its middle, or its right end, and `y` is the middle of the letters. */
@@ -202,7 +223,8 @@ export class Marks {
     const small = Math.min(1, room / full)
     const left = end ? x - full * small : x - (full * small) / 2
     const high = size * 1.32
-    const numbered = !!all[0].kind.numbers
+    const numbered = !!all[0].kind?.numbers
+    this.short ||= all.some((p) => p.text.startsWith('+'))
     let at = numbered ? 0 : size * 0.35
     const out: Mark[] = numbered
       ? []
@@ -215,7 +237,8 @@ export class Marks {
           }),
         ]
     for (const { kind, text, width } of all) {
-      if (numbered)
+      if (!kind) out.push(this.c.label(at, size * 0.35, text, size, { 'font-weight': 700, fill: ink }))
+      else if (numbered)
         out.push(
           rect(at, -high / 2, width, high, {
             rx: size * 0.38,
@@ -275,6 +298,14 @@ export class Marks {
           ],
         })
     }
+    if (this.short)
+      c.legends.push({
+        type: 'art',
+        label: 'More marks, without room here',
+        width: 20,
+        height: 24,
+        marks: [c.label(10, 16.4, '+2', 12.5, { 'text-anchor': 'middle', 'font-weight': 700 })],
+      })
     for (const node of c.atlas.nodes) {
       const leaves = node.children.length ? node.leaves : [node]
       for (const kind of this.kinds) {
@@ -318,7 +349,8 @@ export class Marks {
     const one = tops.length === 1
     if (this.kinds.length === 1) {
       const all = first.set.items.filter((i) => i.nodes.length).length
-      const count = `${decimal(most)} of the ${decimal(all)} ${first.many}`
+      const share = most < all ? `${decimal(most)} of the` : most === 2 ? 'both' : 'all'
+      const count = [share, all > 2 && decimal(all), first.many].filter(Boolean).join(' ')
       return one
         ? ` ${names} ${serves ? 'serves' : 'has'} ${count}, more than any other.`
         : ` ${names} ${serves ? 'serve' : 'have'} the most, with ${count} each.`
@@ -399,7 +431,7 @@ const verb = (count: number, serves = false) =>
 const an = (word: string) => (/^[aeio]/.test(word) ? 'an ' : 'a ') + word
 const gap = (numbered: boolean) => (numbered ? 0.22 : 0.36)
 const widthOf = (all: readonly Piece[], size: number) =>
-  sum(all.map((p) => p.width)) + (all.length - 1) * gap(!!all[0]?.kind.numbers) * size
+  sum(all.map((p) => p.width)) + (all.length - 1) * gap(!!all[0]?.kind?.numbers) * size
 const round = (v: number) => String(Math.round(v * 1000) / 1000)
 const sign = (kind: Kind, x: number, y: number, size: number) =>
   path(kind.shape, {

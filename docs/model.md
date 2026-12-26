@@ -464,6 +464,7 @@ These are in `issues`, and do not stop a drawing:
 | … capabilities have the name … | `ambiguous-name` | A column such as Needs or Parent has a name that more than one capability has. The message tells which one CapViz uses. Write the ID. In Needs, you can also write the domain before the name: `Risk / Reporting` |
 | … is in more than one row | `repeated-row` | Two rows have the same names, so they are one capability. If they are two, give them different names or an ID |
 | Systems: CapViz reads "SAP, Visa" as one name | `comma-in-name` | Put a semicolon between two names. If it is one name, all is correct |
+| Pain points: CapViz reads "late data" as "Late data" | `same-name` | Only the capitals or the spaces are different, so it is one thing. If they are two, give one of them another name |
 | Cost: 1,200 is read as 1200 | `sheet-value` | Only for a workbook: how CapViz read a value, or why it left it out. Look if it is correct |
 | … formulas have no result in the file | `no-result` | Open the workbook in Excel and save it again |
 | … has more than one parent | `two-parents` | The message tells which one CapViz uses. Remove the other relation in your tool |

@@ -27,7 +27,7 @@ There are now 49 views, and all earlier ones are still here. In a large model, t
 
 - The new roles `goals`, `issues` (pain points), `risks` and `policies` for sets. A column with such a name becomes one, and so do the goals, assessments, principles and requirements of an ArchiMate file.
 - A column with lists of names, such as `Denmark; Sweden`, becomes a set, also when CapViz does not know its name.
-- `atlas.overall`, `atlas.wide` and `atlas.crossing`. For links: `atlas.written`, `atlas.partners`, `atlas.broad` and `atlas.lastLinked`.
+- `atlas.overall`, `atlas.wide` and `atlas.crossing`. `atlas.gap` is the distance to the target. For links: `atlas.written`, `atlas.partners`, `atlas.supplier`, `atlas.broad` and `atlas.lastLinked`.
 - A project that ends before it starts gives a note, and CapViz does not use these two dates.
 
 **Corrected**
@@ -36,7 +36,9 @@ There are now 49 views, and all earlier ones are still here. In a large model, t
 - **A group had a different mean at each level.** Now each capability at the lowest level counts once. A mean in a large model can change a little when you update.
 - **A chain of links went through groups.** A failure then reached too many capabilities at a high level. Now it goes through the links as you wrote them, and a view tells how many parts of a group it reaches.
 - **A link between two groups became links between their parts, which are not in the model.** A view of links now stops at the level where your model has them, and says so. `show`, `query` and a CSV give each link where you wrote it.
-- **The owner of a group was also an owner of each part.** Now the nearest owner counts.
+- **The owner of a group was also an owner of each part.** Now the nearest owner counts, and a group shows all owners of its lowest parts.
+- **A part of a capability with links seemed to have no effect.** [Outage](docs/views.md#outage) and [Shock wave](docs/views.md#shock-wave) now use the links of the nearest capability above it, and say so.
+- **"Late data" and "late data" were two pain points.** In a list of a sheet, names that differ only in capitals or spaces are one name. A note tells it.
 - **An owner had the money of the full group.** [Jugglers](docs/views.md#jugglers) adds up the capabilities at the lowest level, and two owners of one capability share its money.
 - **A failure in an opened part counted only that part.** [Outage](docs/views.md#outage) and [Shock wave](docs/views.md#shock-wave) give the numbers of the full model, and how many of them are in the part.
 - **An unknown value counted as a "no".** [Iceberg](docs/views.md#iceberg), [Fog](docs/views.md#fog), [Sea level](docs/views.md#sea-level), `simulate` and 12 more views now say how many values nobody knows.

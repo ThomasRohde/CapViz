@@ -676,8 +676,9 @@ export class Atlas {
   }
 
   /**
-   * The rule for owners, when the model names them at more than one level. The nearest owner wins, as for a value:
-   * the owner of the capability, then those of its parts, then the one of the group above it.
+   * The rule for owners, when the model names them at more than one level. For a capability at the lowest level, the
+   * nearest owner wins: its own one, or the one of the nearest group above it. A visible group has all owners that
+   * its lowest parts have.
    */
   private nearest(items: readonly ItemInput[]) {
     const named = new Set<Raw>()
@@ -686,20 +687,15 @@ export class Atlas {
         const raw = this.raw.get(typeof c === 'string' ? c : c?.capability)
         if (raw) named.add(raw)
       }
-    /** True when no other owner stands on the way up from a capability to the one above it. */
-    const free = (from: Raw, above: Raw) => {
-      for (let r = from.parent; r; r = r.parent)
-        if (r === above) return true
-        else if (named.has(r)) return false
-      return false
-    }
-    /** True when a part of this capability has no owner of its own, at any level. */
-    const open = (r: Raw): boolean => !named.has(r) && (!r.children.length || r.children.some(open))
+    /** True when a lowest part takes the owner that stands here, or the next one above. */
+    const open = (r: Raw): boolean => !r.children.length || r.children.some((p) => !named.has(p) && open(p))
     return (id: string, node: Node) => {
       const owned = this.raw.get(id)!,
         leaf = this.raw.get(node.id)!
-      if (owned === leaf) return true
-      return !named.has(leaf) && (free(owned, leaf) || (open(leaf) && free(leaf, owned)))
+      for (let r: Raw | null = owned; r; r = r.parent) if (r === leaf) return open(owned)
+      // The owner stands above. No other one can stand between them.
+      for (let r: Raw | null = leaf; r && r !== owned; r = r.parent) if (named.has(r)) return false
+      return open(leaf)
     }
   }
 
@@ -961,6 +957,40 @@ export class Atlas {
     return m && this.memo('overall\n' + m.id, () => this.numeric(m, this.joined(m, this.top)))
   }
 
+  /**
+   * How far a node is from its target. For a group, it is the mean of the gaps of its lowest parts that have both
+   * values. The mean of all values and the mean of all targets can come from different parts, so they do not tell it.
+   */
+  gap(now: Measure, target: Measure, node: Node): number | undefined {
+    return this.memo(['gap', now.id, target.id, node.id].join('\n'), () => {
+      if (now.aggregate !== 'mean' || target.aggregate !== 'mean') {
+        const [a, b] = [this.number(now, node), this.number(target, node)]
+        return a === undefined || b === undefined ? undefined : b - a
+      }
+      const found: [number, number][] = []
+      for (const n of node.implicit ? node.leaves : [node]) {
+        const raw = this.raw.get(n.id)!
+        /** The value of the nearest capability above this one. It applies to each part without an own value. */
+        const [upper, higher] = [now, target].map((m) => {
+          for (let r = raw.parent; r; r = r.parent) if (given(r.input[m.id])) return r.input[m.id]
+          return undefined
+        })
+        const walk = (r: Raw, a: unknown, b: unknown) => {
+          if (!given(a)) a = r.input[now.id]
+          if (!given(b)) b = r.input[target.id]
+          if (!r.children.length) {
+            if (!given(a)) a = upper
+            if (!given(b)) b = higher
+          }
+          if (typeof a === 'number' && typeof b === 'number') found.push([b - a, r.ends])
+          else r.children.forEach((p) => walk(p, a, b))
+        }
+        walk(raw, undefined, undefined)
+      }
+      return found.length ? combine.mean(found) : undefined
+    })
+  }
+
   /** The same as `value`, but only finite numbers. A date becomes an age in months. */
   number(measure: string | Measure, node: Node): number | undefined {
     const m = typeof measure === 'string' ? this.measures.get(measure) : measure
@@ -1035,6 +1065,23 @@ export class Atlas {
     for (const side of [needs, neededBy])
       for (const [n, delay] of side) if (delay === Infinity) side.set(n, undefined)
     return { needs, neededBy }
+  }
+
+  /**
+   * The capability whose links tell what needs this one: itself, when the model has such a link for it or for a part
+   * of it, or the nearest one above it that has. It is empty when no capability needs it. It can stand above the
+   * opened part.
+   */
+  supplier(node: Node): Node | undefined {
+    const { full } = this
+    const { linked, around } = full.memo('suppliers', () => {
+      const linked = new Set(full.written.map((l) => l.from))
+      return { linked, around: new Set([...linked].flatMap((n) => full.path(n))) }
+    })
+    const own = full.find(node.id)
+    if (!own || around.has(own)) return own && node
+    for (let n = own.parent; n; n = n.parent) if (linked.has(n)) return this.find(n.id) ?? n
+    return undefined
   }
 
   /** The number of links to and from a node, counted in the same way. */

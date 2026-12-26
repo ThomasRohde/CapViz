@@ -58,7 +58,7 @@ test('one kind has a number for each thing, and the legend has the names', () =>
   const scene = map(atlas, 'objectives')
   assert.ok(
     says(scene).includes(
-      '3 of 5 capabilities serve an objective. Payments serves 3 of the 3 objectives, more than any other.',
+      '3 of 5 capabilities serve an objective. Payments serves all 3 objectives, more than any other.',
     ),
   )
   assert.ok(says(scene).includes('Save is on 3 capabilities, more than any other objective.'))
@@ -202,4 +202,103 @@ test('the map can show the gap to the target', () => {
   // A cost has no target, so the map does not offer the choice.
   const cost = fromTable(parseTable('Capability,Cost,Target\nA,2,4\nB,3,4'))
   assert.ok(!('shows' in map(cost).values))
+})
+
+test('the gap of a group comes from its parts with a value and a target', () => {
+  const rows = [
+    'Domain\tGroup\tCapability\tMaturity\tTarget',
+    'Cards\tIssue\tNew card\t2\t2\nCards\tIssue\tStop card\t5\t',
+    'Loans\tLend\tCheck\t2\t2\nLoans\tLend\tPay out\t4\t4\nLoans\tLend\tCollect\t1\t',
+    'Pay\tSend\tAbroad\t3\t4\nPay\tSend\tAt home\t3\t3\nPay\tReceive\tCash\t\t5',
+  ]
+  const model = createAtlas(fromTable(parseTable(rows.join('\n'))))
+  const bank = createAtlas(JSON.parse(readFileSync('models/universal-bank.json', 'utf8')))
+  const gap = (level) => says(draw(model.with({ level }), 'map', { params: { shows: 'gap' } })).join(' ')
+  assert.match(
+    gap(1),
+    /the largest gap to the target is 0\.5: Pay\. 2 of the 3 capabilities at level 1 are at/,
+  )
+  assert.match(gap(2), /the largest gap to the target is 0\.5: Send\./)
+  assert.match(gap(3), /largest gap to the target is 1: Abroad\./)
+  // With all values, it is the same as the difference of the two means.
+  const [now, goal] = ['maturity', 'target'].map((id) => bank.measures.get(id))
+  for (const level of [1, 2, 3]) {
+    const a = bank.with({ level })
+    for (const l of a.leaves)
+      assert.ok(Math.abs(a.gap(now, goal, l) - (a.number(goal, l) - a.number(now, l))) < 1e-9)
+  }
+  // One target for a full group is the target of each part of it.
+  const above = createAtlas({
+    measures: { maturity: {}, target: {} },
+    roots: [
+      {
+        id: 'g',
+        name: 'G',
+        target: 4,
+        children: [
+          { id: 'a', name: 'a', maturity: 1 },
+          { id: 'b', name: 'b', maturity: 2 },
+          { id: 'c', name: 'c' },
+        ],
+      },
+      { id: 'h', name: 'H' },
+    ],
+  })
+  const [m, t] = ['maturity', 'target'].map((id) => above.measures.get(id))
+  assert.deepEqual(
+    [above, above.with({ level: 1 })].flatMap((a) => a.leaves.map((l) => a.gap(m, t, l))),
+    [3, 2, undefined, undefined, 2.5, undefined],
+  )
+})
+
+test('a sign without a number means one, also when the row has no room', () => {
+  const things = (kind, n) => Array.from({ length: n }, (_, i) => `${kind} ${i + 1}`).join('; ')
+  const rows = ['Domain\tCapability\tPain points\tRisks\tProjects\tPolicies\tGoals']
+  for (let d = 1; d <= 6; d++)
+    for (let i = 1; i <= 6; i++)
+      rows.push(
+        [
+          `Domain ${d}`,
+          `Work ${d}.${i}`,
+          ...[14, 12, 11, 13, 12].map((n, k) => things('ABCDE'[k], n)),
+        ].join('\t'),
+      )
+  const crowd = createAtlas(fromTable(parseTable(rows.join('\n'))))
+  const all = texts(map(crowd, 'all', { width: 900, height: 700 }))
+  // Each box still counts all of its 62 marks.
+  const row = all.slice(all.indexOf('Work 1.1') + 1, all.indexOf('Work 1.2'))
+  assert.equal(
+    row.reduce((a, t) => a + Number(t), 0),
+    62,
+    row.join(),
+  )
+  assert.ok(row.some((t) => /^\+\d+$/.test(t)))
+  assert.ok(all.includes('More marks, without room here'))
+  assert.ok(!texts(map(crowd, 'all', { width: 2400, height: 1400 })).some((t) => /^\+/.test(t)))
+})
+
+test('names that differ only in capitals and spaces are one name', () => {
+  const rows =
+    'Domain\tCapability\tPain points\nA\tOne\tlate data; High cost\nA\tTwo\tLate data; High cost; late  data\nB\tThree\tLate data '
+  const model = fromTable(parseTable(rows))
+  const [set] = Object.values(model.sets)
+  assert.deepEqual(
+    set.items.map((i) => [i.name, i.capabilities.length]),
+    [
+      ['Late data', 3],
+      ['High cost', 2],
+    ],
+  )
+  assert.deepEqual(
+    createAtlas(model).issues.map((i) => i.message),
+    [
+      'Pain points: CapViz reads "late data" as "Late data" and 1 more like it. Only the capitals or the spaces are different',
+    ],
+  )
+  assert.match(
+    says(map(createAtlas(model))).join(' '),
+    /Late data is on 3 capabilities, more than any other pain point\./,
+  )
+  const same = 'Capability\tRisks\nOne\tFraud; Outage\nTwo\tFraud'
+  assert.equal(fromTable(parseTable(same)).issues, undefined)
 })

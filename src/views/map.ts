@@ -178,10 +178,10 @@ function gapParam(data: Data): Param[] {
  * decimal, so that a box with a 0 also counts as a capability at its target.
  */
 function gapOf(c: Context, now: Bound): Bound {
-  const target = c.bind(targetOf(c)!)
+  const target = targetOf(c)!
   const of = (node: Node) => {
-    const [a, b] = [now.of(node), target.of(node)]
-    return a === undefined || b === undefined ? undefined : Math.round((b - a) * 10) / 10
+    const gap = c.atlas.gap(now.measure, target, node)
+    return gap === undefined ? undefined : Math.round(gap * 10) / 10
   }
   const high = Math.max(0, ...c.atlas.leaves.map((l) => of(l) ?? 0)) || 1
   return {

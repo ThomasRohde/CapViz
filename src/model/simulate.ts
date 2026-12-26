@@ -742,10 +742,16 @@ function findingsOf(s: Simulation, atlas: Atlas): SimulationFinding[] {
         ' stops' +
         (first.at + first.hours < until ? ' for ' + duration(first.hours) : '')
       : 'If these ' + s.faults.length + ' things stop'
+  // The links can stand above the one that stops. Then nobody knows what a part of a supplier does alone.
+  const alone = s.faults.length === 1 ? atlas.find(first.id) : undefined
+  const above = alone && atlas.supplier(alone)
   find(
     hit.length
       ? what + ', ' + others(hit.length) + level + (hit.length === 1 ? ' stops too.' : ' stop too.')
-      : what + ', no other capability stops.',
+      : above && above !== alone
+        ? what +
+          `, the model does not tell what else stops. It has the links of ${above.short}, and not those of each part.`
+        : what + ', no other capability stops.',
     outages.map((o) => o.id),
   )
   const open = deadlocks.filter((d) => d.broken === undefined)

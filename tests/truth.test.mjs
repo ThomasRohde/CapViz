@@ -49,7 +49,7 @@ test('a picture of links stops at the level where the model has them', () => {
   assert.match(words(draw(mixed, 'freight')), /1 link is between large groups/)
 })
 
-test('the nearest owner wins', () => {
+test('the nearest owner wins, and a group has all owners of its lowest parts', () => {
   const sheet = (rows) => createAtlas(fromTable(parseTable('ID,Domain,Group,Capability,Owner\n' + rows)))
   const atlas = sheet('1,A,,,Ann\n2,A,B,,Bo\n3,A,B,C,Cy\n4,A,B,D,\n5,A,E,,\n6,A,E,F,\n7,G,,,Gil')
   const owners = (a) => {
@@ -65,12 +65,14 @@ test('the nearest owner wins', () => {
     )
   }
   assert.deepEqual(owners(atlas), { C: 'Cy', D: 'Bo', F: 'Ann', G: 'Gil' })
-  assert.deepEqual(owners(atlas.with({ level: 2 })), { B: 'Bo', E: 'Ann', G: 'Gil' })
-  assert.deepEqual(owners(atlas.with({ level: 1 })), { A: 'Ann', G: 'Gil' })
+  assert.deepEqual(owners(atlas.with({ level: 2 })), { B: 'Bo,Cy', E: 'Ann', G: 'Gil' })
+  assert.deepEqual(owners(atlas.with({ level: 1 })), { A: 'Ann,Bo,Cy', G: 'Gil' })
   assert.deepEqual(owners(atlas.with({ focus: '2' })), { C: 'Cy', D: 'Bo' })
-  // Without an owner of its own, a group has the owners of its parts.
+  // A group has the owners of its lowest parts, and an owner of nothing at the lowest level is not one of them.
   const below = sheet('1,A,,,\n2,A,B,,Bo\n3,A,B,C,Cy\n4,A,E,,Eve\n5,G,,,Gil')
-  assert.deepEqual(owners(below.with({ level: 1 })), { A: 'Bo,Eve', G: 'Gil' })
+  assert.deepEqual(owners(below.with({ level: 1 })), { A: 'Cy,Eve', G: 'Gil' })
+  const none = sheet('1,A,,,Ann\n2,A,B,,Bo\n3,A,E,,Eve\n4,G,,,Gil')
+  assert.deepEqual(owners(none.with({ level: 1 })), { A: 'Bo,Eve', G: 'Gil' })
 })
 
 test('an opened part tells that nothing of the model is there', () => {

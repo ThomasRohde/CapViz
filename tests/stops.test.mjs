@@ -320,3 +320,28 @@ test('a small model with all its values has the same sentences as before', () =>
     'The first to feel it: Customer requests, Payment processing, Trade processing and Identity and access.',
   ])
 })
+
+test('a part of a capability with links has the failure of that capability, and a sentence says so', () => {
+  const why =
+    'The model gives the links of Identity and access, and not those of its part Identity and access architecture. ' +
+    'So this picture shows a stop of all of Identity and access.'
+  for (const view of ['shockwave', 'outage'])
+    for (const focus of ['11.5', '11.5.1']) {
+      const of = (capability) =>
+        draw(bank.with({ focus }), view, { params: { capability } }).findings.map((f) => f.text)
+      const [first, ...rest] = of('11.5.1.1')
+      assert.equal(first, why, view + ' ' + focus)
+      // In the opened part around it, the picture is the one of the capability with the links.
+      if (focus === '11.5') assert.deepEqual(rest, of('11.5.1'))
+      assert.doesNotMatch(rest.join(' '), /No other capability|no other capability/)
+    }
+  // The simulation keeps to the part, and does not say that nothing else stops.
+  const alone = simulate(bank, { fail: { id: '11.5.1.1' } }).findings[0].text
+  assert.match(alone, /the model does not tell what else stops\. It has the links of Identity and access/)
+  // Each capability that supplies others has links of its own, or a part or a capability above it has them.
+  const retail = createAtlas(read('retail-bank'))
+  for (const l of retail.leaves) {
+    const { neededBy } = retail.partners(l)
+    assert.equal(retail.supplier(l), neededBy.size ? l : undefined, l.name)
+  }
+})

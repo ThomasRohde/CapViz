@@ -6,7 +6,7 @@ import type { Node } from '../model/types.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
 import type { Attrs, Mark } from '../scene/node.js'
 import { clamp } from '../scene/geometry.js'
-import { delayText, followsAll, rankText, shareInside } from './outage-words.js'
+import { delayText, followsAll, rankText, shareInside, startOf } from './outage-words.js'
 import { decimal, defineView, support } from './view.js'
 import type { Context, Data } from './view.js'
 
@@ -365,7 +365,9 @@ export const outage = defineView({
     followsAll(c)
     const first = worst(c)
     const system = String(c.param('system') ?? '')
-    const source = system || String(c.param('capability'))
+    const chosen = system ? undefined : c.atlas.find(String(c.param('capability')))
+    const { start: above, why } = chosen ? startOf(c.atlas, chosen) : {}
+    const source = system || (above?.id ?? String(c.param('capability')))
     const hours = c.range('hours')
     // Without a loop there is no choice of help, and help changes nothing.
     const help = String(c.param('help') ?? usual.coldStart)
@@ -876,6 +878,7 @@ export const outage = defineView({
       system || hours !== usual.hours ? undefined : rankText(c.atlas, first.list, s.faults[0].id)
     const own = new Set(s.faults[0].capabilities)
     const others = s.outages.filter((o) => !own.has(o.id))
+    if (why) c.find(why, nodesOf([source]))
     s.findings.forEach((f, i) => {
       const inside = i ? '' : shareInside(c.atlas, others.filter((o) => see(o.id)).length, others.length)
       if (i < 4 || !place) c.find(f.text + inside, nodesOf(f.nodes))

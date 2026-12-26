@@ -1,6 +1,7 @@
 import type { Atlas } from '../model/atlas.js'
 import { levelEnd } from '../model/count.js'
 import type { Ranked } from '../model/simulate.js'
+import type { Node } from '../model/types.js'
 import { decimal } from './view.js'
 import type { Context } from './view.js'
 
@@ -14,6 +15,21 @@ export function shareInside(atlas: Atlas, inside: number, all: number): string {
   if (all === 1) return (inside ? ' It is' : ' It is not') + place
   if (!inside) return ' None of them is' + place
   return ` ${inside === all ? 'All' : decimal(inside)} of them ${inside === 1 ? 'is' : 'are'}` + place
+}
+
+/**
+ * What stops in the picture. When the links stand at a capability above the chosen one, nobody knows what the chosen
+ * part does alone. Then the one above it stops, and a sentence says so.
+ */
+export function startOf(atlas: Atlas, chosen: Node): { start: Node; why?: string } {
+  const start = atlas.supplier(chosen)
+  if (!start || start === chosen) return { start: chosen }
+  return {
+    start,
+    why:
+      `The model gives the links of ${start.short}, and not those of its part ${chosen.short}. ` +
+      `So this picture shows a stop of all of ${start.short}.`,
+  }
 }
 
 /** The place of a failure among others, the worst one first. Two failures with the same loss have the same place. */
