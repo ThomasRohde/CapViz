@@ -40,7 +40,7 @@ import { capital, itemNames, join, plain } from './words.js'
 
 // The headlines of tenants, jugglers, stadium and jigsaw. They count with the functions of these views.
 
-const list = (n: number, one: string, more: string) => `${whole(n)} ${n === 1 ? one : more}`
+const list = (n: number, one: string, more: string) => `${n ? whole(n) : 'no'} ${n < 2 ? one : more}`
 /** The visible capability that holds one of any level. */
 const holder = (t: Telling, n: Node) => t.atlas.visible(n.id) ?? n
 
@@ -536,7 +536,7 @@ const stadium: Teller = (t) => {
     q.known.length > 1 && {
       text: [
         () => `${b.text} ${are(bad.length || 1)}`,
-        () => s.before(`${list(bad.length, 'capability', 'capabilities')} ${are(bad.length)}`),
+        () => s.before(`${list(bad.length, 'capability', 'capabilities')} ${are(bad.length || 1)}`),
       ],
       nodes: bad.map((x) => x.node),
       how: (bad.length ? rule : `The rule: a capability ${q.one}.`) + s.notes(t, ...uses),
@@ -724,12 +724,14 @@ const jigsaw: Teller = (t) => {
   const only = chosen ?? (facts.length === 1 ? facts[0] : undefined)
   if (only) return drafts(t, [hole({ fact: only, nodes: missing(t, only) }), important(), kindsGone])
   const worst = top(lost, (x) => x.nodes.length)
+  const knows = `the model knows ${percent(parts)} of ${opened ? 'the' : 'its'} facts`
   return drafts(t, [
     {
       text: [
-        () => `${who} knows ${percent(parts)} of its facts, and ${g.text} ${g.have} ${every}`,
-        () => `${who} knows ${percent(parts)} of its facts, and ${s.count(good.size)} ${g.have} ${every}`,
-        () => `${who} knows ${percent(parts)} of its facts`,
+        () => `${knows}, and ${g.text} ${g.have} ${every}`,
+        () => `${knows}, and ${g.text} ${g.have} ${every.replace(/ of facts$/, '')}`,
+        () => `${knows}, and ${good.size ? s.count(good.size) : 'no ' + s.one} ${g.have} ${every}`,
+        () => knows,
       ],
       whole: false,
       nodes: wanting,

@@ -992,8 +992,9 @@ const balance: Teller = (t) => {
     about(s, m, list, heavy.length < list.length ? heavy.length : levelAt(list), all.total)
   const others = few && few.length > 1 && about(deep, dm, few, levelAt(few), below!.total)
   return drafts(t, [
-    split ? others : mine,
-    split ? mine : others,
+    // The number of the picture comes first, also when CapViz divided the amount of a group.
+    mine,
+    others,
     clear &&
       heavy.length > 3 &&
       most.value > 2 &&

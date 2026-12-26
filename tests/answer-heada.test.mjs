@@ -62,7 +62,10 @@ function part(text, n, all, p, words) {
   if (!n) return assert.match(text, /\b(no|none|neither)\b/i)
   const list = [p.part(n, all, words)]
   // The total says so when some have no value.
-  if (all < p.leaves.length && n < all) list.push(`${big(n)} of the ${p.many(all)} with a value`)
+  if (all < p.leaves.length && n < all)
+    list.push(
+      ...['a value', 'both values', 'a known need'].map((x) => `${big(n)} of the ${p.many(all)} with ${x}`),
+    )
   if (all > 1 && n === 1) list.push('only ')
   if (n === all) list.push(`each of the ${p.many(n)}`)
   assert.ok(
@@ -123,16 +126,16 @@ const first = {
     const known = gaps(p, now, target)
     const from = weight.domain[0] + 0.75 * (weight.domain[1] - weight.domain[0])
     const important = known.filter((x) => (p.value(x.l, weight.key) ?? -Infinity) >= from - 1e-9)
-    const line = / ([\d.]+) (points?|\w+) or more below/.exec(h.text)
-    if (!line) {
-      // Only one is both. No other one is as far away as the border of the proof.
-      const border = Number(/It counts from ([\d.]+)/.exec(h.proof.how)[1])
-      const [x, ...more] = important.filter((x) => x.gap >= border - 1e-9)
-      assert.equal(more.length, 0)
-      return has(h.text, ` ${Number(x.gap.toFixed(1))} `)
-    }
+    // When the sentence has no place for the border, it is in the proof.
+    const line =
+      / ([\d.]+) (points?|\w+) or more below/.exec(h.text) ?? /It counts from ([\d.]+)/.exec(h.proof.how)
+    const only = /both important and ([\d.]+)|is important and ([\d.]+) /.exec(h.text)
     const n = important.filter((x) => x.gap >= Number(line[1]) - 1e-9).length
     if (!n) return assert.match(h.text, /no important/i)
+    if (only) {
+      assert.equal(n, 1)
+      return has(h.text, ` ${figure(important.find((x) => x.gap >= Number(line[1]) - 1e-9).gap)} `)
+    }
     if (/ are important and /.test(h.text)) part(h.text, n, known.length, p)
     else has(h.text, `${n} important`)
     assert.equal(size(h), n)
@@ -346,6 +349,8 @@ const first = {
       .map((l) => [p.amount(l, m.key), p.value(l, tone.key)])
       .filter((x) => x[0] !== undefined && x[1] !== undefined)
     const total = sum(list.map((x) => x[0]))
+    // With no weak capability, the sentence is about the largest ones.
+    if (!/border/.test(h.proof.how)) return assert.ok(!/ below /.test(h.text))
     // The border is the value in the middle, with one decimal. The sentence and its proof have the same one.
     const order = list.map((x) => x[1]).sort((a, b) => a - b)
     const place = Math.floor(order.length / 2) + 1
@@ -387,7 +392,7 @@ const first = {
     part(h.text, n, list.length, p)
     if (n) assert.equal(size(h), n)
     // The picture writes one decimal. The sentence does it too, but not when a reader then counts another number.
-    const market = numbers(/ above ([\d.,]+)/.exec(h.text)[1])[0]
+    const market = (/ above -/.test(h.text) ? -1 : 1) * numbers(/ above -?([\d.,]+)/.exec(h.text)[1])[0]
     near(market, Number(s.values.level))
     assert.equal(list.filter((v) => v > market).length, n)
   },
@@ -659,12 +664,12 @@ const every = {
       if (kind === 'owner') return (l) => owners.has(l)
       if (kind === 'link') return (l) => linked.has(l.id)
       if (kind === 'description') return (l) => !!l.raw.description
-      const [key] = measures.find(([key, m]) => label(key, m) === kind) ?? []
+      const [key] = measures.find(([key, m]) => label(key, m) === kind.toLowerCase()) ?? []
       return key ? (l) => p.value(l, key) !== undefined : (l) => systems.has(l)
     })
     const n = p.leaves.length
     const holes = p.leaves.map((l) => facts.filter((f) => !f(l)).length)
-    const share = /knows (\S+) of its facts/.exec(h.text)
+    const share = /knows (\S+) of (?:its|the) facts/.exec(h.text)
     if (share) {
       const part = 1 - sum(holes) / (n * facts.length)
       assert.equal(
@@ -672,7 +677,9 @@ const every = {
         part <= 0 ? '0%' : part >= 1 ? '100%' : Math.min(99, Math.max(1, Math.round(part * 100))) + '%',
       )
     }
-    if (/ have (both|all) (\d+ )?kinds/.test(h.text)) part(h.text, holes.filter((x) => !x).length, n, p)
+    const good = holes.filter((x) => !x).length
+    if (new RegExp(` and ${big(good)} capabilit(y has|ies have) (both|all) `).test(h.text)) return true
+    if (/ have (both|all) (\d+ )?kinds/.test(h.text)) part(h.text, good, n, p)
     return true
   },
 }
