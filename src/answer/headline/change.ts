@@ -188,6 +188,7 @@ const pulse: Teller = (t) => {
         when.length === 1
           ? fit(
               text(`the busiest time is ${times(when)}, when ${who} ${over(peak.most)}`),
+              text(`${times(when)} is the busiest: ${who} ${over(peak.most)}`),
               text(`${who} ${over(peak.most)} in ${times(when)}, the busiest time`),
               text(`${who} ${over(peak.most)} in ${times(when)}`),
             )
@@ -1091,6 +1092,9 @@ const zipper: Teller = (t) => {
             text(
               `the decision is for the weaker side in ${weak.length < done ? `${weak.length} of the ${done}` : done === 2 ? 'both' : `all ${done}`} ${nouns} that have one`,
             ),
+            text(
+              `${part(weak.length, done, ['decision', 'decisions'])} ${one(weak.length, 'is', 'are')} for the weaker side`,
+            ),
           ),
           nodes(weak),
           `The rows are the ${counting(groups)(weak.length)} for which the other side has the higher ${lower(ours.label)}.${note}`,
@@ -1476,7 +1480,11 @@ const forecast: Teller = (t) => {
         worst.all.length === 1
           ? periods.length === 1
             ? text(who)
-            : fit(text(`${first.when}, the worst ${unit}, ${who}`), text(`${first.when}, ${who}`))
+            : fit(
+                text(`${first.when}, the worst ${unit}, ${who}`),
+                text(`${first.words} is the worst: ${who}`),
+                text(`${first.when}, ${who}`),
+              )
           : worst.all.length < 4
             ? fit(
                 text(
@@ -1489,6 +1497,7 @@ const forecast: Teller = (t) => {
                   `${who} in ${worst.all.length === 2 ? 'both' : 'each'} of the worst ${units[1]}: ${times}`,
                 ),
                 text(`${who} in ${times}`),
+                text(`${things(worst.most)} ${have(worst.most)} ${tooMuch} in ${times}`),
               )
             : text(
                 `${who} in ${worst.all.length === periods.length ? every(periods.length, units) : `each of the ${worst.all.length} worst ${units[1]}`}`,
@@ -1869,7 +1878,17 @@ const table: Teller = (t) => {
   if (seats.length && kind[0] !== 'capability')
     out.push(
       say(
-        fit(...(outside.length ? [text(`${changes}, and ${feel}`)] : []), text(changes)),
+        fit(
+          ...(outside.length
+            ? [
+                text(`${changes}, and ${feel}`),
+                text(
+                  `${changes}, and ${capabilities(outside.length)} ${one(outside.length, 'feels', 'feel')} it`,
+                ),
+              ]
+            : []),
+          text(changes),
+        ),
         [...item.nodes, ...outside],
         `The first ${count(seats.length, 'row')} ${one(seats.length, 'is the', 'are the')} ${one(seats.length, kind[0], kind[1])} ${units ? `that ${one(seats.length, 'owns', 'own')}` : 'with'} what ${name} changes.${outside.length ? ` The other rows are the ${capabilities(outside.length)} that ${one(outside.length, 'feels', 'feel')} it.` : ''}${note}`,
         ['Role', capital(leaf[1]) + ' in the change'],
