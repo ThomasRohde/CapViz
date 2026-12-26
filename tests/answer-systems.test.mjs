@@ -15,20 +15,13 @@ test('a sentence that counts the ageing systems has these systems as its rows', 
         role: 'systems',
         layers: ['Apps'],
         items: [
-          { id: 'crm', name: 'CRM', state: 'ageing', layer: 'Apps' },
-          { id: 'dock', name: 'Dock', state: 'good', layer: 'Apps' },
-          { id: 'erp', name: 'ERP', state: 'ageing', layer: 'Apps' },
+          { id: 'crm', name: 'CRM', capabilities: ['Quotes', 'Orders'], state: 'ageing', layer: 'Apps' },
+          { id: 'dock', name: 'Dock', capabilities: ['Sail'], state: 'good', layer: 'Apps' },
+          { id: 'erp', name: 'ERP', capabilities: ['Orders', 'Load'], state: 'ageing', layer: 'Apps' },
         ],
       },
     },
   }
-  for (const [name, systems] of [
-    ['Quotes', ['crm']],
-    ['Orders', ['crm', 'erp']],
-    ['Load', ['erp']],
-    ['Sail', ['dock']],
-  ])
-    for (const r of model.roots) for (const c of r.children) if (c.name === name) c.systems = systems
   const [first] = headlines(draw(createAtlas(model), 'bedrock'))
   assert.match(first.text, /2 of 3 /)
   // CRM stands below Sell only. ERP stands below both.
