@@ -286,7 +286,11 @@ export class Side {
     const single = groups.length === 1 && groups[0].every((x) => fits.get(x)?.single)
     const unique = new Set(keys).size >= keys.length * 0.95
     const about = name >= 0 ? table.headings[name].base : ''
-    if (!free.length) return { ...none, capability: groups }
+    // A person can say what all other columns are.
+    const told = all.some(
+      (x) => this.wish(x) && !['capability', 'from', 'to', 'skip'].includes(this.wish(x)!.use),
+    )
+    if (!free.length && !told) return { ...none, capability: groups }
     if (name < 0) return values
     // `No | Name | Budget`: the number of a row is no item. The row is about the capability.
     const counted = name === id && this.texts(id).all.every((t) => /^\d+$/.test(t))

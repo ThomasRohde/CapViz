@@ -120,10 +120,54 @@ try {
   assert.equal(await page.locator('text=Undo my changes').isVisible(), false)
   assert.ok(await work(page, () => document.querySelector('#own').contains(document.activeElement)))
 
+  // A choice that is not possible tells why at its place, and the map and the keys stay.
+  for (const [name, wish, says] of [
+    [
+      'Comments',
+      'Another number',
+      /nothing changed\. Comments has no numbers\. It has values such as "Check/,
+    ],
+    [
+      'Capability owner',
+      'Cost',
+      /nothing changed\. Capability owner has no numbers\. It has values such as "/,
+    ],
+  ]) {
+    await column(page, name).focus()
+    await choose(page, () => column(page, name).selectOption({ label: wish }))
+    const row = page.locator('#own .own-column', { has: column(page, name) })
+    assert.match(await row.getByRole('alert').innerText(), says)
+    assert.equal(await page.locator('#own .own-no').count(), 1)
+    assert.equal(await column(page, name).evaluate((e) => e === document.activeElement), true)
+    assert.equal(await page.locator('text=Undo my changes').isVisible(), false)
+  }
+  // The columns with names are the levels, so there is no level that CapViz cannot give.
+  const places = await column(page, 'Level 1').locator('optgroup').first().locator('option').allInnerTexts()
+  assert.deepEqual(places.slice(0, 6).at(-1), 'ID of the capability')
+
+  // The tree is one stop for Tab, with the arrow keys inside.
+  const at = () => work(page, () => document.activeElement.textContent)
+  const press = async (...keys) => {
+    for (const k of keys) await page.keyboard.press(k)
+    return at()
+  }
+  assert.equal(await page.locator('#own .own-tree [tabindex="0"]').count(), 1)
+  await page.locator('#own .own-tree [tabindex="0"]').focus()
+  assert.equal(await at(), 'Customer and market249')
+  assert.equal(await press('ArrowRight', 'ArrowDown'), 'Market research8')
+  assert.equal(await press('ArrowLeft', 'ArrowDown'), 'Competitor intelligence')
+  assert.equal(await press('ArrowLeft'), 'Market insight33')
+  assert.equal(await press('End', 'ArrowRight', 'ArrowDown'), 'Strategy and transformation40')
+  assert.equal(await press('Home', 'ArrowLeft', 'ArrowDown'), 'Product management272')
+  // One more Tab leaves the tree, and the way back goes to the same place.
+  assert.doesNotMatch(await press('Tab'), /management/)
+  assert.equal(await press('Shift+Tab'), 'Product management272')
+  assert.equal(await page.getByRole('treeitem', { name: 'Payments, 256 capabilities' }).count(), 1)
+
   // A file that does not open says why, and the last one stays.
   await drop(page, 'broken.xlsx', 'PK\u0003\u0004 nothing')
   assert.match(
-    await text(page, '#own .fault'),
+    await text(page, '#own .own-fault .fault'),
     /^broken\.xlsx did not open\. The file is damaged\. .+ You still see bank-november\.xlsx\.$/,
   )
   assert.equal(await count(page), '3,073 capabilities on 5 levels, 12 domains')
@@ -132,7 +176,8 @@ try {
   await choose(page, () => page.click('text=Keep each form'))
   await choose(page, () => column(page, 'Last reviewed').selectOption({ label: 'Another date' }))
   await page.fill('#own .own-name input', 'My bank')
-  await keep(page)
+  await page.keyboard.press('Control+Enter')
+  await page.waitForFunction(() => !document.querySelector('#own').open)
   await page.waitForFunction(() => window.atlasApp.work.card?.name === 'My bank')
   const card = await work(page, () => window.atlasApp.work.card)
   assert.deepEqual([card.origin.file, card.origin.kind], ['bank-november.xlsx', 'workbook'])
@@ -296,6 +341,22 @@ try {
   await odd.waitForFunction(() => window.atlasApp.work.name === 'Team map')
   await odd.waitForFunction(() => !document.querySelector('dialog[open]'))
   await odd.close()
+
+  // Ctrl and Enter count the choice of a moment ago too. One that is not possible keeps the dialog open.
+  const quick = await open()
+  await quick.click('#own-open')
+  await paste(quick, kinds[2][1])
+  await column(quick, 'Domain').selectOption({ label: 'Cost' })
+  await quick.keyboard.press('Control+Enter')
+  await quick.waitForSelector('#own .own-no')
+  await idle(quick)
+  assert.equal(await quick.locator('#own[open]').count(), 1)
+  // The last letters are in the map, also before CapViz read them.
+  await quick.fill('#own textarea', 'Domain,Capability\nSales,Booking\nSales,Fares\nOps,Crew\nOps,Last')
+  await quick.keyboard.press('Control+Enter')
+  await quick.waitForFunction(() => !document.querySelector('#own').open)
+  assert.equal(await work(quick, () => window.atlasApp.work.atlas.full.total), 6)
+  await quick.close()
 
   // 5. The button is always visible, also on a phone, and nothing is wider than the page ------------
   for (const [width, height] of [

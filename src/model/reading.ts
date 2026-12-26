@@ -138,7 +138,8 @@ export function planOf(reading: Reading): ReadingPlan {
         kind(q).startsWith('role:') &&
         q.examples.some((e) => e.from === name && (e.where ?? q.sheet ?? '') === sheet),
     )
-    const roles = ['number', 'category', 'date', 'items'].includes(use) && !asked
+    // The heading does not always tell the role that a person gave, so the column that has it keeps it here too.
+    const roles = ['number', 'category', 'date', 'items'].includes(use) && (!asked || role)
     ;(columns[sheet] ??= own())[name] = {
       use,
       ...(level ? { level } : {}),

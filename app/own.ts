@@ -19,6 +19,7 @@ type Node = Atlas['nodes'][number]
 export type About = Partial<Pick<Card, 'origin' | 'plan' | 'root'>>
 
 const phone = matchMedia('(max-width: 720px)')
+const ctrl = /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘' : 'Ctrl+'
 const caps = (n: number) => plural(n, 'capability', 'capabilities')
 const number = (n: number) => n.toLocaleString('en-GB')
 const button = (label: string, onclick: () => void, props: Record<string, unknown> = {}) =>
@@ -64,7 +65,11 @@ export class Own {
     oninput: () => (this.named = !!this.name.value.trim()),
   })
   private readonly back = button('Undo my changes', () => void this.undo(), { class: 'own-back' })
-  private readonly go = button('Show my map', () => void this.finish(), { class: 'solid own-go' })
+  private readonly go = button('Show my map', () => void this.finish(), {
+    class: 'solid own-go',
+    title: ctrl + 'Enter',
+    'aria-keyshortcuts': 'Control+Enter Meta+Enter',
+  })
   private readonly foot = el(
     'footer',
     { class: 'own-foot' },
@@ -91,6 +96,12 @@ export class Own {
   private timer = 0
   /** The sheets and the capabilities that the user opened or closed. */
   private readonly opened = new Map<string, boolean>()
+  /** The place in the tree for the next Tab. */
+  private at = ''
+  /** The reading that is not complete yet. */
+  private job: Promise<void> = Promise.resolve()
+  /** The last choice for a column or a sheet that was not possible, and why. */
+  private no?: { key: string; text: string }
 
   constructor(
     private readonly act: {
@@ -102,6 +113,11 @@ export class Own {
     // The text stays in its place, so that a new reading does not disturb the keys.
     this.left.prepend(this.text)
     this.dialog.tabIndex = -1
+    this.dialog.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.altKey || !this.source) return
+      e.preventDefault()
+      void this.finish()
+    })
     this.dialog.append(this.head, this.fault, this.body, this.foot, this.pick)
     light(this.dialog)
     this.draw()
@@ -125,9 +141,15 @@ export class Own {
     this.source = null
     this.text.value = ''
     this.named = false
-    this.opened.clear()
+    this.forget()
     this.fault.replaceChildren()
     this.draw()
+  }
+  /** What the user opened belongs to one file. */
+  private forget() {
+    this.opened.clear()
+    this.at = ''
+    this.no = undefined
   }
 
   // The data ----------------------------------------------------------------------------------------
@@ -147,6 +169,7 @@ export class Own {
   /** Say why a file did not open. What the user had before it stays. */
   fail(name: string, error: unknown) {
     this.reveal()
+    this.no = undefined
     this.draw()
     this.fault.replaceChildren(
       el(
@@ -170,15 +193,19 @@ export class Own {
   }
   private later(ms: number) {
     clearTimeout(this.timer)
-    this.timer = window.setTimeout(() => {
-      if (this.text.value.trim()) void this.read(this.text.value, 'your rows')
-      else this.clear()
-    }, ms)
+    this.timer = window.setTimeout(() => void this.rows(), ms)
+  }
+  /** Read the rows as they are now. */
+  private async rows() {
+    if (this.text.value.trim()) await this.read(this.text.value, 'your rows')
+    else this.clear()
   }
 
   private async read(data: File | string, what: string, name?: string, plan?: ReadingPlan) {
     const turn = ++this.turn
     clearTimeout(this.timer)
+    this.timer = 0
+    this.no = undefined
     this.fault.replaceChildren()
     this.busy('CapViz reads ' + what)
     await painted()
@@ -194,7 +221,7 @@ export class Own {
       if (typeof data !== 'string') {
         this.text.value = ''
         this.named = false
-        this.opened.clear()
+        this.forget()
       }
       this.draw()
       if (typeof data !== 'string') this.top()
@@ -213,22 +240,32 @@ export class Own {
     this.head.querySelector<HTMLElement>('.count')?.focus()
   }
 
-  /** Read again after a decision. When this is not possible, the last good reading stays. */
-  private async change(does: (source: Source) => Promise<void>) {
+  /**
+   * Read again after a decision. When this is not possible, the last good reading stays, and the reason stands below
+   * the choice with this key.
+   */
+  private change(does: (source: Source) => Promise<void>, key?: string) {
+    return (this.job = this.again(does, key))
+  }
+  private async again(does: (source: Source) => Promise<void>, key?: string) {
     const { source, turn } = this
     if (!source) return
     this.busy('CapViz reads the data again')
     await painted()
     this.fault.replaceChildren()
+    this.no = undefined
     try {
       await does(source)
     } catch (error) {
-      if (turn === this.turn)
-        this.fault.replaceChildren(
-          el('p', { class: 'fault' }, 'This change is not possible, so nothing changed. ' + why(error)),
-        )
+      if (turn !== this.turn) return
+      const text = 'This choice is not possible, so nothing changed. ' + why(error)
+      if (key) this.no = { key, text }
+      else this.fault.replaceChildren(el('p', { class: 'fault' }, text))
     }
     if (turn === this.turn) this.draw()
+  }
+  private reason(key: string) {
+    return this.no?.key === key && el('p', { class: 'fault own-no', role: 'alert' }, this.no.text)
   }
 
   private async undo() {
@@ -238,6 +275,11 @@ export class Own {
   }
 
   private async finish() {
+    // The last letters or the last choice of the user are not in the map yet.
+    const early = !!this.timer || this.go.disabled
+    if (this.timer) this.job = this.rows()
+    await this.job
+    if (early && (this.no || this.fault.hasChildNodes())) return
     const { source } = this
     if (!source) return
     this.busy('Atlas makes your map')
@@ -266,7 +308,8 @@ export class Own {
     this.body.removeAttribute('aria-busy')
     this.dialog.classList.toggle('has', !!source)
     this.go.disabled = !source
-    this.said.textContent = 'The data stays in this browser.'
+    this.said.textContent =
+      'The data stays in this browser.' + (source && !phone.matches ? ` ${ctrl}Enter shows your map.` : '')
     const close = button('×', () => this.dialog.close(), { class: 'close', 'aria-label': 'Close' })
     const file = (props = {}) => button('Choose a file', () => this.pick.click(), props)
     if (!source) {
@@ -336,7 +379,10 @@ export class Own {
 
   // The tree ----------------------------------------------------------------------------------------
 
-  /** The first domains and groups with their sizes. When a level is wrong, it is easy to see here. */
+  /**
+   * The first domains and groups with their sizes. When a level is wrong, it is easy to see here. On a phone the
+   * questions stand below the tree, so the tree is short.
+   */
   private tree(atlas: Atlas) {
     const { nodes, domains } = atlas.full
     const below = new Map<string, number>()
@@ -348,39 +394,91 @@ export class Own {
     domains.forEach(size)
     const each: number[] = []
     for (const n of nodes) each[n.depth - 1] = (each[n.depth - 1] ?? 0) + 1
-    const list = (all: readonly Node[], first: boolean, key: string, most: number): HTMLElement => {
+    // One item for each capability that is open to see, and one for those that are not in the list yet.
+    const item = (id: string, level: number, props: Record<string, unknown>, ...inside: HTMLElement[]) =>
+      el(
+        'div',
+        {
+          role: 'treeitem',
+          class: 'own-item',
+          'aria-level': level,
+          tabindex: id === this.at ? 0 : -1,
+          'data-key': id,
+          ...props,
+        },
+        ...inside,
+      )
+    const fill = (ul: HTMLElement, all: readonly Node[], first: boolean, key: string, level: number) => {
+      const most = level > 1 ? 3 : phone.matches ? 6 : 16
       const some = this.opened.get(key + ' all')
         ? all
         : all.slice(0, all.length > most + 1 ? most : undefined)
-      return el(
-        'ul',
-        {},
-        ...some.map((n, i) => {
-          const count = below.get(n.id)!
-          const row = [
-            el('span', {}, n.name),
-            ...(count ? [el('small', { 'aria-label': caps(count) }, number(count))] : []),
-          ]
-          if (!n.children.length) return el('li', {}, ...row)
-          const id = 'tree ' + n.id
-          const box = this.fold(id, first && !i, row)
-          const fill = () =>
-            box.open && !box.querySelector('ul') && box.append(list(n.children, first && !i, id, 3))
-          fill()
-          box.addEventListener('toggle', fill)
-          return el('li', {}, box)
-        }),
-        some.length < all.length &&
+      const rows = some.map((n, i) => {
+        const count = below.get(n.id)!
+        const id = 'tree ' + n.id
+        const name = el('span', {}, n.name)
+        if (!count) return el('li', { role: 'none' }, item(id, level, {}, name))
+        const top = first && !i
+        const row = item(
+          id,
+          level,
+          { 'aria-label': n.name + ', ' + caps(count), onclick: () => turn() },
+          name,
+          el('small', {}, number(count)),
+        )
+        const li = el('li', { role: 'none' }, row)
+        const show = (open: boolean) => {
+          row.setAttribute('aria-expanded', String(open))
+          if (!open) return row.nextElementSibling?.remove()
+          const group = el('ul', { role: 'group' })
+          fill(group, n.children, top, id, level + 1)
+          li.append(group)
+        }
+        const turn = () => {
+          const open = row.getAttribute('aria-expanded') !== 'true'
+          this.opened.set(id, open)
+          show(open)
+        }
+        show(this.opened.get(id) ?? top)
+        return li
+      })
+      const rest = all.length - some.length
+      const more = () => {
+        this.opened.set(key + ' all', true)
+        fill(ul, all, first, key, level)
+        // The keys go on with the first capability that was not there.
+        ul.children[some.length].querySelector<HTMLElement>('.own-item')!.focus()
+      }
+      if (rest)
+        rows.push(
           el(
             'li',
-            {},
-            button('and ' + number(all.length - some.length) + ' more', () => {
-              this.opened.set(key + ' all', true)
-              this.draw()
-            }),
+            { role: 'none' },
+            item(
+              key + ' more',
+              level,
+              { class: 'own-item own-more', onclick: more },
+              el('span', {}, 'and ' + number(rest) + ' more'),
+            ),
           ),
-      )
+        )
+      ul.replaceChildren(...rows)
     }
+    const tree = el('ul', {
+      role: 'tree',
+      class: 'own-tree',
+      'aria-label': 'The map',
+      onkeydown: (e: KeyboardEvent) => this.walk(tree, e),
+      onfocusin: (e: FocusEvent) => {
+        const now = (e.target as HTMLElement).closest<HTMLElement>('.own-item')
+        if (!now) return
+        for (const o of tree.querySelectorAll('[tabindex="0"]')) o.setAttribute('tabindex', '-1')
+        now.tabIndex = 0
+        this.at = now.dataset.key!
+      },
+    })
+    fill(tree, domains, !phone.matches, 'top', 1)
+    if (!tree.querySelector('[tabindex="0"]')) tree.querySelector<HTMLElement>('.own-item')!.tabIndex = 0
     return [
       el('h3', {}, 'The map'),
       ...(each.length > 1
@@ -392,9 +490,32 @@ export class Own {
             ),
           ]
         : []),
-      // On a phone the questions stand below the tree, so the tree is short.
-      el('div', { class: 'own-tree' }, list(domains, !phone.matches, 'top', phone.matches ? 6 : 16)),
+      tree,
     ]
+  }
+
+  /** The keys in the tree. The tree is one stop for Tab, and the arrows go from one capability to the next. */
+  private walk(tree: HTMLElement, e: KeyboardEvent) {
+    const now = (e.target as HTMLElement).closest<HTMLElement>('.own-item')
+    if (!now || e.ctrlKey || e.metaKey || e.altKey) return
+    const all = [...tree.querySelectorAll<HTMLElement>('.own-item')]
+    const at = all.indexOf(now)
+    const open = now.getAttribute('aria-expanded')
+    const above = () =>
+      now.closest('[role="group"]')?.parentElement?.querySelector<HTMLElement>('.own-item')
+    const go: Record<string, () => void> = {
+      ArrowDown: () => all[at + 1]?.focus(),
+      ArrowUp: () => all[at - 1]?.focus(),
+      Home: () => all[0].focus(),
+      End: () => all.at(-1)!.focus(),
+      ArrowRight: () => (open === 'true' ? all[at + 1]?.focus() : open && now.click()),
+      ArrowLeft: () => (open === 'true' ? now.click() : above()?.focus()),
+      Enter: () => now.click(),
+      ' ': () => now.click(),
+    }
+    if (!Object.hasOwn(go, e.key)) return
+    e.preventDefault()
+    go[e.key]()
   }
 
   // The questions -----------------------------------------------------------------------------------
@@ -492,12 +613,13 @@ export class Own {
     const columns = source.reading!.columns.filter((c) => c.sheet === s.name)
     const table = () => el('div', { class: 'own-columns' }, ...columns.map((c) => this.column(source, c)))
     if (one && !s.name) return table()
+    const id = 'sheet ' + s.name
     const use = el(
       'select',
       {
         'aria-label': 'What the sheet ' + s.name + ' is for',
-        'data-key': 'sheet ' + s.name,
-        onchange: () => void this.change((r) => r.sheet(s.name, use.value as SheetUse)),
+        'data-key': id,
+        onchange: () => void this.change((r) => r.sheet(s.name, use.value as SheetUse), id),
       },
       ...sheetUses.map(([v, label]) => el('option', { value: v }, label)),
     )
@@ -523,10 +645,12 @@ export class Own {
             plural(columns.length, 'column'),
             () => {
               this.opened.set(key, !open)
+              this.no = undefined
               this.draw()
             },
             { class: 'own-fold', 'aria-expanded': String(open), 'data-key': key },
           ),
+        this.reason(id),
       ),
       open && columns.length > 0 && table(),
     )
@@ -534,12 +658,13 @@ export class Own {
 
   private column(source: Source, c: ColumnReading) {
     const name = c.name || 'Column without a heading'
+    const id = 'column ' + c.sheet + '\n' + c.name
     const use = el(
       'select',
       {
         'aria-label': 'What the column ' + name + ' is',
-        'data-key': 'column ' + c.sheet + '\n' + c.name,
-        onchange: () => void this.change((r) => r.column(c, use.value)),
+        'data-key': id,
+        onchange: () => void this.change((r) => r.column(c, use.value), id),
       },
       ...optionsFor(source.reading!, c).flatMap(({ group, options }): HTMLElement[] => {
         const list = options.map(([v, label]) => el('option', { value: v }, label))
@@ -560,6 +685,7 @@ export class Own {
       el('div', { class: 'own-eg' }, c.examples.join(' · ') || 'No values'),
       use,
       el('div', { class: 'own-says' }, c.says.charAt(0).toUpperCase() + c.says.slice(1) + '.'),
+      this.reason(id),
     )
   }
 }

@@ -1223,6 +1223,52 @@ test('the last level can have any heading, and a date, a number or a person is n
   // Without `Detail`, the dates are the only column that makes the rows different. They are still no level.
   const without = fiveLevels('Detail', false, more.slice(1, 2)).map((r) => r.filter((_, x) => x !== 4))
   assert.equal(flat((await read(sheet('Map', without))).model).length, 44)
+  // Words that come back below other capabilities are a level only when the user says so.
+  const places = [
+    ['Domain', 'Capability', 'Regio'],
+    ...['Fares', 'Pricing', 'Rosters', 'Training'].flatMap((n, i) =>
+      ['North', 'South'].map((place) => [i < 2 ? 'Sales' : 'Ops', n, place]),
+    ),
+  ]
+  const maybe = await read(sheet('Map', places))
+  assert.equal(maybe.asked['level:next'].chosen, 'value')
+  assert.equal(flat(maybe.model).length, 6)
+  const deeper = await read(sheet('Map', places), { plan: { answers: { 'level:next': 'level' } } })
+  assert.equal(flat(deeper.model).length, 14)
+})
+
+test('a role in the plan goes to a column on another sheet', async () => {
+  const sheets = [
+    sheet('Map', [
+      ['Domain', 'Capability', 'Maturity'],
+      ['Sales', 'Fares', 1],
+      ['Ops', 'Crew', 2],
+    ]),
+    sheet('Review', [
+      ['Capability', 'Score'],
+      ['Fares', 4],
+      ['Crew', 3],
+    ]),
+  ]
+  const uses = ({ reading }) => reading.columns.filter((c) => c.role === 'maturity').map((c) => c.name)
+  assert.deepEqual(uses(await read(sheets)), ['Maturity'])
+  const plan = { columns: { Review: { Score: { use: 'number', role: 'maturity' } } } }
+  const { model, reading, asked } = await read(sheets, { plan })
+  assert.deepEqual(uses({ reading }), ['Score'])
+  assert.equal(asked['review.role:maturity'].answered, true)
+  assert.equal(flat(model).find((n) => n.name === 'Fares').score, 4)
+  // The next month is read in the same way.
+  assert.deepEqual(uses(await read(sheets, { plan: planOf(reading) })), ['Score'])
+  // The heading of this column tells another role.
+  const rows = sheet('Map', [
+    ['Domain', 'Capability', 'Maturity (as-is)', 'Maturity (to-be)'],
+    ['Sales', 'Fares', 1, 3],
+    ['Ops', 'Crew', 2, 4],
+  ])
+  const wish = { columns: { Map: { 'Maturity (to-be)': { use: 'number', role: 'maturity' } } } }
+  const chosen = await read(rows, { plan: wish })
+  assert.deepEqual(uses(chosen), ['Maturity (to-be)'])
+  assert.deepEqual(uses(await read(rows, { plan: planOf(chosen.reading) })), ['Maturity (to-be)'])
 })
 
 test('persons are no level, also below headings that CapViz does not know', async () => {

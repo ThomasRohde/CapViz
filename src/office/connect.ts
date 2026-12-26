@@ -896,7 +896,7 @@ export function rowsOfOne(
 
 /** A sheet and the main sheet can both have the maturity. A view uses one of them. */
 function mainRole(
-  { ask, main }: Joining,
+  { ask, main, plan }: Joining,
   prefix: string,
   sheet: string,
   c: Column,
@@ -905,6 +905,9 @@ function mainRole(
   const same = c.role && (c.use === 'number' || c.use === 'date') && others.find((o) => o.role === c.role)
   if (!same) return undefined
   const count = (o: Column) => o.values.filter((v) => v !== undefined).length
+  // The plan gives the role to one of them.
+  const gives = (on: string, name: string) => own(own(plan.columns, on), name)?.role === c.role
+  const told = gives(sheet, c.name) && !gives(main, same.name)
   const chosen = ask.add(
     {
       id: prefix + 'role:' + c.role,
@@ -926,7 +929,8 @@ function mainRole(
         { id: 'other', label: `The views use ${cut(c.name)} on ${sheet}`, gives: many(count(c), 'value') },
       ],
     },
-    'main',
+    told ? 'other' : 'main',
+    told,
   )
   const lose = chosen === 'main' ? c : same
   without(lose)
