@@ -1,4 +1,4 @@
-import { Atlas, createAtlas } from '../model/atlas.js'
+import { Atlas, createAtlas, isDate } from '../model/atlas.js'
 import type { AtlasOptions } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
 import type { AtlasInput } from '../model/types.js'
@@ -21,7 +21,7 @@ import { headlines } from './headline.js'
 import { pageStyle } from './page-style.js'
 import type { PageData, PageProof, PageSlide } from './reader.js'
 import { allRows } from './tell.js'
-import { details, holdsOf, latest, share, usedBy } from './share.js'
+import { dayOf, details, holdsOf, share, usedBy } from './share.js'
 import type { Holds, Used } from './share.js'
 import type { DeckSlide, Headline, Look, Proof, ProofRow, SavedDeck } from './types.js'
 
@@ -190,7 +190,7 @@ export function compose(
     const model = share(from, used, part)
     const { focus: open, root } = from.options
     // The columns with dates are perhaps not in the file, and the same programmes must have ended in it.
-    const now = model.asOf === undefined ? (given.options.now ?? latest(given.full)) : undefined
+    const now = isDate(model.asOf) ? undefined : dayOf(given)
     const options: AtlasOptions = {
       ...(part ? { focus: part, root: true } : { ...(root && { root }), ...(open && { focus: open }) }),
       ...(now && { now }),

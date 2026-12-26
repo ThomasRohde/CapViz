@@ -67,6 +67,36 @@ test('each picture from the file is the same as the picture of the sender', () =
   }
 })
 
+test('a page counts from the day of the sender when the model has no date', () => {
+  const { asOf: _, ...undated } = structuredClone(bank)
+  const size = { width: 1000, height: 592, uid: 'x' }
+  // An app gives the day of today. A month is the latest date of the data in it, and a text that is no date counts not.
+  const cases = [
+    [undated, '2028-01-01'],
+    [undated, '2026-06-15'],
+    [undated, '2026-10'],
+    [{ ...undated, asOf: 'last spring' }, '2028-01-01'],
+    [{ ...undated, asOf: 'last spring' }, undefined],
+  ]
+  for (const [model, now] of cases)
+    for (const share of ['shown', 'all', 'only'])
+      // Only a map can leave all others out.
+      for (const view of share === 'only' ? ['map'] : ['fog', 'garden', 'autumn', 'arrivals', 'forecast']) {
+        const atlas = createAtlas(model, { now })
+        const one = slide(view, share === 'only' ? { where: 'maturity<2' } : {})
+        const { model: small, options, slides } = inside(deckPage(kit, atlas, deck(one), { share }))
+        if (share === 'only') {
+          assert.equal(createAtlas(small, options).today(), atlas.today(), `${view}, ${now}, ${share}`)
+          continue
+        }
+        const [{ look }] = slides
+        const file = draw(createAtlas(small, options), viewOf(view), { ...size, ...look })
+        const mine = draw(atlas, view, size)
+        assert.equal(toSvg(file), toSvg(mine), `${view}, ${now}, ${share}`)
+        assert.deepEqual(file.findings, mine.findings, `${view}, ${now}, ${share}`)
+      }
+})
+
 test('an opened part has the numbers of the sender in the page, or its picture is not there', () => {
   const atlas = createAtlas(bank)
   const size = { width: 1000, height: 592, uid: 'x' }
