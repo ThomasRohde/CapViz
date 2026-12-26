@@ -456,7 +456,8 @@ class Filtering {
           if (e.key !== 'Escape') return
           e.stopPropagation()
           this.shut()
-          this.bar.querySelectorAll<HTMLElement>('.chip > :first-child')[index ?? -1]?.focus()
+          const chip = this.bar.querySelectorAll<HTMLElement>('.chip > :first-child')[index ?? -1]
+          ;(chip ?? this.bar.querySelector<HTMLElement>('.add') ?? this.button).focus()
         },
       },
       el('div', { class: 'fields' }, column, sign, slot),

@@ -46,9 +46,16 @@ export class Rows {
     this.scroll.addEventListener('scroll', () => this.draw(), { passive: true })
     new ResizeObserver(() => this.draw()).observe(this.scroll)
     stage.entered((room) => room !== 'view' && this.close(false))
+    // Escape closes the panel from each place, but first the thing that is above it.
+    addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || !this.sheet) return
+      const above = 'dialog[open], [popover]:popover-open, .condition, .writer, .wall:not([hidden])'
+      if ((e.target as HTMLElement).closest('input, select, textarea') || document.querySelector(above))
+        return
+      this.close()
+    })
     this.box.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') this.close()
-      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') this.step(e)
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') this.step(e)
     })
   }
 
