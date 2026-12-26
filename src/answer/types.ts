@@ -96,6 +96,11 @@ export interface Asked {
    * such as `Near to your question`, and do not show the headline of the first one as the answer.
    */
   lacks?: string
+  /**
+   * The one number that the question asks for, such as `The total run cost is 1,457.68 EUR m`. It is the answer, so show
+   * it first, with its proof. The answers below it have the pictures that tell more.
+   */
+  fact?: Headline
   /** The best one first. A view without its data comes last. */
   answers: readonly Answer[]
   /** The views that answer together, when no single view shows all parts of the question. */

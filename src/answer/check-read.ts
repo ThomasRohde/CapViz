@@ -1529,7 +1529,41 @@ export class Reader {
             : undefined,
       ],
 
+      // The size of the model, as CapViz writes it: `3,073 capabilities on 5 levels, 2,230 at the lowest level`.
+      [
+        `(?:we|there) (?:have |be )?(?<q>${N}) Kc (?:on|in|at) (?<q2>${N}) levels ,? ?(?:and |with )?(?<q3>${N}) (?:Kc )?at last`,
+        (m) => {
+          const sizes = [world.full.total, world.full.levels.length, world.full.leaves.length]
+          const nouns = ['capabilities on all levels', 'levels', 'capabilities at the lowest level']
+          return ['q', 'q2', 'q3'].map((x, i) => {
+            const q = m.one(x)!.quantity!
+            const ok = agrees(q, sizes[i], true)
+            return this.claim(q.at, {
+              verdict: ok ? 'true' : 'false',
+              because: `The model has ${number(sizes[i])} ${nouns[i]}.`,
+              ...(!ok && { instead: number(sizes[i]) }),
+            })
+          })
+        },
+      ],
       // Dependencies and sets
+      [
+        `(?:we|there) (?:have |be )?(?<q>${N}) (?<u>U\\d+)(?: in total| total)?`,
+        (m) => {
+          const [q, u] = [m.one('q')!.quantity!, m.one('u')!]
+          const n = world.full.sets.get(u.set!)?.items.filter((i) => i.nodes.length).length
+          if (!n) return undefined
+          const because = `The number of ${this.written(this.at(u))} in the model is ${number(n)}.`
+          const ok = agrees(q, n, true)
+          return [
+            this.claim(q.at, {
+              verdict: ok ? 'true' : 'false',
+              because,
+              ...(!ok && { instead: number(n) }),
+            }),
+          ]
+        },
+      ],
       [
         `(?:${s} )?(?<side>need|support) (?:(?<n>${N})|(?<no>no))(?: other)? (?<k>Kc|Ko)`,
         (m) => {

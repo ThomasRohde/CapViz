@@ -10,6 +10,7 @@ import { ideasIn, isKnown, isNeutral, read, scores, split, stem } from './ask-wo
 import type { Word } from './ask-words.js'
 import { countIn, hoursIn, levelIn, monthIn, named, namesOf } from './ask-names.js'
 import type { Match } from './ask-names.js'
+import { factIn } from './ask-facts.js'
 import { lacksIn } from './ask-lacks.js'
 import { doubts } from './doubts.js'
 import { filterOf, find, wordsToFilter } from './filter.js'
@@ -417,6 +418,10 @@ export function ask(question: string, atlas?: Atlas, options: AskOptions = {}): 
   if (!u.names.length) u.missing = unknown.find((x) => about(question, x))
   // The filter tells which capabilities a question like `only the weak ones of Anna` wants.
   const filter = atlas && !u.ideas.has('fail') ? wordsToFilter(question, atlas) : undefined
+  const fact =
+    atlas && !filter && !lacks && !unknown.length
+      ? factIn(question, u.ideas, u.names, u.columns, atlas)
+      : undefined
   const every = ranked(question, topic, u, !!filter, options.family)
   const isReady = (view: View) => !atlas || support(atlas, view).ready
   const together = togetherFor(
@@ -464,6 +469,7 @@ export function ask(question: string, atlas?: Atlas, options: AskOptions = {}): 
     ),
     ...(unknown.length && { unknown }),
     ...(lacks && { lacks }),
+    ...(fact && { fact }),
     answers: answers.slice(0, Math.max(limit, together.length)),
     ...(together.length && { together: together.map((x) => x.view.id) }),
   }

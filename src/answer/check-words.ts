@@ -374,6 +374,13 @@ export function quantityAt(
       if (money) {
         currency ??= money
         end++
+        // "1,457.68 EUR m": the letter of the unit stands after the currency.
+        const last = tokens[end]
+        const size = last && scale === 1 ? (scales[last.low] ?? scales[last.stem]) : undefined
+        if (size) {
+          scale = size
+          end++
+        }
       }
     }
     value *= scale

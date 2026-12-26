@@ -1084,8 +1084,11 @@ export class Judge {
   }
   /** `The model has 164 links`. */
   links(q: Quantity, written: string): Judged {
-    const n = this.world.full.links.length
-    if (!n) return unsure('The data has no links between capabilities.')
+    const { full } = this.world
+    if (!full.links.length) return unsure('The data has no links between capabilities.')
+    // A link of a domain goes to each capability in it, so a reader can count the rows of the file or the arrows.
+    const rows = full.input.links?.length ?? 0
+    const n = rows && !agrees(q, full.links.length, true) ? rows : full.links.length
     return say(
       agrees(q, n, true),
       'The model has ' + number(n) + (n === 1 ? ' link.' : ' links.'),
