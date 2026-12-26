@@ -1703,3 +1703,62 @@ test('two persons give the same group another order: a decision, but not when on
   assert.deepEqual(order(abc, acb, abc), ['acb', []])
   assert.deepEqual(order(abc, acb, acb), ['acb', []])
 })
+
+test('two systems that change their names, and a new system with an old name, stay the systems that they are', () => {
+  const state = (...items) => ({
+    roots: ['a', 'b'].map((id) => ({ id, name: 'Capability ' + id })),
+    sets: { systems: { role: 'systems', items } },
+  })
+  const [x, y] = [
+    { id: 'x', name: 'SAP', cost: 1, capabilities: ['a'] },
+    { id: 'y', name: 'CRM', cost: 2, capabilities: ['b'] },
+  ]
+  const old = state(x, y)
+  const swapped = state({ ...x, name: 'CRM' }, { ...y, name: 'SAP' })
+  const another = state({ ...x, id: 'z', cost: 7, capabilities: ['b'] }, y)
+  const sorted = (m) => [...m.sets.systems.items].sort((p, q) => (p.id < q.id ? -1 : 1))
+  for (const next of [swapped, another])
+    for (const [mine, theirs] of [
+      [old, next],
+      [next, old],
+      [next, next],
+    ]) {
+      const { model, conflicts } = mergeModels(old, mine, theirs)
+      assert.deepEqual([sorted(model), conflicts], [sorted(next), []])
+    }
+  // Two persons who each add the same new system have one system.
+  const { model } = mergeModels(state(x), state(x, y), state(x, { ...y, id: 'crm' }))
+  assert.deepEqual(
+    model.sets.systems.items.map((i) => i.name),
+    ['SAP', 'CRM'],
+  )
+})
+
+test('one person changes a step, and the other one takes its capability away: a decision', () => {
+  const state = (cost, ...roots) => ({
+    roots: roots.map((id) => ({ id, name: 'Capability ' + id })),
+    sets: {
+      systems: {
+        role: 'systems',
+        items: [
+          {
+            id: 's',
+            name: 'SAP',
+            capabilities: [...(roots.includes('a') ? [{ capability: 'a', cost }] : []), 'b'],
+          },
+        ],
+      },
+    },
+  })
+  const [old, edited, gone] = [state(10, 'a', 'b'), state(20, 'a', 'b'), state(10, 'b')]
+  for (const [mine, theirs] of [
+    [edited, gone],
+    [gone, edited],
+  ]) {
+    const { model, conflicts } = mergeModels(old, mine, theirs)
+    assert.ok(conflicts.some((c) => c.says?.includes('SAP in Systems: Cost: 10 to 20')))
+    assert.deepEqual(model, mine, 'the own state stays until the person decides')
+  }
+  const { model, conflicts } = mergeModels(old, old, gone)
+  assert.deepEqual([model, conflicts], [gone, []])
+})

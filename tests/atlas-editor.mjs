@@ -1086,7 +1086,7 @@ try {
     await keys('Delete')
     assert.match(
       await ui.toast(),
-      /^Removed Customer and market with \d+ capabilities inside\. Undo brings it back$/,
+      /^Removed Customer and market with \d+ capabilities inside\. The total of Yearly spend goes from 1,457\.68 to [\d.,]+ million euro\. Undo brings it back$/,
     )
     await page.waitForFunction(async () =>
       (await window.atlasApp.work.versions()).some((v) => v.name.startsWith('Before: Remove')),

@@ -1465,19 +1465,36 @@ class Planner {
     if (guests.length) out.push('Now with ' + listed(guests.map((c) => c.name)) + ' in it')
     const before = this.ties.old.get(base.id)
     const more = [...(now ?? [])].filter(([k]) => !before?.has(k))
-    if (more.length) out.push('Now with ' + listed(more.map(([, text]) => text)))
+    if (more.length) out.push('Now with ' + listed(more.map(([, tie]) => tie.text)))
+    // The values of one step, such as the cost of a system on this capability. A file does not have to tell them all.
+    for (const [k, tie] of now ?? []) {
+      const last = before?.get(k)?.facts
+      if (!last || sameValue(last, tie.facts)) continue
+      const says = tie.facts.flatMap((facts, i) => {
+        const had = last[i] ?? {}
+        const all = own || this.options.whole ? { ...blank(had), ...facts } : facts
+        const other = Object.entries(all).filter(([f, v]) => !sameValue(get(had, f), v))
+        return said(had, Object.fromEntries(other))
+      })
+      if (says.length) out.push(tie.text + ': ' + listed(says))
+    }
     return out
   }
   /** The things of all sets and the links on each capability. */
   private get ties() {
     const read = (f: Flat, id = (s: string) => s, set = (s: string) => s) => {
-      const out = new Map<string, Map<string, string>>()
-      const add = (id: string, k: string, text: string) =>
-        out.set(id, (out.get(id) ?? new Map<string, string>()).set(k, text))
+      const out = new Map<string, Map<string, Tie>>()
+      const add = (id: string, k: string, text: string, facts?: Record<string, unknown>) => {
+        const ties = out.get(id) ?? new Map<string, Tie>()
+        out.set(
+          id,
+          ties.set(k, { text, facts: [...(ties.get(k)?.facts ?? []), ...(facts ? [facts] : [])] }),
+        )
+      }
       for (const [k, s] of Object.entries(f.model.sets ?? {}))
         for (const it of s.items ?? [])
           for (const c of it.capabilities ?? [])
-            add(target(c), key(set(k), itemKey(it)), itemName(it) + ' in ' + setLabel(k, s))
+            add(target(c), key(set(k), itemKey(it)), itemName(it) + ' in ' + setLabel(k, s), stepFacts(c))
       for (const l of f.model.links ?? []) {
         const { from, to, ...facts } = l
         const k = key(id(from), id(to), JSON.stringify(facts))
@@ -1496,7 +1513,7 @@ class Planner {
       ),
     })
   }
-  private tied?: Record<'mine' | 'old' | 'theirs', Map<string, Map<string, string>>>
+  private tied?: Record<'mine' | 'old' | 'theirs', Map<string, Map<string, Tie>>>
 
   /** What an atlas of the model says about an attribute. */
   private guess(col: string) {
@@ -2046,20 +2063,32 @@ class Planner {
       pairs.set(it, o)
       return true
     }
+    // Two full states of one model have the same ids, so another id is another thing, also with the same name.
+    const states = this.options.exact && whole
+    const had = new Set((base ?? []).flatMap((b) => (b.id === undefined ? [] : [String(b.id)])))
+    const apart = (a: ItemInput, b: ItemInput) =>
+      states &&
+      a.id !== undefined &&
+      b.id !== undefined &&
+      a.id !== b.id &&
+      (had.has(String(a.id)) || had.has(String(b.id)))
     for (const it of theirs) {
       const o = it.id === undefined ? undefined : byId.get(String(it.id))
-      if (o && word(o) === word(it)) join(it, o)
+      if (o && (states || word(o) === word(it))) join(it, o)
     }
     for (const it of theirs)
       if (!pairs.has(it))
         join(
           it,
-          byName.get(word(it))?.find((o) => left.has(o)),
+          byName.get(word(it))?.find((o) => left.has(o) && !apart(it, o)),
         )
     for (const it of theirs) if (!pairs.has(it) && it.id !== undefined) join(it, byId.get(String(it.id)))
     const byKey = new Map((base ?? []).map((b) => [itemKey(b), b])),
       byWord = new Map((base ?? []).map((b) => [word(b), b]))
-    const wasOf = (o: ItemInput) => byKey.get(itemKey(o)) ?? byWord.get(word(o))
+    const wasOf = (o: ItemInput) => {
+      const same = byWord.get(word(o))
+      return byKey.get(itemKey(o)) ?? (same && !apart(o, same) ? same : undefined)
+    }
     const ids = new Set(own.items.map(itemKey))
     const about = { kind: 'item' as const, path: [], column: id, label }
     for (const it of theirs) {
@@ -2390,6 +2419,16 @@ const nulls = (o: Readonly<Record<string, unknown>>) =>
   Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v ?? null]))
 
 type Steps = readonly (string | StepInput)[]
+/** One thing or link on a capability: its words, and the values of each step there. */
+interface Tie {
+  text: string
+  facts: Record<string, unknown>[]
+}
+const stepFacts = (c: string | StepInput): Record<string, unknown> => {
+  if (typeof c === 'string') return {}
+  const { capability: _, ...facts } = c
+  return facts
+}
 /** What a thing says about itself, without its id and its capabilities. */
 const factsOf = ({ id: _, capabilities: __, ...facts }: ItemInput): Record<string, unknown> => facts
 
@@ -2632,7 +2671,19 @@ export function planEdits(mine: ModelInput, plan: UpdatePlan, choice: UpdateChoi
     }
   // A thing without an id has only its name, so the new names come last. The lists then use the new names.
   const last = (e: (typeof items)[number]) => (!e.values ? 0 : 'name' in e.values ? 2 : 1)
-  edits.push(...items.sort((a, b) => last(a) - last(b)))
+  items.sort((a, b) => last(a) - last(b))
+  // Two things can swap their names. An existing name makes one thing of two, so the name must be free first.
+  const renamed = new Map(items.flatMap((e) => (last(e) === 2 ? [[key(e.set, e.item), e]] : [])))
+  for (const e of [...renamed.values()]) {
+    const all = get(mine.sets, e.set)?.items ?? []
+    const wanted = nameKey(String(e.values!.name))
+    const holder = all.find((i) => nameKey(itemName(i)) === wanted && itemKey(i) !== e.item)
+    if (holder?.id === undefined || !renamed.has(key(e.set, String(holder.id)))) continue
+    const free = { name: itemName(holder) + ' ' + String(holder.id) }
+    const at = items.findIndex((i) => last(i) === 2)
+    items.splice(at, 0, { do: 'item', set: e.set, item: String(holder.id), values: free })
+  }
+  edits.push(...items)
   const named = new Map(
     of('item').flatMap((c) => {
       const name = (c.to as { name?: string } | undefined)?.name
