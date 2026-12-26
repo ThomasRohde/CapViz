@@ -99,10 +99,13 @@ export const peopleIn = (atlas: Atlas): ItemSet | undefined =>
         /\b(?:owners?|accountable|responsible|managers?|ejer|ansvarlig)\b/i.test(m.label),
     )
     if (!column) return undefined
+    // The file can have `ann`, and the model says that a person reads `Ann Hill`.
+    const labels = new Map(column.categories.map((c) => [c.value, c.label]))
     const by = new Map<string, Node[]>()
     for (const n of atlas.leaves) {
       const v = atlas.value(column, n)
-      if (typeof v === 'string' && v.trim()) by.set(v.trim(), [...(by.get(v.trim()) ?? []), n])
+      const name = typeof v === 'string' && (labels.get(v) ?? v).trim()
+      if (name) by.set(name, [...(by.get(name) ?? []), n])
     }
     const items = [...by].map(
       ([name, nodes], index): Item => ({ id: name, name, index, steps: [], nodes, data: {} }),

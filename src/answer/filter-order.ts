@@ -159,7 +159,9 @@ export function orderOf(words: readonly string[]): Order | undefined {
 /** The order of a column with words, when CapViz knows one. */
 export function orderIn(atlas: Atlas, column: Column): Order | undefined {
   if (column.kind !== 'words' || !column.measure) return undefined
-  return atlas.memo('filter order ' + column.key, () => orderOf([...namesOf(atlas, column).values()]))
+  return atlas.memo('filter order ' + column.key, () =>
+    orderOf([...new Set(namesOf(atlas, column).values())]),
+  )
 }
 
 /** A value as a number, for a comparison of capabilities: an amount, a date in months, or a place on an order. */

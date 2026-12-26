@@ -107,3 +107,29 @@ test('a picture without the list of the question says so', () => {
   ])
     assert.match(note(q) ?? '', word, q)
 })
+
+test('a short word in the file and its label are one owner, with the name that a person reads', () => {
+  const own = (id, name, owner, Cost) => ({ id, name, owner, Cost })
+  const labels = createAtlas({
+    measures: {
+      owner: {
+        label: 'Owner',
+        type: 'category',
+        categories: { ann: { label: 'Ann Hill' }, bob: { label: 'Bob Lee' } },
+      },
+      Cost: { role: 'cost', unit: 'EUR m', aggregate: 'sum' },
+    },
+    roots: [
+      { id: 'a', name: 'Sales', children: [own('a1', 'Orders', 'ann', 5), own('a2', 'Prices', 'ann', 7)] },
+      { id: 'b', name: 'Making', children: [own('b1', 'Farming', 'bob', 11)] },
+    ],
+  })
+  for (const [question, answer] of [
+    ['How many owners do we have?', 'The model has 2 owners: Ann Hill and Bob Lee'],
+    ['Which owners do we have?', 'The model has 2 owners: Ann Hill and Bob Lee'],
+    ['Who owns Orders?', 'The owner of Orders is Ann Hill'],
+    ['Which owner has the highest cost?', 'Ann Hill has the highest cost of the 2 owners: 12 EUR m'],
+  ])
+    assert.equal(ask(question, labels).fact.text, answer)
+  assert.equal(ask('How many owners do we have?', labels).fact.proof.rows.length, 2)
+})

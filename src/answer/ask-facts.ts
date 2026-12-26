@@ -114,7 +114,8 @@ function setFact(atlas: Atlas, word: string, words: string): Headline | undefine
   const whole = atlas.options.focus === undefined
   const rows = set
     ? set.items.filter((i) => whole || i.nodes.length).map((i) => ({ name: i.name, count: i.nodes.length }))
-    : [...namesOf(atlas, column).values()].map((name) => ({
+    : // `ann` and `Ann Hill` are two words for one name.
+      [...new Set(namesOf(atlas, column).values())].map((name) => ({
         name,
         count: atlas.leaves.filter((n) => column.of(n) === name).length,
       }))
