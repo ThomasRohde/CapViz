@@ -251,7 +251,9 @@ async function build(input: readonly (Scene | Slide)[], options: PptxOptions): P
     if (!native) {
       const svg = toPlainSvg(scene, { ground })
       // About 180 pixels for each inch of the slide, also when the drawing itself is small.
-      const wide = Math.round(Math.min(2400, Math.max(scene.width * 1.7, (1000 * scene.width) / scene.height)))
+      const wide = Math.round(
+        Math.min(2400, Math.max(scene.width * 1.7, (1000 * scene.width) / scene.height)),
+      )
       const pixels = await png!(svg, wide, Math.round((wide * scene.height) / scene.width))
       const file = design.media + (i + 1)
       parts.add(file + '.png', pixels, true)
@@ -289,16 +291,17 @@ async function build(input: readonly (Scene | Slide)[], options: PptxOptions): P
       return (
         drawn +
         goes
-          .map(({ box, label, rel }, j) =>
-            box
-              ? linkShape(label, 1e6 + j, rel, {
-                  x: spot.x + box.x * k,
-                  y: spot.y + box.y * k,
-                  width: box.width * k,
-                  height: box.height * k,
-                })
-              : '',
-          )
+          .map(({ box, label, rel }, j) => {
+            if (!box) return ''
+            // The place of a capability can start a little outside the picture. A click there is a surprise.
+            const [x, y] = [Math.max(0, box.x), Math.max(0, box.y)]
+            return linkShape(label, 1e6 + j, rel, {
+              x: spot.x + x * k,
+              y: spot.y + y * k,
+              width: (Math.min(scene.width, box.x + box.width) - x) * k,
+              height: (Math.min(scene.height, box.y + box.height) - y) * k,
+            })
+          })
           .join('')
       )
     }

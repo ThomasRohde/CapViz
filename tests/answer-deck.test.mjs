@@ -32,8 +32,7 @@ const picture = (slide, atlas) => {
   const pictures = drawn.get(atlas) ?? new Map()
   drawn.set(atlas, pictures)
   const key = JSON.stringify([view, params, focus, detail, encode])
-  if (!pictures.has(key))
-    pictures.set(key, drawSlide(atlas, view, { params, focus, detail, encode }))
+  if (!pictures.has(key)) pictures.set(key, drawSlide(atlas, view, { params, focus, detail, encode }))
   return pictures.get(key)
 }
 const said = (slide, atlas) => headlines(picture(slide, atlas)).map((h) => h.text)
