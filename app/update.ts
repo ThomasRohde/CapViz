@@ -1,6 +1,17 @@
-import { applyPlan, createAtlas, mount, nextBase, planUpdate, sameNames, withNeeds } from '@trohde/capviz'
+import {
+  applyEdits,
+  applyPlan,
+  createAtlas,
+  mount,
+  nextBase,
+  planEdits,
+  planUpdate,
+  sameNames,
+  withNeeds,
+} from '@trohde/capviz'
 import type {
   Atlas,
+  Edit,
   ModelInput,
   Mounted,
   PairAnswer,
@@ -40,6 +51,11 @@ interface LastFile {
   version: string
   name: string
   at: number
+  /**
+   * What takes the file back to the state before it, only for the decisions that stayed open. So the next update asks
+   * them again, and the version still has each row of the file.
+   */
+  open?: Edit[]
   /** The ids of the file that are not the same as those of the model. */
   codes?: Record<string, string>
   /** What the user decided about the columns of the file, so that the next file does not ask again. */
@@ -457,7 +473,7 @@ export class Update {
       const mark = work.model.lastFile as LastFile | undefined
       if (mark?.version) {
         const model = await work.body(mark.version)
-        return model ? { ...mark, model } : null
+        return model ? { ...mark, model: applyEdits(model, mark.open ?? []) } : null
       }
       // Before the first update, the last file is the one that made the model.
       const first = (await work.versions()).filter((v) => v.why === 'import').at(-1)
@@ -1824,14 +1840,22 @@ export class Update {
       let kept = false
       if (!list) {
         // The file itself, without the changes of the user, is the base for the next update.
-        const base = nextBase(this.base?.model ?? mine, plan, session.touched)
-        const file = bare(base)
+        const old = this.base?.model ?? mine
+        const file = bare(nextBase(old, plan, 'all'))
+        const asked = bare(nextBase(old, plan, session.touched))
+        const open = planEdits(file, planUpdate(file, asked, { exact: true, whole: true }), 'all')
         const own = JSON.stringify(file) !== JSON.stringify(bare(next))
         const v = await work.keep(
           own ? origin.origin + ', as it came' : origin.origin,
           'import',
           file,
-          own ? 'The file without your own changes. The next update compares with it.' : undefined,
+          own
+            ? 'The file without your own changes' +
+                (plan.scope.kind === 'part'
+                  ? ', and the other parts of the model as they were before'
+                  : '') +
+                '. The next update compares with it.'
+            : undefined,
         )
         kept = !own
         // An answer about a column that this file does not have counts for a later one.
@@ -1842,6 +1866,7 @@ export class Update {
           version: v.id,
           name: origin.origin,
           at: now,
+          ...(open.length && { open }),
           ...(Object.keys(plan.codes).length && { codes: { ...this.base?.codes, ...plan.codes } }),
           ...(Object.keys(columns).length && { columns }),
           ...(Object.keys(sets).length && { sets }),

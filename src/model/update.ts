@@ -2286,23 +2286,29 @@ export function mergeModels(base: ModelInput, mine: ModelInput, theirs: ModelInp
  * The base for the next update: what the files say until now, with the ids of the model. `choices` is what the
  * person decided: the key of a change, and true to take it. A conflict or a question without a decision changes
  * nothing, so the next plan asks it again. A part of the model that this file does not talk about stays as it was
- * in the last one, and so does a value with an empty cell in the file.
+ * in the last one, and so does a value with an empty cell in the file. With `'all'`, nothing is open: the result is
+ * the file as it came, and it has each capability of the file.
  */
 export function nextBase(
   base: ModelInput,
   plan: UpdatePlan,
-  choices: ReadonlyMap<string, boolean> = new Map(),
+  choices: ReadonlyMap<string, boolean> | 'all' = new Map(),
 ): ModelInput {
   if (plan.scope.kind === 'list') return base
   const open = new Set<string>()
-  for (const q of plan.questions) if (q.kind === 'pair') open.add(q.mine.id)
-  for (const c of plan.changes)
-    if (['conflict', 'question', 'unread'].includes(c.hold!) && !choices.has(c.key))
-      open.add(c.kind === 'added' || c.kind === 'removed' ? c.id : c.key)
+  if (choices !== 'all') {
+    for (const q of plan.questions) if (q.kind === 'pair') open.add(q.mine.id)
+    for (const c of plan.changes)
+      if (['conflict', 'question', 'unread'].includes(c.hold!) && !choices.has(c.key))
+        open.add(c.kind === 'added' || c.kind === 'removed' ? c.id : c.key)
+  }
   const waits = (c: PlannedChange) => open.has(c.id) || open.has(c.key) || open.has(key(c.key, 'both'))
   const next = planUpdate(base, plan.file, { exact: true })
   const said = next.changes.filter(
-    (c) => c.hold !== 'outside' && !waits(c) && (c.hold !== 'empty' || choices.get(c.key)),
+    (c) =>
+      c.hold !== 'outside' &&
+      !waits(c) &&
+      (c.hold !== 'empty' || (choices !== 'all' && choices.get(c.key))),
   )
   return applyPlan(
     base,

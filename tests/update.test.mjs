@@ -11,6 +11,7 @@ import {
   matchModels,
   mergeModels,
   nextBase,
+  planEdits,
   openFile,
   parseTable,
   planUpdate,
@@ -675,6 +676,43 @@ test('the next update asks what was open, and does not call an empty cell a chan
   // After a decision, it is a change of the person, and it stays without a question.
   const done = planUpdate(next, file, { base: nextBase(base, plan, new Map([['value\na\nx', false]])) })
   assert.deepEqual(done.changes.find((c) => c.column === 'x').hold, 'yours')
+})
+
+test('the file as it came has each row of the file, also when a decision is open', () => {
+  const [[gone], [rated]] = [december.removed[0], december.rated[0]]
+  const changed = applyEdits(bank, [
+    { do: 'set', id: gone, values: { maturity: 5 } },
+    { do: 'set', id: rated, values: { maturity: 1 } },
+  ])
+  const group = (name, ...children) => ({ name, children: children.map((c) => ({ name: c })) })
+  const small = withIds({
+    roots: [group('Sales', 'Reporting', 'Price list'), group('Risk', 'Reporting', 'Credit check')],
+  })
+  const other = {
+    roots: [
+      group('Sales', 'Reporting'),
+      group('Risk', 'Credit check'),
+      group('Tax', 'Reporting', 'Prices'),
+    ],
+  }
+  for (const [base, mine, file] of [
+    [bank, changed, bankLater],
+    [small, small, other],
+  ]) {
+    const plan = planUpdate(mine, file, { base })
+    assert.ok(plan.changes.some((c) => c.hold === 'conflict' || c.hold === 'question'))
+    const came = nextBase(base, plan, 'all')
+    assert.deepEqual(names(came).sort(), names(file).sort())
+    // The app keeps this state, and what takes it back to the base with the open decisions.
+    const open = nextBase(base, plan)
+    const back = planEdits(came, planUpdate(came, open, { exact: true, whole: true }), 'all')
+    const next = applyPlan(mine, plan)
+    const again = (base) =>
+      planUpdate(next, file, { base, codes: plan.codes }).changes.map((c) => [c.key, c.hold, c.from, c.to])
+    assert.ok(back.length > 0 && back.length < 10, back.length + ' edits')
+    assert.ok(again(open).some(([, hold]) => hold === 'conflict' || hold === 'question'))
+    assert.deepEqual(again(applyEdits(came, back)), again(open))
+  }
 })
 
 test('a column in another unit is one question, and no new capability brings a wrong number', () => {

@@ -313,6 +313,45 @@ try {
   await small.keyboard.press('Escape')
   await small.close()
 
+  // Month after month with a small model. The version of the file has the rows of the file, and not the open decisions.
+  const months = await open()
+  const shop = (values, less = []) => ({
+    name: 'Shop',
+    measures: { x: { label: 'Cost' } },
+    roots: ['Sales', 'Risk'].map((name, i) => ({
+      id: 'r' + i,
+      name,
+      children: ['Quotes', 'Orders', 'Limits', 'Audit']
+        .map((n, k) => ({
+          id: 'c' + i + k,
+          name: name + ' ' + n.toLowerCase(),
+          x: values['c' + i + k] ?? 1,
+        }))
+        .filter((c) => !less.includes(c.id)),
+    })),
+  })
+  const update = async (f) => {
+    await file(months, f)
+    await months.click('.up-way.first')
+    await review(months)
+  }
+  const counts = () =>
+    months.evaluate(async () => (await window.atlasApp.work.versions()).map((v) => v.name + ': ' + v.count))
+  await create(months, shop({}))
+  await edit(months, [
+    { do: 'set', id: 'c00', values: { x: 7 } },
+    { do: 'set', id: 'c13', values: { x: 7 } },
+  ])
+  const second = shop({ c00: 2, c01: 3 }, ['c13'])
+  await update(json('second.json', second))
+  assert.equal(await text(months, '.up-lead'), '1 changed value and 2 decisions for you in second.json')
+  await months.click('#up-take')
+  await months.waitForSelector('#update pre')
+  await months.keyboard.press('Escape')
+  assert.deepEqual((await counts()).slice(0, 2), ['second.json: 10', 'second.json, as it came: 9'])
+  await update(json('second.json', second))
+  assert.equal(await text(months, '.up-lead'), '2 decisions for you in second.json')
+
   // The copy of another person. What it does not have is gone, and the answer tells if the user took it.
   const phone = await open({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
   const both = {
