@@ -549,7 +549,7 @@ function noValues(look: Look): Draft[] {
 
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}(-\d{2})?/.test(v)
 
-/** The age of the facts, counted from the date of the model. Without this date, from the last date in the data. */
+/** The age of the facts, counted from the date of the model, or from today. Without both, from the last date in the data. */
 function dates(look: Look): Draft[] {
   const m = [...look.atlas.measures.values()].find((x) => x.type === 'date' && x.role === 'assessed')
   if (!m) return []
@@ -559,7 +559,8 @@ function dates(look: Look): Draft[] {
     .filter((n) => isDate(n.data[m.id]))
     .sort((a, b) => value(a).localeCompare(value(b)))
   if (!all.length) return []
-  const given = isDate(look.input.asOf) ? look.input.asOf.slice(0, 10) : undefined
+  const own = isDate(look.input.asOf)
+  const given = [look.input.asOf, look.atlas.options.now].find(isDate)?.slice(0, 10)
   let cut = all.length
   if (given) {
     // A model from a month knows all the days of this month.
@@ -587,12 +588,14 @@ function dates(look: Look): Draft[] {
       })),
       title: (n) =>
         many(n, 'date of ' + m.label + ' is', 'dates of ' + m.label + ' are') +
-        (given ? ' after the date of the model' : ' years after all others'),
+        (own ? ' after the date of the model' : given ? ' after today' : ' years after all others'),
       why: given
-        ? 'The model is from ' + given + ', so nobody can know this yet. The views show it as new.'
+        ? (own ? 'The model is from ' : 'Today is ') +
+          given +
+          ', so nobody can know this yet. The views show it as new.'
         : 'CapViz counts the age from the last date in the model, so all others look older than they are.',
       fixes: (c) => [
-        given && late.length > 1
+        own && late.length > 1
           ? {
               label: 'Make ' + day(late.at(-1)!) + ' the date of the model',
               edits: [{ do: 'about', values: { asOf: day(late.at(-1)!) } }],
@@ -619,7 +622,7 @@ function dates(look: Look): Draft[] {
       why:
         'Counted from ' +
         today +
-        (given ? ', the date of the model' : ', the last date in the model') +
+        (own ? ', the date of the model' : given ? '' : ', the last date in the model') +
         '. The values of these capabilities can be old too.',
       where: look.places,
     },

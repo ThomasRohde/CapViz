@@ -151,6 +151,8 @@ interface ColumnDialog {
   /** Null adds a new column. */
   column: Column | null
   all: readonly Column[]
+  /** The columns that the grid shows now. */
+  shown: ReadonlySet<string>
   save: (edits: Edit[], label: string, key?: string) => void
   drop?: () => void
   back: () => void
@@ -162,6 +164,8 @@ export function columnDialog(o: ColumnDialog) {
   const box = dialog('ed-new', 'Add a column', o.back)
   let kind: Kind = 'scale'
   let touched = false
+  /** The user chose what the column holds, so the name does not change it. */
+  let chosen = false
   const taken = new Set([
     ...['id', 'name', 'short', 'description', 'children', 'collapsed', 'color', 'constructor'],
     ...o.all.map((c) => c.id),
@@ -200,7 +204,11 @@ export function columnDialog(o: ColumnDialog) {
   const name = el('input', {
     type: 'text',
     autocomplete: 'off',
-    oninput: () => ((touched = false), tell()),
+    oninput: () => {
+      touched = false
+      guess()
+      tell()
+    },
   })
   const units = el('input', { type: 'text', autocomplete: 'off', placeholder: 'EUR m, hours, %' })
   const unitField = field('Unit', units)
@@ -219,6 +227,7 @@ export function columnDialog(o: ColumnDialog) {
           checked: k === kind,
           onchange: () => {
             kind = k
+            chosen = true
             touched = false
             roles()
             tell()
@@ -240,8 +249,13 @@ export function columnDialog(o: ColumnDialog) {
   const tell = () => {
     const label = name.value.trim()
     if (!label) return void (says.textContent = '')
-    if (o.all.some((c) => nameKey(c.label) === nameKey(label)))
-      return void (says.textContent = 'The model has a column with the name ' + label + ' already.')
+    const twin = o.all.find((c) => nameKey(c.label) === nameKey(label))
+    if (twin)
+      return void (says.textContent =
+        'The model has a column with the name ' +
+        twin.label +
+        ' already.' +
+        (o.shown.has(twin.key) ? '' : ' It is hidden. Select Columns to show it.'))
     const [id, e] = edit(label)
     const { role, list } = opens(test, id, typeOf(kind), [e])
     if (!touched)
@@ -250,6 +264,20 @@ export function columnDialog(o: ColumnDialog) {
     says.textContent = list.length
       ? 'With ' + label + ', ' + more(list.length) + ' when it has values: ' + titles(list) + '.'
       : 'No other view opens with this column.'
+  }
+  /** `Owner` is a list of names and `Last review` is a date, also when the user presses Enter at once. */
+  const guess = () => {
+    const label = name.value.trim()
+    if (chosen || !label) return
+    const role = (k: Kind) => {
+      const [id, e] = edit(label, k, '', '')
+      return opens(test, id, typeOf(k), [e]).role
+    }
+    const next: Kind = role('scale') ? 'scale' : role('names') ? 'names' : role('date') ? 'date' : 'scale'
+    if (next === kind) return
+    kind = next
+    group.querySelector<HTMLInputElement>('[value="' + next + '"]')!.checked = true
+    roles()
   }
   const save = () => {
     const label = name.value.trim().replace(/\s+/g, ' ')

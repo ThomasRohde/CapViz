@@ -231,6 +231,8 @@ export class Editor {
     private readonly work: Work,
     private readonly select: (id: string) => void,
   ) {
+    // The page closes with a cell still open. What the user typed is a change too, and the model must have it in time.
+    addEventListener('pagehide', () => this.open && this.finish(), { capture: true })
     this.root.append(
       el(
         'div',
@@ -2691,8 +2693,16 @@ export class Editor {
         this.cut = null
         this.copied = null
         if (within(sheet, n.id, ids)) return toast('Select a place outside the rows that you cut')
-        this.move(ids, parent, sheet.kids(parent)[at]?.id ?? null)
-        this.pick(tops(this.sheet!, ids).map((x) => x.id))
+        const list = tops(sheet, ids)
+        // A part of a domain goes inside the domain that the user selects, and not beside it.
+        const inside = list.every((x) => x.depth === n.depth + 1)
+        this.move(ids, inside ? n.id : parent, inside ? null : (sheet.kids(parent)[at]?.id ?? null))
+        this.pick(list.map((x) => x.id))
+        const to = inside ? n : n.parent
+        this.say(
+          'Moved ' + called(list) + ' to ' + (to ? short(to.name) : 'level 1'),
+          '. Undo takes it back',
+        )
         return this.after()
       }
       if (this.copied && same(this.copied) && this.copied.ids.every((id) => sheet.order.has(id))) {
@@ -2929,10 +2939,12 @@ export class Editor {
       })
     })
     const lost = fill ? 0 : block.length - rows.length
+    const beyond = one ? 0 : Math.max(0, block[0].length - columns.length)
     const say = [
       wrong && plural(wrong, 'cell') + ' did not change: ' + why,
       kept.size && keepCalculated(kept.size),
       lost && plural(lost, 'row') + ' had no place',
+      beyond && plural(beyond, 'column') + ' had no place. Add a column first, or paste at a name',
       two,
     ].filter(Boolean)
     if (!edits.length) return void (say.length && toast(say.join('. ')))
@@ -2957,6 +2969,7 @@ export class Editor {
       sheet: this.sheet!,
       column: c,
       all: this.all,
+      shown: new Set(this.columns.map((x) => x.key)),
       back: () => this.focus(),
       save: (edits, label, key) => {
         if (!this.change(edits, label)) return
@@ -3048,6 +3061,7 @@ const sortWords = (c: Column | undefined, down: boolean) =>
         ? 'Z to A'
         : 'A to Z'
 
+const brief = (v: number) => v.toLocaleString('en-GB', { maximumFractionDigits: 2 })
 /** A row of values as a small line. */
 function line(values: readonly number[]) {
   const ns = 'http://www.w3.org/2000/svg'
@@ -3066,7 +3080,7 @@ function line(values: readonly number[]) {
   const box = el(
     'span',
     { class: 'ed-spark' },
-    el('span', { class: 'hush' }, values.length + ' values from ' + lo + ' to ' + hi),
+    el('span', { class: 'hush' }, values.length + ' values from ' + brief(lo) + ' to ' + brief(hi)),
   )
   box.append(svg)
   return box

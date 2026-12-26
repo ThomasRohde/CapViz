@@ -1422,3 +1422,25 @@ test('two long flat lists with other names are fast', () => {
   // It was 47 seconds, because each new capability looked for its place in the full list.
   assert.ok(time < 6000, 'It took ' + Math.round(time) + ' ms')
 })
+
+test('a new heading of the file is not a change of the person, also when the last file said nothing about the column', async () => {
+  const csv = (heads, one) =>
+    [heads, `A,One,Ann,${one},100`, 'A,Two,Bo,3,200', 'B,Three,Cy,4,300'].join('\n')
+  const file = async (text) => (await openFile(new TextEncoder().encode(text))).model
+  const first = withIds(await file(csv('Domain,Capability,Owner,Maturity,Cost', 2)))
+  const second = await file(csv('Domain,Capability,Responsible,Maturity rating,Annual run cost', 3))
+  const plan = planUpdate(first, second, { base: first })
+  assert.deepEqual(
+    plan.changes.map((c) => [c.kind, c.by, c.take]),
+    [
+      ['attribute', 'file', true],
+      ['value', 'file', true],
+      ['attribute', 'file', true],
+    ],
+  )
+  const mine = applyPlan(first, plan)
+  assert.equal(createAtlas(mine).measures.get('Maturity').label, 'Maturity rating')
+  // The next update compares with the file as it came, and sees nothing of the person.
+  const base = nextBase(first, plan, 'all')
+  assert.deepEqual(planUpdate(base, mine, { exact: true, whole: true }).changes, [])
+})

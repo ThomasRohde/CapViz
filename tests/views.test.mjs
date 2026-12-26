@@ -445,3 +445,20 @@ test('in a narrow territory map, the names of the domains do not cover each othe
           )
     }
 })
+
+test('the largest country is the one with the most land, also when a domain has a cost of its own', () => {
+  const part = (name, cost, own) => ({
+    id: name,
+    name,
+    ...(own && { cost: own }),
+    children: [1, 2].map((i) => ({ id: name + i, name: name + ' ' + i, cost: cost / 2 })),
+  })
+  const scene = draw(
+    { roots: [part('Traffic', 30, 500), part('Support', 110), part('Port', 70)] },
+    'territory',
+  )
+  assert.ok(
+    scene.findings.some((f) => /^Support is the largest country, with 52% of the land/.test(f.text)),
+    JSON.stringify(scene.findings),
+  )
+})

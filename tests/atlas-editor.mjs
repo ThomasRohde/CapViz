@@ -308,6 +308,14 @@ try {
     assert.equal(await value('Competitor intelligence', 'parent'), 'Product portfolio')
     assert.equal(await at(), 'Market research|name')
     await undo(/^Move 2 capabilities to Product portfolio$/)
+    // On a domain, a part of a domain goes inside it, and a message tells the place.
+    await cell('Market insight').click()
+    await keys('Control+x')
+    await cell('Product management').click()
+    await keys('Control+v')
+    assert.equal(await value('Market insight', 'parent'), 'Product management')
+    assert.match(await ui.toast(), /^Moved Market insight .*to Product management\. Undo takes it back/)
+    await undo(/^Move Market insight/)
     await cell('Customer strategy').click()
     await keys('Control+c')
     await cell('Product strategy').click()
@@ -987,6 +995,27 @@ try {
     )
     await keys('Control+z')
     assert.equal(await ui.total(), 3073)
+    // The view opens another part of the model for the new selection. The open cell and the selection stay.
+    const far = async (from, to) => {
+      const find = page.locator('.ed-find input')
+      await find.fill(from)
+      await cell(from).click()
+      await page.waitForTimeout(600)
+      await find.fill(to)
+      await cell(to).click()
+    }
+    const [one, two] = await page.evaluate(() => {
+      const { leaves } = window.atlasApp.work.atlas
+      return [leaves[3], leaves.at(-3)].map((n) => n.name)
+    })
+    await far(one, two)
+    await keys('ArrowRight')
+    await type('4')
+    await page.waitForTimeout(900)
+    await type('.5')
+    await keys('Enter')
+    assert.equal(await ui.value(two, 'maturity'), 4.5)
+    await keys('Control+z')
     await ui.close()
   }
 

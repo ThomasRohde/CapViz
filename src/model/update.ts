@@ -778,17 +778,27 @@ class Planner {
     const step = (c: string | StepInput) =>
       typeof c === 'string' ? at(c) : { ...c, capability: at(c.capability) }
     const withOwn = <T>(o: Readonly<Record<string, T>> | undefined, keys: ReadonlyMap<string, string>) =>
-      Object.entries(o ?? {}).flatMap(([k, v]) => (keys.has(k) ? [[keys.get(k)!, v] as const] : []))
-    const sets = withOwn(theirs.model.sets, this.setKeys).map(([to, s]): [string, SetInput] => [
+      Object.entries(o ?? {}).flatMap(([k, v]) => (keys.has(k) ? [[keys.get(k)!, v, k] as const] : []))
+    const known = (kind: 'attribute' | 'set', k: string) =>
+      this.columns.some((c) => c.kind === kind && c.file === k && c.mine !== k && !c.new)
+    const sets = withOwn(theirs.model.sets, this.setKeys).map(([to, s, k]): [string, SetInput] => [
       to,
       {
-        ...s,
+        // `Responsible` that goes to the list of owners is not a new name for this list.
+        ...(known('set', k) ? { ...s, label: undefined } : s),
         items: s.items.map((it) =>
           Array.isArray(it.capabilities) ? { ...it, capabilities: it.capabilities.map(step) } : it,
         ),
       },
     ])
-    const measures = withOwn(theirs.model.measures, this.keys)
+    const measures: [string, MeasureInput][] = withOwn(theirs.model.measures, this.keys).map(([to, m]) => [
+      to,
+      m,
+    ])
+    // The new heading of a column is only in the names of the file, so the file in the words of the model must say it.
+    for (const [k, col] of this.keys)
+      if (known('attribute', k) && !get(theirs.model.measures, k))
+        measures.push([col, { label: labelOf(k) }])
     const links = Array.isArray(theirs.model.links)
       ? theirs.model.links.map((l): LinkInput => ({ ...l, from: at(l.from), to: at(l.to) }))
       : undefined
@@ -1171,8 +1181,8 @@ class Planner {
       const declared = get(given, k)
       const own = get(measures, col)
       const last = get(old?.model.measures, col)
-      const label = labelOf(col, own ?? declared)
       const known = this.columns.find((c) => c.kind === 'attribute' && c.mine === col)
+      const label = labelOf(col, own ?? (known && !known.new ? undefined : declared))
       let needs: string[] = []
       /** The unit in the file, when it is not that of the model. It belongs to the values, so it comes with them. */
       const other = !whole && !known?.new && !empty(declared?.unit) && !sameValue(declared!.unit, own?.unit)
@@ -1235,7 +1245,12 @@ class Planner {
         // The heading of a file with one domain is not the name of the column for all the others.
         if (!all) delete facts.label
         if (this.divided(k) && /[€$£%]|\b[A-Z]{3}\b/.test(String(facts.label ?? ''))) delete facts.label
-        for (const part of this.split(key('attribute', col), fact(own), facts, last && fact(last)))
+        for (const part of this.split(
+          key('attribute', col),
+          fact(own),
+          facts,
+          old && uses(old, col) ? fact(last) : undefined,
+        ))
           if (part.any)
             this.push({
               ...about,

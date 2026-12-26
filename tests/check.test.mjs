@@ -28,6 +28,27 @@ const roots = (...names) => ({
 
 const own = ({ children: _, ...values }) => JSON.stringify(values)
 
+test('without a date of the model, the dates count from today when the app tells it', () => {
+  const model = {
+    measures: { seen: { type: 'date', role: 'assessed' } },
+    ...roots(
+      { name: 'A', seen: '2027-08-15' },
+      { name: 'B', seen: '2026-02-01' },
+      { name: 'C', seen: '2025-02-01' },
+    ),
+  }
+  const found = (options) =>
+    checkModel(createAtlas(model, options))
+      .filter((f) => f.code.startsWith('date'))
+      .map((f) => f.title)
+  assert.deepEqual(found({ now: '2026-12-26' }), [
+    '1 date of Seen is after today',
+    '1 date of Seen is more than a year old',
+  ])
+  // The date of the model comes first.
+  assert.equal(createAtlas({ ...model, asOf: '2024-01' }, { now: '2026-12-26' }).today(), 2024 * 12)
+})
+
 /** Apply each fix, for all and for one case. What the fix repairs is gone, and nothing else is wrong after it. */
 function repair(model, key, where = '') {
   const found = find(model, key)

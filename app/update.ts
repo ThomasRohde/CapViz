@@ -179,6 +179,8 @@ export class Update {
   private readonly dialog = get<HTMLDialogElement>('update')
   private session: Session | null = null
   private base: Base | null = null
+  /** The date of the file, when it is before the date of the model. */
+  private old = ''
   private readonly date = dateField((value) => {
     if (!this.session) return
     this.session.asOf = value
@@ -376,6 +378,8 @@ export class Update {
     const origin = { origin: source.file, source }
     const { same, of } = sameNames(work.model, model)
     const near = same >= of * 0.3
+    const now = isoDay(work.model.asOf)
+    const older = !!source.date && !!now && source.date < now
     const list = work.atlas.full.levels.length > 1 && !model.roots?.some((r) => r.children?.length)
     const last = this.session
     const again =
@@ -407,7 +411,8 @@ export class Update {
     const ways = [...(again ? [again] : []), ...(near ? [update, other] : [other, update])]
     ways[0].classList.add('first')
     const looks = near
-      ? (list ? 'a list of capabilities of ' : 'a newer version of ') + work.name
+      ? (list ? 'a list of capabilities of ' : older ? 'an older version of ' : 'a newer version of ') +
+        work.name
       : 'another model, and not like ' + work.name
     this.small(
       file.name,
@@ -449,9 +454,11 @@ export class Update {
     this.session = session
     const { base } = session.origin
     this.base = base ? { model: base, name: 'the last state that both had' } : await this.lastFile()
+    // The name and the date of the model are not in the list of changes.
     this.own = this.base
-      ? planUpdate(undated(this.base.model), undated(this.work.model), { exact: true, whole: true }).changes
-          .length
+      ? planUpdate(this.base.model, this.work.model, { exact: true, whole: true }).changes.filter(
+          (c) => c.kind !== 'about',
+        ).length
       : 0
     this.mine = createAtlas(this.work.model, this.work.atlas.options)
     this.rank = new Map(this.mine.full.nodes.map((n, i) => [n.id, i]))
@@ -460,11 +467,12 @@ export class Update {
     this.within = null
     this.think()
     this.again()
-    // A list has only some values, so the date of the others stays.
+    // A list or a part has only some values, so the date of the others stays.
     const [mine, file] = [this.work.model.asOf, session.origin.source?.date ?? session.theirs.asOf].map(
       isoDay,
     )
-    if (!base) session.asOf ??= (this.isBase ? file : mine) ?? today()
+    if (!base) session.asOf ??= (this.plan.scope.kind === 'all' ? file : mine) ?? today()
+    this.old = file && mine && file < mine ? file : ''
     this.date.input.value = session.asOf ?? ''
     this.draw()
   }
@@ -1263,6 +1271,14 @@ export class Update {
                 : 'You have no changes of your own since then.')
           : 'Atlas does not have the last file of this model. So it cannot tell your own changes from those of the file. Compare the values before you take them.',
       )
+    if (this.old)
+      lines.push(
+        'The file is older than the model. It has the values of ' +
+          inFull(this.old) +
+          ', and the model has those of ' +
+          inFull(isoDay(this.work.model.asOf)!) +
+          '.',
+      )
     lines.push(...scope.says.map((s) => s + '.'))
     if (scope.kind === 'list') {
       const values = new Set(plan.changes.filter((c) => c.hold !== 'empty').map((c) => c.id)).size
@@ -1644,13 +1660,15 @@ export class Update {
       const n = this.taken.size
       const chose = !n && this.chose
       const later = !n && this.later
-      take.textContent = n
-        ? 'Take ' + plural(n, 'change')
-        : chose
-          ? 'Keep my choices'
-          : later
-            ? 'Take the new date'
-            : 'Nothing to take'
+      take.textContent = this.busy
+        ? 'Atlas takes them…'
+        : n
+          ? 'Take ' + plural(n, 'change')
+          : chose
+            ? 'Keep my choices'
+            : later
+              ? 'Take the new date'
+              : 'Nothing to take'
       take.disabled = (!n && !chose && !later) || this.busy
       const open = this.open_
       wait.textContent = open
@@ -1913,6 +1931,7 @@ export class Update {
     this.busy = true
     this.sync()
     clearTimeout(this.timer)
+    await painted()
     try {
       const { baseline: _, ...before } = mine
       const { asOf } = session
@@ -1998,17 +2017,29 @@ export class Update {
     add(of('removed').length, 'gone')
     add(of('renamed').length, 'renamed')
     add(of('moved').length, 'moved')
+    // A column with a new heading has this one in the whole text.
+    const headings = new Map(
+      list.flatMap((c) => {
+        const label = c.kind === 'attribute' && (c.to as { label?: string } | undefined)?.label
+        return label ? [[c.column, label] as const] : []
+      }),
+    )
     const columns = new Map<string, number>()
     for (const c of list)
-      if ((c.kind === 'value' || c.kind === 'list') && c.label)
-        columns.set(c.label, (columns.get(c.label) ?? 0) + 1)
+      if ((c.kind === 'value' || c.kind === 'list') && c.label) {
+        const label = headings.get(c.column) ?? c.label
+        columns.set(label, (columns.get(label) ?? 0) + 1)
+      }
     const things = new Map<string, number>()
     for (const c of list)
       if ((c.kind === 'item' || c.kind === 'set') && c.label)
         things.set(c.label, (things.get(c.label) ?? 0) + 1)
+    // The date of the model is not that of a list, except when the user says so.
+    const dated =
+      session.asOf && (plan.scope.kind === 'all' || session.asOf !== isoDay(this.work.model.asOf))
     const lines = [
       this.work.name + ', update of ' + day(at),
-      'From: ' + origin.origin + (session.asOf ? ', values of ' + inFull(session.asOf) : ''),
+      'From: ' + origin.origin + (dated ? ', values of ' + inFull(session.asOf!) : ''),
       (parts.length ? parts.join(', ') + '. ' : '') +
         [...columns].map(([label, n]) => label + ': ' + number(n) + ' changed').join('. ') +
         (columns.size ? '.' : ''),

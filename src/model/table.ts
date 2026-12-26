@@ -519,12 +519,23 @@ export function detectColumns(rows: readonly Row[]): TableOptions {
     if (own >= 0) levels.sort((a, b) => Math.max(2, rank(a)) - Math.max(2, rank(b)))
     if (label && levels.length < 2) {
       // One column has all names, so another column can tell the tree.
-      if (id) {
-        const codes = new Set(rows.map((r) => codeOf(r[id])))
+      const coded = (c: string) => {
+        const codes = new Set(rows.map((r) => codeOf(r[c])))
         const deep = [...codes].filter(upper)
-        if (deep.length && deep.filter((c) => codes.has(upper(c))).length > deep.length / 2)
-          return { id, label, coded: true }
+        return deep.length > 0 && deep.filter((x) => codes.has(upper(x))).length > deep.length / 2
       }
+      if (id && coded(id)) return { id, label, coded: true }
+      // `No.` or `#` with 1, 1.1 and 1.1.1 also tells the tree. Each row has a code of its own.
+      const own = id
+        ? undefined
+        : columns.find(
+            (c) =>
+              c !== label &&
+              rows.every((r) => r[c] === undefined || /^\w+([.\-/_]\w+)*\.?$/.test(String(r[c]))) &&
+              new Set(rows.map((r) => String(r[c]))).size > rows.length * 0.8 &&
+              coded(c),
+          )
+      if (own) return { id: own, label, coded: true }
       const outline = match(outlineNames)
       if (outline) {
         const depths = rows.map((r) => depthOf(r[outline]))

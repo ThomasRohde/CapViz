@@ -323,9 +323,12 @@ export const territory = defineView({
         c.findings.length ? most : atLevel(c.atlas, most),
         top.map((t) => t.l),
       )
-    const [first, second] = [...domains].sort((a, b) => (m.of(b) ?? 0) - (m.of(a) ?? 0))
-    const share = part(leaves.filter((l) => l.domain === first).reduce((a, l) => a + (m.of(l) ?? 0), 0))
-    if (domains.length > 1 && m.of(first) !== m.of(second))
+    // The land of a country is that of its parts, also when the domain has another number of its own.
+    const ground = new Map(domains.map((d) => [d, 0]))
+    for (const l of leaves) ground.set(l.domain, (ground.get(l.domain) ?? 0) + (m.of(l) ?? 0))
+    const [first, second] = [...domains].sort((a, b) => ground.get(b)! - ground.get(a)!)
+    const share = part(ground.get(first)!)
+    if (domains.length > 1 && ground.get(first) !== ground.get(second))
       c.find(`${first.name} is the largest country, with ${share} of the land.`, [first])
     else if (leaves.length === 1) c.find(`${leaves[0].short} has all of the land.`, leaves)
     c.legends.push({
