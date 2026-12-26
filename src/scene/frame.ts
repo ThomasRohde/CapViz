@@ -318,9 +318,11 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
   // The legend depends on the drawing, so the first pass assumes one row.
   const space = height - top - foot - (poster ? 10 : pad)
   const withLegend = options.legend !== false
+  // The legend of a slide is not larger than necessary, because a long one takes the room of the picture.
+  const sized = page === 1 && options.minText ? Math.min(1, (options.minText * 1.04) / 13) : page
   const rowOf = (c: Context) => {
-    const row = legendRow(c, withLegend ? c.legends : [], pad / page, 0, inner / page)
-    return { ...row, height: row.height * page }
+    const row = legendRow(c, withLegend ? c.legends : [], pad / sized, 0, inner / sized)
+    return { ...row, height: row.height * sized }
   }
   const need = (row: Row) => (row.height ? row.height + 10 : 0)
   // Most changes keep the legend, so its last height saves one of the two passes. It is kept only when both
@@ -381,7 +383,7 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
             'translate(0 ' +
             n(top + picture.height + 10) +
             ')' +
-            (page > 1 ? ' scale(' + page.toFixed(4) + ')' : ''),
+            (sized !== 1 ? ' scale(' + sized.toFixed(4) + ')' : ''),
           class: 'cv-legend',
         },
         ...row.marks,

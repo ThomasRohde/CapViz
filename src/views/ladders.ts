@@ -711,7 +711,7 @@ function flag(c: Context, square: Box, covered: Covered, h: number): Mark | unde
 
 /** A sign at the first square of a level: the name of the measure when it has room. */
 function tab(c: Context, square: Box, head: number, level: Bound, value: number) {
-  const size = clamp(head - 4.5, 8, 11.5)
+  const size = Math.max(clamp(head - 4.5, 8, 11.5), c.smallest)
   const full = level.label + ' ' + level.short(value)
   const text = c.text.width(full, size, 700) + 10 <= square.width - 42 ? full : level.short(value)
   const width = c.text.width(text, size, 700) + 10,

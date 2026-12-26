@@ -433,7 +433,7 @@ function story(
   tents: readonly Node[],
 ): Mark[] {
   const size = 13.5
-  const width = c.width > 900 ? 260 : 150
+  const width = c.width > 900 ? 260 : c.smallest ? 230 : 150
   const wrap = (list: readonly string[], weight = 500) =>
     list.flatMap((t) => c.text.wrap(t, size, width, weight))
   const about = wrap([gapText(c, [...p.team.keys()].filter((x) => mine.has(x)).length, level, least)], 600)
