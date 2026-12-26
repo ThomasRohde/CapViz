@@ -4,6 +4,7 @@ import { pictureOf } from '../answer/deck-scene.js'
 import type { Drawn } from '../answer/deck-scene.js'
 import { ask, questionIn } from '../answer/ask.js'
 import { deckBytes, planDeck, purposes, purposesFor, refreshDeck, reviewDeckSteps } from '../answer/deck.js'
+import { difference, modelOf, otherModel } from '../answer/deck-same.js'
 import { deckPage } from '../answer/page.js'
 import type { DeckSlide, Headline, SavedDeck, SlideReview } from '../answer/types.js'
 import { views as allViews } from '../capviz.js'
@@ -34,10 +35,16 @@ function reasons(words: readonly string[], atlas?: Atlas): Result {
 }
 
 /** The file of `--save`. The line below the title has the name of the model, and new data can have another name. */
-type DeckFile = SavedDeck & { model?: string }
+type DeckFile = SavedDeck & { model?: string; names?: readonly string[] }
 
-/** A deck from an earlier `--save`. */
-function saved(path: string, name: string): SavedDeck {
+const deckFile = (deck: SavedDeck, atlas: Atlas): DeckFile => {
+  const { name: model, names } = modelOf(atlas)
+  return { ...deck, model, names }
+}
+
+/** A deck from an earlier `--save`, and what the user must know when the data is of another organisation. */
+function saved(path: string, atlas: Atlas, style: Style): { deck: SavedDeck; notes: string[] } {
+  const { name } = atlas.full
   const wrong = (why: string) =>
     new Fail('wrong-deck', `${path} is not a deck of CapViz: ${why}. Make one with --save`, [], exits.data)
   let deck: DeckFile
@@ -51,13 +58,50 @@ function saved(path: string, name: string): SavedDeck {
     if (!allViews.some((v) => v.id === s?.view)) throw wrong(`slide ${i + 1} has no view that exists`)
     if (typeof s.headline !== 'string') throw wrong(`slide ${i + 1} has no headline`)
   }
-  const { version, subtitle, model } = deck
-  return {
+  const { version, subtitle, model, names } = deck
+  const renamed = (text: string) => (model ? text.replace(model, () => name) : text)
+  const old: SavedDeck = {
     version,
-    title: String(deck.title ?? ''),
-    ...(subtitle && { subtitle: model ? subtitle.replace(model, () => name) : subtitle }),
+    title: renamed(String(deck.title ?? '')),
+    ...(subtitle && { subtitle: renamed(subtitle) }),
     slides: deck.slides.map((s) => ({ ...s, id: s.id || s.view })),
   }
+  const known = Array.isArray(names) ? { name: model ?? '', names: names.map(String) } : undefined
+  const gone = known && otherModel(known, atlas)
+  if (!gone) return { deck: old, notes: [] }
+  const { slides, left } = withoutClaims(old, atlas, style)
+  return {
+    deck: { ...old, slides },
+    notes: [
+      `this deck was made for a different model${model ? `, ${line(model)}` : ''}. ` +
+        `${number(gone)} of its ${many(known.names.length, 'capability', 'capabilities')} at the first two levels ` +
+        `${gone === 1 ? 'is' : 'are'} not in ${line(name)}`,
+      ...(left.length
+        ? [
+            `the deck does not have these words of a person, because CapViz cannot prove them with this data: ` +
+              left.map((l) => `${l.id} "${line(l.text)}"`).join('; '),
+          ]
+        : []),
+    ],
+  }
+}
+
+/** The slides without the words of a person that this data does not prove. A speaker note is about the old data too. */
+function withoutClaims(deck: SavedDeck, atlas: Atlas, style: Style) {
+  const steps = reviewDeckSteps(deck, atlas, style)
+  const left: { id: string; text: string }[] = []
+  const slides = deck.slides.map(({ notes: _, ...slide }): DeckSlide => {
+    const { checked, texts } = steps.next().value as SlideReview
+    const { own, said, texts: mine, ...rest } = slide
+    const good = mine?.filter((_, i) => texts?.[i]?.verdict === 'true')
+    mine?.forEach((text) => good!.includes(text) || left.push({ id: slide.id, text }))
+    const kept = { ...rest, ...(good?.length && { texts: good }) }
+    if (!own) return kept
+    if (checked.verdict === 'true') return { ...kept, own }
+    left.push({ id: slide.id, text: slide.headline })
+    return { ...kept, headline: said ?? slide.headline }
+  })
+  return { slides, left }
 }
 
 /** The words of the user for some slides, such as `--headline relief="Weak work costs us a third"`. */
@@ -118,13 +162,14 @@ function proofLine({ how, columns, rows, more = 0 }: Headline['proof']): string 
 interface Shown {
   slide: DeckSlide
   review: SlideReview
-  /** What the headline says now, and what it said before. */
+  /** What the headline says now, and what it said before. For words of the user, what CapViz said before. */
   headline: string
   was?: string
+  changed?: string
   drawn?: Drawn
 }
 /** One slide in words, so that nobody has to look at the picture to know what it says. */
-function slideLines({ slide, review, headline, was, drawn }: Shown, at: number): string[] {
+function slideLines({ slide, review, headline, was, changed, drawn }: Shown, at: number): string[] {
   const view = `${slide.id}${slide.id === slide.view ? '' : `, view ${slide.view}`}`
   if (review.state === 'gone')
     return [
@@ -134,12 +179,13 @@ function slideLines({ slide, review, headline, was, drawn }: Shown, at: number):
   const from = drawn!.headlines.find((h) => h.text === headline) ?? review.now
   return [
     `${at}. ${view}: ${line(headline)}${slide.own ? ' (your words)' : ''}`,
-    ...(was === undefined ? [] : [`   - Before: ${line(was)}`]),
-    ...(was !== undefined && review.because ? [`   - Changed: ${line(review.because)}`] : []),
+    ...(was === undefined
+      ? []
+      : [`   - Before${slide.own ? ', with your words, CapViz said' : ''}: ${line(was)}`]),
+    ...(changed ? [`   - Changed: ${line(changed)}`] : []),
     ...(from
       ? [`   - Proof${from.text === headline ? '' : ` of "${line(from.text)}"`}: ${proofLine(from.proof)}`]
       : []),
-    ...(review.state === 'look' ? [`   - ${line(review.because!)}`] : []),
     ...(slide.own ? truthOf(review.checked, 'your headline') : []).map((l) => '   - ' + l),
     ...(review.texts ?? []).flatMap((c) => truthOf(c, 'your sentence')).map((l) => '   - ' + l),
     ...(slide.notes?.startsWith('Look at this picture with care')
@@ -149,7 +195,7 @@ function slideLines({ slide, review, headline, was, drawn }: Shown, at: number):
 }
 
 /** Look at each slide with the data of now, with the size and the colours that the file will have. */
-function look(
+function reviewed(
   deck: SavedDeck,
   atlas: Atlas,
   style: Style,
@@ -162,13 +208,21 @@ function look(
     deck: now,
     shown: now.slides.map((slide, i) => {
       const { headline } = slide
-      const was = deck.slides[i].headline
+      const review = reviews[i]
+      const drawn = review.state === 'gone' ? undefined : pictureOf(atlas, slide, style)
+      const before = deck.slides[i]
+      const was = before.own ? before.said : before.headline
+      const is = before.own ? review.now?.text : headline
+      const moved = old && drawn !== undefined && was !== undefined && is !== undefined && was !== is
       return {
         slide,
-        review: reviews[i],
+        review,
         headline,
-        ...(old && was !== headline && { was }),
-        ...(reviews[i].state !== 'gone' && { drawn: pictureOf(atlas, slide, style) }),
+        ...(moved && {
+          was,
+          changed: before.own ? difference(was, is, drawn.scene.atlas) : review.because,
+        }),
+        ...(drawn && { drawn }),
       }
     }),
   }
@@ -222,7 +276,8 @@ export async function deck(input: Input): Promise<Result> {
   const { focus } = atlas.options
   const lost = about === undefined ? undefined : lostName(ask(about, atlas), source)
   if (lost) throw lost
-  const old = from === undefined ? undefined : saved(from, atlas.full.name)
+  const last = from === undefined ? undefined : saved(from, atlas, style)
+  const old = last?.deck
   const plan: SavedDeck = old
     ? { ...old, slides: old.slides.map((s) => ({ ...s, ...(focus !== undefined && { focus }) })) }
     : planDeck(atlas, {
@@ -231,7 +286,7 @@ export async function deck(input: Input): Promise<Result> {
         focus,
         ...(style.template && { paper: style }),
       })
-  const { deck: made, shown } = look(withWords(plan, input), atlas, style, old !== undefined)
+  const { deck: made, shown } = reviewed(withWords(plan, input), atlas, style, old !== undefined)
   const left = shown.filter((s) => s.review.state !== 'gone')
   if (!left.length)
     throw new Fail(
@@ -249,11 +304,7 @@ export async function deck(input: Input): Promise<Result> {
     done.push(`Wrote ${file.path} (${sizeOf(file.bytes)}).`, ...about)
   }
   if (keep !== undefined) {
-    const file = save(
-      keep,
-      JSON.stringify({ ...made, model: atlas.full.name } satisfies DeckFile, null, 2) + '\n',
-      source,
-    )
+    const file = save(keep, JSON.stringify(deckFile(made, atlas), null, 2) + '\n', source)
     files.push(file)
     done.push(
       `Wrote ${file.path}. With new data: ${run('deck', 'NEWFILE', '--from', keep, '--out', out ?? 'board.pptx')}`,
@@ -261,26 +312,28 @@ export async function deck(input: Input): Promise<Result> {
   }
   let at = 0
   const count = (state: SlideReview['state']) => shown.filter((s) => s.review.state === state).length
-  const changes = shown.filter((s) => s.was !== undefined).length
+  const changed = shown.filter((s) => s.was !== undefined)
+  const wrong = shown
+    .flatMap(({ slide, review }) => [...(slide.own ? [review.checked] : []), ...(review.texts ?? [])])
+    .filter((c) => c.verdict === 'false').length
+  /** The slides whose own words can have the numbers of last month. */
+  const look = changed.filter((s) => s.slide.own || s.review.old).length
   const [first] = left
   return {
     text: [
       `# ${line(made.title)}`,
       ...(made.subtitle ? [line(made.subtitle)] : []),
       ...readAs(source),
+      ...(last?.notes ?? []).map((n) => `Look out: ${n}.`),
       ...(old
         ? [
             `With the new data, ${listed([
-              `${many(changes, 'headline')} changed`,
-              ...(count('false')
-                ? [
-                    `${many(count('false'), 'sentence')} of a person ${count('false') === 1 ? 'is' : 'are'} not true now`,
-                  ]
-                : []),
-              ...(count('look')
-                ? [
-                    `${many(count('look'), 'headline')} of a person ${count('look') === 1 ? 'needs' : 'need'} a look`,
-                  ]
+              `${many(changed.length, 'headline')} changed` +
+                (look
+                  ? ` (${look} of them with your own words: look at ${look === 1 ? 'it' : 'them'})`
+                  : ''),
+              ...(wrong
+                ? [`${many(wrong, 'sentence')} of a person ${wrong === 1 ? 'is' : 'are'} not true now`]
                 : []),
               ...(count('gone')
                 ? [`${many(count('gone'), 'slide')} ${count('gone') === 1 ? 'has' : 'have'} no data`]

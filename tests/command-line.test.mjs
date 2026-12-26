@@ -569,13 +569,58 @@ test('a saved deck with new data tells what changed', async () => {
   const first = await text('deck', 'november.csv', ...about, '--save', 'month.json')
   assert.doesNotMatch(first, /Look out/)
   const next = await text('deck', 'december.csv', '--from', 'month.json', '--out', 'next.pptx')
-  assert.match(next, /With the new data, .+ changed and 1 sentence of a person is not true now\./)
+  assert.match(
+    next,
+    /With the new data, 3 headlines changed \(1 of them with your own words: look at it\) and 1 sentence of a person is not true now\./,
+  )
   assert.match(next, /Look out: your headline is not true: "Sales has 30% of the cost"\..+65%/)
   assert.match(next, /- Before: .+\n {3}- Changed: /)
   // The cover has the name of the new model.
   assert.match(next, /^december: /m)
   const { stderr } = await run(['deck', 'december.csv', '--from', 'december.csv'], { code: 3 })
   assert.match(stderr, /is not a deck of CapViz/)
+})
+
+test('own words of last month: before and now, a correct count, and none of them for another organisation', async () => {
+  // Below 3: 40 of 100, and with the new data 60 of 100. The largest range goes from 2 to 3 points.
+  const sheet = (cost, top) =>
+    `Domain,Capability,Maturity,Target,Cost\nSales,Orders,2,4,${cost}\nSales,Pricing,3,4,${60 - cost}\n` +
+    `Supply,Stock,${top},5,20\nSupply,Transport,3,4,20\n`
+  write('one.csv', sheet(40, 5))
+  write('two.csv', sheet(60, 5))
+  const words = [
+    ...[
+      '--headline',
+      'relief=40% of the money goes to weak work',
+      '--text',
+      'relief=Sales has 99% of the cost',
+    ],
+    ...['--text', 'relief=Supply has 98% of the cost'],
+  ]
+  await text('deck', 'one.csv', '--about', 'Where should we invest?', ...words, '--save', 'own.json')
+  const next = await text('deck', 'two.csv', '--from', 'own.json')
+  assert.match(
+    next,
+    /With the new data, .+with your own words: look at .+ and 2 sentences of a person are not true/,
+  )
+  assert.match(
+    next,
+    /money goes to weak work \(your words\)\n {3}- Before, with your words, CapViz said: 40% /,
+  )
+  assert.match(next, /\n {3}- Changed: It was 40%, and now it is 60%\./)
+  assert.doesNotMatch(next, /different model/)
+
+  const other =
+    'Domain,Capability,Maturity,Target,Cost\nCare,Surgery,2,4,10\nCare,Nursing,3,4,20\nSales,Shop,4,5,3\n'
+  write('hospital.csv', other)
+  const wrong = await text('deck', 'hospital.csv', '--from', 'own.json')
+  // Of Sales, Supply and the four below them, only Sales is in the hospital.
+  assert.match(
+    wrong,
+    /Look out: this deck was made for a different model, one\. 5 of its 6 capabilities .+ not in hospital\./,
+  )
+  assert.match(wrong, /does not have these words .+ relief "40% of the money goes to weak work"/)
+  assert.doesNotMatch(wrong.split('in their order')[1], /weak work|your words|99%|98%/)
 })
 
 test('a question in plain words finds the view, also for one domain', async () => {

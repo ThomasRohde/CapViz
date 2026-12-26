@@ -7,12 +7,12 @@ import { stillGuide } from '../scene/frame.js'
 import { makeTheme, pick } from '../scene/theme.js'
 import type { Param } from '../views/view.js'
 import { checkHeadline } from './check.js'
-import { difference, newsFor, repeats, successor } from './deck-same.js'
+import { difference, newsFor, oldNumbers, repeats, successor } from './deck-same.js'
 import { lost, partOf, pictureOf } from './deck-scene.js'
 import type { Drawn, Paper } from './deck-scene.js'
 import { ringed } from './filter-marks.js'
 import { isOnly } from './only.js'
-import { number } from './say.js'
+import { listed, number } from './say.js'
 import type { DeckSlide, Headline, Proof, SavedDeck, SlideReview } from './types.js'
 
 export { planDeck, planDeckSteps, purposes, purposesFor } from './deck-plan.js'
@@ -59,7 +59,13 @@ function reviewOf(slide: DeckSlide, atlas: Atlas, paper: Paper, taken: ReadonlyS
     return { id, state: 'look', ...more, because: newsFor(said, now.text, scene.atlas) }
   if (slide.own || now?.text === text) return { id, state: 'same', ...more }
   if (!now) return { id, state: 'gone', ...more, because: 'The picture gives no clear answer now.' }
-  return { id, state: 'changed', ...more, because: difference(text, now.text, scene.atlas) }
+  // CapViz writes a new headline, but the sentences of a person below it can still have the number of last month.
+  const old = (slide.texts ?? []).flatMap((t) => {
+    const numbers = oldNumbers(t, text, now.text, scene.atlas)
+    return numbers.length ? [` Look: the own sentence “${t}” still has ${listed(numbers)}.`] : []
+  })
+  const because = difference(text, now.text, scene.atlas) + old.join('')
+  return { id, state: 'changed', ...more, because, ...(old.length && { old: true }) }
 }
 
 /** Look at a deck again after the data changed. */
@@ -226,7 +232,7 @@ function notesOf(slide: DeckSlide, headline: string, drawn: Drawn, review?: Slid
   const out: string[] = []
   if (slide.notes?.trim()) out.push(slide.notes.trim())
   if (review?.state === 'false') out.push(`Check the text of this slide: ${review.because}`)
-  if (review?.state === 'look') out.push(review.because!)
+  if (review?.state === 'look' || review?.old) out.push(review.because!)
   if (from?.proof.how) {
     if (!own) out.push(`The data says: ${sentence(from.text)}`)
     const { lines, left } = rowsOf(from.proof, 6, true)

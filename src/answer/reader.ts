@@ -324,7 +324,9 @@ export function read(data: PageData, load: Load): void {
   function tell(scene: Scene | null) {
     const { texts } = now!
     const own = kind !== 'views' && !!texts?.length && !different
-    const findings = own ? [] : (scene ? known(scene, now!) : []).filter((f) => different || !repeats(f.text, now!))
+    const findings = own
+      ? []
+      : (scene ? known(scene, now!) : []).filter((f) => different || !repeats(f.text, now!))
     if (!own && !different && now!.beyond) findings.push({ text: now!.beyond, nodes: [] })
     get('findings-title').textContent = different ? 'What the picture says now' : 'What the data says'
     get('findings-title').hidden = !own && !findings.length

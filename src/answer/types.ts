@@ -171,6 +171,8 @@ export interface SlideReview {
   texts?: readonly Checked[]
   /** One sentence about the difference. */
   because?: string
+  /** True when CapViz has a new headline, and an own sentence below it still has a number of the old one. */
+  old?: boolean
 }
 
 /** A reason to make a deck, such as `Where should we invest?` */

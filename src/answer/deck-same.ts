@@ -1,4 +1,5 @@
 import type { Atlas } from '../model/atlas.js'
+import { plain } from '../model/words.js'
 import { listed } from './say.js'
 import type { Headline } from './types.js'
 
@@ -194,6 +195,12 @@ export function difference(old: string, now: string, atlas: Atlas): string {
   return out.join(' ') || 'The values are the same, in other words or in another order.'
 }
 
+/** The numbers in the words of a person that CapViz said before for this picture, and does not say now. */
+export function oldNumbers(text: string, old: string, now: string, atlas: Atlas): string[] {
+  const [mine, was, is] = [text, old, now].map((t) => new Set(patternOf(t, atlas).numbers))
+  return [...mine].filter((x) => was.has(x) && !is.has(x))
+}
+
 /** What a person must know whose own headline stands above a picture for which CapViz says something else now. */
 export function newsFor(old: string, now: string, atlas: Atlas): string {
   const [a, b] = [patternOf(old, atlas), patternOf(now, atlas)]
@@ -202,4 +209,25 @@ export function newsFor(old: string, now: string, atlas: Atlas): string {
   return a.words.join(' ') === b.words.join(' ') && moved.length === 1 && one.every((s) => s && isNumber(s))
     ? `Look: the number of CapViz for this picture was ${one[0]} and is ${one[1]} now.`
     : `Look: CapViz said about this picture: ${old}. It says now: ${now}.`
+}
+
+/** The model that a deck was made for. The names tell later if new data is a new version or another organisation. */
+export interface DeckModel {
+  name: string
+  /** The names at the first two levels, at most 200. */
+  names: readonly string[]
+}
+export function modelOf({ full }: Atlas): DeckModel {
+  const names = full.nodes.filter((n) => n.depth <= 2).map((n) => n.name)
+  return { name: full.name, names: [...new Set(names)].slice(0, 200) }
+}
+
+/**
+ * The number of names that this data does not have, when that is more than half of them. An id is no proof: two
+ * organisations can both have a capability `1.2`.
+ */
+export function otherModel({ names }: DeckModel, { full }: Atlas): number | undefined {
+  const now = new Set(full.nodes.map((n) => plain(n.name)))
+  const gone = names.filter((n) => !now.has(plain(n))).length
+  return gone * 2 > names.length ? gone : undefined
 }
