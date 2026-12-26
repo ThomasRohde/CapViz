@@ -78,6 +78,16 @@ await writeFile('invest.pptx', await deckBytes(deck, atlas, { template }))
 - `paper` is the place for a picture in the template of your company. Templates have different sizes. With it, the deck has only pictures that people can read there. Without a template, leave out `template` and `paper`.
 - A wide picture, such as a timeline, takes the full width of its slide, and its sentences go below it.
 
+**One number on one slide.** A question for a number, a name or a ranking has a fact, with the picture that shows it:
+
+```js
+const { fact } = ask('Which owner has the highest cost?', atlas)
+const slide = { id: 'cost', headline: fact.text, ...fact.look }
+await writeFile('cost.pptx', await deckBytes({ version: 1, title: 'Cost', slides: [slide] }, atlas))
+```
+
+`fact.proof` has all rows. The slide keeps the question in `asked`, so with the data of next month it has the new number.
+
 ## A model with 3,000 capabilities
 
 You do not have to make the model smaller. CapViz selects the level that a person can read, and the reader opens the parts with a double click. What such a page needs is a search. Type `fraud`, and select a result:

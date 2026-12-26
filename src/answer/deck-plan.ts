@@ -120,6 +120,7 @@ function saved(look: Look, { scene }: Drawn): Look {
     ...(detail !== undefined && { detail }),
     ...(look.where !== undefined && { where: look.where }),
     ...(look.finding !== undefined && { finding: look.finding }),
+    ...(look.asked !== undefined && { asked: look.asked }),
   }
 }
 
@@ -195,7 +196,15 @@ function wanted(model: Atlas, { about, focus, paper }: PlanOptions) {
     // The first answers are nearly as good as each other, so one without a doubt is the best.
     const safe = wishes.slice(0, 3).findIndex((w) => !faults(model, w, paper).length)
     if (safe > 0) wishes.unshift(...wishes.splice(safe, 1))
-    if (wishes.length) parts.push({ rank: 0, wishes, direct: true })
+    // The number or the name that the question asks for is the first slide, and the best view tells more about it.
+    const { fact } = asked
+    if (fact) parts.push({ rank: 0, wishes: [{ look: fact.look, tells: 'the answer' }], direct: true })
+    if (wishes.length)
+      parts.push(
+        fact
+          ? { rank: 0, wishes: wishes.map((w) => ({ ...w, tells: 'more about it' })) }
+          : { rank: 0, wishes, direct: true },
+      )
     const other = asked.together?.filter((v) => v !== wishes[0]?.look.view) ?? []
     for (const view of wishes.length ? other : [])
       parts.push({ rank: 0, wishes: wishes.filter((w) => w.look.view === view) })

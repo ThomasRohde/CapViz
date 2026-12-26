@@ -6,6 +6,7 @@ import {
   factOf,
   find,
   filterOf,
+  planDeck,
   refreshDeck,
   reviewDeck,
   deckScenes,
@@ -362,6 +363,10 @@ test('a fact is the headline of a slide, with its proof, and it has the number o
   }
   const { fact } = ask('What does Beta cost?', atlas)
   assert.equal(fact.look.focus, 'B')
+  // The deck of this question begins with its answer.
+  const [first] = planDeck(atlas, { about: 'What does Beta cost?' }).slides
+  assert.equal(first.headline, fact.text)
+  assert.equal(first.asked, 'What does Beta cost?')
   const deck = { version: 1, title: 'T', slides: [{ id: 's', headline: fact.text, ...fact.look }] }
   const later = structuredClone(input)
   later.roots[1].children[0].Cost = 50

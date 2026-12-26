@@ -16,6 +16,7 @@ Atlas is now a place to keep your model, and not only to look at it. There are n
 
 **The library**
 
+- `ask` now answers a question that a pivot table answers: the largest, the smallest, the total, the mean, a limit, a date or two things side by side, for domains, levels, owners, projects, applications and their vendors. `Asked.fact` has the sentence, all rows and [the picture that shows it](docs/recipes.md). A `DeckSlide` with `asked` keeps the question, so the slide has the number of the new data. A cost of a shared capability is in equal parts everywhere.
 - [`planUpdate`, `applyPlan`, `nextBase`, `mergeModels`](docs/library.md#update-a-model-from-a-newer-file) bring a newer file into a model. `applyEdits` changes a model with data, and `checkModel` finds what is wrong in it.
 - `openFile` gives [a `reading`](docs/model.md#the-reading-and-its-questions): what CapViz understood in each sheet and column, and its questions. Give your answers in `plan`.
 - `modelCount` gives the size of a model in words. `createAtlas` has the option `now` for a model without a date.
