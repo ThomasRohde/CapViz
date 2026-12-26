@@ -7,6 +7,7 @@ import {
   columnsOfItems,
   counted,
   countOf,
+  dateIn,
   dateOf,
   dateSaid,
   domainsOf,
@@ -68,7 +69,7 @@ const moneyLabel = /cost|budget|spend|price|fee|expense/i
 const gapWords =
   /\b(?:gaps?(?: to (?:the |their |its |our )?targets?)?|shortfall|(?:(?:far|away) )?(?:from|below|behind|short of) (?:the |their |its |our )?targets?)\b/
 const verbs =
-  /\b(?:own\w*|supports?|covers?|contains?|includes?|holds?|runs?|serves?|carr(?:y|ies)|uses?|used|using|takes?|gets?|touch(?:es)?|changes?|responsible|accountable|looks? after|charge|manages?|consumes?|burns?|brings?|belongs?|sits?|scores?|values?|levels?|kinds?|types?|numbers?|amounts?|figures?|rank(?:ed|ing)?|compare[ds]?|comparison|versus|vs|rather|than|average|mean|overall|total|sum|together|combined|altogether|each|per|there)\b/g
+  /\b(?:own\w*|supports?|covers?|contains?|includes?|holds?|runs?|serves?|carr(?:y|ies)|uses?|used|using|takes?|gets?|touch(?:es)?|changes?|responsible|accountable|looks? after|charge|manages?|consumes?|burns?|brings?|belongs?|sits?|scores?|values?|levels?|kinds?|types?|numbers?|amounts?|figures?|rank(?:ed|ing)?|percentage|proportion|share|fraction|portion|compare[ds]?|comparison|versus|vs|rather|than|average|mean|overall|total|sum|together|combined|altogether|each|per|there)\b/g
 const extras =
   /\b(?:in total|all together|(?:per|a|each|every) year|annually|per annum|at the moment|right now|in (?:our|the|this|your) (?:bank|company|organi[sz]ation|model|map|group|business|file|data))\b/g
 
@@ -229,6 +230,9 @@ function amountIn(
   pool: ReadonlySet<string> | undefined,
 ): Amount | undefined {
   const { set } = things
+  s.text = s.text.replace(/\^ of (?:our |the |all )*(?=capabilities\b)/, '^ ')
+  // What a capability depends on is what supports it.
+  if (set?.role === 'systems') s.drop(/\b(?:depends?|relies|rely|needs?)(?: on)?\b/g)
   // `The most capabilities below target` counts, and the words after it choose which ones.
   const counting = /(?:\^|\bhow many) ((?:\p{L}+ ){0,2})capabilities\b(.*)$/u.exec(s.text)
   if (counting && !wish) {
@@ -300,7 +304,9 @@ function series(values: readonly string[]) {
 }
 /** Names of which one can have an `and` in it. */
 const join = (names: readonly string[]) =>
-  names.length > 1 && names.some((n) => / and /.test(n)) ? names.join('; ') : listed(names)
+  names.length > 1 && names.some((n) => / and /.test(n))
+    ? `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`
+    : listed(names)
 
 const article = (label: string) => (/^[aeiou]/i.test(label) ? 'an ' : 'a ') + label
 /** `188.07 EUR m of run cost 2026`, `a mean maturity of 3.04`, or `345 capabilities`. */
@@ -448,7 +454,7 @@ function ranked(question: string, table: Table, way: 1 | -1, wanted: number): Fa
     text = `All ${counted(rows.length, things)}${where} have the same ${a.kind === 'count' ? 'number of ' : ''}${a.label}: ${values[0]}`
   else if (top.length === 1) text = `${names[0]} has ${what}${of}: ${values[0]}`
   else if (top.length <= 5)
-    text = `${listed(names)} have ${what}${of}: ${each ? `${values[0]} each` : series(values)}`
+    text = `${join(names)} have ${what}${of}: ${each ? `${values[0]} each` : series(values)}`
   else if (each) text = `${number(top.length)}${of} have ${what}: ${values[0]} each`
   else
     text = `The ${top.length} ${things.more} with ${what}${where} go from ${names[0]} with ${values[0]} to ${names.at(-1)} with ${values.at(-1)}`
@@ -615,6 +621,35 @@ function dated(
   const { set } = things
   if (!set?.dated) return undefined
   const words = s.text
+  const ends = /\b(?:(first|earliest|soonest)|last|latest)\b(?! (?:year|month|quarter|week))/.exec(s.text)
+  if (ends) {
+    s.drop(new RegExp(`\\b${ends[0]}\\b`))
+    const kind = dateKind(s, set)
+    const by = (kind === 'start' || kind === 'end') && dateOf(set, kind)
+    s.drop(verbs)
+    const list = by
+      ? (pool ? only(things.list, pool) : things.list).filter((t) => by.of(t) !== undefined)
+      : []
+    if (by && list.length && !s.left.length) {
+      const way = ends[1] ? 1 : -1
+      const rows = [...list].sort((x, y) => way * (by.of(x)! - by.of(y)!))
+      const top = rows.filter((t) => dateIn(t, kind) === dateIn(rows[0], kind))
+      const does = `${kind === 'start' ? 'start' : 'end'}${top.length === 1 ? 's' : ''}`
+      const says =
+        set.role === 'systems' ? `${top.length === 1 ? 'has its' : 'have their'} end of support` : does
+      return {
+        text: `${join(top.map((t) => t.name))} ${says} ${ends[1] ? 'first' : 'last'} of the ${counted(rows.length, things)}: ${dateSaid(rows[0], kind)}`,
+        nodes: nodesOfThings(top),
+        proof: {
+          how: `This is the order of the dates in the list ${set.label}. The rows have all ${counted(rows.length, things)} with a date.`,
+          columns: [by.title, 'Capabilities'],
+          rows: rows.map((t) => ({ name: t.name, values: [dateSaid(t, kind), t.leaves.length] })),
+        },
+        look: lookOf(question, { atlas, things, amount: capabilitiesOf(pool) }, top),
+      }
+    }
+    s.text = words
+  }
   const time = timeIn(s, atlas)
   const kind = time && dateKind(s, set)
   s.drop(verbs)
@@ -889,14 +924,31 @@ function single(
 }
 const dateIn2 = (t: Thing, w: 'start' | 'end') => typeof t.item?.data[w] === 'string' && !!t.item.data[w]
 
+/** `Group risk` is an owner, so `Finance` beside it is the owner with this name, and not the domain. */
+function alike(given: readonly Match[], raw: readonly (readonly string[])[]): readonly Match[] {
+  const of = given.find((n) => n.is.kind === 'item')?.is
+  return given.map((n, k): Match => {
+    if (of?.kind !== 'item' || n.is.kind === 'item') return n
+    const own = plainName(raw[k].join(' '))
+    const found = of.set.items.filter((i) => ` ${plainName(i.name)} `.includes(` ${own} `))
+    return found.length === 1 ? { ...n, full: true, is: { kind: 'item', set: of.set, item: found[0] } } : n
+  })
+}
+const plainName = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+
 /** Two named things side by side: `Is Payments more mature than Lending?` */
-function compared(question: string, s: Sentence, names: readonly Match[], atlas: Atlas): Fact | undefined {
+function compared(question: string, s: Sentence, given: readonly Match[], atlas: Atlas): Fact | undefined {
+  let names = given
   const asks = /^(?:is|are|does|do|has|have)\b/.test(s.text)
   const m = s.take(
     /\b(more|less|fewer|higher|lower|bigger|larger|greater|smaller)\b(?: (mature|immature|expensive|costly|important)\b)?|\b(stronger|better|weaker|worse|cheaper|costlier)\b/,
   )
-  if (!m && !s.has(/\b(?:compare[ds]?|comparison|versus|vs|difference between|or|against)\b/))
-    return undefined
+  const both = !m && !s.has(/\b(?:compare[ds]?|comparison|versus|vs|difference between|or|against)\b/)
+  if (both && !s.has(/\b(?:how|what|total|sum|average|mean)\b/)) return undefined
   const word = m?.[2] ?? m?.[3]
   const wish =
     word &&
@@ -915,8 +967,16 @@ function compared(question: string, s: Sentence, names: readonly Match[], atlas:
     }[word]
   let way = m && /^(?:less|fewer|lower|smaller|weaker|worse|cheaper)$/.test(m[1] ?? m[3]) ? -1 : 1
   if (word === 'immature') way = -way
-  const sets = new Set(names.map((n) => (n.is.kind === 'item' ? n.is.set : undefined)))
-  if (sets.size > 1) return undefined
+  let sets = new Set(names.map((n) => (n.is.kind === 'item' ? n.is.set : undefined)))
+  if (sets.size > 1) {
+    // `Claims` is a team and a domain, and `Distribution` is a domain only, so both are domains.
+    names = names.map((n): Match => {
+      const node = n.is.kind === 'item' && atlas.nodes.find((x) => x.name === nameOf(n))
+      return node ? { ...n, is: { kind: node.children.length ? 'part' : 'capability', node } } : n
+    })
+    sets = new Set(names.map((n) => (n.is.kind === 'item' ? n.is.set : undefined)))
+    if (sets.size > 1) return undefined
+  }
   const [set] = sets
   const base = set ? itemsOf(set, atlas) : undefined
   const list = names.flatMap(({ is }): Thing[] => {
@@ -930,7 +990,7 @@ function compared(question: string, s: Sentence, names: readonly Match[], atlas:
   s.drop(/\bdifference between\b|\bagainst\b/g)
   let amount = amountIn(s, things, kindsOf(atlas, undefined).slice(0, 0), atlas, wish, undefined)
   if (!amount && /\bmore capabilities|fewer capabilities\b/.test(question)) amount = capabilitiesOf()
-  if (!amount && !m) {
+  if (!amount && !m && !both) {
     const maturity = roleOf(atlas, 'maturity') ?? roleOf(atlas, 'cost')
     amount = maturity && measured(atlas, maturity, things)
   }
@@ -942,13 +1002,26 @@ function compared(question: string, s: Sentence, names: readonly Match[], atlas:
     return v === undefined ? [] : [{ thing, v }]
   })
   if (rows.length !== list.length) return undefined
+  // `Our total spend on Payments and Lending` is one number, when no capability is in both.
+  const apart =
+    new Set(list.flatMap((t) => t.leaves)).size === list.reduce((sum, t) => sum + t.leaves.length, 0)
+  if (both && amount.kind === 'sum' && amount.measure && apart) {
+    const total = rows.reduce((sum, r) => sum + r.v, 0)
+    const all = atlas.overall(amount.measure) ?? 0
+    return {
+      text: `${join(rows.map((r) => r.thing.name))} have ${amount.says(round(total))} of ${amount.label} together, ${partText(all ? total / all : 0)} of the total`,
+      nodes: nodesOfThings(list),
+      proof: proofOf({ atlas, things: { ...things, list }, amount, rows }),
+      look: lookOf(question, { atlas, things, amount }, set ? list : []),
+    }
+  }
   const [a] = rows
   const others = rows.slice(1)
   const same = rows.every((r) => near(round(r.v), round(a.v)))
   const yes = others.every((r) => way * (a.v - r.v) > 0)
   const say = (r: Row) => `${r.thing.name} has ${phrase(amount, round(r.v))}`
   const text = same
-    ? `${asks && m ? 'No: ' : ''}${listed(rows.map((r) => r.thing.name))} have the same: ${phrase(amount, round(a.v))} each`
+    ? `${asks && m ? 'No: ' : ''}${join(rows.map((r) => r.thing.name))} have the same: ${phrase(amount, round(a.v))} each`
     : `${asks && m ? (yes ? 'Yes: ' : 'No: ') : ''}${say(a)}, and ${listed(others.map((r) => `${r.thing.name} has ${amount.says(round(r.v))}`))}`
   return {
     text,
@@ -1068,11 +1141,12 @@ const only2 = (things: Things, { says, items }: Choice): Things => ({
 /** The answer of the table that the question is about, or nothing when it is about something else. */
 export function tableFact(
   question: string,
-  names: readonly Match[],
+  given: readonly Match[],
   raw: readonly (readonly string[])[],
   atlas: Atlas,
   full: readonly string[],
 ): Fact | undefined {
+  const names = alike(given, raw)
   if (!names.every(isClear)) return undefined
   const text = plain(question, names, raw, [...full])
   if (names.some((_, k) => !text.includes(`§${k}`))) return undefined
@@ -1126,8 +1200,8 @@ export function tableFact(
         | 1
         | -1)
     : undefined
-  if (sup && wish && s.has(/\^ (?:\p{L}+ )?capabilities\b/u) && things.one !== 'capability')
-    return undefined
+  // `The weakest capabilities` of an owner is about the mean of all its capabilities.
+  if (sup && wish && things.one !== 'capability') s.drop(/(?<=\^ )capabilities\b/g)
   const moment = !sup && dated(question, s, things, atlas, pool)
   if (moment) return moment
   if (!sup && name && things.set && name.is.kind === 'item' && name.is.set === things.set) return undefined
@@ -1169,7 +1243,8 @@ export function tableFact(
   }
   if (!rows.length) return undefined
   if (bound) return within(question, table, bound)
-  return ranked(question, table, way ?? 1, amountOfWord(before ?? after) ?? 1)
+  const [, some] = new RegExp(`\\b(?:which|what)(?: are)?(?: the| our)? (${count})\\b`).exec(text) ?? []
+  return ranked(question, table, way ?? 1, amountOfWord(before ?? after ?? some) ?? 1)
 }
 
 /** `What is the total budget of our projects?`: one number for all things of a list. */

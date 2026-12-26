@@ -55,6 +55,11 @@ const things: readonly Thing[] = [
     name: 'the number of incidents',
     label: /incident|outage|failure|error|defect/i,
   },
+  {
+    asked: /\b(?:market (?:value|cap\w*)|share price|stock price|valuation)\b/i,
+    name: 'the market value',
+    label: /market (?:value|cap)|price|valuation/i,
+  },
   { asked: /\bcomplain(?:ts?|s|ed|ing)?\b/i, name: 'complaints', label: /complain/i },
   {
     asked: /\breturns? on (?:our |the )?investments?\b|\broi\b|\bpayback\b/i,
@@ -76,7 +81,8 @@ const things: readonly Thing[] = [
     label: /contract|licen[cs]e/i,
   },
   {
-    asked: /\b(?:fte|ftes|headcount|employees|staff|workforce)\b/i,
+    asked:
+      /\b(?:fte|ftes|headcount|employees|staff|workforce)\b|\bpeople (?:do|does) .*\bemploy|\bhow many people\b/i,
     name: 'the number of people',
     amount: true,
     roles: ['people'],
@@ -181,12 +187,14 @@ const expiry =
   /\b(?:run|runs|running|go|goes) out of support\b|\bend of (?:its |their )?(?:support|life)\b|\bsupport ends?\b|\bexpires?\b/i
 
 /** `How many branches do we have?` counts a thing that no part of the data has. */
-function countedIn(topic: string, atlas: Atlas): string | undefined {
+function countedIn(topic: string, question: string, atlas: Atlas): string | undefined {
   const [, first, second = ''] =
     /\b(?:how many|number of)(?: (?:of|our|the|different|other|new|more))* ([\p{L}-]+)(?: ([\p{L}-]+))?/iu.exec(
       topic,
     ) ?? []
   if (!first) return undefined
+  // A name of the model that somebody wants to count, such as `How many claims did we get?`
+  const word = first === '-' ? /\b(?:how many|number of) ([\p{L}-]+)/iu.exec(question)?.[1] : first
   const near = [first, second].map((w) => stem(w.toLowerCase()))
   const { measures, sets } = atlas.full
   const words = (label: string) => split(label).map(stem)
@@ -203,7 +211,7 @@ function countedIn(topic: string, atlas: Atlas): string | undefined {
   const [w] = near
   const plain = !w || (isQuiet(first.toLowerCase()) && !countable.has(w))
   if (plain || ideasOf(w).some((i) => i !== 'customer' && i !== 'staff')) return undefined
-  return `the number of ${first.toLowerCase()}`
+  return `the number of ${(word ?? first).toLowerCase()}`
 }
 /** These have a usual meaning in a question, but CapViz has no number of them. */
 const countable = new Set(['branch', 'customer', 'client', 'employee'].map(stem))
@@ -252,7 +260,7 @@ export function lacksIn(
     if (projects && !money && priced.test(topic)) lost.push(`the cost of a ${singularOf(projects.label)}`)
     if (systems && !systems.dated && expiry.test(topic) && /\b20\d\d\b|\bwhen\b/.test(topic))
       lost.push('the date when the support of a system ends')
-    const other = yearIn(question, atlas) ?? countedIn(topic, atlas)
+    const other = yearIn(question, atlas) ?? countedIn(topic, question, atlas)
     if (other) lost.push(other)
   }
   if (!lost.length && strange.length === 1) {

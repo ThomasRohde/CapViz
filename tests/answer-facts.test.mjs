@@ -305,6 +305,30 @@ test('a vendor chooses applications, and one name can stand two times in a list'
   )
 })
 
+test('two names give one total, and the last date has its project', () => {
+  // Alpha 30 and Gamma 5 of 105.
+  assert.equal(
+    says('What is our total spend on Alpha and Gamma?'),
+    'Alpha and Gamma have 35 EUR m of run cost together, 33% of the total',
+  )
+  assert.equal(
+    says('Which project finishes last?'),
+    'Move beta ends last of the 2 projects: 20 December 2028',
+  )
+  assert.equal(
+    says('Which project starts first?'),
+    'Renew alpha starts first of the 2 projects: 1 March 2026',
+  )
+  assert.equal(
+    says('What percentage of our spend goes to Beta?'),
+    'Beta has 70 EUR m of run cost, 67% of the total',
+  )
+  assert.equal(
+    says('Which two domains have the biggest gap to target?'),
+    'Gamma and Alpha have the highest mean gap to the target of the 3 domains: 4 and 1',
+  )
+})
+
 test('a word of a question that CapViz understands is not unknown', () => {
   for (const question of ['Where do we burn most of our money?', 'What falls over if a1 goes down?'])
     assert.equal(ask(question, atlas).unknown, undefined, question)
