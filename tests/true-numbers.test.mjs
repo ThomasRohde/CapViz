@@ -231,6 +231,70 @@ test('Regatta, Loom and the map count the same projects', () => {
   assert.match(map, /2 projects have ended, and have no sign here\./)
 })
 
+// The date -----------------------------------------------------------------------------------------
+
+test('a model with only a month has the last day of that month, for projects, support and ages', () => {
+  const model = {
+    ...work,
+    asOf: '2026-11',
+    sets: {
+      projects: {
+        role: 'programmes',
+        items: [
+          { id: 'p1', name: 'Early', start: '2026-01-10', end: '2026-10-31', capabilities: ['b'] },
+          { id: 'p2', name: 'Inside', start: '2026-01-10', end: '2026-11-23', capabilities: ['c'] },
+          { id: 'p3', name: 'Month', start: '2026-01', end: '2026-11', capabilities: ['e'] },
+          { id: 'p4', name: 'Later', start: '2026-01-10', end: '2026-12-02', capabilities: ['e'] },
+        ],
+      },
+      systems: {
+        role: 'systems',
+        items: [
+          { id: 's1', name: 'Gone', state: 'Invest', end: '2026-11-20', capabilities: ['b'] },
+          { id: 's2', name: 'Soon', state: 'Invest', end: '2027-11-30', capabilities: ['b'] },
+          { id: 's3', name: 'Good', state: 'Invest', end: '2027-12-01', capabilities: ['b'] },
+        ],
+      },
+    },
+  }
+  for (const asOf of ['2026-11', '2026-11-30']) {
+    const atlas = createAtlas({ ...model, asOf })
+    assert.match(says(atlas, 'loom'), /2 of 4 programmes have ended: Early and Inside\./, asOf)
+    assert.match(says(atlas, 'regatta'), /2 projects are over/, asOf)
+    const set = atlas.sets.get('systems')
+    assert.deepEqual(
+      set.items.map((i) => supportOf(atlas, set, i)),
+      [2, 1, 0],
+      asOf,
+    )
+  }
+  assert.equal(
+    createAtlas({ ...model, asOf: '2028-02' }).today(),
+    createAtlas({ ...model, asOf: '2028-02-29' }).today(),
+  )
+})
+
+test('between two months without a day, an age has only full months', () => {
+  const ages = (asOf, dates) => {
+    const atlas = createAtlas({
+      asOf,
+      measures: { seen: { type: 'date' } },
+      roots: [
+        { id: 'a', name: 'A', children: dates.map((seen, i) => ({ id: 'a' + i, name: 'A' + i, seen })) },
+        { id: 'z', name: 'Z', children: [{ id: 'z1', name: 'Z1' }] },
+      ],
+    })
+    return ['a', ...dates.map((_, i) => 'a' + i)].map((id) => atlas.number('seen', atlas.find(id)))
+  }
+  // The first number is the mean of the group.
+  assert.deepEqual(ages('2026-11', ['2025-11', '2026-05', '2026-11']), [6, 12, 6, 0])
+  assert.deepEqual(ages('2026-12-01', ['2025-12', '2026-06', '2026-12']), [6, 12, 6, 0])
+  // A date with a day counts to the last day of the month.
+  const [, year, week] = ages('2026-11', ['2025-11-30', '2026-11-23'])
+  assert.equal(year, 12)
+  assert.ok(week > 0 && week < 0.3)
+})
+
 // The target ---------------------------------------------------------------------------------------
 
 test('Iris and the map count the same capabilities at the target', () => {

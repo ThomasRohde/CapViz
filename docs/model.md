@@ -131,7 +131,7 @@ The bands are for the numbers that you see. A group with a sum, such as a cost, 
 
 **Times.** The values of `tolerance` and `restart` are in hours. For another unit, write it in `measures`: `"unit": "minutes"`, `"days"` or `"weeks"`.
 
-**Ages.** For a date, CapViz shows the age. It counts back from `asOf`, a date at the top level of the model. Without `asOf`, it counts back from the latest date in the data. So the picture does not change when you open it next month.
+**Ages.** For a date, CapViz shows the age. It counts back from `asOf`, a date at the top level of the model. An `asOf` with only a month, such as `2026-11`, is the last day of that month, also for projects and for the support of systems. Without `asOf`, it counts back from the latest date in the data. So the picture does not change when you open it next month.
 
 ## Links
 

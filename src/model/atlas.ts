@@ -21,10 +21,19 @@ import type {
 const reserved = new Set(['id', 'name', 'short', 'description', 'children', 'collapsed'])
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}(-\d{2})?/.test(v)
 
+/** `2026-11`, without a day. */
+const isMonth = (v: unknown) => /^\d{4}-\d{2}$/.test(String(v))
+
 /** Months since year 0, with days as a fraction. */
 export function toMonths(date: string) {
   const [y, m, d] = date.split('-').map(Number)
   return y * 12 + (m - 1) + ((d || 1) - 1) / 31
+}
+
+/** The day of a model. One with only a month, such as `2026-11`, has the values of the last day of that month. */
+function dayNumber(asOf: string) {
+  const [y, m] = asOf.split('-').map(Number)
+  return toMonths(isMonth(asOf) ? asOf + '-' + new Date(Date.UTC(y, m, 0)).getUTCDate() : asOf)
 }
 
 export interface AtlasOptions {
@@ -919,7 +928,7 @@ export class Atlas {
     const { type, aggregate } = m
     const numbers = values.filter((v): v is [number, number] => typeof v[0] === 'number')
     if (type === 'number') return numbers.length ? combine[aggregate](numbers) : undefined
-    if (type === 'date') return combine.mean(values.map(([v, w]) => [toMonths(String(v)), w]))
+    if (type === 'date') return combine.mean(values.map(([v, w]) => [this.moment(String(v)), w]))
     if (type === 'series') {
       const lists = values as [number[], number][]
       const n = Math.max(...lists.map(([l]) => l.length))
@@ -1019,14 +1028,25 @@ export class Atlas {
 
   private numeric(m: Measure, v: unknown): number | undefined {
     if (m.type === 'date' && v !== undefined)
-      return Math.max(0, this.today() - (typeof v === 'number' ? v : toMonths(String(v))))
+      // Rounded, because 11.999999 months are not yet a year for a limit of 12.
+      return Math.max(0, +(this.today() - (typeof v === 'number' ? v : this.moment(String(v)))).toFixed(6))
     return typeof v === 'number' && Number.isFinite(v) ? v : undefined
   }
 
-  /** The date of the model in months since year 0. Without `asOf`, it is the latest date in the data. */
+  /** A date of a capability in months. From one month to another, both without a day, the age has only full months. */
+  private moment(date: string) {
+    const late = isMonth(date) && isMonth(this.input.asOf) ? this.today() % 1 : 0
+    return toMonths(date) + late
+  }
+
+  /**
+   * The day of the model in months since year 0. When `asOf` has only a month, it is the last day of that month: a
+   * project that ended on 23 November has ended in a model of November. Without `asOf`, it is the latest date in the
+   * data.
+   */
   today() {
     return this.memo('today', () => {
-      if (isDate(this.input.asOf)) return toMonths(this.input.asOf)
+      if (isDate(this.input.asOf)) return dayNumber(this.input.asOf)
       let last = 0
       for (const m of this.measures.values())
         if (m.type === 'date')
