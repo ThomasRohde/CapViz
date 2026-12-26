@@ -41,6 +41,8 @@ const pathOf = (place: Place) => {
 export class Places {
   /** The highest number of commas in one name. A longer list of commas is not a name. */
   readonly commas: number = 0
+  /** The words before the first comma, of the names and the ids that have one. */
+  private readonly starts = new Set<string>()
   private readonly ids = new Map<string, Place>()
   private readonly names = new Map<string, Place[]>()
   private readonly words = new Map<string, Place[]>()
@@ -60,10 +62,16 @@ export class Places {
       add(this.words, plain(place.name), place)
       add(this.codes, plain(place.id), place)
       commas = Math.max(commas, place.name.split(',').length - 1)
+      for (const s of [place.name, place.id]) if (s.includes(',')) this.starts.add(plain(s.split(',')[0]))
       n.children?.forEach((c) => visit(c, place))
     }
     roots.forEach((r) => visit(r, undefined))
     this.commas = Math.min(commas, 8)
+  }
+
+  /** False when the comma after this text surely stands between two names. Names above and delays can also have one. */
+  goesOn(text: string): boolean {
+    return /[/>›»→\\(]/.test(text) || this.starts.has(plain(text))
   }
 
   /** All capabilities that a text can mean. */
@@ -82,8 +90,9 @@ export class Places {
 
   /** The capabilities for a text with names above the last one. A name can also have a slash of its own. */
   private below(text: string): readonly Place[] {
-    const parts = text.split(/[/>›»→\\]/).map(plain)
-    if (parts.length > 12) return []
+    const names = text.split(/[/>›»→\\]/)
+    if (names.length < 2 || names.length > 12) return []
+    const parts = names.map(plain)
     for (let k = 1; k < parts.length; k++) {
       const found = (this.words.get(parts.slice(k).join('')) ?? []).filter((place) => {
         let above = parts.slice(0, k).join('')
