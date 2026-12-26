@@ -501,6 +501,9 @@ export function amounts(s: Stock, m: Bound, nodes = s.leaves) {
 /** What an amount is called in a sentence. When some of it is missing, a part is a part of what is known. */
 export const amountName = (s: Stock, m: Bound) =>
   (s.known(m).length < s.leaves.length ? 'known ' : '') + lower(m.label)
+/** The total of an amount, at the end of a sentence that has its name. */
+export const totalOf = (s: Stock, m: Bound) =>
+  s.known(m).length < s.leaves.length ? 'the known total' : 'it'
 /** The verb for an amount: a domain takes money, and has people. */
 export const takes = (m: Bound, one: boolean) =>
   m.measure.role === 'cost' ? (one ? 'takes' : 'take') : one ? 'has' : 'have'

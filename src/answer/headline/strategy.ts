@@ -35,6 +35,7 @@ import {
   takes,
   top,
   tops,
+  totalOf,
   percentOf,
   whole,
   word,
@@ -127,7 +128,7 @@ const territory: Teller = (t) => {
       !split &&
       all.list[4]?.value > all.list[5]?.value && {
         text: () =>
-          `the five ${s.many} with the most ${lower(m.label)} ${takes(m, false)} ${share(sum(five.map((x) => x.value)), all.total)} of it`,
+          `the five ${s.many} with the most ${lower(m.label)} ${takes(m, false)} ${share(sum(five.map((x) => x.value)), all.total)} of ${totalOf(s, m)}`,
         nodes: five.map((x) => x.node),
         how:
           `The five largest have ${amount(m, sum(five.map((x) => x.value)))}, and the total is ${amount(m, all.total)}.` +
@@ -220,10 +221,13 @@ const relief: Teller = (t) => {
   const now = read(drawn(t))
   const deep = s.drawn ? now : read(s)
   if (!now || !deep) return []
-  const { m, tone, weak, total, list } = now
+  const { m, tone, weak } = now
   const label = now.s.label(tone)
   const most = weak.length > 1 ? top(weak, (x) => x.value) : undefined
-  const three = [...list].sort((x, y) => y.value - x.value).slice(0, 3)
+  // The view takes the highest blocks of all, also those without a colour.
+  const costed = now.s.known(m).sort((x, y) => y.value - x.value)
+  const three = costed.slice(0, 3)
+  const height = sum(costed.map((x) => x.value))
   return drafts(t, [
     // With own limits, those of the person are better than the middle of the picture.
     tone.bands && moneyInBand(t, s, deep.m, deep.tone),
@@ -245,19 +249,20 @@ const relief: Teller = (t) => {
         columns: [now.s.head(m), now.s.head(tone)],
         rows: weak.map((x) => ({ node: x.node, values: [cell(x.value), cell(x.score)] })),
       },
-    list.length > 6 &&
+    costed.length > 6 &&
+      costed.every((x) => x.value >= 0) &&
       !divided(now.s, m) &&
-      three[2].value > [...list].sort((x, y) => y.value - x.value)[3].value && {
+      three[2].value > costed[3].value && {
         text: () =>
-          `the three ${now.s.many} with the most ${lower(m.label)} ${takes(m, false)} ${share(sum(three.map((x) => x.value)), total)} of it`,
+          `the three ${now.s.many} with the most ${lower(m.label)} ${takes(m, false)} ${share(sum(three.map((x) => x.value)), height)} of ${totalOf(now.s, m)}`,
         nodes: three.map((x) => x.node),
         how:
-          `The three largest have ${amount(m, sum(three.map((x) => x.value)))}, and the total is ${amount(m, total)}.` +
+          `The three largest have ${amount(m, sum(three.map((x) => x.value)))}, and ${totalOf(now.s, m).replace('it', 'the total')} is ${amount(m, height)}.` +
           now.s.notes(t, m),
         columns: [now.s.head(m), now.s.head(tone), partHead],
         rows: three.map((x) => ({
           node: x.node,
-          values: [cell(x.value), cell(x.score), percentOf(x.value, total)],
+          values: [cell(x.value), cell(tone.of(x.node)), percentOf(x.value, height)],
         })),
       },
   ])
@@ -840,9 +845,10 @@ const autumn: Teller = (t) => {
   const needed = new Map<Node, number>()
   // As in the picture of an opened part, those outside it that need a capability count too.
   if (t.has('links'))
-    for (const { from } of t.atlas.wide.links) {
-      const node = t.atlas.find(from.id)
-      if (node) needed.set(node, (needed.get(node) ?? 0) + 1)
+    for (const n of t.atlas.wide.leaves) {
+      const { out } = t.atlas.wide.degree(n)
+      const node = t.atlas.find(n.id)
+      if (out && node) needed.set(node, out)
     }
   const linked = needed.size > 0
   const reasons = [
@@ -922,9 +928,11 @@ const autumn: Teller = (t) => {
       },
     first.length > 0 &&
       fallen.length !== 1 &&
+      // Nobody can say that a capability matters the least when its importance is not known.
+      first.every((l) => importance.of(l) !== undefined) &&
       first.length < Math.min(4, order.length) && {
         text: [
-          ...(divided(s, m) || !m.unit
+          ...(divided(s, m) || !m.unit || first.some((l) => m.of(l) === undefined)
             ? []
             : [`, and ${verb[first.length === 1 ? 0 : 1]} ${amount(m, cost(first))}`]),
           '',

@@ -1,5 +1,6 @@
 import type { Item, Node } from '../../model/types.js'
 import { clamp } from '../../scene/geometry.js'
+import { allLevels } from '../../model/count.js'
 import { border, lower, month } from '../../views/parts.js'
 import type { Atlas } from '../../model/atlas.js'
 import type { Bound } from '../../views/view.js'
@@ -115,9 +116,10 @@ const iris: Teller = (t) => {
   // counts once.
   const domains = t.atlas.domains
     .flatMap((d) => {
-      const from = now.of(d),
-        to = target.of(d)
-      return from === undefined || to === undefined ? [] : [{ d, from, to, gap: to - from }]
+      // The mean of the maturity and the mean of the target can come from different capabilities, so the difference
+      // between them is not the gap.
+      const gap = t.atlas.gap(now.measure, target.measure, d)
+      return gap === undefined ? [] : [{ d, from: now.of(d)!, to: target.of(d)!, gap }]
     })
     .sort((x, y) => y.gap - x.gap)
   const { atlas } = t
@@ -125,8 +127,10 @@ const iris: Teller = (t) => {
     meanGoal = atlas.overall(target.measure)
   // The same decimals as in the finding, so that a reader can take one number from the other.
   const short = (v: number) => Number(v.toFixed(now.high - now.low <= 10 ? 2 : 0))
+  const full = allLevels(atlas)
+  const both = full.leaves.every((l) => (now.of(l) === undefined) === (target.of(l) === undefined))
   const average =
-    meanNow === undefined || meanGoal === undefined ? 0 : cell(short(meanGoal) - short(meanNow))!
+    !both || meanNow === undefined || meanGoal === undefined ? 0 : cell(short(meanGoal) - short(meanNow))!
   const text = (m: Bound, v: number) =>
     limit(m, short(v)).replace(exact(short(v)), v.toFixed(now.high - now.low <= 10 ? 2 : 0))
   const worst = domains.length > 1 && !flat(t) ? top(domains, (x) => x.gap) : undefined
@@ -145,7 +149,7 @@ const iris: Teller = (t) => {
         ],
         nodes: worst.all.map((x) => x.d),
         how:
-          `The mean ${lower(target.label)} of each of the ${parts}, minus its mean ${lower(now.label)}. Each capability at the lowest level counts once.` +
+          `The mean of the ${lower(target.label)} minus the ${lower(now.label)} in each of the ${parts}. Each capability at the lowest level${both ? '' : ' that has both values'} counts once.` +
           s.notes(t, now, target),
         columns: [
           `Mean ${lower(s.head(now)).replace(/^mean /, '')}`,
