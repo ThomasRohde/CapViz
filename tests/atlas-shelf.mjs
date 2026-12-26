@@ -482,7 +482,17 @@ try {
     page.evaluate(
       async ([name, text]) => {
         const h = await (await navigator.storage.getDirectory()).getFileHandle(name, { create: true })
-        const w = await h.createWritable()
+        // Atlas can still have the file open for its own write. A sync program waits for that, too.
+        const open = async (end = Date.now() + 10_000) => {
+          for (;;)
+            try {
+              return await h.createWritable()
+            } catch (error) {
+              if (error.name !== 'NoModificationAllowedError' || Date.now() > end) throw error
+              await new Promise((done) => setTimeout(done, 50))
+            }
+        }
+        const w = await open()
         await w.write(text)
         await w.close()
       },
