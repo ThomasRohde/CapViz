@@ -37,6 +37,11 @@ try {
         document.querySelector('#deck-open i')?.textContent === String(list.split(',').length),
       list,
     )
+  /** The headline above the picture. It has a small part of the library of its own, so it can come after the button. */
+  const headline = async (page) => {
+    await page.waitForFunction(() => document.querySelector('#headline')?.innerText.trim())
+    return page.locator('#headline').innerText()
+  }
   const show = async (page, view) => {
     await page.evaluate((view) => window.atlasApp.stage.show({ view }), view)
     await page.waitForFunction((view) => window.atlasApp.view().scene?.view.id === view, view)
@@ -127,7 +132,7 @@ try {
       }),
     )
     await page.waitForSelector('#deck-add:not([disabled])')
-    const said = await page.locator('#headline').innerText()
+    const said = await headline(page)
     await page.click('#deck-add')
     await page.evaluate(() => window.atlasApp.stage.show({ view: 'spread' }))
     await page.waitForFunction(() => window.atlasApp.view().scene?.view.id === 'spread')
@@ -199,7 +204,7 @@ try {
     )
     await page.waitForSelector('#deck-add:not([disabled])')
     assert.ok(await page.locator('#ask').count())
-    assert.ok((await page.locator('#headline').innerText()).length > 20)
+    assert.ok((await headline(page)).length > 20)
     await c.close()
   }
 
