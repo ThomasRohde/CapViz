@@ -767,12 +767,19 @@ try {
 
   // A broken file changes nothing, and a good model beside a bad one still comes back.
   const good = readFileSync(backup, 'utf8')
-  await drop(home, 'capviz-atlas-backup-1.json', good.slice(0, 5000))
-  await shows(home, 'The file is not complete')
-  await drop(home, 'capviz-atlas-backup-2.json', good.replace('"version":1', '"version":9'))
-  await shows(home, 'A newer version of Atlas made this file')
-  await drop(home, 'nothing.capviz.json', '')
-  await shows(home, 'The file is empty')
+  // The sentence stays until the user closes it.
+  const fails = async (name, text, says) => {
+    await drop(home, name, text)
+    await home.waitForSelector('#update .fault >> text=' + says)
+    await home.keyboard.press('Escape')
+  }
+  await fails('capviz-atlas-backup-1.json', good.slice(0, 5000), 'The file is not complete')
+  await fails(
+    'capviz-atlas-backup-2.json',
+    good.replace('"version":1', '"version":9'),
+    'A newer version of Atlas made this file',
+  )
+  await fails('nothing.capviz.json', '', 'The file is empty')
   await drop(
     home,
     'half.json',
@@ -813,8 +820,9 @@ try {
   await home.click('.sh-head >> text=Open a file')
   await home.waitForSelector('.sh-said >> text=The file is not complete')
   await home.keyboard.press('Escape')
-  // A normal model still goes to the dialog for all files.
+  // A normal model goes to the same place as each other file: first the question if it is a newer version.
   await drop(home, 'names.json', '{"name":"Names","roots":[{"name":"A"},{"name":"B"}]}')
+  await home.click('#update [data-way="new"]')
   await home.waitForSelector('#own[open] >> text=2 capabilities')
   await empty.close()
 
