@@ -59,6 +59,12 @@ export function levelName(atlas: Atlas): string {
 /** The same for the middle of a sentence, when the picture hides a level: "each capability at level 2 has a block". */
 export const levelEnd = (atlas: Atlas): string => (isHigher(atlas) ? ' ' + levelName(atlas) : '')
 
+/** `Level 2 of 5` as a label for a picture that hides a level, or nothing. */
+export function levelLabel(atlas: Atlas): string {
+  const { shown, last } = levelsOf(atlas)
+  return shown < last ? `Level ${shown} of ${last}` : ''
+}
+
 /** The level of the picture when it hides one, as a number. */
 export const levelOf = (atlas: Atlas): number | undefined =>
   isHigher(atlas) ? levelsOf(atlas).shown : undefined

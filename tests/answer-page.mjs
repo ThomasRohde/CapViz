@@ -57,6 +57,20 @@ try {
   const deck = made('deck', 'retail-bank', views)
   const texts = deck.slides.map((s) => s.headline)
 
+  // Somebody opens the page of an old mail. The age is there in the list, and beside a picture.
+  {
+    const { page, close } = await open('about:blank')
+    await page.clock.setFixedTime(new Date('2028-02-10T12:00:00'))
+    await page.goto(deck.url)
+    await page.waitForSelector('body.live')
+    const says = 'Data of 1 December 2026 · 14 months old'
+    assert.equal(await page.locator('#top .date.old').innerText(), says)
+    await page.locator('#answers a').first().click()
+    await page.locator('#one .date.old').waitFor()
+    assert.equal(await page.locator('#one .date.old').innerText(), says)
+    await close()
+  }
+
   for (const phone of [false, true]) {
     const size = phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : {}
     const { page, faults, close } = await open(deck.url, size)
@@ -64,7 +78,8 @@ try {
     assert.equal(await page.locator('h1').textContent(), 'Where should we invest first?')
     assert.deepEqual(await page.locator('#answers .say').allTextContents(), texts)
     assert.equal(await page.locator('#one').isVisible(), false)
-    assert.ok(await page.getByText('Data of 1 December 2026').isVisible())
+    // The page tells the age of its data with the clock of the reader, so the text can have more words.
+    assert.match(await page.locator('#top .date').innerText(), /^Data of 1 December 2026( · \d+ \w+ old)?$/)
     await page.waitForFunction(() => document.querySelectorAll('#answers img').length === 4)
     // A phone has no arrow keys.
     assert.equal(await page.locator('.keys').isVisible(), !phone)

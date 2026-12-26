@@ -38,6 +38,13 @@ export interface PageSlide {
   /** The capabilities of a sentence of the picture have the marks, in place of the filter. */
   marks?: readonly string[]
   marked?: PageProof & { says: string; ids: readonly string[]; of: number }
+  /**
+   * The words of the sender for a person who cannot see the picture. They are here only when they count data that
+   * the file does not have, such as the kinds of facts without a tray in the jigsaw.
+   */
+  about?: string
+  /** What the picture says about the links that leave the part in the file. The file does not have those links. */
+  beyond?: string
 }
 export interface PageData {
   /** `deck`: headlines first. `one`: one picture. `views`: a button for the question of each view. */
@@ -48,6 +55,8 @@ export interface PageData {
   texts?: readonly string[]
   /** The date of the data, in words. */
   date?: string
+  /** The same date as the model has it, such as `2026-12-01` or `2026-12`. The page finds the age with it. */
+  day?: string
   source?: string
   model: ModelInput
   options: AtlasOptions
@@ -57,10 +66,25 @@ export interface PageData {
   says: string
 }
 
+/**
+ * The age of data that is three months old or more, in words. A page stays in a mailbox for years, so it must tell
+ * this itself, with the clock of its reader.
+ */
+export function ageText(day: string | undefined, today: Date): string | undefined {
+  const [, year, month, date = '1'] = /^(\d{4})-(\d\d)(?:-(\d\d))?/.exec(day ?? '') ?? []
+  if (!month) return undefined
+  const months =
+    (today.getFullYear() - Number(year)) * 12 +
+    (today.getMonth() + 1 - Number(month)) -
+    (today.getDate() < Number(date) ? 1 : 0)
+  if (!(months >= 3)) return undefined
+  return months < 24 ? `${months} months old` : `${Math.floor(months / 12)} years old`
+}
+
 type Load = (module: string) => Record<string, unknown>
 
 /** On a phone, a view becomes high, so that its names stay readable: its width, its height for a width of 1, and its smallest name. */
-const small: Readonly<Record<string, readonly [width: number, ratio: number, text: number]>> = {
+export const phoneForms: Readonly<Record<string, readonly [width: number, ratio: number, text: number]>> = {
   map: [360, 3.5, 10.5],
   redline: [360, 3.5, 10.5],
   wordmap: [360, 2.6, 0],
@@ -103,6 +127,13 @@ const small: Readonly<Record<string, readonly [width: number, ratio: number, tex
   arrivals: [380, 2.1, 0],
   table: [420, 2.4, 0],
   ascent: [380, 1.95, 0],
+  tenants: [400, 1.9, 0],
+  jugglers: [400, 1.6, 0],
+  stadium: [400, 1.7, 0],
+  jigsaw: [400, 1.8, 0],
+  chains: [400, 2, 0],
+  freight: [400, 1.9, 0],
+  regatta: [400, 1.9, 0],
 }
 
 /** The height of a slide on paper for a width of 1: 185 mm of A4 for the 257 mm of Letter, so that it fits on both. */
@@ -272,6 +303,7 @@ export function read(data: PageData, load: Load): void {
     const { texts } = now!
     const own = kind !== 'views' && !!texts?.length && !different
     const findings = own ? [] : (scene?.findings ?? []).filter((f) => different || !repeats(f.text, now!))
+    if (!own && !different && now!.beyond) findings.push({ text: now!.beyond, nodes: [] })
     get('findings-title').textContent = different ? 'What the picture says now' : 'What the data says'
     get('findings-title').hidden = !own && !findings.length
     get('texts').replaceChildren(...(own ? texts!.map((t) => el('p', {}, t)) : []))
@@ -282,6 +314,18 @@ export function read(data: PageData, load: Load): void {
     get('findings').replaceChildren(
       ...findings.map((f) => el('li', {}, f.nodes.length ? sentence(f.text, f.nodes) : f.text)),
     )
+  }
+
+  /** The picture of the sender has the words of the sender. */
+  function name(scene: Scene | null) {
+    const { about } = now!
+    const at = get('map').querySelector('[role="application"]')
+    const words = at?.getAttribute('aria-label')
+    if (about !== undefined && scene && words && !different)
+      at!.setAttribute(
+        'aria-label',
+        words.replace(scene.description, () => about),
+      )
   }
 
   /**
@@ -381,7 +425,7 @@ export function read(data: PageData, load: Load): void {
 
   /** The place and the form of the picture. */
   function form(s: PageSlide) {
-    const own = phone.matches ? small[s.view] : undefined
+    const own = phone.matches ? phoneForms[s.view] : undefined
     const many = whole.with({ focus: s.look.focus ?? data.options.focus }).with({
       level: s.look.detail === 'all' ? undefined : s.look.detail,
     }).leaves.length
@@ -437,6 +481,7 @@ export function read(data: PageData, load: Load): void {
         onDraw: (scene) => {
           compare(scene)
           tell(scene)
+          name(scene)
         },
         onSelect: card,
       })
@@ -626,14 +671,20 @@ export function read(data: PageData, load: Load): void {
       ...(heat && { heat }),
     }
   }
-  const picture = (s: PageSlide, options: DrawOptions) =>
-    draw(whole, viewOf(s), {
+  const picture = (s: PageSlide, options: DrawOptions) => {
+    const scene = draw(whole, viewOf(s), {
       ...base,
       ...s.look,
       over: over.get(s),
       uid: 'x' + slides.indexOf(s),
       ...options,
     })
+    return {
+      ...scene,
+      ...(s.about !== undefined && { description: s.about }),
+      ...(s.beyond && { findings: [...scene.findings, { text: s.beyond, nodes: [] }] }),
+    }
+  }
   addEventListener('beforeprint', () => {
     if (paper.childNodes.length) return
     const facts = [data.date && `Data of ${data.date}`, data.source].filter(Boolean).join(' · ')
@@ -661,7 +712,8 @@ export function read(data: PageData, load: Load): void {
       image.innerHTML = toSvg(scene)
       const all = s.texts?.length ? s.texts : scene.findings.map((f) => f.text)
       const texts = all.filter((t) => !repeats(t, s))
-      const { proof, marked } = s
+      const { marked } = s
+      const proof = s.proof ?? marked
       return el(
         'section',
         { class: 'sheet' },
@@ -699,7 +751,7 @@ export function read(data: PageData, load: Load): void {
     paper.className = 'measure'
     sheets.forEach((sheet, i) => {
       const rows = [...sheet.querySelectorAll('tbody tr')]
-      const { proof } = slides[i]
+      const proof = slides[i].proof ?? slides[i].marked
       while (rows.length > 1 && sheet.offsetHeight > sheet.parentElement!.offsetWidth * pageRatio) {
         rows.pop()!.remove()
         const rest = (proof!.more ?? 0) + proof!.rows.length - rows.length
@@ -714,6 +766,11 @@ export function read(data: PageData, load: Load): void {
 
   // Start ---------------------------------------------------------------------------------------
 
+  const old = ageText(data.day, new Date())
+  for (const line of old ? document.querySelectorAll('.date') : []) {
+    line.append(` · ${old}`)
+    line.classList.add('old')
+  }
   document.body.classList.add('live')
   const first = here()
   if (first || kind !== 'deck') go(first ?? slides[0], 'none')

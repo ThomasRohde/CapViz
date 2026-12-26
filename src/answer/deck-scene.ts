@@ -1,23 +1,23 @@
 import type { Atlas } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
-import { slideSize } from '../office/size.js'
-import { detailed } from '../scene/detail.js'
-import { drawView } from '../scene/frame.js'
+import { faultOf, isLow, pointsOf, readingOf, slideAtlas, slideScene } from '../office/fit.js'
+import type { Place } from '../office/fit.js'
+import { screenSize, slideSize } from '../office/size.js'
+import { drawView, stillGuide } from '../scene/frame.js'
 import type { Scene } from '../scene/frame.js'
 import { random } from '../scene/geometry.js'
+import type { Mark } from '../scene/node.js'
 import type { ThemeInput } from '../scene/theme.js'
 import { viewOf } from '../views/index.js'
-import { support } from '../views/view.js'
+import { Data, support } from '../views/view.js'
 import type { Support, View } from '../views/view.js'
-import { filterOf, find, marksFor, marksOf } from './filter.js'
+import { filterOf, find, marksOf } from './filter.js'
 import { headlines } from './headline.js'
 import { many, number } from './say.js'
 import type { Found, Headline, Look } from './types.js'
 
 /** How the drawings look: the size of the place on the slide, and the colours. */
-export interface Paper {
-  width: number
-  height: number
+export interface Paper extends Place {
   theme?: ThemeInput
 }
 /** A picture with all that a slide needs from it. */
@@ -27,11 +27,22 @@ export interface Drawn {
   headlines: readonly Headline[]
   /** What the filter of the slide finds. */
   found?: Found
+  /** True when a board cannot read the names of this model in this view. */
+  hard: boolean
+}
+/** A few small numbers are no problem. Many small or cut names are one. */
+const hardOf = (scene: Scene, place: Place) => {
+  const reading = readingOf(scene, pointsOf(scene, place))
+  return isLow(scene.view, place) || faultOf(reading, scene) > Math.max(3, reading.names * 0.15)
 }
 
 /** The part of the model that a picture is about, with all its levels. */
 export const partOf = (atlas: Atlas, look: Look) =>
   look.focus === undefined ? atlas.full : atlas.full.with({ focus: look.focus })
+
+/** A long list of names needs the side of the slide, so a picture with a filter is never over the full width. */
+const placeOf = ({ where }: Look, { width, height, wide }: Paper): Place =>
+  wide && where === undefined ? { width, height, wide } : { width, height }
 
 /** Can this view show the model at the size of a slide? It does not draw, so it is fast. */
 export function ready(
@@ -40,7 +51,7 @@ export function ready(
   paper: Paper = slideSize,
 ): { view: View; shows: Atlas; support: Support } {
   const view = viewOf(look.view)
-  const shows = detailed(partOf(atlas, look), view, paper.width, paper.height, look.detail, look.encode)
+  const shows = slideAtlas(partOf(atlas, look), view, placeOf(look, paper), look)
   return { view, shows, support: support(shows, view, look.encode) }
 }
 
@@ -118,31 +129,108 @@ export function pictureOf(atlas: Atlas, look: Look, paper: Paper = slideSize): D
   }
 }
 
+/**
+ * A sentence that a person selected beside a picture, as a headline. The rows are its capabilities, with the values
+ * that the picture has for them. The first sentence is enough for a title.
+ */
+export function sentenceOf(scene: Scene, finding: number): Headline | undefined {
+  const { text, nodes } = scene.findings[finding - 1] ?? { text: '', nodes: [] }
+  if (!nodes.length) return undefined
+  const { atlas, view, notes, support } = scene
+  const data = new Data(atlas, view, support.encoding, scene.bands)
+  // Some views tell a value for each capability, such as an hour. For the others, it is the data of the picture.
+  const told = nodes.map((id) => new Map(notes.get(id)))
+  const labels = [...new Set(told.flatMap((n) => [...n.keys()]))].slice(0, 4)
+  const measures = view.channels.flatMap((c) => (c.kind === 'measure' ? (data.maybe(c.key) ?? []) : []))
+  const bound = labels.length ? [] : measures.slice(0, 4)
+  const columns = labels.length ? labels : bound.map((m) => (m.unit ? `${m.label}, ${m.unit}` : m.label))
+  const valuesOf = (id: string, i: number) => {
+    const node = atlas.find(id)
+    return labels.length ? labels.map((c) => told[i].get(c)) : bound.map((m) => node && m.of(node))
+  }
+  return {
+    text: stillGuide(text)
+      .split(/(?<=[.!?])\s+(?=\p{Lu})/u)[0]
+      .replace(/\.$/, ''),
+    nodes: [...nodes],
+    proof: {
+      how: `The picture ${view.title} tells it. ${nodes.length > 1 ? 'The rows are its capabilities' : 'The row is its capability'}${columns.length ? ', with the values of the picture' : ''}.`,
+      columns,
+      rows: nodes.map((id, i) => ({
+        id,
+        name: atlas.full.find(id)?.name ?? id,
+        values: valuesOf(id, i),
+      })),
+    },
+  }
+}
+
+/**
+ * The number of a sentence is a number in the list of one level. A person counts in the picture on the screen, and
+ * a slide can show a higher level with other sentences. So the sentence comes from a picture for the screen.
+ */
+export const sentenceFor = (part: Atlas, { view, params, encode, detail, finding }: Look) =>
+  finding === undefined
+    ? undefined
+    : sentenceOf(drawView(part, viewOf(view), { ...screenSize, params, encode, detail, uid: 'x' }), finding)
+
+/** The numbers of a text, without the number of a level. */
+const numbersOf = (text: string) =>
+  new Set(text.replace(/\blevel \d+/g, '').match(/\d+(?:[.,]\d+)*/g) ?? [])
+
+/**
+ * The headlines for a picture of a higher level. The first one can count at the lowest level, when the picture has
+ * large numbers of its own level: `26 are ready` next to `2 can start now`. Then the sentence with the numbers of the
+ * picture is first.
+ */
+function agreeing(list: readonly Headline[], scene: Scene): readonly Headline[] {
+  const { level } = scene.atlas.options
+  if (level === undefined || list.length < 2) return list
+  const words = (marks: readonly (Mark | string)[]): string =>
+    marks.map((m) => (typeof m === 'string' ? m + ' ' : words(m.children))).join('')
+  const drawn = numbersOf(words(scene.marks))
+  const seen = (h: Headline) => [...numbersOf(h.text)].filter((n) => drawn.has(n)).length
+  const [first] = list
+  if (first.text.includes(`at level ${level}`)) return list
+  const best = list.find((h) => h.text.includes(`at level ${level}`) && seen(h) > seen(first))
+  return best ? [best, ...list.filter((h) => h !== best)] : list
+}
+
 function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
   const { full } = atlas
   const pictures = kept.get(full) ?? new Map<string, Drawn>()
   kept.set(full, pictures)
   const { view, params, encode, focus, detail, where, finding } = look
-  const { width, height, theme } = paper
-  const key = JSON.stringify([view, params, encode, focus, detail, where, finding, width, height, theme])
+  const { theme } = paper
+  const place = placeOf(look, paper)
+  const key = JSON.stringify([view, params, encode, focus, detail, where, finding, place, theme])
   let drawn = pictures.get(key)
   if (!drawn) {
     const part = partOf(full, look)
     const found = where === undefined ? undefined : find(filterOf(where, part), part)
-    const scene = drawView(part, viewOf(view), {
-      width,
-      height,
+    const told = sentenceFor(part, look)
+    const marked = told?.nodes ?? found?.ids
+    // A slide of a company can have less room. It still shows the level of a usual slide, because the headline has
+    // the numbers of that level.
+    const usual = place.width === slideSize.width && place.height === slideSize.height
+    const level = usual ? undefined : slideAtlas(part, viewOf(view), slideSize, look).options.level
+    const scene = slideScene(part, viewOf(view), place, {
       theme,
       params,
       encode,
-      detail,
+      detail: detail ?? (usual ? undefined : (level ?? 'all')),
       // Two slides with one view can be in one page, so each picture has its own names for its parts.
       uid: 'd' + Math.floor(random(key)() * 2 ** 32).toString(36),
-      over: finding ? marksFor(look, part) : found && marksOf(found.ids, part),
+      over: marked && ((s) => marksOf(marked, part, 10 / pointsOf(s, place))(s)),
     })
     drawn = {
       scene,
-      headlines: found?.of ? [foundLine(found, scene.atlas), ...headlines(scene)] : headlines(scene),
+      hard: hardOf(scene, place),
+      headlines: [
+        ...(told ? [told] : []),
+        ...(found?.of ? [foundLine(found, scene.atlas)] : []),
+        ...agreeing(headlines(scene), scene),
+      ],
       found: found?.of ? found : undefined,
     }
   }

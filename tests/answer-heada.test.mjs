@@ -921,7 +921,7 @@ test('the headline about the picture has the numbers of a finding', () => {
   const added = [
     /\bof (the )?[\d,]+ (aspects|products|important)/i,
     / cost [\d.]+ million euro,/,
-    / and \d+ more$/,
+    / and \d+ (more$|others: )/,
   ]
   added.push(/ less than 1%/, /, up to [\d.]+ points$/, /\d+ of the (?=.* have the lowest )/)
   const agree = [

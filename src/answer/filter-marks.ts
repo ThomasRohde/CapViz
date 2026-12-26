@@ -220,9 +220,10 @@ class Used {
  * one colour that no view uses, with a second line outside it, so that it is visible on each fill. In a picture of a
  * higher level, a number tells how many of them are inside. A number without a free place, such as beside one of
  * twenty small dots, stays away. The marks are plain rectangles, circles, paths and texts, so they are also in an SVG,
- * a PNG and a slide. `hidden` counts the capabilities that a view does not show.
+ * a PNG and a slide. `hidden` counts the capabilities that a view does not show. `least` is the smallest size of a
+ * number, because a slide makes a drawing smaller.
  */
-export function marksOf(ids: readonly string[], _atlas: Atlas): (scene: Scene) => Mark[] {
+export function marksOf(ids: readonly string[], _atlas: Atlas, least = 9): (scene: Scene) => Mark[] {
   return (scene) => {
     const { on, own } = holders(ids, scene)
     if (!on.size) return []
@@ -275,7 +276,7 @@ export function marksOf(ids: readonly string[], _atlas: Atlas): (scene: Scene) =
     return [
       ...rings.filter(({ ring }) => !ring.bare).map(({ ring }) => ring.draw(edge, outer(ring))),
       ...rings.map(({ ring }) => ring.draw(color, wide)),
-      ...numbers(scene, rings, texts, { color, edge, k }),
+      ...numbers(scene, rings, texts, { color, edge, k, least }),
     ]
   }
 }
@@ -285,9 +286,9 @@ function numbers(
   scene: Scene,
   rings: readonly { ring: Ring; count?: number }[],
   texts: readonly Box[],
-  { color, edge, k }: { color: string; edge: string; k: number },
+  { color, edge, k, least }: { color: string; edge: string; k: number; least: number },
 ): Mark[] {
-  const size = Math.max(9, 11 * k)
+  const size = Math.max(least, 11 * k)
   const high = size * 1.35
   const used = new Used()
   const pills = new Used()

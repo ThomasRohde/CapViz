@@ -1,4 +1,5 @@
 import type { Atlas } from '../model/atlas.js'
+import { levelLabel } from '../model/count.js'
 import { ModelError } from '../model/types.js'
 import type { Cover, PptxOptions, SlideInput, TextSlide } from '../office/pptx.js'
 import { slideSize } from '../office/size.js'
@@ -12,7 +13,7 @@ import type { Drawn, Paper } from './deck-scene.js'
 import { number } from './say.js'
 import type { DeckSlide, Headline, Proof, SavedDeck, SlideReview } from './types.js'
 
-export { planDeck, planDeckSteps, purposes } from './deck-plan.js'
+export { planDeck, planDeckSteps, purposes, purposesFor } from './deck-plan.js'
 export type { PlanOptions, PlanProgress } from './deck-plan.js'
 
 /** Look at a deck again after the data changed, one slide after the other. */
@@ -177,7 +178,8 @@ function textsOf(
   const shown: Headline[] = [headlines.find((h) => h.text === headline) ?? as(headline, [])]
   const add = (list: readonly Headline[], most: number) => {
     for (const h of list)
-      if (h.text && shown.length <= most && !shown.some((s) => repeats(s, h, atlas))) shown.push(h)
+      if (h.text && shown.length <= most && !shown.some((s) => repeats(s, h, atlas) || twins(s, h)))
+        shown.push(h)
   }
   add(headlines, 3)
   if (isWhole(atlas))
@@ -187,6 +189,13 @@ function textsOf(
     )
   return shown.slice(1).map((h) => sentence(h.text))
 }
+/** Two sentences that start with the same words, about the same capabilities. One can have their short names. */
+const twins = (a: Headline, b: Headline) =>
+  a.nodes.length > 1 &&
+  a.nodes.length === b.nodes.length &&
+  a.nodes.every((id) => b.nodes.includes(id)) &&
+  a.text.split(' ', 2).join() === b.text.split(' ', 2).join()
+
 /** True when each capability of the model has its own place in the picture. */
 const isWhole = (atlas: Atlas) => !atlas.leaves.some((l) => atlas.below(l))
 
@@ -229,11 +238,7 @@ function settingText(p: Param, value: string | number, atlas: Atlas) {
 }
 
 /** The level of a picture that does not show all levels, such as `Level 2 of 5`. */
-function placeOf(atlas: Atlas, name: string) {
-  const { level } = atlas.options
-  const depth = atlas.levels.length
-  return name + (level !== undefined && level < depth ? `. Level ${level} of ${depth}` : '')
-}
+const placeOf = (atlas: Atlas, name: string) => [name, levelLabel(atlas)].filter(Boolean).join('. ')
 
 function coverOf(deck: SavedDeck, atlas: Atlas, paper: Paper): Cover {
   const theme = makeTheme(paper.theme)

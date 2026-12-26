@@ -9,6 +9,7 @@ export {
   planDeck,
   planDeckSteps,
   purposes,
+  purposesFor,
   refreshDeck,
   reviewDeck,
   reviewDeckSteps,

@@ -304,7 +304,7 @@ export function toShapes(scene: Scene, o: NativeOptions): { xml: string; next: n
   const names = (name: string) => 'id="' + id++ + '" name="' + xmlEscape(name) + '"'
 
   const shape = (s: Shape, name: string): [string, Extent] => {
-    const form = s.blur ? grown(s.form, s.blur * 1.3) : s.form
+    const { form } = s
     let box: Extent, geometry: string
     if (form.type === 'rect') {
       box = form
@@ -433,8 +433,11 @@ export function toShapes(scene: Scene, o: NativeOptions): { xml: string; next: n
   ): [string, Extent] | undefined => {
     const head = names(name)
     const made = items.flatMap((i): [string, Extent][] => {
-      // A soft edge of PowerPoint is inside the shape, so the shape itself can go to the edge of the frame.
-      if (i.kind === 'shape') return (i.blur ? clip(i, frame) : [i]).map((s) => shape(s, name))
+      // A soft edge of PowerPoint is inside the shape. So the shape is larger first, and then the frame cuts it.
+      if (i.kind === 'shape')
+        return (i.blur ? clip({ ...i, form: grown(i.form, i.blur * 1.3) }, frame) : [i]).map((s) =>
+          shape(s, name),
+        )
       if (i.kind === 'label') return [label(spread(i))]
       if (i.kind === 'group') {
         const inner = group(i.items, o.names.get(i.id ?? '') ?? i.id ?? 'Group')

@@ -57,6 +57,27 @@ await writeFile('capabilities.pptx', await toDeckBytes(model))
 
 `node deck.mjs` makes the file. For some views only, give them in your order: `toDeckBytes(model, { views: ['map', 'iris', 'territory'] })`. [PowerPoint](library.md#powerpoint) has all options, and [Excel](model.md#an-excel-workbook) tells which columns CapViz knows.
 
+**A deck that answers one question.** It has seven pictures or fewer, each one with its answer as the title, and it ends with what to do first:
+
+```js
+// answer.mjs
+import { readFile, writeFile } from 'node:fs/promises'
+import { createAtlas, fromWorkbook, templateLook } from '@trohde/capviz'
+import { deckBytes, planDeck, purposesFor } from '@trohde/capviz/answers'
+
+const atlas = createAtlas(await fromWorkbook(await readFile('capabilities.xlsx')))
+for (const { id, title } of purposesFor(atlas)) console.log(id, title)
+
+const template = new Uint8Array(await readFile('company.potx'))
+const { picture: paper } = await templateLook(template)
+const deck = planDeck(atlas, { about: 'Where should we invest?', paper })
+await writeFile('invest.pptx', await deckBytes(deck, atlas, { template }))
+```
+
+- `purposesFor` gives the questions that your data can answer. For a map without values it leaves out the questions about money.
+- `paper` is the place for a picture in the template of your company. Templates have different sizes. With it, the deck has only pictures that people can read there. Without a template, leave out `template` and `paper`.
+- A wide picture, such as a timeline, takes the full width of its slide, and its sentences go below it.
+
 ## A model with 3,000 capabilities
 
 You do not have to make the model smaller. CapViz selects the level that a person can read, and the reader opens the parts with a double click. What such a page needs is a search. Type `fraud`, and select a result:
@@ -233,6 +254,19 @@ A PNG looks the same on each computer. An SVG stays sharp at each size, and Powe
 ```
 
 `view.svg({ css })` gives the same drawing as SVG text.
+
+**The picture of a slide.** A view on a screen can have small names, because a person can come nearer or move the pointer. In a meeting room nobody can do this. `drawSlide` draws the view as CapViz puts it on a slide: names have 10 points or more, and a large model shows a higher level.
+
+```js
+// slide.mjs
+import { readFile, writeFile } from 'node:fs/promises'
+import { drawSlide, toSvg } from '@trohde/capviz'
+
+const model = JSON.parse(await readFile('model.json', 'utf8'))
+await writeFile('relief.svg', toSvg(drawSlide(model, 'relief', { level: true })))
+```
+
+`level: true` writes below the drawing what it shows, for example `90 capabilities at level 2 of 5`. Use it for each picture that leaves your page, because people compare its numbers with the ones of another picture. A poster and a slide always say it. The option is also in `draw` and in `mount`.
 
 ## A poster to print
 
@@ -602,6 +636,8 @@ npx -y @trohde/capviz@latest deck bank.xlsx --about "Where should we invest?" --
 | Confluence | A download, when the file is an attachment. [Data Center does this for your safety](https://support.atlassian.com/confluence/kb/attachments-no-longer-open-in-browser-and-users-are-instead-prompted-to-download-the-files/) | Put the page on a web server and link to it. For the page inside a Confluence page, read [the recipe for a live view](#a-live-view-in-confluence-sharepoint-or-notion) |
 
 Do not change the name to `board.aspx`. This is old advice, and [people report](https://techcommunity.microsoft.com/discussions/sharepoint_general/open-html-files-in-browser---sharepoint-online/130620/replies/130740) that it works on some sites only.
+
+The page also shows the date of its data, below the title and beside each picture. After three months it adds how old the data is, for example `14 months old`. So a person who opens an old link knows it, although the file cannot change.
 
 **4. Next month, make the same deck from the new data.** CapViz tells which headlines are different now:
 

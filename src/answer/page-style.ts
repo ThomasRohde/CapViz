@@ -19,6 +19,9 @@ button:disabled { opacity: .35; cursor: default; }
 [tabindex='-1']:focus { outline: none; }
 .over, .hint, .more { color: var(--quiet); }
 .over { margin: 0; }
+.date { margin: 0 0 12px; color: var(--quiet); font-size: 15px; }
+header > .date { margin: 8px 0 0; }
+.date.old { width: fit-content; padding: 2px 10px; border: 1px solid currentColor; border-radius: 6px; color: var(--ink); font-weight: 600; }
 header > p { margin: 0; color: var(--quiet); }
 header .sub { max-width: 80ch; font-size: 19px; }
 header .own-text { max-width: 80ch; margin: 0 0 10px; color: var(--ink); }

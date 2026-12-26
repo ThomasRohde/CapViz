@@ -535,6 +535,18 @@ const stadium: Teller = (t) => {
     },
     q.known.length > 1 && {
       text: [
+        // "Where?" is the next question after "how many?", so the sentence names the domain with the most of them.
+        ...(most?.all.length === 1 &&
+        most.value > 1 &&
+        most.value < bad.length &&
+        brief.startsWith('important and ')
+          ? [
+              (name: Names) =>
+                s.before(
+                  `${bad.length} important ${s.many} are ${brief.slice(14)}, ${whole(most.value)} in ${name(most.all[0].d)}`,
+                ),
+            ]
+          : []),
         () => `${b.text} ${are(bad.length || 1)}`,
         () => s.before(`${list(bad.length, 'capability', 'capabilities')} ${are(bad.length || 1)}`),
       ],

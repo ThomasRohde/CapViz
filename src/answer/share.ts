@@ -263,7 +263,8 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
   const day = asOf ?? (used && today(full, used))
   // A part keeps the numbers of its levels, so `at level 3` stays true.
   const lost = typeof model.levelsAbove === 'number' ? model.levelsAbove : 0
-  const levelsAbove = lost + (top ? atlas.full.with({ focus: part }).trail.length : 0)
+  // The part itself is the top of the file, so only the levels above it are lost.
+  const levelsAbove = lost + (top ? atlas.full.with({ focus: part }).trail.length - 1 : 0)
   return {
     // The notes of an import name cells of the file of the sender, so no page has them.
     ...(used

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { doubts, headlines, planDeck, purposes, refreshDeck, reviewDeck } from '../dist/answers.js'
-import { createAtlas, draw, slideSize, support } from '../dist/capviz.js'
+import { createAtlas, drawSlide, support } from '../dist/capviz.js'
 import { airline, json, tiny } from './samples.mjs'
 
 // A deck for each purpose and each model draws some hundreds of pictures. Each model has its own thread, so that all
@@ -30,8 +30,7 @@ const pictures = new Map()
 const picture = (slide, atlas) => {
   const { view, params, focus, detail, encode } = slide
   const key = JSON.stringify([view, params, focus, detail, encode])
-  if (!pictures.has(key))
-    pictures.set(key, draw(atlas, view, { ...slideSize, params, focus, detail, encode }))
+  if (!pictures.has(key)) pictures.set(key, drawSlide(atlas, view, { params, focus, detail, encode }))
   return pictures.get(key)
 }
 
@@ -44,9 +43,18 @@ const numbersOf = (text, atlas) => {
   return [...new Set(rest.match(/\d[\d,.]*\d%?|\d%?/g) ?? [])].sort()
 }
 
-/** What a board can do after the last slide, in the words of the headlines. */
-const action =
-  /^(Start with|Improve|In .*, improve|At level \d, improve)|\bcut them\b|\bmatters? (the )?least\b|\bnobody works on\b|\bwait for\b|\bmust improve together\b|, but it needs\b/
+/** The views that end in something that a board can decide: what to improve, to stop, to plan or to cut. */
+const action = [
+  'orchard',
+  'ascent',
+  'autumn',
+  'clockwork',
+  'chains',
+  'eyes',
+  'arrivals',
+  'ladders',
+  'bedrock',
+]
 
 function check(name) {
   const atlas = createAtlas(inputOf(name))
@@ -70,13 +78,17 @@ function check(name) {
     const answers = !/cannot answer/.test(deck.subtitle)
     if (answers && deck.slides.length > 4 && !['what', 'domain'].includes(about)) {
       long++
-      assert.match(texts.at(-1), action, where)
+      assert.ok(action.includes(deck.slides.at(-1).view), `${where} ends with ${texts.at(-1)}`)
     }
     for (const slide of deck.slides) {
       const scene = picture(slide, atlas)
       assert.ok(headlines(scene).some((h) => h.text === slide.headline) || deck.slides.length === 1, where)
       assert.ok(support(scene.atlas, scene.view, slide.encode).ready, where)
-      assert.deepEqual(doubts(scene.atlas, scene.view, scene.support), [], where)
+      // The story chose other data for this view, such as the goals in place of the units.
+      const care = doubts(scene.atlas, scene.view, scene.support).filter(
+        (d) => !slide.encode || !/its question is about/.test(d),
+      )
+      assert.deepEqual(care, [], where)
     }
     assert.deepEqual(copy(deck), deck, where + ' is not plain JSON')
     const reviews = reviewDeck(copy(deck), atlas)

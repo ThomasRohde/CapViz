@@ -19,6 +19,8 @@ export interface Choice {
   tells?: string
   /** The channels of the view that must have data here, also when the view can draw without them. */
   needs?: readonly string[]
+  /** The model must have a set with this role. */
+  role?: string
   /** The headline that fits this story best. When the picture does not have one, its first new headline is used. */
   says?: RegExp
   /** The slide has a use here only with such a headline. */
@@ -37,51 +39,55 @@ export interface Story extends Purpose {
   quiet?: boolean
 }
 
-/**
- * A large model hides its changes: at a high level, two versions can look the same. This takes the first level
- * that shows a change, and `redline` draws no more levels than it can.
- */
-const changed: Choice = {
-  view: 'redline',
-  set(atlas) {
-    const { baseline } = atlas
-    const { length } = atlas.levels
-    if (!baseline || length < 3 || atlas.total <= 200) return {}
-    const ids = (a: Atlas) =>
-      a.nodes.map((n) => n.id + '\n' + n.name + '\n' + (n.parent?.id ?? '')).join('\n')
-    const { focus } = atlas.options
-    const old = baseline.with({ focus: focus && baseline.full.find(focus) ? focus : undefined })
-    for (let level = 2; level < length; level++)
-      if (ids(old.with({ level })) !== ids(atlas.with({ level }))) return level > 2 ? { detail: level } : {}
-    return {}
-  },
-}
-
 /** With names only, these two views show the names. A step about the target or the products needs more. */
 const important: Choice = { view: 'wordmap', needs: ['size', 'now', 'target'] }
 /** After the date of the plan, the names of the gaps are the news, and not their number. */
 const open: Choice = { view: 'eyes', says: /most important gap/ }
+/** The last slide of the deck names the thing to do first. So this one says how many need us, and shows the first ones. */
+const few: Choice = {
+  view: 'stadium',
+  needs: ['value', 'importance'],
+  says: /\bimportant (and|capabilities)\b/,
+  only: (text) => !/^(At [^,]+, )?start with\b/i.test(text),
+}
 /**
  * Who does the same work is a way to save money when it is a part of the model that a person can see. Five of 405
- * capabilities with two owners are no reason for a slide.
+ * capabilities with two owners, or with two systems, are no reason for a slide.
  */
 const same = (text: string) => {
-  const [, few, all] = /^([\d,]+) of ([\d,]+) .* are in two\b/.exec(text) ?? []
+  const [, few, all] =
+    /^([\d,]+) of (?:the )?([\d,]+) .* (?:are in two|have two systems)\b/.exec(text) ?? []
   const [, part] = /\bshare (\d+)% of their\b/.exec(text) ?? []
   const count = (s: string | undefined) => Number(s?.replace(/,/g, ''))
   return (part ? count(part) / 100 : count(few) / count(all)) >= 0.1
 }
 const twice: Choice[] = [
+  { view: 'tenants', tells: 'which systems do the same work', only: same },
   { view: 'patchwork', only: same },
   { view: 'spectrum', only: same },
 ]
-/** The links that make a circle are the news for a person who must act, and not only the circle. */
+/** The link to cut is the news for a person who must act, and not only the circle. */
 const loops: Choice = {
   view: 'clockwork',
-  says: /\bcut them\b/,
-  only: (text) => /\bcut\b|\bwait for each other\b/i.test(text),
+  says: /\bno longer needs\b/,
+  only: (text) => /\b(cut|no longer needs|wait for each other)\b/i.test(text),
 }
 const parts: Choice = { view: 'periodic', needs: ['products'], tells: 'what the products use' }
+/** The mean at the end of the plan tells more than the number of the gaps, when there is a target. */
+const plan: Choice[] = [
+  { view: 'regatta', only: (text) => /\bbrings? the mean\b/.test(text) },
+  { view: 'arrivals' },
+]
+/** One capability in many goals is the first one to talk about. */
+const together: Choice = {
+  view: 'spectrum',
+  role: 'goals',
+  only: (text) => /\bin the most \w+/.test(text),
+  set: (atlas) => {
+    const goals = [...atlas.sets.values()].find((s) => s.role === 'goals')
+    return goals ? { encode: { set: goals.id } } : {}
+  },
+}
 
 /**
  * The reasons to make a deck. Each story goes from what we have now to the problem, its reason, what it does to us,
@@ -94,14 +100,14 @@ export const stories: readonly Story[] = [
     title: 'Where should we invest?',
     about: 'For the people who decide about the budget.',
     words: /\b(invest\w*|fund(s|ed|ing)?|budget\w*|spend more|money to|worth)\b/i,
-    leads: ['orchard', 'mobile', 'relief', 'fortress', 'sealevel'],
+    leads: ['orchard', 'stadium', 'mobile', 'relief', 'fortress', 'sealevel'],
     steps: [
       { views: ['mobile', 'territory', 'balance'], tells: 'where the money goes now', rank: 2 },
       { views: ['relief', 'spread'], tells: 'what is weak', rank: 3 },
-      { views: ['iris', important], tells: 'how far we are from the target', rank: 7 },
-      { views: ['garden', 'ladders'], tells: 'what holds us back', rank: 6 },
-      { views: ['fortress', 'sealevel'], tells: 'where a rival can win', rank: 4 },
-      { views: ['eyes', 'arrivals'], tells: 'which gaps have no plan', rank: 5 },
+      { views: [few, 'iris', important], tells: 'which few need us first', rank: 4 },
+      { views: ['garden', 'ladders'], tells: 'what holds us back', rank: 7 },
+      { views: ['fortress', 'sealevel'], tells: 'where a rival can win', rank: 5 },
+      { views: ['eyes', 'arrivals'], tells: 'which gaps have no plan', rank: 6 },
       { views: ['orchard', 'ascent'], tells: 'what to improve first', rank: 1, answers: true },
     ],
   },
@@ -111,10 +117,15 @@ export const stories: readonly Story[] = [
     about: 'For the people who must lower the cost and not harm the business.',
     words:
       /\b(sav(e|es|ing|ings)|cheap\w*|cut|cuts|reduc\w*|lower|costs?|expensive|double|twice|duplicat\w*)\b/i,
-    leads: ['territory', 'balance', 'autumn', 'receipt', 'spectrum', 'circuit', 'iceberg'],
+    leads: ['territory', 'balance', 'autumn', 'receipt', 'spectrum', 'tenants', 'circuit', 'iceberg'],
     steps: [
       { views: ['balance', 'territory'], tells: 'where the money goes', rank: 2 },
       { views: ['mobile', 'relief'], tells: 'what gets too much', rank: 3 },
+      {
+        views: [{ view: 'jugglers', only: (text) => /\bof the yearly spend: /.test(text) }],
+        tells: 'who decides about the money',
+        rank: 7,
+      },
       {
         views: ['iceberg', { view: 'receipt', tells: 'what the products cost' }],
         tells: 'what nobody outside sees',
@@ -135,7 +146,7 @@ export const stories: readonly Story[] = [
     steps: [
       { views: ['outage', 'shockwave', 'compass'], tells: 'what a failure does', rank: 1, answers: true },
       { views: ['bedrock'], tells: 'which systems carry the work', rank: 2 },
-      { views: ['ladders'], tells: 'which weak part carries a strong one', rank: 4 },
+      { views: ['ladders', 'shockwave'], tells: 'which part carries many others', rank: 4 },
       { views: ['pulse', 'forecast'], tells: 'when the work is most difficult', rank: 5 },
       { views: [loops], tells: 'what makes a restart slow', rank: 3 },
     ],
@@ -144,17 +155,37 @@ export const stories: readonly Story[] = [
     id: 'target',
     title: 'How good are we, and do we reach the target?',
     about: 'For the people who follow the progress.',
-    words:
-      /\b(good|matur\w*|targets?|goals?|gaps?|weak\w*|strong\w*|progress|on track|behind|improv\w*)\b/i,
-    leads: ['iris', 'spread', 'garden', 'fog', 'arrivals', 'wordmap'],
+    words: /\b(good|matur\w*|targets?|gaps?|weak\w*|strong\w*|progress|on track|behind|improv\w*)\b/i,
+    leads: ['iris', 'spread', 'garden', 'fog', 'arrivals', 'regatta', 'wordmap'],
     steps: [
       { views: ['iris', important], tells: 'how far we are from the target', rank: 1, answers: true },
       { views: ['spread'], tells: 'what the mean hides', rank: 4 },
       { views: ['fog'], tells: 'how sure we are', rank: 7 },
-      { views: ['garden', 'ladders'], tells: 'what holds us back', rank: 3 },
-      { views: ['arrivals'], tells: 'when we arrive', rank: 2, answers: true },
+      { views: ['garden', 'ladders'], tells: 'what holds us back', rank: 6 },
+      { views: plan, tells: 'how far the plan takes us', rank: 2, answers: true },
       { views: [open], tells: 'which gaps have no plan', rank: 5 },
-      { views: ['ascent', 'orchard'], tells: 'what comes first', rank: 6 },
+      { views: ['ascent', 'orchard'], tells: 'what comes first', rank: 3 },
+    ],
+  },
+  {
+    id: 'goals',
+    title: 'Do we reach our goals?',
+    about: 'For the people who promised the goals.',
+    role: 'goals',
+    words: /\b(goals?|objectives?|okrs?|strateg(y|ic)|promis\w*|outcomes?)\b/i,
+    leads: ['chains'],
+    steps: [
+      { views: ['iris', important], tells: 'how far we are from the target', rank: 4 },
+      { views: [together], tells: 'what the goals need together', rank: 3 },
+      { views: [open], tells: 'which gaps have no plan', rank: 5 },
+      { views: plan, tells: 'how far the plan takes us', rank: 2 },
+      {
+        // The weakest link of a goal comes before all other work, so no other slide says what comes first.
+        views: [{ view: 'chains', says: /^(Repair\b|\d+ repairs lift\b)/ }],
+        tells: 'what makes the goals stronger',
+        rank: 1,
+        answers: true,
+      },
     ],
   },
   {
@@ -164,12 +195,13 @@ export const stories: readonly Story[] = [
     words: /\b(chang\w*|new|since|differen\w*|last (time|month|year|version)|versions?|before|coming)\b/i,
     leads: ['redline'],
     steps: [
-      { views: [changed], tells: 'what is different', rank: 1, answers: true },
-      { views: ['iris'], tells: 'how far we are from the target', rank: 6 },
-      { views: ['arrivals'], tells: 'when we arrive', rank: 2 },
+      { views: ['redline'], tells: 'what is different', rank: 1, answers: true },
+      { views: ['iris'], tells: 'how far we are from the target', rank: 7 },
+      { views: plan, tells: 'how far the plan takes us', rank: 2 },
       { views: ['loom'], tells: 'where the programmes overlap', rank: 3 },
       { views: ['forecast', 'pulse'], tells: 'which months are difficult', rank: 5 },
-      { views: [open, 'ascent'], tells: 'what is still open', rank: 4 },
+      { views: [open], tells: 'what is still open', rank: 6 },
+      { views: ['ascent', 'orchard'], tells: 'what comes next', rank: 4 },
     ],
   },
   {
@@ -177,9 +209,9 @@ export const stories: readonly Story[] = [
     title: 'What must we do first?',
     about: 'For the people who plan the work of the next year.',
     words: /\b(first|start|priorit\w*|urgent|order|next|plan|roadmap|begin)\b/i,
-    leads: ['ascent', 'loom', 'eyes', 'pulse', 'table'],
+    leads: ['ascent', 'stadium', 'loom', 'eyes', 'pulse', 'table'],
     steps: [
-      { views: ['iris', important], tells: 'how far we are from the target', rank: 5 },
+      { views: [few, 'iris', important], tells: 'which few need us first', rank: 5 },
       { views: ['eyes', 'arrivals'], tells: 'which gaps have no plan', rank: 3 },
       { views: ['loom'], tells: 'where the programmes overlap', rank: 4 },
       {
@@ -189,7 +221,7 @@ export const stories: readonly Story[] = [
       },
       { views: ['table'], tells: 'who must be in the room', rank: 7 },
       {
-        views: [{ view: 'orchard', says: /improvements give/ }],
+        views: [{ view: 'orchard', only: (text) => /improvements give/.test(text) }],
         tells: 'what gives the most for the least effort',
         rank: 2,
         answers: true,
@@ -240,14 +272,15 @@ export const stories: readonly Story[] = [
     quiet: true,
     words:
       /\b(who|owns?|owners?|units?|teams?|organi[sz]\w*|reorgani\w*|merge\w*|split\w*|hands?|silos?)\b/i,
-    leads: ['patchwork', 'pinball', 'division', 'contact', 'constellations', 'zipper', 'score'],
+    leads: ['patchwork', 'jugglers', 'pinball', 'division', 'contact', 'constellations', 'zipper', 'score'],
     steps: [
       { views: ['patchwork', 'spectrum'], tells: 'who does the work', rank: 1, answers: true },
       { views: ['pinball', 'transit'], tells: 'how the work moves', rank: 2 },
       { views: ['spectrum'], tells: 'who does the same work', rank: 5 },
       { views: ['constellations'], tells: 'what belongs together', rank: 3 },
       { views: ['contact'], tells: 'where the natural borders are', rank: 4 },
-      { views: ['division'], tells: 'what a part takes with it', rank: 6 },
+      { views: ['jugglers'], tells: 'who carries too much', rank: 6 },
+      { views: ['division'], tells: 'what a part takes with it', rank: 7 },
     ],
   },
 ]

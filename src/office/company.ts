@@ -1,6 +1,6 @@
 import { contrast } from '../scene/color.js'
 import type { Theme } from '../scene/theme.js'
-import { sectionsXml } from './design.js'
+import { isWide, sectionsXml } from './design.js'
 import type { Design, Page, Parts, Slides, TextPage, ViewPage } from './design.js'
 import { fitList, linesOf, sizeFor, sizesFrom, widthOf } from './measure.js'
 import type { Print } from './measure.js'
@@ -12,6 +12,7 @@ import { declaration, fieldId, flush, holder, jump, office, packaged, paragraph,
 import type { Spot } from './slide.js'
 import { areaOf, isText, isTitle, Template } from './template.js'
 import type { Ground, Layout, Place } from './template.js'
+import { slideSize } from './size.js'
 import { themeFor } from './tones.js'
 import { childOf, childrenOf, piecesOf, prefixed, xmlEscape } from './xml.js'
 import type { XmlNode } from './xml.js'
@@ -20,8 +21,11 @@ import type { XmlNode } from './xml.js'
 export interface TemplateLook {
   /** The colours and the fonts of the template, for the option `theme` of a drawing. */
   theme: Theme
-  /** The size of a drawing that fills its place beside the findings. */
-  picture: { width: number; height: number }
+  /**
+   * The size of a drawing that fills its place beside the findings. `wide` is the size over the full width, with the
+   * findings below. A narrow slide has none.
+   */
+  picture: { width: number; height: number; wide?: { width: number; height: number } }
   /** The names of the layouts that the slides use. */
   layouts: { cover?: string; view: string; text: string }
   /** What a person should know about this template, in full sentences. */
@@ -43,11 +47,19 @@ interface Places {
  * The parts of the free room. `foot` keeps one line at the bottom for the label and the source. The links stand at the
  * right of this line or, beside a picture, below the sentences, so that the picture keeps its size.
  */
-function placesIn(room: Spot, scale: number, findings: boolean, foot: boolean, links = 0): Places {
+function placesIn(
+  room: Spot,
+  scale: number,
+  findings: boolean,
+  foot: boolean,
+  links = 0,
+  /** The picture has the full width. */
+  wide = false,
+): Places {
   const line = 0.24 * scale
   const gap = 0.25 * scale
   const width = room.width
-  const beside = findings && width / (room.height - (foot ? 1.33 * line : 0)) >= 1.15
+  const beside = findings && !wide && width / (room.height - (foot ? 1.33 * line : 0)) >= 1.15
   const lines = Math.max(foot ? 1 : 0, beside ? 0 : links)
   const height = room.height - (lines ? lines * line + 0.08 * scale : 0)
   const y = room.y + room.height - line
@@ -57,7 +69,7 @@ function placesIn(room: Spot, scale: number, findings: boolean, foot: boolean, l
   if (!findings) return { picture, findings: { ...room, width: 0, height: 0 }, source, link }
   // On a narrow slide, the sentences go below the picture.
   if (!beside) {
-    const low = Math.max(1.1 * scale, height * 0.24)
+    const low = wide ? 0.5 * scale : Math.max(1.1 * scale, height * 0.24)
     const top = height - low - 0.12 * scale
     return {
       picture: { ...room, height: top },
@@ -206,9 +218,9 @@ function choose(t: Template): Choice {
 // The look of a drawing ---------------------------------------------------------------------------
 
 /** The place of the picture on a slide with sentences. */
-function pictureIn(t: Template, c: Choice) {
+function pictureIn(t: Template, c: Choice, wide = false) {
   const room = titleOf(t, c.view) ? c.room : belowTitle(c.room, t.scale)
-  return placesIn(room, t.scale, true, needsLine(t, c.view)).picture
+  return placesIn(room, t.scale, true, needsLine(t, c.view), 0, wide).picture
 }
 
 /** The ground of the picture: the slide itself, or a white card where a drawing does not suit the slide. */
@@ -233,8 +245,8 @@ function lookOf(t: Template, c: Choice) {
   return { theme, ...ground }
 }
 
-/** The units of a drawing in one inch of a normal slide. A drawing of 1000 units is 9.3 inches wide. */
-const units = 1000 / 9.3
+/** The units of a drawing in one inch of a normal slide. A drawing of 800 units is 9.3 inches wide. */
+const units = slideSize.width / 9.3
 
 /**
  * Read the template of a company, and get the theme and the size for the drawings. Draw with them, and give
@@ -244,6 +256,7 @@ export async function templateLook(bytes: Uint8Array): Promise<TemplateLook> {
   const t = await Template.open(bytes)
   const c = choose(t)
   const picture = pictureIn(t, c)
+  const wide = pictureIn(t, c, true)
   const size = (v: number, least: number) => Math.max(least, Math.round((v / t.scale) * units))
   const { major, minor } = c.view.master.theme
   const notes: string[] = []
@@ -262,7 +275,13 @@ export async function templateLook(bytes: Uint8Array): Promise<TemplateLook> {
     )
   return {
     theme: lookOf(t, c).theme,
-    picture: { width: size(picture.width, 200), height: size(picture.height, 150) },
+    picture: {
+      width: size(picture.width, 200),
+      height: size(picture.height, 150),
+      ...(wide.width > picture.width * 1.15 && {
+        wide: { width: size(wide.width, 200), height: size(wide.height, 150) },
+      }),
+    },
     layouts: { ...(c.cover && { cover: c.cover.name }), view: c.view.name, text: c.text.name },
     notes,
   }
@@ -538,7 +557,7 @@ class CompanyDesign implements Design {
       .replace(/([.!?…])\. /g, '$1 ')
     const font = layout.master.theme.minor
     const size = sizeFor(
-      sizesFrom(Math.max(8, Math.round(10 * t.scale)), 6),
+      sizesFrom(Math.max(9, Math.round(10 * t.scale)), Math.max(8, Math.round(9 * t.scale))),
       (s) => linesOf(text, s, spot.width * 72 * 0.96, { font }) === 1,
     )
     const o = { id: 8, name: rest.length > 1 ? 'Label and source' : label ? 'Label' : 'Source', spot, size }
@@ -577,16 +596,22 @@ class CompanyDesign implements Design {
     const { scale } = t
     const layout = choice.view
     const { xml, room } = this.title(layout, p.title, choice.room)
-    const at = placesIn(room, scale, p.findings.length > 0, needsLine(t, layout), p.links.length)
-    const sizes = [16, 15, 14, 13, 12].map((s) => Math.max(9, Math.round(s * scale * 2) / 2))
-    const { size, shown } = fitList(p.findings, at.findings, sizes, layout.master.theme.minor)
-    const beside = { id: 5, name: 'Findings', spot: at.findings, size, lines: shown, before: 9 * scale }
+    const places = (wide: boolean) =>
+      placesIn(room, scale, p.findings.length > 0, needsLine(t, layout), p.links.length, wide)
+    const wide = p.findings.length > 0 && isWide(p.shape, places(false).picture, places(true).picture)
+    const at = places(wide)
+    const sizes = (wide ? [14, 13, 12] : [16, 15, 14, 13, 12]).map((s) =>
+      Math.max(9, Math.round(s * scale * 2) / 2),
+    )
+    const gap = (wide ? 3 : 9) * scale
+    const { size, shown } = fitList(p.findings, at.findings, sizes, layout.master.theme.minor, gap)
+    const beside = { id: 5, name: 'Findings', spot: at.findings, size, lines: shown, before: gap }
     const link = (l: ViewPage['links'][number], i: number) =>
       this.note(layout, {
         id: 2e6 + i,
         name: 'Link: ' + l.label,
         spot: { ...at.link, y: at.link.y - (p.links.length - 1 - i) * at.link.height },
-        size: Math.max(8, Math.round(11 * scale)),
+        size: Math.max(9, Math.round(11 * scale)),
         lines: [l.label],
         align: 'r',
         anchor: 'b',

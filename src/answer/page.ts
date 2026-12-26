@@ -2,7 +2,7 @@ import { Atlas, createAtlas } from '../model/atlas.js'
 import type { AtlasOptions } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
 import type { AtlasInput } from '../model/types.js'
-import { slideSize } from '../office/size.js'
+import { screenSize } from '../office/size.js'
 import { drawView, toSvg } from '../scene/frame.js'
 import type { DrawOptions, Scene } from '../scene/frame.js'
 import { makeTheme } from '../scene/theme.js'
@@ -10,6 +10,7 @@ import type { ThemeInput } from '../scene/theme.js'
 import { viewOf } from '../views/index.js'
 import type { ViewId } from '../views/index.js'
 import type { Encoding, View } from '../views/view.js'
+import { foundLine, sentenceOf } from './deck-scene.js'
 import { doubts } from './doubts.js'
 import { measureOf } from './filter-columns.js'
 import { filterOf, find } from './filter.js'
@@ -109,6 +110,10 @@ const proofOf = ({ how, columns, rows, more }: Proof): PageProof => ({
   rows,
   ...(more && { more }),
 })
+/** The pattern of these views starts from the id of the model: the plan of a game, and the edges of the pieces. */
+const patterned = new Set(['ladders', 'jigsaw'])
+/** This sentence counts links that a file with one part does not have. The picture shows none of them. */
+const leaves = / links? goe?s? between .* and the rest of the model\. This picture does not show /
 /** The most rows of a list with marked capabilities. The page counts the others. */
 const most = 60
 
@@ -134,8 +139,13 @@ export function compose(
   given: Atlas,
   shots: readonly Shot[],
   size: { width?: number; height?: number },
-  { share: how = 'shown', theme = 'light', part: cut = how === 'shown' }: PageOptions & { part?: boolean },
-  words: Pick<PageData, 'kind' | 'title' | 'subtitle' | 'date' | 'source'>,
+  {
+    share: how = 'shown',
+    theme = 'light',
+    date = given.input.asOf,
+    part: cut = how === 'shown',
+  }: PageOptions & { part?: boolean },
+  words: Pick<PageData, 'kind' | 'title' | 'subtitle' | 'texts' | 'source'>,
 ): Composed {
   const draw = (atlas: Atlas, { view, look }: Shot, more: Partial<Shot['look']> = {}) => {
     const { params, encode, focus, detail } = { ...look, ...more }
@@ -178,8 +188,7 @@ export function compose(
     /** Can this picture change without this detail? */
     const about = (name: string, i: number) => {
       const [from] = name.split('.')
-      // Only one view has a pattern that starts from the id of the model.
-      if (from === 'id') return shots[i].view.id === 'ladders'
+      if (from === 'id') return patterned.has(shots[i].view.id)
       if (from === 'links') return needs[i].links
       return from === 'before' ? needs[i].baseline : needs[i].sets.has(from)
     }
@@ -206,7 +215,7 @@ export function compose(
     // The words can be different, because a group is the top level of the file. The facts must be the same.
     const facts = (s: Scene, lines: readonly Headline[]) =>
       JSON.stringify([
-        s.findings,
+        s.findings.filter((f) => !leaves.test(f.text)),
         s.values,
         lines.map(({ nodes, proof }) => [nodes, proof.rows.map((r) => [r.id, r.values])]),
       ])
@@ -226,7 +235,7 @@ export function compose(
         given,
         shots.filter((_, i) => parts[i]),
         size,
-        { share: how, theme, part: cut },
+        { share: how, theme, date, part: cut },
         words,
       )
       return {
@@ -243,8 +252,12 @@ export function compose(
     const lines = headlines(scene)
     const at = said[i].findIndex((h) => bare(h.text) === bare(s.headline))
     const mine = lines[at] as Headline | undefined
-    const best = mine ?? lines[0]
+    const told = s.look.finding === undefined ? undefined : sentenceOf(first[i], s.look.finding)
     const found = s.look.where === undefined ? undefined : marks(given, used, s.look.where, focus[i])
+    // The headline can count what the filter finds. Then the list of the marked capabilities is its proof.
+    const counts = found?.of && bare(foundLine(found, first[i].atlas).text) === bare(s.headline)
+    const best = counts ? undefined : (mine ?? told ?? lines[0])
+    const beyond = first[i].findings.find((f) => leaves.test(f.text))?.text
     return {
       id: s.id,
       view: view.id,
@@ -254,12 +267,19 @@ export function compose(
       headline: s.headline,
       ...(s.texts?.length && { texts: s.texts }),
       doubts: doubts(scene.atlas, view, scene.support),
-      nodes: mine?.nodes ?? [],
+      nodes: (mine ?? told)?.nodes ?? (counts ? found.ids : []),
+      ...(first[i].description !== scene.description && { about: first[i].description }),
+      ...(beyond && !scene.findings.some((f) => leaves.test(f.text)) && { beyond }),
       look: { ...look, focus: look.focus ?? null },
       ...(s.look.finding !== undefined && {
-        marks: scene.findings[s.look.finding - 1]?.nodes ?? [],
+        marks: told?.nodes ?? [],
       }),
-      ...(best && { proof: { ...proofOf(best.proof), ...(!mine && { text: best.text }) } }),
+      ...(best && {
+        proof: {
+          ...proofOf(best.proof),
+          ...(!mine && bare(best.text) !== bare(s.headline) && { text: best.text }),
+        },
+      }),
       ...(found && {
         marked: {
           says: found.filter.says,
@@ -274,8 +294,10 @@ export function compose(
   const lists = slides.flatMap((s) => s.marked?.columns ?? [])
   const holds = holdsOf(file.model, given, part, lists)
   const kind = words.kind === 'deck' && slides.length === 1 ? 'one' : words.kind
+  const dated = typeof date === 'string' && date ? { date: dateText(date), day: date } : {}
+  const { model, options } = file
   return {
-    data: { ...words, kind, model: file.model, options: file.options, theme, slides, says: holds.says },
+    data: { ...words, ...dated, kind, model, options, theme, slides, says: holds.says },
     holds,
     views: [...new Set(shots.map((s) => s.view))],
     left: [],
@@ -325,15 +347,15 @@ function markup(kit: PageKit, { data, views }: Composed): string {
   const theme = makeTheme(data.theme)
   const [first] = slides
   const name = data.model.name && data.model.name !== title ? data.model.name : undefined
-  const over = [name, date && `Data of ${date}`].filter((x) => x !== undefined && x !== '')
-  const line = over.length ? `<p class="over">${over.map((x) => escape(x!)).join(' · ')}</p>\n` : ''
+  const line = name ? `<p class="over">${escape(name)}</p>\n` : ''
+  const dated = `<p class="date">${date ? `Data of ${escape(date)}` : 'The data has no date'}</p>\n`
   const sub = subtitle ? `<p class="sub">${escape(subtitle)}</p>\n` : ''
   const head = {
     deck: `<header id="top">
 ${line}<h1>${escape(title ?? '')}</h1>
-${sub}</header>`,
+${sub}${dated}</header>`,
     one: `<header id="top">
-<p class="over">${[title, ...over]
+<p class="over">${[title, name]
       .filter((x) => x && bare(x) !== bare(first.headline))
       .map((x) => escape(x!))
       .join(' · ')}</p>
@@ -398,7 +420,7 @@ ${head}
 <main id="page">
 ${list}<article id="one"${kind === 'deck' ? ' hidden' : ''}>
 ${bar}<div id="says"></div>
-<p id="marked" class="marked" hidden></p>
+${dated}<p id="marked" class="marked" hidden></p>
 <div id="tools">
 <div id="find-box"><label for="find">Find a capability</label><input id="find" type="search" placeholder="Name of a capability" role="combobox" autocomplete="off" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" spellcheck="false" /><ul id="hits" role="listbox" aria-label="Capabilities" hidden></ul></div>
 <div id="changed" role="status"></div>
@@ -456,7 +478,7 @@ export function deckPage(
       const view = viewOf(slide.view as ViewId)
       const look = { params, encode, focus, detail, where, finding }
       // New data can lack a column, the opened part or a value of the filter. Then the picture cannot be there.
-      const scene = drawView(given, view, { ...slideSize, params, encode, focus, detail, uid: 'p' })
+      const scene = drawView(given, view, { ...screenSize, params, encode, focus, detail, uid: 'p' })
       if (where !== undefined) filterOf(where, given.with({ focus: focus ?? given.options.focus }))
       return [{ id, view, look, headline: headline.trim() || view.question, texts, scene }]
     } catch (error) {
@@ -472,12 +494,10 @@ export function deckPage(
         ? `The model has the data for no slide of this deck. ${left[0].because}`
         : 'The deck has no slides',
     )
-  const date = options.date ?? given.input.asOf
-  const made = compose(given, shots, slideSize, options, {
+  const made = compose(given, shots, screenSize, options, {
     kind: 'deck',
     title: deck.title.trim() || given.name,
     subtitle: deck.subtitle,
-    date: typeof date === 'string' && date ? dateText(date) : undefined,
     source: given.source,
   })
   return { html: markup(kit, made), holds: made.holds, left: [...left, ...made.left] }

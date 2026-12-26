@@ -9,8 +9,19 @@ const scaleOf = (mark: Mark) => {
   return found ? Math.abs(Number(found[1])) : 1
 }
 
+/** A sign around a curve has each word of its name as a text of its own. One word alone is not a name. */
+export const isSign = (mark: Mark): boolean =>
+  mark.attrs['data-group'] !== undefined &&
+  mark.children.filter(
+    (c) =>
+      typeof c !== 'string' &&
+      c.tag === 'text' &&
+      /rotate/.test(String(c.attrs.transform)) &&
+      /\p{L}/u.test(words(c)),
+  ).length > 1
+
 /** Leave out the names of capabilities that are smaller than `least` pixels, or cut to a few letters. */
-export function withoutNames(root: Mark, atlas: Atlas, least: number): Mark {
+export function withoutNames(root: Mark, atlas: Atlas, least: number, leastNumber = least): Mark {
   const names = new Set<string>()
   for (const n of atlas.nodes) names.add(plain(n.name)).add(plain(n.short))
   const all = [...names]
@@ -21,9 +32,11 @@ export function withoutNames(root: Mark, atlas: Atlas, least: number): Mark {
     if (mark.tag === 'text') {
       const text = plain(words(mark))
       if (!leaf && !isName(text)) return mark
-      const small = Number(mark.attrs['font-size'] ?? 13) * k < least - 0.05
+      const floor = /\p{L}/u.test(text) ? least : leastNumber
+      const small = Number(mark.attrs['font-size'] ?? 13) * k < floor - 0.05
       return small || /^.{0,3}…$/.test(text) ? undefined : mark
     }
+    if (isSign(mark)) return mark
     const inside = leaf || (mark.attrs['data-cap'] !== undefined && !mark.attrs['data-group'])
     return {
       ...mark,

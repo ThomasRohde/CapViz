@@ -9,11 +9,21 @@ import {
   planDeck,
   planDeckSteps,
   purposes,
+  purposesFor,
   refreshDeck,
   reviewDeck,
 } from '../dist/answers.js'
-import { createAtlas, draw, toSvg, slideSize, toPptxBytes, viewOf } from '../dist/capviz.js'
+import {
+  createAtlas,
+  drawSlide,
+  slideSize,
+  templateLook,
+  toPptxBytes,
+  toSvg,
+  viewOf,
+} from '../dist/capviz.js'
 import { difference, patternOf, repeats, successor } from '../dist/answer/deck-same.js'
+import { pictureOf } from '../dist/answer/deck-scene.js'
 import { readZip } from '../dist/office/zip.js'
 import { json } from './samples.mjs'
 
@@ -32,8 +42,7 @@ const picture = (slide, atlas) => {
   const pictures = drawn.get(atlas) ?? new Map()
   drawn.set(atlas, pictures)
   const key = JSON.stringify([view, params, focus, detail, encode])
-  if (!pictures.has(key))
-    pictures.set(key, draw(atlas, view, { ...slideSize, params, focus, detail, encode }))
+  if (!pictures.has(key)) pictures.set(key, drawSlide(atlas, view, { params, focus, detail, encode }))
   return pictures.get(key)
 }
 const said = (slide, atlas) => headlines(picture(slide, atlas)).map((h) => h.text)
@@ -50,7 +59,7 @@ const visit = (input, change) => {
 const changed = (name, change) => createAtlas(visit(structuredClone(inputs[name]), change))
 
 test('the purposes are questions, and each one says for whom it is', () => {
-  assert.ok(purposes.length >= 6 && purposes.length <= 8)
+  assert.ok(purposes.length >= 6 && purposes.length <= 9)
   assert.equal(new Set(purposes.map((p) => p.id)).size, purposes.length)
   for (const p of purposes) {
     assert.match(p.title, /^[A-Z].*\?$/)
@@ -308,7 +317,10 @@ test('the slides have the headline, the level, the findings and the notes', asyn
     assert.ok(
       s.notes.indexOf('Where the number comes from: ') < s.notes.indexOf('How to read the picture: '),
     )
-    assert.deepEqual([s.scene.width, s.scene.height], [slideSize.width, slideSize.height])
+    // The drawing has the shape of one of the two places: beside the sentences, or above them.
+    const shape = s.scene.width / s.scene.height
+    const near = (place) => Math.abs(shape - place.width / place.height) < 0.02
+    assert.ok(near(slideSize) || near(slideSize.wide), `${s.scene.view.id} ${shape}`)
   }
   assert.deepEqual(rest[0].findings, ['My own sentence.'])
   assert.match(rest[0].notes, /^Say hello first\.\nWhere the number comes from: /)
@@ -375,6 +387,79 @@ test('the file has one slide for each picture, and the notes', async () => {
   assert.equal((page.match(/hlinksldjump/g) ?? []).length >= deck.slides.length, true)
 })
 
+test('a board can read each name and each number on the slides of the stories', async () => {
+  for (const name of ['retail-bank', 'universal-bank']) {
+    const atlas = atlases.get(name)
+    const known = new Set(atlas.full.nodes.flatMap((n) => [n.name, n.short]))
+    for (const { id } of purposesFor(atlas)) {
+      const deck = planDeck(atlas, { about: id })
+      const plain = { date: new Date(0), cover: false, summary: false }
+      const zip = readZip(await deckBytes(deck, atlas, plain))
+      for (const [i, { view }] of deck.slides.entries()) {
+        const xml = new TextDecoder().decode(await zip.get(`ppt/slides/slide${i + 1}.xml`).read())
+        for (const [shape] of xml.matchAll(/<p:sp>.*?<\/p:sp>/gs)) {
+          const text = [...shape.matchAll(/<a:t>([^<]*)/g)].map((m) => m[1]).join(' ')
+          const sizes = [...shape.matchAll(/<a:rPr[^>]* sz="(\d+)"/g)].map((m) => Number(m[1]) / 100)
+          if (!text.trim() || !sizes.length) continue
+          // The wall around the stadium has each word of a domain as a text of its own, bold and a little smaller.
+          const name = known.has(text) && view !== 'stadium'
+          const least = name ? 9.9 : /\p{L}{2}/u.test(text) ? 8.9 : 8.3
+          assert.ok(Math.min(...sizes) >= least, `${id}, ${view}: ${text} has ${Math.min(...sizes)} pt`)
+        }
+      }
+    }
+  }
+})
+
+test('the marks of a filter and of a sentence are in the slide, its picture and the review', async () => {
+  const sentence = picture({ view: 'relief', detail: 'all' }, bank).findings[1]
+  assert.ok(sentence.nodes.length > 1)
+  const deck = {
+    version: 1,
+    title: 'Marks',
+    slides: [
+      { id: 'filter', view: 'map', headline: '', where: 'maturity < 2' },
+      { id: 'sentence', view: 'relief', headline: '', finding: 2 },
+    ],
+  }
+  const { slides } = await deckScenes(deck, bank, { cover: false, summary: false })
+  const pink = (text) => text.split(/#?D6006C/i).length - 1
+  assert.match(slides[0].title, /^3 of 87 capabilities fit: maturity below 2$/)
+  // The slide shows a higher level, and its title is the sentence that the person selected on the screen.
+  assert.equal(slides[1].scene.atlas.options.level, 2)
+  assert.equal(slides[1].title + '.', sentence.text)
+  for (const s of slides) assert.ok(pink(toSvg(s.scene)) >= 3, s.id)
+  const drawings = []
+  const png = (svg) => (drawings.push(svg), new Uint8Array([137, 80, 78, 71]))
+  const plain = { date: new Date(0), cover: false, summary: false }
+  await deckBytes(deck, bank, { ...plain, picture: 'svg', png })
+  assert.equal(drawings.length, 2)
+  for (const svg of drawings) assert.ok(pink(svg) >= 3)
+  const zip = readZip(await deckBytes(deck, bank, plain))
+  for (const n of [1, 2]) {
+    const xml = new TextDecoder().decode(await zip.get(`ppt/slides/slide${n}.xml`).read())
+    assert.ok(pink(xml) >= 3, `slide ${n}`)
+    // The number of capabilities inside a marked group is large enough.
+    const counts = [...xml.matchAll(/sz="(\d+)" b="1"[^>]*>(?:(?!<a:t>).)*<a:t>1<\/a:t>/g)]
+    assert.ok(counts.length >= 3 && counts.every((m) => Number(m[1]) >= 990), `slide ${n}`)
+  }
+  const same = reviewDeck(deck, bank)
+  assert.deepEqual(
+    same.map((r) => r.now.text),
+    slides.map((s) => s.title),
+  )
+  const saved = { ...deck, slides: deck.slides.map((s, i) => ({ ...s, headline: slides[i].title })) }
+  assert.deepEqual(
+    reviewDeck(saved, bank).map((r) => r.state),
+    ['same', 'same'],
+  )
+  const [marked] = sentence.nodes
+  const next = changed('retail-bank', (n) => n.id === marked && Object.assign(n, { maturity: 5 }))
+  const [, review] = reviewDeck(saved, next)
+  assert.equal(review.state, 'changed')
+  assert.ok(!review.now.nodes.includes(marked))
+})
+
 test('a deck goes into the template of a company', async () => {
   const template = new Uint8Array(readFileSync(new URL('files/templates/company.potx', import.meta.url)))
   const deck = planDeck(bank, { about: 'invest' })
@@ -388,6 +473,24 @@ test('a deck goes into the template of a company', async () => {
   const zip = readZip(await deckBytes(deck, bank, { template }))
   assert.equal([...zip.keys()].filter((n) => /^ppt\/slides\/[^/]+$/.test(n)).length, 8)
   assert.ok(zip.has('ppt/media/logo-1.PNG'))
+})
+
+test('a deck for the smaller place of a company has only pictures that a board can read there', async () => {
+  const template = new Uint8Array(readFileSync(new URL('files/templates/company.potx', import.meta.url)))
+  const { picture: paper } = await templateLook(template)
+  for (const name of ['retail-bank', 'universal-bank']) {
+    const atlas = atlases.get(name)
+    for (const { id } of purposesFor(atlas).slice(0, 4)) {
+      const { slides } = planDeck(atlas, { about: id, paper })
+      assert.ok(slides.length >= 3, `${name}, ${id}: ${slides.length} slides`)
+      for (const slide of slides) {
+        const drawn = pictureOf(atlas, slide, paper)
+        assert.equal(drawn.hard, false, `${name}, ${id}: ${slide.view}`)
+        // The picture has the level of its headline.
+        assert.equal(drawn.scene.atlas.options.level ?? 'all', slide.detail)
+      }
+    }
+  }
 })
 
 test('two sentences with one fact are the same news', () => {
