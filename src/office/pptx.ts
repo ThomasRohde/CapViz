@@ -208,6 +208,7 @@ async function build(input: readonly (Scene | Slide)[], options: PptxOptions): P
       'presentationml.slide',
       declaration + `<p:sld ${spaces}><p:cSld>${tree(page.shapes)}</p:cSld>${page.map ?? inherit}</p:sld>`,
     )
+    if (page.full) notes = [`The complete title: ${page.full}`, notes].filter(Boolean).join('\n')
     if (notes) {
       const own = 'ppt/notesSlides/notesSlide' + n + '.xml'
       all.push(['notesSlide', pathTo(file, own)])

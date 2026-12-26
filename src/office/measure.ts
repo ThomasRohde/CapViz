@@ -127,6 +127,27 @@ export function linesOf(text: string, size: number, room: number, look: Print): 
     .reduce((sum, l) => sum + Math.max(1, Math.ceil(tools.width(l, size, weight) / room)), 0)
 }
 
+/** A text that fits: the complete one, or its first words with an ellipsis. */
+export function cutAtWord(text: string, fits: (text: string) => boolean): string {
+  if (fits(text)) return text
+  const longest = (parts: readonly string[], between: string) => {
+    let [few, many] = [0, parts.length - 1]
+    const start = (n: number) =>
+      parts
+        .slice(0, n)
+        .join(between)
+        .replace(/[\s,;:.(–-]+$/, '') + '…'
+    while (few < many) {
+      const n = (few + many + 1) >> 1
+      if (fits(start(n))) few = n
+      else many = n - 1
+    }
+    return few ? start(few) : undefined
+  }
+  // One word can be longer than the place. Then its first letters stay.
+  return longest(text.split(/\s+/), ' ') ?? longest([...text], '') ?? text
+}
+
 /** The first size of the list that `fits`, or the last one. */
 export const sizeFor = (sizes: readonly number[], fits: (size: number) => boolean) =>
   sizes.find(fits) ?? sizes[sizes.length - 1]

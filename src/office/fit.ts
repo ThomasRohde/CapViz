@@ -58,7 +58,7 @@ interface Rule {
 const usual = [1, 0.84, 0.72] as const
 const rules: Readonly<Record<string, Rule>> = {
   autumn: { sizes: [0.78, 0.7] },
-  arrivals: { sizes: [0.84, 0.72], keep: true },
+  arrivals: { wide: [1], sizes: [1] },
   balance: { sizes: [0.72, 0.65] },
   bedrock: { wide: [1.08, 1] },
   circuit: { most: 40, sizes: [0.84, 0.72], keep: true, grow: true },
@@ -385,8 +385,8 @@ export function slideScene(
         width: Math.round(box.width * size),
         height: Math.round(box.height * size),
         ...(!rule.keep && {
-          minText: (leastName * size) / point,
-          minNumber: (leastTick * size) / point,
+          minText: ((leastName + near) * size) / point,
+          minNumber: ((leastTick + near) * size) / point,
         }),
       })
       const points = pointsOf(raw, place)
