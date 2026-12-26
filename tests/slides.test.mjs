@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 import { deckBytes, pictureOf } from '../dist/answers.js'
-import { createAtlas, toDeckBytes } from '../dist/capviz.js'
+import { createAtlas, support, toDeckBytes, viewOf, views } from '../dist/capviz.js'
 import { cutAtWord } from '../dist/office/measure.js'
+import { clashesIn, pointsOf, readingOf, slideScene } from '../dist/office/fit.js'
 import { slideSize } from '../dist/office/size.js'
 import { xmlText } from '../dist/office/xml.js'
 import { readZip } from '../dist/office/zip.js'
@@ -386,4 +387,53 @@ test('the first text of the ascent is one line on a narrow slide, above the name
   assert.ok(first && camp, texts.map((t) => t.text).join(' | '))
   assert.equal(first.mark.children.length, 1, first.text)
   assert.ok(camp.y - first.y >= 12, `${first.y} ${camp.y}`)
+})
+
+/** A wide slide of a company with a line below its title. The place for a picture is low. */
+const low = { width: 782, height: 389, wide: { width: 1043, height: 308 } }
+
+test('each view has names in the low place and in the narrow place of a template, and they do not stand on each other', () => {
+  const bank = createAtlas(json('retail-bank'))
+  const list = views.filter((v) => support(bank, v).ready)
+  assert.ok(list.length > 40)
+  for (const place of [low, small])
+    for (const view of list) {
+      const scene = slideScene(bank, view, place)
+      const { names } = readingOf(scene, pointsOf(scene, place))
+      assert.ok(names >= 4, `${view.id} has ${names} names at ${place.width}`)
+      assert.ok(
+        clashesIn(scene) <= 3,
+        `${view.id} has ${clashesIn(scene)} texts on others at ${place.width}`,
+      )
+    }
+})
+
+test('the houses of the tenants stay on a low slide when each house has very many floors', () => {
+  // 12 houses with 90 systems each, so 1,080 floors.
+  const homes = flat(12)
+  const atlas = createAtlas({
+    capabilities: homes,
+    sets: [
+      {
+        id: 'systems',
+        label: 'Systems',
+        role: 'systems',
+        items: Array.from({ length: 1080 }, (_, i) => ({
+          id: 's' + i,
+          name: 'System ' + (i + 1),
+          capabilities: ['c' + (i % 12)],
+        })),
+      },
+    ],
+  })
+  const texts = textsOf(slideScene(atlas, viewOf('tenants'), low))
+  for (const { name } of homes) assert.ok(texts.includes(name), name + ': ' + texts.join(' | '))
+})
+
+test('a drawing in a larger space keeps its names at 10 points', () => {
+  // The iceberg of the bank draws in more units than the place has. Its names went away, and only their lines stayed.
+  const scene = slideScene(createAtlas(json('retail-bank')), viewOf('iceberg'), small)
+  const shown = textsOf(scene)
+  const sight = scene.atlas.leaves.filter((l) => shown.includes(l.short) || shown.includes(l.name))
+  assert.ok(sight.length >= 3, shown.join(' | '))
 })

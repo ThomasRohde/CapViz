@@ -515,7 +515,7 @@ export class Context extends Data {
   ) {
     super(data.atlas, data.view, data.encoding, data.limits)
     this.window = (data.view.sheet && look.window) || { x: 0, y: 0, width, height }
-    this.text = new TextTools(theme.fonts.label, look.minText)
+    this.text = new TextTools(theme.fonts.label, smallest)
     this.body = new TextTools(theme.fonts.body)
     this.ink = readable(ground, theme.dark ? '#0C1C24' : theme.ink, theme.dark ? theme.ink : '#FFFFFF')
     this.quiet = legible(mix(this.ink, ground, 0.32), ground, this.ink, 4.6)
@@ -698,7 +698,7 @@ export class Context extends Data {
         this.height,
         this.theme.fonts.label.family,
         this.look.names ?? 'full',
-        this.look.minText ?? 0,
+        this.smallest,
         JSON.stringify(this.encoding),
         key,
       ].join('|'),

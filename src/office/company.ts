@@ -580,6 +580,13 @@ class CompanyDesign implements Design {
       label = label
         ?.split(/(?<=[.?!]) /)
         .filter((part) => !beginsWith(source!, part.replace(/\.$/, '')))
+        .map((part) => {
+          // "Iceberg, Insurer." keeps the name of the view.
+          const at = part.lastIndexOf(', ')
+          return at > 0 && beginsWith(source!, part.slice(at + 2).replace(/\.$/, ''))
+            ? part.slice(0, at) + '.'
+            : part
+        })
         .join(' ')
     const { t } = this
     const { sub, foot } = t.lines(layout, titleOf(t, layout)?.spot)

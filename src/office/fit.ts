@@ -58,6 +58,8 @@ interface Rule {
   params?: Readonly<Record<string, string | number>>
 }
 const usual = [1, 0.84, 0.72] as const
+/** From this fault, a slide has almost no names, or its texts stand on each other. */
+const hopeless = 20
 const rules: Readonly<Record<string, Rule>> = {
   autumn: { sizes: [0.78, 0.7] },
   arrivals: { wide: [1], sizes: [1] },
@@ -91,7 +93,7 @@ const rules: Readonly<Record<string, Rule>> = {
   relief: { each: true, most: 40, sizes: [1] },
   fog: { each: true, most: 40, sizes: [1] },
   sealevel: { most: 40, sizes: [1] },
-  spread: { wide: [1], sizes: [1] },
+  spread: { most: 120, wide: [1], sizes: [1] },
   stadium: { least: 480, trim: 9, sizes: [0.9], params: { names: 5 } },
   table: { trim: 9, wide: [1, 0.72] },
   tenants: { wide: [1] },
@@ -140,6 +142,7 @@ export function readingOf(scene: Scene, points: number): Reading {
   const known = namesOf(scene.atlas)
   const out = { least: Infinity, small: 0, lack: 0, cut: 0, names: 0, texts: 0, bare: 0 }
   const seen = new Set<string>()
+  const isKnown = (t: string) => known.has(tight(t)) || known.has(tight(t).replace(/-(?=\p{Ll})/gu, ''))
   const visit = (mark: Mark, scale: number, sign = false) => {
     const move = mark.attrs.transform
     if (move)
@@ -157,9 +160,7 @@ export function readingOf(scene: Scene, points: number): Reading {
     seen.add(tight(text).replace(/-(?=\p{Ll})/gu, ''))
     // A name that breaks inside a word has a hyphen that is not in the model.
     const name =
-      !sign &&
-      /\p{L}{2}/u.test(text) &&
-      (cut || known.has(tight(text)) || known.has(tight(text).replace(/-(?=\p{Ll})/gu, '')))
+      !sign && /\p{L}{2}/u.test(text) && (cut || isKnown(text) || isKnown(text.replace(/ [\d.,]+$/, '')))
     // One point too small is a half fault.
     const lack = (name ? leastName : leastTick) - size
     if (lack > 2 * near) {
@@ -283,7 +284,7 @@ function grown(scene: Scene, points: number): Scene {
 }
 
 /** How many lines of text stand over another line, or go out of the drawing. */
-function clashesIn(scene: Scene): number {
+export function clashesIn(scene: Scene): number {
   type Line = { left: number; right: number; top: number; bottom: number }
   const lines: Line[] = []
   const visit = (mark: Mark, x0: number, y0: number, k: number) => {
@@ -382,14 +383,19 @@ export function slideScene(
     ...((wide && rule.wide) ?? []).map((size) => ({ box: wide!, size })),
     ...(rule.sizes ?? (wide && rule.wide ? [] : usual)).map((size) => ({ box: place, size })),
   ]
+  /** Another place, and the names in the legend. They are for a slide on which a person can read almost nothing. */
+  const others = [...(wide ? [wide] : []), place].flatMap((box) =>
+    [1, 0.84, 0.72, 0.6].map((size) => ({ box, size, legend: true })),
+  )
   const params = rule.params && { ...rule.params, ...rest.params }
   const drawn: View = rule.least === undefined ? view : { ...view, least: rule.least }
   let best: { scene: Scene; fault: number } | undefined
   for (const detail of slideLevels(part, view, place, options).slice(0, 3)) {
     let here: typeof best
-    for (const { box, size } of tries) {
+    for (const { box, size, legend } of [...tries.map((t) => ({ ...t, legend: false })), ...others]) {
+      if (legend && here!.fault < hopeless) break
       const raw = drawView(part, drawn, {
-        ...(rule.named && !rest.encode && { legend: false }),
+        ...(rule.named && !rest.encode && !legend && { legend: false }),
         ...rest,
         ...(params && { params }),
         detail,
@@ -405,8 +411,7 @@ export function slideScene(
       const scene = rule.grow ? grown(less, points) : enlarged(less, points)
       // A cut name that went away is also a name that the board does not get.
       const { cut } = readingOf(raw, points)
-      const fault =
-        faultOf({ ...readingOf(scene, points), cut }, scene) + (rule.grow ? 2 * clashesIn(scene) : 0)
+      const fault = faultOf({ ...readingOf(scene, points), cut }, scene) + 2 * clashesIn(scene)
       if (!here || fault < here.fault) here = { scene, fault }
       if (!fault) break
     }
