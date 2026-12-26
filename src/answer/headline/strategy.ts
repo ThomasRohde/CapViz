@@ -762,6 +762,10 @@ const orchard: Teller = (t) => {
   const [far] = hard.all
   const nodes = picks.map((x) => x.node)
   const gives = [part(picks), part(picks).replace(/ of the effort$/, ' of effort')]
+  // "In what?" is the first question of a board, so the names come before the exact words for the numbers.
+  const [full] = gives
+  const short = full.replace(/ the estimated| the(?= effort$)/g, '')
+  const tails = [full, full.replace(' estimated', ''), short, short.replace(' for ', ', ')]
   return drafts(t, [
     picks.length > 0 &&
       pays(picks) &&
@@ -770,7 +774,15 @@ const orchard: Teller = (t) => {
           picks.length === 1
             ? (name) => `start with ${name(nodes[0])}: it gives ${part(picks)}`
             : [
-                (name) => s.before(`start with ${name.list(nodes, 2)}: ${part(picks)}`),
+                // First the most names, and then the exact words.
+                ...[3, 2, 1].flatMap((most) =>
+                  tails.map((tail) => (name: Names) => {
+                    const left = nodes.length - most
+                    if (left < 2) return s.before(`start with ${name.list(nodes, 9)}: ${tail}`)
+                    const first = nodes.slice(0, most).map((n) => name(n))
+                    return s.before(`start with ${first.join(', ')} and ${whole(left)} others: ${tail}`)
+                  }),
+                ),
                 (name) =>
                   s.before(
                     `start with ${name(nodes[0])} and ${word(nodes.length - 1)} more: ${part(picks)}`,
