@@ -264,6 +264,9 @@ export class Update {
     this.dialog.querySelector<HTMLElement>('.up-way, textarea, .solid')?.focus()
   }
 
+  /** The file that a person chose as a newer one of this model. */
+  private newer: File | null = null
+
   // What to do with new data ------------------------------------------------------------------------------
 
   /** Ask what new data is: a newer file, values for this model, or another model. */
@@ -277,7 +280,9 @@ export class Update {
       onchange: () => {
         const f = pick.files?.[0]
         pick.value = ''
-        if (f) this.go.take(f)
+        if (!f) return
+        this.newer = f
+        this.go.take(f)
       },
     })
     this.small(
@@ -412,6 +417,8 @@ export class Update {
         this.go.own(file, near ? work.card?.plan : undefined)
       },
     )
+    // The person said already that it is a newer file of this model, and its names agree.
+    if (this.newer === file && near && !older && !again) return void this.review(model, origin)
     const ways = [...(again ? [again] : []), ...(near ? [update, other] : [other, update])]
     ways[0].classList.add('first')
     const looks = near

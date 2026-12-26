@@ -176,7 +176,6 @@ try {
   await click('#own-open')
   clicks++
   await page.setInputFiles('#update input[type=file]', december)
-  await click('#update .up-way.first')
   await click('#update #up-take')
   await page.waitForSelector('#update h2 >> text=changes are in the model')
   await click('#update .up-row >> text=Close')
