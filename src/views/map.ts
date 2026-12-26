@@ -204,18 +204,22 @@ function gapOf(c: Context, now: Bound): Bound {
 }
 /** The legend of the gap. It tells which end is bad, and which of the two values is missing. */
 function gapLegend(c: Context, gap: Bound, now: Bound) {
+  const target = targetOf(c)!
   const none = c.atlas.leaves.filter((l) => gap.of(l) === undefined)
   const blind = none.filter((l) => now.of(l) === undefined).length
+  const free = none.filter((l) => c.atlas.number(target, l) === undefined && now.of(l) !== undefined).length
   c.legends.push({
     type: 'ramp',
-    label: `Gap: ${lower(targetOf(c)!.label)} minus ${lower(now.label)}`,
+    label: `Gap: ${lower(target.label)} minus ${lower(now.label)}`,
     colors: [0, 0.25, 0.5, 0.75, 1].map((t) => c.heat(t)),
     from: '0 (at the target or above)',
     to: gap.text(gap.high) + ' (far below)',
   })
   const items = [
-    { label: 'No target', count: none.length - blind },
+    { label: 'No ' + lower(target.label), count: free },
     { label: 'No ' + lower(now.label), count: blind },
+    // A group can have a value in one part and a target in another one. That is not a distance.
+    { label: 'No part with both values', count: none.length - blind - free },
   ].filter((i) => i.count)
   if (items.length)
     c.legends.push({
