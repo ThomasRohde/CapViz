@@ -64,6 +64,7 @@ There are now 49 views, and all earlier ones are still here. In a large model, t
 - In Atlas, the change from one view to the next one in a model with 2,000 capabilities on the page takes half of the time.
 - When only some parts of a group have a target, a view could show a target above the scale, such as 8.6 on a scale to 5. Now it stays on the scale, and the capability gives its exact gap and the number of parts with both values.
 - [Round table](docs/views.md#round-table) kept its list of owners when you added or removed the links.
+- [Jigsaw](docs/views.md#jigsaw) and [Clockwork](docs/views.md#clockwork) stopped with an error in a very small space, such as 420 by 180 pixels.
 - With more than 40 domains, the legend does not list them all, and the names in [Territory](docs/views.md#territory-map) no longer stand on top of each other.
 - On the wall map, a domain with nothing inside has the colour of its value.
 

@@ -190,7 +190,10 @@ export const jigsaw = defineView({
     const lost = kinds.facts.map((f) => missing(c, f))
     const t = tonesOf(c)
 
-    const trays = planTrays(c, kinds.facts, lost)
+    const plan = planTrays(c, kinds.facts, lost)
+    // In a very small space, there is only the puzzle.
+    const small = plan.height > c.height * 0.7
+    const trays = small ? { ...plan, height: 0 } : plan
     const box: Box = { x: 2, y: 2, width: exact(c.width - 7), height: exact(c.height - trays.height - 18) }
     const puzzle = c.keep('plan ' + trays.height, () => puzzleOf(c.atlas.domains, box))
     const rows = only ? undefined : factRows(c, puzzle, facts)
@@ -246,7 +249,7 @@ export const jigsaw = defineView({
         }),
       areas,
       puzzle.heads.map(({ node }, i) => drawHead(c, node, cut.heads[i], partOf(node), t)),
-      drawTrays(c, trays, c.height - trays.height - 1, kinds.facts, lost, t, only),
+      !small && drawTrays(c, trays, c.height - trays.height - 1, kinds.facts, lost, t, only),
     )
     for (const group of c.atlas.groups) if (!group.implicit && !c.places.has(group.id)) placeOf(c, group)
     legends(
