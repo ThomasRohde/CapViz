@@ -263,6 +263,7 @@ export class Shelf {
     if (o.kind === 'version' && o.model) return 'From a version of ' + o.model
     if (o.kind === 'example' && o.sample) return 'Names from the example ' + o.sample
     if (o.sample) return 'From the sample ' + o.sample
+    if (o.kind === 'paste') return 'From pasted rows'
     if (o.file) return 'From ' + o.file
     return o.kind === 'list' ? 'From a list' : o.kind === 'empty' ? 'Started empty' : ''
   }

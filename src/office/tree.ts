@@ -8,6 +8,7 @@ import { ident } from './columns.js'
 import { oneLine } from './grid.js'
 import type { Line, Table } from './grid.js'
 import { cut, listed, many } from './questions.js'
+import { lastAt, strayGroups } from './stray.js'
 import type { Questions } from './questions.js'
 
 /** The capabilities of a table, before their values. */
@@ -65,13 +66,30 @@ function takeTotals(table: Table, names: readonly number[], id: number): Total[]
   }
   const start =
     /tot|sum|gesamt|teilerg|ergebnis|i alt|samlet|average|mean|gennemsnit|durchschnitt|mittelwert/i
-  table.lines = table.lines.filter((line) => {
+  // `Total Plan` names no part of the map. It is a total when it stands alone on the first level: no ID, and nothing
+  // below it.
+  const alone = (line: Line, y: number) => {
+    const [top] = names
+    const next = table.lines[y + 1]
+    return (
+      names.length > 1 &&
+      (id < 0 || !line.cells[id]) &&
+      (!next || !!next.cells[top]) &&
+      table.lines.every((l) => l === line || l.cells[top] !== line.cells[top])
+    )
+  }
+  table.lines = table.lines.filter((line, y) => {
     const last = names.filter((x) => line.cells[x]).pop()
     const cells = last === undefined ? line.cells.filter((c, x) => c && x !== id) : [line.cells[last]]
     for (const text of cells) {
       if (!start.test(text)) continue
       const about = totalOf(text)
-      if (about === undefined || !texts().has(plain(about))) continue
+      if (about === undefined) continue
+      if (!texts().has(plain(about))) {
+        if (last === undefined || last !== names[0] || !alone(line, y)) continue
+        out.push({ line, about: '', text: oneLine(text) })
+        return false
+      }
       // A row with an ID of its own and a name such as `Total payments` is a capability.
       if (last !== undefined && about && id >= 0 && line.cells[id]) continue
       out.push({ line, about: oneLine(about), text: oneLine(text) })
@@ -100,13 +118,6 @@ function quick(table: Table): Row[] {
       table.names.map((n, x) => [n, cells[x] ? (numbers[x] ? Number(cells[x]) : cells[x]) : undefined]),
     ),
   )
-}
-
-/** The last place in a list that passes a test, or -1. */
-const lastAt = <T>(list: readonly T[], test: (value: T) => boolean) => {
-  let i = list.length - 1
-  while (i >= 0 && !test(list[i])) i--
-  return i
 }
 
 /** The columns of the tree that a person chose. */
@@ -385,7 +396,10 @@ export function treeOf({ table, ask, given, plan }: TreeSource): { tree: Tree; t
       options = { id: options.id, levels: Array.from({ length: deep }, (_, i) => 'Path ' + (i + 1)) }
     }
   }
-  if (options.levels && columns.length > 1) sameNames(table, columns, id, ask, sheet)
+  if (options.levels && columns.length > 1) {
+    if (id >= 0) strayGroups(table, columns, id, ask, sheet)
+    sameNames(table, columns, id, ask, sheet)
+  }
 
   // The rows for the tree.
   const label = columns[0]

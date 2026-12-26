@@ -23,7 +23,7 @@ import type { Choice, Dispute, Work } from './work.js'
 // The way to the file -----------------------------------------------------------------------------
 
 /** What Chrome and Edge give for a file. TypeScript does not know all of it. */
-interface Handle extends FileSystemFileHandle {
+export interface Handle extends FileSystemFileHandle {
   queryPermission?(o: { mode: string }): Promise<PermissionState>
   requestPermission?(o: { mode: string }): Promise<PermissionState>
 }
@@ -124,8 +124,8 @@ const sameSide = (a: Side, b: Side) => same(a.model, b.model) && same(a.extra ??
 export interface FilePage {
   /** Open a model of this browser. */
   open(id: string): Promise<void>
-  /** Read a file that is not of Atlas, such as a workbook. */
-  other(file: File): void
+  /** Open a file of any kind. The page asks `take` first. */
+  take(file: File, handle: Handle | null): Promise<void>
   /** Say one sentence at a place that the user sees now. */
   say(text: string): void
 }
@@ -160,7 +160,6 @@ export class SharedFiles {
   /** The disk with the file has no room. */
   private full = false
   private asking = false
-  private passing = false
 
   constructor(
     private readonly work: Work,
@@ -189,7 +188,6 @@ export class SharedFiles {
     addEventListener('focus', look)
     document.addEventListener('visibilitychange', look)
     setInterval(look, 4000)
-    addEventListener('drop', (e) => this.drop(e), { capture: true })
   }
 
   watch(f: () => void) {
@@ -602,7 +600,10 @@ export class SharedFiles {
     const file = await handle.getFile()
     if (file.size) {
       // The browser makes the file empty. When it does not, there is something in it that is not ours.
-      return this.take(file, handle, id)
+      if (await this.take(file, handle, id)) return
+      return this.page.say(
+        'There is something else in ' + file.name + ', so Atlas did not write to it. Choose a new file',
+      )
     }
     const link: Link = {
       id,
@@ -687,7 +688,7 @@ export class SharedFiles {
     if (this.live)
       return this.run(async () => {
         const [handle] = await pickers.showOpenFilePicker!({ id: 'atlas' })
-        await this.take(await handle.getFile(), handle)
+        await this.page.take(await handle.getFile(), handle)
       })
     return new Promise<void>((done) => {
       const input = el('input', {
@@ -695,7 +696,7 @@ export class SharedFiles {
         accept: '.json,.xlsx,.xlsm,.xml,.archimate,.csv,.tsv,.txt',
         onchange: () => {
           const file = input.files?.[0]
-          done(file && this.run(() => this.take(file, null)))
+          done(file && this.run(() => this.page.take(file, null)))
         },
         oncancel: () => done(),
       })
@@ -703,38 +704,28 @@ export class SharedFiles {
     })
   }
 
-  private drop(e: DragEvent) {
-    const file = e.dataTransfer?.files[0]
-    if (this.passing || !file || !/\.json$/i.test(file.name)) return
-    e.preventDefault()
-    e.stopImmediatePropagation()
-    // The browser gives the way to the file only now, before the event ends.
-    const item = e.dataTransfer?.items[0] as
+  /** The way to a dropped file, so that Atlas can write to it. The browser gives it only before the event ends. */
+  async wayTo(item: DataTransferItem | undefined, name: string): Promise<Handle | null> {
+    if (!this.live || !/\.json$/i.test(name)) return null
+    const from = item as
       | (DataTransferItem & { getAsFileSystemHandle?(): Promise<Handle | null> })
       | undefined
-    const way = this.live ? item?.getAsFileSystemHandle?.() : undefined
-    void this.run(async () => this.take(file, ((await way?.catch(() => null)) as Handle | null) ?? null))
+    return (await from?.getAsFileSystemHandle?.().catch(() => null)) ?? null
   }
 
-  /** Give the file to the dialog that reads all other files. */
-  private other(file: File) {
-    this.passing = true
-    try {
-      this.page.other(file)
-    } finally {
-      this.passing = false
-    }
-  }
-
-  /** A file from the user. `into` is the model that must live in it. */
-  async take(file: File, handle: Handle | null, into?: string): Promise<void> {
+  /**
+   * Open a file of Atlas or a backup. The answer is false for all other files, and then nothing happened. `into` is the
+   * model that must live in the file.
+   */
+  async take(file: File, handle: Handle | null, into?: string): Promise<boolean> {
     const head = new Uint8Array(await file.slice(0, 4).arrayBuffer())
     const zip = head[0] === 0x50 && head[1] === 0x4b
-    if (zip || !/\.json$/i.test(file.name)) return this.other(file)
+    if (zip || !/\.json$/i.test(file.name)) return false
     const found = readText(await file.text(), file.name)
-    if (found.kind === 'other') return this.other(file)
-    if (found.kind === 'backup') return this.restore(found)
-    await this.takeModel(found.one, file, handle, into)
+    if (found.kind === 'other') return false
+    if (found.kind === 'backup') await this.restore(found)
+    else await this.takeModel(found.one, file, handle, into)
+    return true
   }
 
   /** A file of Atlas that came in another way, for example through the dialog for all files. */

@@ -9,17 +9,19 @@ import { Editor } from './editor.js'
 import { Line } from './line.js'
 import { Notes } from './notes.js'
 import { Own } from './own.js'
+import type { About } from './own.js'
 import { Rail } from './rail.js'
 import { samples } from './samples.js'
 import { SharedFiles } from './shared-file.js'
+import type { Handle } from './shared-file.js'
 import { Shelf } from './shelf.js'
 import { Side } from './side.js'
+import { why } from './source.js'
 import { answers, answersNow } from './stage.js'
 import type { Room, Stage } from './stage.js'
 import { emptyBin, store } from './store.js'
-import type { Card } from './store.js'
 import { Code, files } from './share.js'
-import { encodingOf, readAddress, writeAddress } from './state.js'
+import { encodingOf, inAddress, knownColumns, readAddress, writeAddress } from './state.js'
 import { Tour } from './tour.js'
 import { Update } from './update.js'
 import { Versions, inText } from './versions.js'
@@ -27,7 +29,7 @@ import type { Looking } from './versions.js'
 import { Work, safeMerge } from './work.js'
 import type { Change } from './work.js'
 
-const embed = new URLSearchParams(location.search).get('embed') === '1'
+const embed = inAddress().get('embed') === '1'
 document.body.classList.toggle('embed', embed)
 
 let state = readAddress()
@@ -155,8 +157,12 @@ const notes = new Notes({
 const table = new Editor(work, (id) => select(id))
 /** The grid paints first, so that a large view does not stop the keys. Without the editor, the view draws at once. */
 const soon = (name: string, job: () => void) => (table.open ? table.later.run(name, job) : job())
-const own = new Own((data) => {
-  if (!live.given(data)) create(data, { at: Date.now() }).catch(() => {})
+const own = new Own({
+  take: (file) => void take(file),
+  // Pasted text can also be a file of Atlas.
+  done: async (data, about) => {
+    if (!live.given(data)) await create(data, about)
+  },
 })
 const line = new Line()
 const live = new SharedFiles(work, line, {
@@ -165,27 +171,55 @@ const live = new SharedFiles(work, line, {
     return change(id)
   },
   say: (text) => (shelf.shown ? shelf.say(text + '.') : toast(text)),
-  // The dialog for all other files takes a file that the user drops.
-  other: (file) => {
-    shelf.close()
-    const dataTransfer = new DataTransfer()
-    dataTransfer.items.add(file)
-    // From an element, and not from the window: only then the listeners that capture come first in each browser.
-    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }))
-  },
+  take,
 })
 const shelf = new Shelf(work, live, {
   open: change,
   start: async (data, origin) => {
-    await create(data, origin, true)
+    await create(data, { origin, root: true })
     editor(true)
   },
   dark: () => state.dark,
 })
 const update = new Update(work, {
-  own: () => own.show(),
+  own: (file, plan) => (file ? void own.take(file, plan) : own.show()),
+  take: (file) => void take(file),
   show: () => go('redline'),
 })
+
+/**
+ * The one way for each file: a drop, "Choose a file" and the list of models. A file of Atlas opens itself. With a model
+ * of the user, another file is probably the next version of it. All others make a new model.
+ */
+async function take(file: File, handle: Handle | null = null) {
+  const place = () => (work.card && !own.open ? update : own)
+  try {
+    if (await live.take(file, handle)) {
+      // The model of the file is open now, and no dialog must hide it.
+      own.close()
+      update.close()
+      return
+    }
+  } catch (error) {
+    // The sentence stands where the user is.
+    if (shelf.shown) shelf.say(why(error))
+    else place().fail(file.name, error)
+    return
+  }
+  shelf.close()
+  await place().take(file)
+}
+for (const type of ['dragover', 'drop'] as const)
+  addEventListener(type, (e) => {
+    const data = e.dataTransfer
+    if (embed || !data?.types.includes('Files')) return
+    e.preventDefault()
+    const file = data.files[0]
+    if (type === 'dragover' || !file) return
+    if (data.files.length > 1) toast('Atlas opens one file at a time. This is ' + file.name)
+    void live.wayTo(data.items[0], file.name).then((handle) => take(file, handle))
+  })
+
 const tour = new Tour({
   ready: () => rail.ready,
   go: (view, params) => {
@@ -288,8 +322,8 @@ function address(push = false) {
     (where ? '&where=' + encodeURIComponent(where) : '') +
     (finding ? '&finding=' + finding : '')
   if (state.model === work.id) work.memo({ last: url.slice(1) })
-  if (push) history.pushState(null, '', url)
-  else history.replaceState(null, '', url)
+  if (push) history.pushState(null, '', location.pathname + url)
+  else history.replaceState(null, '', location.pathname + url)
 }
 
 function pictures(wait = 700) {
@@ -484,14 +518,14 @@ async function change(id: string) {
     return
   }
   // A model of the user opens with the view that it had the last time.
-  if (work.card?.last) state.view = readAddress('?' + work.card.last).view
+  if (work.card?.last) state.view = readAddress(new URLSearchParams(work.card.last)).view
   arrived()
 }
 
 /** Keep a new model of the user, and show it. */
-async function create(data: ModelInput, origin: NonNullable<Card['origin']>, root?: boolean) {
+async function create(data: ModelInput, about: About) {
   try {
-    await work.create(data, { origin, root })
+    await work.create(data, about)
   } catch (error) {
     toast(error instanceof Error ? error.message : String(error))
     throw error
@@ -583,7 +617,7 @@ get('more').addEventListener('click', (e) => {
 get<HTMLSelectElement>('depth').addEventListener('change', (e) =>
   leveled(Number((e.target as HTMLSelectElement).value) || 'auto'),
 )
-get('own-open').addEventListener('click', () => (work.card ? void update.choose() : own.show()))
+get('own-open').addEventListener('click', () => (work.card ? update.choose() : own.show()))
 get('tour-open').addEventListener('click', () => (tour.open ? tour.close() : tour.start()))
 get('table-open').addEventListener('click', () => editor(!table.open))
 get('theme').addEventListener('click', () => {
@@ -756,6 +790,8 @@ addEventListener('popstate', () => {
 function check() {
   if (state.focus && !atlas.find(state.focus)?.children.length) state.focus = null
   if (state.select && !atlas.find(state.select)) state.select = null
+  const [lost] = knownColumns(state, atlas)
+  if (lost && !embed) toast('This model has no column ' + lost + ', so the view shows its usual data.')
 }
 
 // The question, the headline and the deck -----------------------------------------------------------
@@ -859,10 +895,10 @@ const stage: Stage = {
 async function open() {
   document.documentElement.dataset.theme = theme()
   // Without a model or a view in the address, the user goes on where he was. A link always wins.
-  const plain = new URLSearchParams(location.search)
+  const plain = inAddress()
   const card = !embed && !plain.has('model') && !plain.has('view') ? await work.latest() : null
   if (card) {
-    const last = readAddress('?' + (card.last ?? ''))
+    const last = readAddress(new URLSearchParams(card.last ?? ''))
     state = { ...last, model: card.id, dark: plain.has('theme') || !card.last ? state.dark : last.dark }
     document.documentElement.dataset.theme = theme()
   }

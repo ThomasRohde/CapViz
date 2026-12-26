@@ -39,7 +39,7 @@ const field = (label: string, input: HTMLElement, about?: string) =>
 // What a column opens ------------------------------------------------------------------------------------
 
 /** The words for the roles that the views know. */
-const meanings: Readonly<Record<string, string>> = {
+export const meanings: Readonly<Record<string, string>> = {
   maturity: 'Maturity now',
   target: 'Target maturity',
   importance: 'Importance for the strategy',
@@ -60,9 +60,10 @@ const meanings: Readonly<Record<string, string>> = {
   systems: 'Systems or applications',
   programmes: 'Projects or programmes',
   units: 'Owners or organisation units',
+  goals: 'Goals',
 }
 /** The roles that a view uses for a type of column. */
-function rolesFor(type: Column['type']): string[] {
+export function rolesFor(type: Column['type']): string[] {
   const kind = type === 'names' ? 'set' : 'measure'
   const roles = views.flatMap((v) =>
     v.channels.flatMap((ch) =>

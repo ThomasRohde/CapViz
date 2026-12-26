@@ -8,7 +8,8 @@ Atlas shows one model in all views, in your browser. You need no code and no acc
 - **Tour.** The tour tells the story of one organisation in some stops. Page Down goes to the next stop, and Page Up goes back.
 - **Notes.** Point to a sentence, and the map shows the capabilities that it is about. Select a capability to see its values and its neighbours. **What if it stops?** shows its failure, hour by hour.
 - **Listen.** A voice explains the view in English. In the tour, it tells the story and goes on by itself. No sound starts without a click, and the words are also on the screen.
-- **Table.** Change a value, and the picture changes at once.
+- **Edit.** A grid with one row for each capability. Change a value, a name or the place in the tree, and the picture changes at once.
+- **Check.** Atlas finds what is wrong or old in the model, and repairs it with one click.
 - **Ask, or find.** Press `/`, and write a question or a part of a name. The answer is a true sentence, and the picture that shows it. See [questions and answers](#questions-and-answers).
 - **Two views side by side.** Select **More**. The two views have the same selection.
 - **Deck.** Collect answers and views, put them in order, and make a PowerPoint file, also in the template of your company.
@@ -32,15 +33,34 @@ After you [update your model](#a-newer-file-of-your-model), the deck tells which
 
 ## Your data
 
-Select **Use your data**, or drop a file on the page. Atlas opens an Excel workbook, an ArchiMate file, CSV and JSON. You can also paste rows from a spreadsheet.
+Select **Use your data**, or drop a file on the page. Atlas opens an Excel workbook, an ArchiMate file, CSV and JSON. You can also paste rows from a spreadsheet, or names with spaces before the lower levels.
 
-- For a workbook, Atlas tells which sheet it reads. You can choose a different one.
-- Atlas shows how many views your data opens, and what the other views need.
-- A note about the data tells where CapViz had to choose, for example between two parents.
+Atlas reads all sheets of a workbook, and it shows what it understood before the map opens:
+
+- **The map.** The number of capabilities on each level, and the tree. A wrong level is easy to see here.
+- **Questions.** When a wrong guess gives a wrong number or a wrong name, Atlas asks. For example, 216 costs are a million times larger than the others, or 48 names of owners look like 12 names in other forms. The most probable answer is chosen already, and each choice shows what it gives, such as the total.
+- **Sheets and columns.** For each one, Atlas tells what it is for. Is something wrong? Choose what it really is, for example "Maturity (to-be)" is the target. Atlas reads the data again at once.
+- **Views.** How many views your data opens, and what the other ones need.
+
+Atlas remembers your answers with the model. When you open the file of the next month, it asks only what is new.
 
 The guide to the model explains the columns of [a sheet](model.md#a-sheet), and what CapViz reads from [Excel](model.md#an-excel-workbook) and [ArchiMate](model.md#an-archimate-file).
 
 The data stays in this browser. Atlas does not send it to a server.
+
+## Change the model
+
+Select **Edit**. The grid stands beside the view, so you see what a change does.
+
+- **Values.** Type in a cell, and press Enter. `2,5` and `2.5` are the same number. A wrong text stays in the cell, with the reason, and the old value stays in the model.
+- **Many cells.** Copy and paste a block between Atlas and Excel. Select many rows, and set one value for all of them.
+- **The tree.** Add, rename, move, merge and remove a capability with the menu of its row, with the keys, or with the mouse. All that belongs to a capability moves with it.
+- **Columns.** Add one, give it another name, or say what it means to the views. For a number, you can give the scale and [the limits for the colours](library.md#limits-for-red-amber-and-green).
+- **Find rows.** Sort by a column, filter it, or show only the rows without a value.
+
+Each change has an undo with Ctrl+Z, also after you close the editor.
+
+**Check** beside the grid lists what a careful colleague would find: missing values, equal names, one owner in two forms, a value outside its scale, a review of long ago, and links that go in a circle. Select a line to see its rows. Many of them have a repair, and you see what it changes before you accept it. When a thing is correct as it is, tell Atlas to leave it out.
 
 ## Your models
 
@@ -84,8 +104,6 @@ Choose the sample **Universal bank** to try this. It is invented, and it has 3,0
 - **Find a name.** Press `/`. The field looks at all levels. Select a result, and Atlas opens the part of the model where it is.
 - **See all of it.** The [deep map](views.md#deep-map) holds all levels on one sheet. Turn the wheel to zoom in, and more names come.
 
-The table has one row for each capability at the last level of the opened part.
-
 ## PowerPoint
 
 Select **Export**. **PowerPoint slide** gives the view on the screen. **PowerPoint deck, all views** gives one slide for each view that has its data, and that can take some seconds. Each slide has a title, the picture, the findings as text, the source and speaker notes.
@@ -96,7 +114,7 @@ A deck of a large model goes by level. After the map comes one slide for each do
 
 ## A link to a view
 
-The address holds what you see. You can also write it:
+The address holds what you see. For your own model, it stands behind a `#`, so that a browser never sends a name from your model to the website. You can also write an address:
 
 | Key         | Example                     | Meaning                                                                                                                                                                        |
 | ----------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

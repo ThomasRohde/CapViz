@@ -1,428 +1,623 @@
-import {
-  ModelError,
-  createAtlas,
-  fromTable,
-  fromWorkbook,
-  openFile,
-  overview,
-  parseTable,
-  viewOf,
+import { overview, viewOf } from '@trohde/capviz'
+import type {
+  Atlas,
+  ColumnReading,
+  ModelInput,
+  Question,
+  ReadingPlan,
+  SheetReading,
+  SheetUse,
 } from '@trohde/capviz'
-import type { Atlas, ModelInput, Opened, Sheet, TableNotes } from '@trohde/capviz'
-import { el, get, light, plural } from './dom.js'
+import { ask, checks, swap } from './asks.js'
+import { el, get, light, painted, plural } from './dom.js'
+import { meanings } from './editor-dialogs.js'
+import { optionsFor, sheetUses, valueOf } from './meaning.js'
+import { Source, why } from './source.js'
+import type { Card } from './store.js'
 
-/** What each column of a sheet became, and what the reader changed. */
-interface Reading {
-  columns: string[]
-  levels: string[]
-  about: string[]
-  notes: string[]
+type Node = Atlas['nodes'][number]
+export type About = Partial<Pick<Card, 'origin' | 'plan' | 'root'>>
+
+const phone = matchMedia('(max-width: 720px)')
+const caps = (n: number) => plural(n, 'capability', 'capabilities')
+const number = (n: number) => n.toLocaleString('en-GB')
+const button = (label: string, onclick: () => void, props: Record<string, unknown> = {}) =>
+  el('button', { type: 'button', onclick, ...props }, label)
+
+/** What a file is, in some words. */
+function kindOf({ kind, reading, file }: Source) {
+  if (kind === 'workbook') return 'Excel workbook, ' + plural(reading?.sheets.length ?? 1, 'sheet')
+  if (kind === 'table' && /\.[ct]sv$/i.test(file)) return 'CSV file'
+  return { archimate: 'ArchiMate model', json: 'JSON', table: 'Rows of text' }[kind]
 }
 
-/** Read text as a model. It can be JSON, or rows from a sheet. */
-export function readModel(text: string, name?: string, reading?: Reading): ModelInput {
-  const t = text.trim()
-  if (/^[[{]/.test(t)) {
-    const data = JSON.parse(t) as ModelInput | ModelInput[]
-    return Array.isArray(data) ? ({ name, roots: data } as unknown as ModelInput) : { name, ...data }
-  }
-  const says = reading ? listen(reading) : {}
-  return fromTable(parseTable(t, says), { name: name ?? 'My model', ...says })
+/** The size of a model in one line. A list without levels has no domains. */
+export function sizeOf(atlas: Atlas) {
+  const { total, levels, domains } = atlas.full
+  if (levels.length < 2) return caps(total) + (total > 1 ? ', without levels' : '')
+  return caps(total) + ' on ' + levels.length + ' levels, ' + plural(domains.length, 'domain')
 }
 
-/** What the library says while it reads a sheet. */
-const listen = (reading: Reading): TableNotes => ({
-  note: (message) => void reading.notes.push(message),
-  columns: (names, tree) => {
-    reading.columns = [...names]
-    reading.levels = [...(tree.levels ?? (tree.label ? [tree.label] : []))]
-    reading.about = [tree.id, tree.parent, tree.outline].filter((c) => c !== undefined)
-  },
-})
-const nothing = (): Reading => ({ columns: [], levels: [], about: [], notes: [] })
-
-function explain(error: unknown) {
-  if (error instanceof SyntaxError) return 'This starts as JSON, but it is not complete: ' + error.message
-  return error instanceof Error ? error.message + '.' : String(error)
-}
-
-/** The first bytes of an Excel workbook, an old Excel file, or a file with XML. All other files are text. */
-const isOffice = (b: Uint8Array) =>
-  (b[0] === 0x50 && b[1] === 0x4b) ||
-  (b[0] === 0xd0 && b[1] === 0xcf) ||
-  /^[\uFEFF\uFFFD\0\s]*</.test(new TextDecoder().decode(b.subarray(0, 60)))
-
-/** The first rows of a sheet. */
-function grid(s: Sheet) {
-  const rows = s.rows.filter((r) => r.some(Boolean)).slice(0, 30)
-  const wide = rows.reduce((a, r) => Math.max(a, r.length), 0)
-  const used = Array.from({ length: wide }, (_, x) => x)
-    .filter((x) => rows.some((r) => r[x]))
-    .slice(0, 12)
-  return el(
-    'table',
-    {},
-    ...rows.map((r) => el('tr', {}, ...used.map((x) => el('td', {}, (r[x] ?? '').slice(0, 60))))),
-  )
-}
-
-/** The first capabilities of a model, with their place in the tree. */
-function outline(model: ModelInput) {
-  const lines: HTMLElement[] = []
-  const visit = (nodes: NonNullable<ModelInput['roots']>, depth: number) => {
-    for (const n of nodes) {
-      if (lines.length >= 40) return
-      lines.push(el('li', { style: 'padding-left:' + depth * 18 + 'px' }, n.name))
-      if (n.children) visit(n.children, depth + 1)
-    }
-  }
-  visit(model.roots ?? [], 0)
-  return el('div', { class: 'file-rows', tabindex: 0 }, el('ul', {}, ...lines))
-}
-
-/** The text of a file. Excel on Windows can save a CSV in an older encoding. */
-function decode(data: Uint8Array) {
-  const [a, b] = data
-  if ((a === 0xff && b === 0xfe) || (a === 0xfe && b === 0xff))
-    return new TextDecoder(a === 0xff ? 'utf-16le' : 'utf-16be').decode(data)
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(data)
-  } catch {
-    return new TextDecoder('windows-1252').decode(data)
-  }
-}
-
-/** The dialog that opens the user's own data, and says which views it opens. */
+/** The dialog for the user's own data: what CapViz read, what it is not sure about, and what the user can correct. */
 export class Own {
   private readonly dialog = get<HTMLDialogElement>('own')
+  private readonly head = el('header', { class: 'own-head' })
+  /** Below the rows of the user: the ways to other data, or the tree. */
+  private readonly under = el('div', { class: 'own-under' })
+  private readonly left = el('div', { class: 'own-left' }, this.under)
+  private readonly right = el('div', { class: 'own-right' })
+  private readonly body = el('div', { class: 'own-body' }, this.left, this.right)
+  private readonly said = el('p', { class: 'own-said', role: 'status' })
+  private readonly fault = el('div', { class: 'own-fault', role: 'alert' })
   private readonly text = el('textarea', {
     'aria-label': 'Your rows',
     spellcheck: 'false',
     placeholder: 'Domain\tCapability\tMaturity\tCost\nSales\tFare Management\t4\t4.8\n…',
-    oninput: () => this.read(),
+    // Many rows need more time to read, and the keys come first.
+    oninput: () => this.later(this.text.value.length > 40000 ? 1000 : 250),
+    onpaste: () => this.later(0),
   })
-  /** The place for the text, or for a card about the file. */
-  private readonly source = el('div', { class: 'own-source' }, this.text)
-  private readonly result = el('div', { class: 'result', 'aria-live': 'polite' })
-  private model: ModelInput | null = null
-  private reading = nothing()
-  private name: string | undefined
-  /** The number of the last file, so that a slow file does not replace a newer one. */
+  private readonly name = el('input', {
+    type: 'text',
+    maxlength: 120,
+    autocomplete: 'off',
+    oninput: () => (this.named = !!this.name.value.trim()),
+  })
+  private readonly back = button('Undo my changes', () => void this.undo(), { class: 'own-back' })
+  private readonly go = button('Show my map', () => void this.finish(), { class: 'solid own-go' })
+  private readonly foot = el(
+    'footer',
+    { class: 'own-foot' },
+    this.said,
+    this.back,
+    el('label', { class: 'own-name' }, el('span', {}, 'Name'), this.name),
+    this.go,
+  )
+  private readonly pick = el('input', {
+    type: 'file',
+    accept: '.xlsx,.xlsm,.xml,.archimate,.json,.csv,.tsv,.txt',
+    hidden: true,
+    onchange: () => {
+      const file = this.pick.files?.[0]
+      // The same file can be chosen again, for example after a change in Excel.
+      this.pick.value = ''
+      if (file) this.act.take(file)
+    },
+  })
+  private source: Source | null = null
+  private named = false
+  /** The number of the last file or text, so that a slow one does not replace a newer one. */
   private turn = 0
+  private timer = 0
+  /** The sheets and the capabilities that the user opened or closed. */
+  private readonly opened = new Map<string, boolean>()
 
-  constructor(private readonly done: (model: ModelInput) => void) {
-    const file = el('input', {
-      type: 'file',
-      accept: '.xlsx,.xlsm,.xml,.archimate,.json,.csv,.tsv,.txt',
-      hidden: true,
-      onchange: () => {
-        if (file.files?.[0]) void this.file(file.files[0])
-        // The same file can be chosen again, for example after a change in Excel.
-        file.value = ''
-      },
-    })
-    this.dialog.append(
-      el(
-        'div',
-        { class: 'own-in' },
-        el(
-          'div',
-          { class: 'own-left' },
-          el('h2', { id: 'own-title' }, 'Use your data'),
-          el(
-            'p',
-            {},
-            'Drop a file here: an Excel workbook, an ArchiMate model, CSV or JSON. You can also copy rows from a sheet and paste them. The data stays in this browser.',
-          ),
-          this.source,
-          el(
-            'div',
-            { class: 'own-more' },
-            el('button', { type: 'button', onclick: () => void this.example() }, 'Load an example sheet'),
-            el('button', { type: 'button', onclick: () => file.click() }, 'Choose a file'),
-            file,
-          ),
-        ),
-        this.result,
-      ),
-      el(
-        'button',
-        { type: 'button', class: 'close', 'aria-label': 'Close', onclick: () => this.dialog.close() },
-        '×',
-      ),
-    )
+  constructor(
+    private readonly act: {
+      /** A file of any kind goes through one place, also when it is a file of Atlas. */
+      take: (file: File) => void
+      done: (model: ModelInput, about: About) => Promise<void>
+    },
+  ) {
+    // The text stays in its place, so that a new reading does not disturb the keys.
+    this.left.prepend(this.text)
+    this.dialog.tabIndex = -1
+    this.dialog.append(this.head, this.fault, this.body, this.foot, this.pick)
     light(this.dialog)
-    for (const type of ['dragover', 'drop'] as const)
-      addEventListener(type, (e) => {
-        const f = e.dataTransfer?.files[0]
-        if (type === 'dragover' && !e.dataTransfer?.types.includes('Files')) return
-        e.preventDefault()
-        if (type === 'drop' && f) {
-          this.show()
-          void this.file(f)
-        }
-      })
-    this.read()
+    this.draw()
   }
 
+  get open() {
+    return this.dialog.open
+  }
   show() {
+    this.reveal()
+    if (!this.source) this.text.focus()
+  }
+  close() {
+    this.dialog.close()
+  }
+  private reveal() {
     if (!this.dialog.open) this.dialog.showModal()
-    this.text.focus()
   }
-
-  private async file(f: File) {
-    const turn = ++this.turn
-    const name = f.name.replace(/\.[^.]+$/, '')
-    this.model = null
-    this.result.replaceChildren(el('h3', {}, 'Reading ' + f.name + '…'))
-    try {
-      const bytes = new Uint8Array(await f.arrayBuffer())
-      if (!isOffice(bytes)) {
-        if (turn === this.turn) this.paste(decode(bytes), name)
-        return
-      }
-      const reading = nothing()
-      const opened = await openFile(bytes, listen(reading))
-      if (turn !== this.turn) return
-      this.reading = reading
-      this.card(f.name, name, opened)
-    } catch (error) {
-      if (turn !== this.turn) return
-      this.source.replaceChildren(
-        el('div', { class: 'file' }, this.fileHead(f.name, 'This file did not open')),
-      )
-      this.fail(error)
-    }
-  }
-  private async example() {
-    const r = await fetch(new URL('../models/airline.tsv', document.baseURI))
-    this.paste(await r.text(), 'Airline')
-  }
-  private paste(text: string, name: string | undefined) {
+  private clear() {
     this.turn++
-    this.source.replaceChildren(this.text)
-    this.text.value = text
-    this.name = name
-    this.read()
+    this.source = null
+    this.text.value = ''
+    this.named = false
+    this.opened.clear()
+    this.fault.replaceChildren()
+    this.draw()
   }
 
-  private fileHead(name: string, about: string) {
-    return el(
-      'div',
-      { class: 'file-head' },
-      el('div', {}, el('b', {}, name), el('span', {}, about)),
-      el(
-        'button',
-        {
-          type: 'button',
-          onclick: () => {
-            this.paste('', undefined)
-            this.text.focus()
-          },
-        },
-        'Remove',
-      ),
-    )
-  }
+  // The data ----------------------------------------------------------------------------------------
 
-  /** A workbook or an ArchiMate model is not a text to change, so the dialog shows what is in the file. */
-  private card(file: string, name: string, { model, kind, sheet, sheets }: Opened) {
-    const show = (m: ModelInput) => this.use({ ...m, name: m.name ?? name })
-    if (kind !== 'workbook' || !sheets) {
-      this.source.replaceChildren(
-        el('div', { class: 'file' }, this.fileHead(file, 'ArchiMate model'), outline(model)),
+  /** Read a file. `plan` has the decisions about an earlier version of it. */
+  async take(file: File, plan?: ReadingPlan) {
+    this.reveal()
+    // The keys stay in the dialog, and no button looks chosen.
+    this.dialog.focus()
+    if (!this.source)
+      this.head.replaceChildren(
+        el('h2', { id: 'own-title' }, file.name),
+        el('p', {}, 'CapViz reads the file. The data stays in this browser.'),
       )
-      show(model)
-      return
-    }
-    const box = el('div', { class: 'file-rows', tabindex: 0 })
-    const pick = el(
-      'select',
-      {
-        onchange: () => {
-          const turn = ++this.turn
-          fill(pick.value)
-          const reading = nothing()
-          fromWorkbook(sheets, { sheet: pick.value, ...listen(reading) }).then(
-            (m) => {
-              if (turn !== this.turn) return
-              this.reading = reading
-              show(m)
-            },
-            (error: unknown) => turn === this.turn && this.fail(error),
-          )
-        },
-      },
-      ...sheets.map((s) => el('option', {}, s.name)),
-    )
-    const said = el('p', {})
-    const fill = (wanted: string) => {
-      const s = sheets.find((x) => x.name === wanted)!
-      const rows = s.rows.filter((r) => r.some(Boolean)).length
-      said.textContent = 'CapViz read this sheet. It has ' + plural(rows, 'row') + '.'
-      box.replaceChildren(grid(s))
-    }
-    pick.value = sheet ?? sheets[0]?.name ?? ''
-    if (sheets.length) fill(pick.value)
-    this.source.replaceChildren(
-      el(
-        'div',
-        { class: 'file' },
-        this.fileHead(file, 'Excel workbook, ' + plural(sheets.length, 'sheet')),
-        el('div', { class: 'file-sheet' }, el('label', {}, 'Sheet ', pick), said),
-        box,
-      ),
-    )
-    show(model)
+    await this.read(file, file.name, undefined, plan)
   }
-
-  private read() {
-    this.model = null
-    if (!this.text.value.trim()) {
-      this.name = undefined
-      this.result.replaceChildren(
-        el('h3', {}, 'What CapViz reads'),
-        el(
-          'dl',
-          {},
-          ...[
-            ['Domain, Group, Capability', 'The levels of the map, from the top down'],
-            ['Maturity, Target, Importance', 'Numbers on a scale'],
-            ['Cost, People', 'Amounts'],
-            ['Assessed', 'A date'],
-            ['Owner, Systems, Journeys', 'Names, with a semicolon between them'],
-            ['Needs', 'Other capabilities. Add the delay in brackets: Booking (4 h)'],
-          ].flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]),
-        ),
-        el(
-          'p',
-          {},
-          'Only the names are necessary. Each other column opens more views. The names of the columns can be different.',
-        ),
-      )
-      return
-    }
-    try {
-      this.reading = nothing()
-      this.use(readModel(this.text.value, this.name, this.reading))
-    } catch (error) {
-      this.fail(error)
-    }
-  }
-
-  private use(model: ModelInput) {
-    try {
-      const atlas = createAtlas(model)
-      this.model = model
-      this.report(atlas)
-    } catch (error) {
-      this.fail(error)
-    }
-  }
-
-  private fail(error: unknown) {
-    this.model = null
-    this.result.replaceChildren(
-      el('h3', {}, 'This does not work yet'),
+  /** Say why a file did not open. What the user had before it stays. */
+  fail(name: string, error: unknown) {
+    this.reveal()
+    this.draw()
+    this.fault.replaceChildren(
       el(
         'p',
         { class: 'fault' },
-        error instanceof ModelError || error instanceof Error ? explain(error) : 'Unknown error',
+        el('b', {}, name + ' did not open. '),
+        why(error),
+        this.source && ' You still see ' + this.source.file + '.',
       ),
     )
   }
-
-  /** Say what each column became, so that the user sees a wrong reading before the map opens. */
-  private columns(atlas: Atlas) {
-    const { columns, levels, about } = this.reading
-    if (!columns.length) return false
-    const what = (c: string): string => {
-      const level = levels.indexOf(c)
-      if (level >= 0)
-        return level === levels.length - 1 ? 'the capability' : 'level ' + (level + 1) + ' of the map'
-      if (about.includes(c)) return 'the place in the tree'
-      const m = atlas.measures.get(c)
-      if (m?.type === 'number')
-        return m.role && m.role !== c.toLowerCase() ? 'number, as ' + m.role : 'number'
-      if (m) return m.type === 'date' ? 'date' : m.type === 'category' ? 'category' : 'text'
-      const found = [...atlas.sets.values()].find((s) => s.label === c || s.label === c + 's')
-      if (found) return plural(found.items.length, 'name')
-      return /^(short|description)$/i.test(c) ? 'text' : atlas.links.length ? 'links' : 'no values'
+  private async example() {
+    try {
+      const r = await fetch(new URL('../models/airline.tsv', document.baseURI))
+      if (!r.ok) throw new Error('Atlas could not load the example. Look at your connection')
+      this.text.value = await r.text()
+      await this.read(this.text.value, 'the example', 'Airline')
+    } catch (error) {
+      this.fail('The example', error)
     }
-    return el(
-      'details',
-      { open: true, class: 'read' },
-      el('summary', {}, 'How CapViz reads your columns'),
-      el('dl', {}, ...columns.flatMap((c) => [el('dt', {}, c), el('dd', {}, what(c))])),
-      el('p', {}, 'Is a level wrong? Give the columns the names Domain, Group and Capability.'),
+  }
+  private later(ms: number) {
+    clearTimeout(this.timer)
+    this.timer = window.setTimeout(() => {
+      if (this.text.value.trim()) void this.read(this.text.value, 'your rows')
+      else this.clear()
+    }, ms)
+  }
+
+  private async read(data: File | string, what: string, name?: string, plan?: ReadingPlan) {
+    const turn = ++this.turn
+    clearTimeout(this.timer)
+    this.fault.replaceChildren()
+    this.busy('CapViz reads ' + what)
+    await painted()
+    try {
+      const old = this.source
+      const next =
+        typeof data === 'string' && typeof old?.data === 'string'
+          ? await old.other(data)
+          : await Source.open(data, plan)
+      if (turn !== this.turn) return
+      this.source = next
+      if (name) next.name = name
+      if (typeof data !== 'string') {
+        this.text.value = ''
+        this.named = false
+        this.opened.clear()
+      }
+      this.draw()
+      if (typeof data !== 'string') this.top()
+    } catch (error) {
+      if (turn !== this.turn) return
+      if (typeof data !== 'string') return this.fail(data.name, error)
+      this.source = null
+      this.draw()
+      this.fault.replaceChildren(el('p', { class: 'fault' }, why(error)))
+    }
+  }
+
+  /** The result is the first thing that a screen reader says, and the first thing that the eyes see. */
+  private top() {
+    for (const box of [this.left, this.right, this.body]) box.scrollTop = 0
+    this.head.querySelector<HTMLElement>('.count')?.focus()
+  }
+
+  /** Read again after a decision. When this is not possible, the last good reading stays. */
+  private async change(does: (source: Source) => Promise<void>) {
+    const { source, turn } = this
+    if (!source) return
+    this.busy('CapViz reads the data again')
+    await painted()
+    this.fault.replaceChildren()
+    try {
+      await does(source)
+    } catch (error) {
+      if (turn === this.turn)
+        this.fault.replaceChildren(
+          el('p', { class: 'fault' }, 'This change is not possible, so nothing changed. ' + why(error)),
+        )
+    }
+    if (turn === this.turn) this.draw()
+  }
+
+  private async undo() {
+    await this.change((s) => s.undo())
+    // The button is gone, and the keys must stay in the dialog.
+    if (this.back.hidden) this.head.querySelector<HTMLElement>('.count')?.focus()
+  }
+
+  private async finish() {
+    const { source } = this
+    if (!source) return
+    this.busy('Atlas makes your map')
+    await painted()
+    try {
+      const { about } = source
+      await this.act.done({ ...source.model, name: this.name.value.trim() || source.title }, about)
+      this.dialog.close()
+      this.clear()
+    } catch (error) {
+      this.fault.replaceChildren(el('p', { class: 'fault' }, 'Atlas could not make the map. ' + why(error)))
+      this.draw()
+    }
+  }
+
+  // The page ----------------------------------------------------------------------------------------
+
+  private busy(text: string) {
+    this.said.textContent = text + '…'
+    this.body.setAttribute('aria-busy', 'true')
+    this.go.disabled = true
+  }
+
+  private draw() {
+    const { source } = this
+    this.body.removeAttribute('aria-busy')
+    this.dialog.classList.toggle('has', !!source)
+    this.go.disabled = !source
+    this.said.textContent = 'The data stays in this browser.'
+    const close = button('×', () => this.dialog.close(), { class: 'close', 'aria-label': 'Close' })
+    const file = (props = {}) => button('Choose a file', () => this.pick.click(), props)
+    if (!source) {
+      this.head.replaceChildren(
+        el('h2', { id: 'own-title' }, 'Use your data'),
+        el(
+          'p',
+          {},
+          'Drop a file here: an Excel workbook, an ArchiMate model, CSV or JSON. You can also paste rows from a sheet.',
+        ),
+        close,
+      )
+      this.text.hidden = false
+      this.under.replaceChildren(
+        file({ class: 'solid' }),
+        button('Load an example sheet', () => void this.example()),
+      )
+      this.right.replaceChildren(help())
+      return
+    }
+    if (!this.named) this.name.value = source.title
+    this.back.hidden = !source.changed
+    this.head.replaceChildren(
+      el(
+        'div',
+        { class: 'own-file' },
+        el('h2', { id: 'own-title' }, source.file),
+        el('span', {}, kindOf(source)),
+        file(),
+        button('Start again', () => {
+          this.clear()
+          this.text.focus()
+        }),
+      ),
+      el('p', { class: 'count', tabindex: -1 }, sizeOf(source.atlas)),
+      close,
+    )
+    this.text.hidden = typeof source.data !== 'string'
+    const parts = [
+      [this.left, this.under, () => this.tree(source.atlas)],
+      [this.right, this.right, () => [...this.questions(source), ...this.sheets(source), ...views(source)]],
+    ] as const
+    // On a phone, the two columns are one, and the body scrolls.
+    swap(
+      () => this.body,
+      () => {
+        for (const [scroller, box, make] of parts)
+          swap(
+            () => scroller,
+            () => box.replaceChildren(...make()),
+          )
+      },
     )
   }
 
-  private report(atlas: Atlas) {
-    const all = overview(atlas)
-    const ready = all.filter((s) => s.ready)
-    const deep = atlas.nodes.reduce((a, n) => Math.max(a, n.depth), 1)
-    const chip = (id: string, on: boolean) => el('li', { class: on ? 'on' : '' }, viewOf(id).title)
-    const body = el(
-      'div',
-      {},
-      el(
-        'p',
-        { class: 'count' },
-        el('b', {}, String(ready.length)),
-        ' of ' + all.length + ' views can show this',
-      ),
-      el(
-        'p',
-        {},
-        // In a deep model, each level has capabilities. In a small one, the upper levels are only groups.
-        deep > 3
-          ? plural(atlas.nodes.length, 'capability', 'capabilities') + ' in ' + deep + ' levels.'
-          : plural(atlas.leaves.length, 'capability', 'capabilities') +
-              ' in ' +
-              plural(atlas.domains.length, atlas.topLevel) +
-              '.',
-      ),
-      ...this.reading.notes.map((n) => el('p', { class: 'fault' }, n + '.')),
-      this.columns(atlas),
-      el('ul', { class: 'chips' }, ...ready.map((s) => chip(s.view, true))),
-      ready.length < all.length &&
-        el(
-          'details',
-          {},
-          el('summary', {}, 'Open ' + plural(all.length - ready.length, 'more view')),
-          el(
-            'dl',
-            {},
-            ...all
-              .filter((s) => !s.ready)
-              .flatMap((s) => [
-                el('dt', {}, viewOf(s.view).title),
-                el('dd', {}, s.missing.map((m) => m.hint).join(' ')),
-              ]),
-          ),
-        ),
-      atlas.issues.length > 0 &&
-        el(
-          'details',
-          {},
-          el('summary', {}, plural(atlas.issues.length, 'note') + ' about the data'),
-          el('ul', {}, ...atlas.issues.slice(0, 20).map((i) => el('li', {}, i.message + '.'))),
-        ),
-      el(
-        'button',
-        {
-          type: 'button',
-          class: 'solid',
-          onclick: () => {
-            if (!this.model) return
-            this.done(this.model)
-            this.dialog.close()
-          },
-        },
-        'Show my map',
-      ),
+  /** A part that the user opens and closes. It stays so after a new reading. */
+  private fold(key: string, open: boolean, summary: HTMLElement[], ...inside: HTMLElement[]) {
+    const box = el(
+      'details',
+      { open: this.opened.get(key) ?? open },
+      el('summary', { 'data-key': key }, ...summary),
+      ...inside,
     )
-    this.result.replaceChildren(...body.childNodes)
+    box.addEventListener('toggle', () => this.opened.set(key, box.open))
+    return box
+  }
+
+  // The tree ----------------------------------------------------------------------------------------
+
+  /** The first domains and groups with their sizes. When a level is wrong, it is easy to see here. */
+  private tree(atlas: Atlas) {
+    const { nodes, domains } = atlas.full
+    const below = new Map<string, number>()
+    const size = (n: Node): number => {
+      const all = n.children.reduce((a, c) => a + size(c) + 1, 0)
+      below.set(n.id, all)
+      return all
+    }
+    domains.forEach(size)
+    const each: number[] = []
+    for (const n of nodes) each[n.depth - 1] = (each[n.depth - 1] ?? 0) + 1
+    const list = (all: readonly Node[], first: boolean, key: string, most: number): HTMLElement => {
+      const some = this.opened.get(key + ' all')
+        ? all
+        : all.slice(0, all.length > most + 1 ? most : undefined)
+      return el(
+        'ul',
+        {},
+        ...some.map((n, i) => {
+          const count = below.get(n.id)!
+          const row = [
+            el('span', {}, n.name),
+            ...(count ? [el('small', { 'aria-label': caps(count) }, number(count))] : []),
+          ]
+          if (!n.children.length) return el('li', {}, ...row)
+          const id = 'tree ' + n.id
+          const box = this.fold(id, first && !i, row)
+          const fill = () =>
+            box.open && !box.querySelector('ul') && box.append(list(n.children, first && !i, id, 3))
+          fill()
+          box.addEventListener('toggle', fill)
+          return el('li', {}, box)
+        }),
+        some.length < all.length &&
+          el(
+            'li',
+            {},
+            button('and ' + number(all.length - some.length) + ' more', () => {
+              this.opened.set(key + ' all', true)
+              this.draw()
+            }),
+          ),
+      )
+    }
+    return [
+      el('h3', {}, 'The map'),
+      ...(each.length > 1
+        ? [
+            el(
+              'p',
+              { class: 'own-levels' },
+              ...each.map((n, i) => el('span', {}, 'Level ' + (i + 1) + ' ', el('b', {}, number(n)))),
+            ),
+          ]
+        : []),
+      // On a phone the questions stand below the tree, so the tree is short.
+      el('div', { class: 'own-tree' }, list(domains, !phone.matches, 'top', phone.matches ? 6 : 16)),
+    ]
+  }
+
+  // The questions -----------------------------------------------------------------------------------
+
+  private questions(source: Source) {
+    const { asks, tells, alsoDid } = source
+    const choose = (q: Question, id: string) => void this.change((s) => s.answer(q, id))
+    const out: HTMLElement[] = []
+    if (asks.length)
+      out.push(
+        el('h3', {}, plural(asks.length, 'question can', 'questions can') + ' change a number or a name'),
+        el(
+          'p',
+          {},
+          'You do not have to answer. The most probable answer is chosen' +
+            (asks.some((q) => q.choices.some((c) => c.gives)) ? ', and you see what a choice gives.' : '.'),
+        ),
+        ...asks.map((q) => ask(source, q, choose)),
+      )
+    out.push(...checks(source))
+    // A model in JSON or ArchiMate has no columns, and so no questions about them.
+    if (!out.length && (source.reading || alsoDid.length))
+      out.push(
+        el(
+          'h3',
+          {},
+          source.reading ? 'CapViz has no question about your data' : 'How CapViz read this model',
+        ),
+      )
+    if (alsoDid.length) {
+      const say = (n: string) => el('li', {}, n.replace(/\.?$/, '.'))
+      out.push(
+        el(
+          'ul',
+          { class: 'own-notes' },
+          ...alsoDid.slice(0, 3).map(say),
+          alsoDid.length > 3 &&
+            el(
+              'li',
+              {},
+              this.fold(
+                'notes',
+                false,
+                [el('span', {}, plural(alsoDid.length - 3, 'more note'))],
+                el(
+                  'ul',
+                  {},
+                  ...alsoDid.slice(3, 60).map(say),
+                  alsoDid.length > 60 && el('li', {}, 'And ' + number(alsoDid.length - 60) + ' more.'),
+                ),
+              ),
+            ),
+        ),
+      )
+    }
+    if (tells.length)
+      out.push(
+        this.fold(
+          'tells',
+          false,
+          [
+            el(
+              'span',
+              {},
+              plural(tells.length, 'other thing') +
+                ' that ' +
+                (tells.length === 1 ? 'is' : 'are') +
+                ' good to know',
+            ),
+          ],
+          ...tells.map((q) => ask(source, q, choose)),
+        ),
+      )
+    return out.length ? [el('section', { class: 'own-asks', 'aria-label': 'Questions' }, ...out)] : []
+  }
+
+  // The sheets and the columns ----------------------------------------------------------------------
+
+  private sheets(source: Source) {
+    const { reading } = source
+    if (!reading) return []
+    const one = reading.sheets.length === 1
+    return [
+      el(
+        'section',
+        { class: 'own-sheets', 'aria-label': 'Sheets and columns' },
+        el('h3', {}, one ? 'How CapViz reads your columns' : 'How CapViz reads your sheets and columns'),
+        el('p', {}, 'Is something wrong? Choose what it really is. CapViz reads the data again.'),
+        ...reading.sheets.map((s) => this.sheet(source, s, one)),
+      ),
+    ]
+  }
+
+  private sheet(source: Source, s: SheetReading, one: boolean) {
+    const columns = source.reading!.columns.filter((c) => c.sheet === s.name)
+    const table = () => el('div', { class: 'own-columns' }, ...columns.map((c) => this.column(source, c)))
+    if (one && !s.name) return table()
+    const use = el(
+      'select',
+      {
+        'aria-label': 'What the sheet ' + s.name + ' is for',
+        'data-key': 'sheet ' + s.name,
+        onchange: () => void this.change((r) => r.sheet(s.name, use.value as SheetUse)),
+      },
+      ...sheetUses.map(([v, label]) => el('option', { value: v }, label)),
+    )
+    use.value = s.use
+    const key = 'columns ' + s.name
+    const open = this.opened.get(key) ?? s.use === 'capabilities'
+    const says = s.says.charAt(0).toUpperCase() + s.says.slice(1) + '.'
+    return el(
+      'div',
+      { class: 'own-sheet' },
+      el(
+        'div',
+        { class: source.isNew(s) ? 'own-column new' : 'own-column' },
+        el(
+          'div',
+          { class: 'own-what' },
+          el('b', {}, s.name),
+          el('small', {}, says + (s.hidden ? '' : ' ' + plural(s.rows, 'row') + '.')),
+        ),
+        use,
+        columns.length > 0 &&
+          button(
+            plural(columns.length, 'column'),
+            () => {
+              this.opened.set(key, !open)
+              this.draw()
+            },
+            { class: 'own-fold', 'aria-expanded': String(open), 'data-key': key },
+          ),
+      ),
+      open && columns.length > 0 && table(),
+    )
+  }
+
+  private column(source: Source, c: ColumnReading) {
+    const name = c.name || 'Column without a heading'
+    const use = el(
+      'select',
+      {
+        'aria-label': 'What the column ' + name + ' is',
+        'data-key': 'column ' + c.sheet + '\n' + c.name,
+        onchange: () => void this.change((r) => r.column(c, use.value)),
+      },
+      ...optionsFor(source.reading!, c).flatMap(({ group, options }): HTMLElement[] => {
+        const list = options.map(([v, label]) => el('option', { value: v }, label))
+        return group ? [el('optgroup', { label: group }, ...list)] : list
+      }),
+    )
+    use.value = valueOf(source.reading!, c)
+    const share = Math.round(c.filled * 100)
+    return el(
+      'div',
+      { class: 'own-column' + (source.isNew(c) ? ' new' : '') + (c.use === 'skip' ? ' off' : '') },
+      el(
+        'div',
+        { class: 'own-what' },
+        el('b', {}, name),
+        el('small', {}, share || !c.filled ? share + '% filled' : 'less than 1% filled'),
+      ),
+      el('div', { class: 'own-eg' }, c.examples.join(' · ') || 'No values'),
+      use,
+      el('div', { class: 'own-says' }, c.says.charAt(0).toUpperCase() + c.says.slice(1) + '.'),
+    )
   }
 }
+
+/** Which views this data opens, and which columns would open more. */
+function views({ atlas, reading }: Source) {
+  const all = overview(atlas)
+  const ready = all.filter((s) => s.ready)
+  const more = new Map<string, number>()
+  for (const { view, ready, missing } of all) {
+    if (ready || missing.length !== 1) continue
+    const ch = viewOf(view).channels.find((c) => c.key === missing[0].channel)
+    if (!ch) continue
+    const label = ch.kind === 'links' ? 'Links between capabilities' : meanings[ch.roles?.[0] ?? '']
+    if (label) more.set(label, (more.get(label) ?? 0) + 1)
+  }
+  const best = [...more].sort((a, b) => b[1] - a[1]).slice(0, 5)
+  return [
+    el(
+      'section',
+      { class: 'own-views', 'aria-label': 'Views' },
+      el('h3', {}, ready.length + ' of ' + all.length + ' views can show this'),
+      best.length > 0 &&
+        el(
+          'p',
+          {},
+          (reading ? 'One more column opens' : 'More data opens') +
+            ' more views: ' +
+            best
+              .map(([label, n]) => label.charAt(0).toLowerCase() + label.slice(1) + ' (' + n + ')')
+              .join(', ') +
+            '.',
+        ),
+      el('ul', { class: 'chips' }, ...ready.map((s) => el('li', {}, viewOf(s.view).title))),
+    ),
+  ]
+}
+
+const help = () =>
+  el(
+    'div',
+    { class: 'own-help' },
+    el('h3', {}, 'What CapViz reads'),
+    el(
+      'dl',
+      {},
+      ...[
+        ['Domain, Group, Capability', 'The levels of the map, from the top down'],
+        ['Maturity, Target, Importance', 'Numbers on a scale'],
+        ['Cost, People', 'Amounts'],
+        ['Assessed', 'A date'],
+        ['Owner, Systems, Journeys', 'Names, with a semicolon between them'],
+        ['Needs', 'Other capabilities. Add the delay in brackets: Booking (4 h)'],
+      ].flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]),
+    ),
+    el(
+      'p',
+      {},
+      'Only the names are necessary. The headings can be different, other sheets can have more, and you see how CapViz read each column.',
+    ),
+  )

@@ -166,6 +166,19 @@ const count = (list: readonly unknown[]) => list.reduce<number>((n, v) => (v ===
 const named = (h: Heading) => cut(h.base)
 const verb = (n: number, one: string, more: string) => (n === 1 ? one : more)
 
+/**
+ * True for a column of lists that has no name that CapViz knows, such as `Pain points` with `Late data; High cost`. In
+ * a list, the same parts come back in other cells. In a comment with a semicolon, they do not.
+ */
+function areLists(texts: readonly string[]): boolean {
+  const cells = texts.map((t) => t.split(/[;|\n]/).flatMap((p) => plain(p) || []))
+  const more = cells.filter((c) => c.length > 1).flat()
+  if (more.length < 4 || cells.flat().some((p) => p.length > 60)) return false
+  const times = new Map<string, number>()
+  for (const c of cells) for (const p of new Set(c)) times.set(p, (times.get(p) ?? 0) + 1)
+  return more.filter((p) => times.get(p)! > 1).length >= more.length / 2
+}
+
 /** Read the numbers of one column, or nothing when it holds something else. */
 export class Reader {
   private readonly keys = new Set<string>()
@@ -289,7 +302,9 @@ export class Reader {
     const isList =
       numeric < filled.length / 2 &&
       ((!!setRole(h.text) && !guessRole(h.text, undefined)) ||
-        (personal.test(h.base) && (!/accountable$/i.test(h.base) || arePeople(filled.map((c) => c.text)))))
+        (personal.test(h.base) &&
+          (!/accountable$/i.test(h.base) || arePeople(filled.map((c) => c.text)))) ||
+        (!comment.test(h.base) && !ident.test(h.base) && areLists(filled.map((c) => c.text))))
     if (use ? use === 'items' : isList) return this.names(x, cells, base, wish)
     const typed = { ...base, role, label }
     if (use === 'number' || (!use && !comment.test(h.base) && !ident.test(h.base))) {
@@ -608,7 +623,9 @@ export class Reader {
     base: Omit<Column, 'use' | 'says'> & { label?: string },
     forced: boolean,
   ): Column | undefined {
-    if (base.role && graded.includes(base.role)) {
+    // A person can say that words such as `3 - Defined` or `High` are a number that no view knows.
+    const wordy = () => cells.filter((c) => c.text && !isEmpty(c.text) && !amountOf(c)).length > filled / 10
+    if (base.role ? graded.includes(base.role) : forced && wordy()) {
       const grades = this.grades(x, cells, filled, base, forced)
       if (grades) return grades
     }
