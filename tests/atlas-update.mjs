@@ -125,7 +125,7 @@ try {
     '39 renamed',
     '25 moved',
     '199 changed values',
-    'Changes below',
+    'Changes inside',
   ])
   const groups = await page.locator('.up-group .up-open').allTextContents()
   assert.deepEqual(groups, ['New30', 'Gone14', 'Renamed39', 'Moved25', 'Maturity199', 'Your own changes2'])

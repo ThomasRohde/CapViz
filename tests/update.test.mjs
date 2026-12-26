@@ -4,7 +4,9 @@ import { readFileSync, readdirSync } from 'node:fs'
 import {
   applyEdits,
   applyPlan,
+  compareValues,
   createAtlas,
+  draw,
   fromTable,
   matchModels,
   mergeModels,
@@ -13,6 +15,7 @@ import {
   parseTable,
   planUpdate,
   sameNames,
+  toSvg,
   toWorkbookBytes,
   withIds,
   withNeeds,
@@ -1200,4 +1203,77 @@ test('a list with another heading is the same list when most of its names are th
     ['set Accountable'],
   )
   assert.deepEqual(planUpdate(mine, other, { base: mine, sets: { Accountable: null } }).changes, [])
+})
+
+test('a picture of a high level counts each change inside a box, and calls none of them a fact of the box', () => {
+  const base = freeze({
+    measures: {
+      maturity: { label: 'Maturity', domain: [1, 5] },
+      comment: { label: 'Comment', type: 'text' },
+    },
+    sets: {
+      owners: { label: 'Owner', role: 'units', items: [{ name: 'Anna', capabilities: ['a', 'a1'] }] },
+    },
+    roots: ['a', 'b', 'c'].map((d) => ({
+      id: d,
+      name: 'Domain ' + d,
+      children: [1, 2, 3].map((g) => ({
+        id: d + g,
+        name: 'Group ' + d + g,
+        children: Array.from({ length: 9 }, (_, i) => ({
+          id: d + g + '.' + i,
+          name: 'Part ' + d + g + i,
+          maturity: 1 + (i % 5),
+        })),
+      })),
+    })),
+  })
+  const after = applyEdits(base, [
+    // Far below, so the mean of the box is 2.67 before and after.
+    { do: 'set', id: 'a2.0', values: { maturity: 1.01, comment: 'Ask Bo' } },
+    { do: 'set', id: 'b1.1', values: { maturity: 4 } },
+    { do: 'set', id: 'b1.2', values: { maturity: 4 } },
+    { do: 'add', capability: { id: 'n', name: 'New part' }, parent: 'b1' },
+    { do: 'list', set: 'owners', id: 'a1', names: ['Bo'] },
+    { do: 'list', set: 'owners', id: 'a', names: ['Bo'] },
+  ])
+  const inside = compareValues(createAtlas(base, { level: 2 }), createAtlas(after, { level: 2 }))
+  assert.deepEqual(
+    inside.map((v) => [v.label, v.status, v.steps.map((s) => s.id)]),
+    [['Owner', 'changed', ['a', 'a1']]].concat(
+      inside.filter((v) => v.column !== 'owners').map((v) => [v.label, v.status, []]),
+    ),
+  )
+  const text = (level) => {
+    const scene = draw(createAtlas({ ...after, baseline: base }, { level }), 'redline', {
+      width: 1200,
+      height: 800,
+    })
+    const words = toSvg(scene)
+      .replaceAll(/<style[\s\S]*?<\/style>/g, '')
+      .replaceAll(/<[^>]+>/g, '\n')
+    return {
+      words: words
+        .split('\n')
+        .map((x) => x.trim())
+        .filter(Boolean),
+      says: scene.findings.map((f) => f.text),
+    }
+  }
+  const { words, says } = text(2)
+  const has = (t) => words.filter((x) => x === t).length
+  // Two values in Group a2, two values and a new part in Group b1, and the owner of Group a1 itself.
+  assert.equal(has('2 changed values'), 2)
+  assert.equal(has('New part'), 1)
+  assert.equal(has('Owner Anna to Bo'), 1)
+  assert.ok(!words.some((t) => /Ask Bo|2\.67|Comment/.test(t)), words.join(' | '))
+  assert.ok(
+    says.some((t) => /^5 changes are below level 2: 1 added, 4 changed values\./.test(t)),
+    says.join('\n'),
+  )
+  // The legend has the same numbers: six values, and two capabilities with a new value of their own.
+  assert.equal(has('6 changed values'), 1)
+  assert.equal(has('2 capabilities with a new value'), 1)
+  // One level higher, all of it is inside.
+  assert.ok(text(1).words.includes('3 changed values'))
 })

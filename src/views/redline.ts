@@ -11,33 +11,35 @@ import { levelsOf } from '../model/count.js'
 import { placed } from './inside.js'
 import { floorPlan, nameSize, titleSize } from './plan.js'
 import type { Place } from './plan.js'
-import { innerChanges, innerLines, sign } from './redline-inside.js'
-import type { Inner, InnerChanges } from './redline-inside.js'
+import { inAll, innerChanges, innerLines, innerSays, sign } from './redline-inside.js'
+import type { Inner, InnerChanges, InnerLine } from './redline-inside.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context } from './view.js'
 
 /** A small change must stay visible, so a number keeps two decimals. */
 const exact = (v: number) => v.toLocaleString('en-GB', { maximumFractionDigits: 2 })
 
-/** A value on a small line. An empty value has a sign, because a word such as `nothing` needs too much room. */
+/** A value on a small line. */
 const short = (v: unknown) =>
-  v === undefined
-    ? '?'
-    : typeof v === 'number'
-      ? exact(v)
-      : Array.isArray(v)
-        ? v.join(', ')
-        : typeof v === 'object'
-          ? 'other values'
-          : String(v)
-/** One changed value, such as `21.3 to 23.9`. A list that keeps some of its names tells what came and what went. */
-function step({ from, to }: ValueStep) {
+  typeof v === 'number'
+    ? exact(v)
+    : Array.isArray(v)
+      ? v.join(', ')
+      : typeof v === 'object'
+        ? 'other values'
+        : String(v)
+/**
+ * One changed value, such as `21.3 to 23.9`. A list that keeps some of its names tells what came and what went.
+ * `none` stands for an empty value: a word needs too much room in a box.
+ */
+function step({ from, to }: ValueStep, none = '?') {
   if (Array.isArray(from) && Array.isArray(to) && from.some((x) => to.includes(x)))
     return [
       ...to.filter((x) => !from.includes(x)).map((x) => 'with ' + x),
       ...from.filter((x) => !to.includes(x)).map((x) => 'without ' + x),
     ].join(', ')
-  return short(from) + ' to ' + short(to)
+  const text = (v: unknown) => (v === undefined ? none : short(v))
+  return text(from) + ' to ' + text(to)
 }
 
 export const redline = defineView({
@@ -64,24 +66,26 @@ export const redline = defineView({
     const all = c.keep('changes', () => {
       const { focus, level } = atlas.options
       const old = before.with({ focus: focus && before.full.find(focus) ? focus : undefined, level })
+      const columns = compareValues(old.with({ level: undefined }), atlas.with({ level: undefined }))
+      const inner = columns.filter((v) => v.steps.length)
       return {
-        old,
         changes: compare(old, atlas),
         both: new Atlas({ roots: union(old, atlas) }),
-        hidden: innerChanges(old, atlas),
-        values: compareValues(old, atlas).filter((v) => v.steps.length),
-        inner: compareValues(old.with({ level: undefined }), atlas.with({ level: undefined })).filter(
-          (v) => v.steps.length,
-        ),
+        // A value of a hidden capability is a change inside a box, and not a fact of the box.
+        hidden: innerChanges(old, atlas, inner),
+        inner,
+        fresh: columns.filter((v) => v.status === 'new').map((v) => v.label),
       }
     })
-    const { changes, both, hidden, values, inner } = all
+    const { changes, both, hidden, inner, fresh } = all
     const deep = hidden.all > 0
     // What is written in the box of a capability with a new value.
     const news = new Map<string, { label: string; text: string }[]>()
-    for (const v of values)
+    for (const v of inner)
       for (const s of v.steps)
-        news.set(s.id, [...(news.get(s.id) ?? []), { label: v.label, text: step(s) }])
+        if (atlas.find(s.id)) news.set(s.id, [...(news.get(s.id) ?? []), { label: v.label, text: step(s) }])
+    /** The boxes and the groups with the line of a new value. The legend must have the same number. */
+    let marked = 0
     const of = (kind: Change) => changes.filter((q) => q.kind === kind)
     const by = new Map<string, Set<Change>>()
     for (const q of changes) by.set(q.id, (by.get(q.id) ?? new Set()).add(q.kind))
@@ -116,7 +120,7 @@ export const redline = defineView({
       move = night ? '#6FA8E8' : '#1F5FA8',
       name = night ? '#D9A21B' : '#B98500',
       worth = night ? '#B79AF0' : '#6B3FA0'
-    const tones: Record<Change, string> = { added: add, removed: del, moved: move, renamed: name }
+    const tones = { added: add, removed: del, moved: move, renamed: name, value: worth }
     const quiet: Mark[] = [],
       loud: Mark[] = []
     const place = new Map<string, Box>()
@@ -147,6 +151,8 @@ export const redline = defineView({
               : undefined
         const size = top ? titleSize(c, plan, 12, 14, 18) : titleSize(c, plan, 11, 12.5, 17)
         const strong = top ? 700 : 600
+        const value = !tone && news.has(id)
+        if (value) marked++
         const text = kinds.has('renamed')
           ? c.text.cut(p.node.name + ' (was ' + names.get(id) + ')', size, w - 18, strong)
           : c.title(p.node, size, w - 18, strong)
@@ -155,8 +161,8 @@ export const redline = defineView({
             rect(x, y, w, h, {
               rx: top ? 5 : 4,
               fill: top ? c.tint(c.quiet, 0.86) : c.tint(c.quiet, 0.95),
-              stroke: tone ?? null,
-              'stroke-width': tone ? 1.6 : null,
+              stroke: tone ?? (value ? worth : null),
+              'stroke-width': tone || value ? 1.6 : null,
             }),
             c.label(x + 10, y + plan.title / 2 + size * 0.34, text, size, {
               'font-weight': strong,
@@ -189,8 +195,31 @@ export const redline = defineView({
       if (left) wrap([at(c.ground, move, true), text(move, 500, true)], loud)
       else if (kinds.has('added')) wrap([at(add, add), text(c.on(add), 700)], loud)
       else if (kinds.has('removed')) wrap([at(c.ground, del), text(del, 600, true)], loud)
-      else if (kinds.has('moved')) wrap([at(move, move), text(c.on(move), 700)], loud)
-      else if (kinds.has('renamed')) {
+      else if (kinds.has('moved')) {
+        const size = 10.5
+        const more = inside && size * s >= c.text.floor ? count(inAll(inside), 'change') + ' inside' : ''
+        const fit = c.name(p.node, {
+          ...room(p),
+          height: h - 8 - (more ? 13 : 0),
+          max: normal,
+          weight: 700,
+        })
+        wrap(
+          [
+            at(move, move),
+            c.block(x + w / 2, y + (h - (more ? 13 : 0)) / 2, fit, {
+              fill: c.on(move),
+              'font-weight': 700,
+            }),
+            !!more &&
+              c.label(x + w / 2, y + (h + fit.height - 13) / 2 + 11, more, size, {
+                'text-anchor': 'middle',
+                fill: c.on(move),
+              }),
+          ],
+          loud,
+        )
+      } else if (kinds.has('renamed')) {
         const fill = night ? '#3A3013' : '#FFF3D1'
         const was = c.text.cut(names.get(id)!, 10.5, w - 10)
         // The old name goes when the host asks for larger text.
@@ -202,7 +231,9 @@ export const redline = defineView({
           max: normal,
           lines: 2,
         })
-        const total = old + now.height
+        const small = 10.5 * s >= c.text.floor && old + now.height + 13 <= h - 6
+        const more = inside && small ? count(inAll(inside), 'change') + ' inside' : ''
+        const total = old + now.height + (more ? 13 : 0)
         wrap(
           [
             at(fill, name),
@@ -217,6 +248,11 @@ export const redline = defineView({
               'font-weight': 700,
               fill: c.on(fill),
             }),
+            !!more &&
+              c.label(x + w / 2, y + (h + total) / 2 - 2, more, 10.5, {
+                'text-anchor': 'middle',
+                fill: c.on(fill),
+              }),
           ],
           loud,
         )
@@ -227,7 +263,13 @@ export const redline = defineView({
         const rows = small * s >= c.text.floor ? Math.floor((h - 6 - fit.height) / leading) : 0
         const r = small * 0.3
         const indent = small * 0.95
-        const lines = innerLines(c, inside, w - 12 - indent, rows, small)
+        // The own new value of the box comes first.
+        const [own, ...others] = news.get(id) ?? []
+        const mine: InnerLine[] = []
+        const says = own && own.label + ' ' + own.text + (others.length ? ' +' + others.length : '')
+        if (own && rows > 1 && c.text.width(says, small, 600) <= w - 12 - indent)
+          mine.push({ kind: 'value', first: true, text: says })
+        const lines = [...mine, ...innerLines(c, inside, w - 12 - indent, rows - mine.length, small)]
         const total = fit.height + lines.length * leading
         const top = y + (h - total) / 2
         const wide = Math.max(0, ...lines.map((q) => c.text.width(q.text, small, 600)))
@@ -254,6 +296,7 @@ export const redline = defineView({
           loud,
         )
       } else if (news.has(id)) {
+        marked++
         const own = news.get(id)!
         const size = 10.5
         const most =
@@ -351,15 +394,18 @@ export const redline = defineView({
       ),
     )
     const number = (kind: Change) => of(kind).length + ' ' + kind
+    const own = [...news.values()].reduce((a, v) => a + v.length, 0)
     if (deep)
-      for (const kind of ['added', 'removed', 'renamed', 'moved'] as const)
+      for (const kind of ['added', 'removed', 'renamed', 'moved', 'value'] as const) {
+        const n = hidden.total[kind] + (kind === 'value' ? own : of(kind).length)
         c.legends.push({
           type: 'art',
-          label: decimal(of(kind).length + hidden.total[kind]) + ' ' + kind,
+          label: kind === 'value' ? count(n, 'changed value') : decimal(n) + ' ' + kind,
           width: 14,
           height: 24,
           marks: [sign(kind, 7, 12, 5.5, c.tone(tones[kind]))],
         })
+      }
     c.legends.push({
       type: 'items',
       items: [
@@ -371,10 +417,10 @@ export const redline = defineView({
               { label: number('renamed'), color: name },
               { label: number('moved'), color: move },
             ]),
-        ...(news.size
+        ...(marked
           ? [
               {
-                label: count(news.size, 'capability') + ' with a new value',
+                label: count(marked, 'capability') + ' with a new value',
                 color: worth,
                 shape: 'ring' as const,
               },
@@ -413,7 +459,7 @@ export const redline = defineView({
       )
     if (deep) tellHidden(c, hidden, changes.length)
     // The names of the capabilities, and not of the means above them.
-    const said = (s: ValueStep) => placed(s.name, atlas.visible(s.id)!, s.id) + ' ' + step(s)
+    const said = (s: ValueStep) => placed(s.name, atlas.visible(s.id)!, s.id) + ' ' + step(s, 'empty')
     // The columns with a role first: they are the ones that the other views use.
     const rolled = [...inner].sort((a, b) => Number(!has(a.column)) - Number(!has(b.column)))
     const few = deep ? 1 : 3
@@ -437,10 +483,10 @@ export const redline = defineView({
           .filter((x): x is Node => !!x),
       )
     }
-    for (const [id, own] of news) {
-      const node = atlas.find(id)
-      if (node) for (const v of own) c.note(node, v.label + ', before and now', v.text)
-    }
+    if (fresh.length) c.find('Only in this version: ' + list(fresh) + '.')
+    for (const [id, own] of news)
+      for (const v of own) c.note(atlas.find(id)!, v.label + ', before and now', v.text)
+    for (const [id, own] of hidden.by) c.note(atlas.find(id)!, 'Changes inside', innerSays(own))
     c.description =
       'The capability map with ' +
       count(changes.length + hidden.all, 'change') +
@@ -452,12 +498,16 @@ export const redline = defineView({
 /** What the levels below the picture say: how many changes, where most of them are, and the largest of each kind. */
 function tellHidden(c: Context, hidden: InnerChanges, shown: number) {
   const { atlas } = c
-  const kinds = (['added', 'removed', 'renamed', 'moved'] as const).filter((k) => hidden.total[k])
+  const kinds = (['added', 'removed', 'renamed', 'moved', 'value'] as const).filter((k) => hidden.total[k])
   const nodes = (list: readonly Inner[]) => list.map((q) => q.holder)
-  const most = [...hidden.by].sort((a, b) => b[1].count - a[1].count).map(([id]) => atlas.find(id)!)
+  const most = [...hidden.by].sort((a, b) => inAll(b[1]) - inAll(a[1])).map(([id]) => atlas.find(id)!)
   c.find(
     `${decimal(hidden.all)} ${shown ? 'more ' : ''}${hidden.all === 1 ? 'change is' : 'changes are'} below level ${levelsOf(atlas).shown}: ` +
-      kinds.map((k) => decimal(hidden.total[k]) + ' ' + k).join(', ') +
+      kinds
+        .map((k) =>
+          k === 'value' ? count(hidden.total[k], 'changed value') : decimal(hidden.total[k]) + ' ' + k,
+        )
+        .join(', ') +
       (most.length > 1
         ? `. ${list(most.slice(0, 3).map((x) => x.short))} changed most.`
         : `. All are in ${most[0].short}.`),

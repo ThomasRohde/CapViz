@@ -1326,11 +1326,11 @@ export class Update {
       ...sheets.map((s) =>
         el(
           'div',
-          { class: 'up-columns' },
+          { class: 'up-fields' },
           s.name &&
             el(
               'label',
-              { class: 'up-sheet' },
+              {},
               el('b', {}, s.name),
               ' ',
               select('sheet ' + s.name, s.use, sheetUses.map(option), (v) =>
@@ -1630,16 +1630,23 @@ export class Update {
     const inside = this.within === null ? null : this.under(this.within)
     const list = this.plan.changes.filter((c) => this.taken.has(c.key) && (inside?.has(c.id) ?? true))
     const n = (...kinds: string[]) => number(list.filter((c) => kinds.includes(c.kind)).length)
-    this.dialog.querySelector('.up-key')?.replaceChildren(
-      ...[
-        ['added', n('added') + ' new'],
-        ['removed', n('removed') + ' gone'],
-        ['renamed', n('renamed') + ' renamed'],
-        ['moved', n('moved') + ' moved'],
-        ['value', n('value', 'list') + ' changed values'],
-        ['inside', 'Changes below'],
-      ].map(([kind, text]) => el('li', { 'data-sign': kind }, text)),
-    )
+    // The map compares the columns that both have. A new column is new for each capability.
+    const fresh = new Set(this.plan.columns.filter((q) => q.new).map((q) => q.mine))
+    const values = list.filter((c) => (c.kind === 'value' || c.kind === 'list') && !fresh.has(c.column!))
+    const columns = new Set(list.filter((c) => fresh.has(c.column!)).map((c) => c.column))
+    this.dialog
+      .querySelector('.up-key')
+      ?.replaceChildren(
+        ...[
+          ['added', n('added') + ' new'],
+          ['removed', n('removed') + ' gone'],
+          ['renamed', n('renamed') + ' renamed'],
+          ['moved', n('moved') + ' moved'],
+          ['value', plural(values.length, 'changed value')],
+          ['inside', 'Changes inside'],
+          ...(columns.size ? [['column', plural(columns.size, 'new column')]] : []),
+        ].map(([kind, text]) => el('li', { 'data-sign': kind }, text)),
+      )
   }
 
   /** The user opened a part of the map. The list shows only the changes in it. */

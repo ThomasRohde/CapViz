@@ -198,15 +198,18 @@
   padding: 3px 0 3px 16px;
   color: var(--page-hush);
 }
-.up-columns {
+.up-columns,
+.up-fields {
   display: grid;
   gap: 4px;
   margin: 14px 0;
 }
-.up-columns label {
+.up-columns label,
+.up-fields label {
   font-size: 14.5px;
 }
-.up-columns select {
+.up-columns select,
+.up-fields select {
   max-width: 100%;
   height: 32px;
   margin-left: 4px;
@@ -230,7 +233,9 @@
   width: 100%;
   margin: 0;
 }
-.up-columns option {
+.up-columns option,
+.up-fields option,
+.up-fields optgroup {
   background: var(--page);
 }
 .up-map {
