@@ -3,11 +3,23 @@ import { pictureOf, partOf as partFor } from '../answer/deck-scene.js'
 import type { Drawn } from '../answer/deck-scene.js'
 import { deckBytes } from '../answer/deck.js'
 import { repeats } from '../answer/deck-same.js'
-import { marksOf } from '../answer/filter.js'
+import { marksFor } from '../answer/marks.js'
 import { deckPage } from '../answer/page.js'
-import type { Answer, Asked, DeckSlide, Found, Headline, Look, Proof, SavedDeck } from '../answer/types.js'
+import { allRows, usualRows } from '../answer/tell.js'
+import type {
+  Answer,
+  Asked,
+  DeckSlide,
+  Fact,
+  Found,
+  Headline,
+  Look,
+  Proof,
+  SavedDeck,
+} from '../answer/types.js'
 import { draw, toSvg } from '../capviz.js'
 import type { Atlas } from '../capviz.js'
+import { viewOf } from '../views/index.js'
 import type { Input } from './args.js'
 import { kindOf, settings } from './draw.js'
 import { open, save, sizeOf } from './files.js'
@@ -20,6 +32,9 @@ import { styleOf } from './style.js'
 import type { Style } from './style.js'
 import { truthIn } from './truth.js'
 
+/** A mean of 2.52 and one of 2.49 are different, so a small number keeps two decimals. */
+const exact = (v: number) => v.toLocaleString('en-GB', { maximumFractionDigits: Math.abs(v) < 100 ? 2 : 1 })
+
 /** The first rows of a proof, one on each line, with the names of the columns above them. */
 export function rowLines({ columns, rows, more = 0 }: Proof, most: number): string[] {
   if (!rows.length) return []
@@ -27,13 +42,13 @@ export function rowLines({ columns, rows, more = 0 }: Proof, most: number): stri
   const left = rows.length - shown.length + more
   // A column without a value in these rows says nothing.
   const used = columns.map((_, i) => i).filter((i) => shown.some((r) => (r.values[i] ?? '') !== ''))
-  const cell = (v: unknown) => (v === undefined || v === '' ? '-' : typeof v === 'number' ? number(v) : v)
+  const cell = (v: unknown) => (v === undefined || v === '' ? '-' : typeof v === 'number' ? exact(v) : v)
   return [
     `Rows${used.length ? ` (${used.map((i) => line(columns[i])).join(' | ')})` : ''}:`,
     ...shown.map((r) =>
       line(`- ${r.name}${used.length ? ': ' + used.map((i) => cell(r.values[i])).join(' | ') : ''}`),
     ),
-    ...(left ? [`- and ${number(left)} more`] : []),
+    ...(left ? [`- and ${number(left)} more. For all: --limit ${rows.length + more}`] : []),
   ]
 }
 
@@ -48,15 +63,15 @@ function others(first: Headline, { scene, headlines }: Drawn, most = 3): Headlin
 
 /** The part of the model that the question or the user opened. */
 export const lookOf = (a: Look, atlas: Atlas): Look => {
-  const { view, params, encode, detail, where } = a
-  return { view, params, encode, detail, where, focus: a.focus ?? atlas.options.focus }
+  const { view, params, encode, detail, where, asked } = a
+  return { view, params, encode, detail, where, asked, focus: a.focus ?? atlas.options.focus }
 }
 
 /** The picture with its headline as the title. It shows the same level as the picture that gave the headline. */
 function poster(
   atlas: Atlas,
   look: Look,
-  { scene, found }: Drawn,
+  { scene }: Drawn,
   title: string,
   { input, style }: { input: Input; style: Style },
 ) {
@@ -71,7 +86,7 @@ function poster(
     detail: scene.atlas.options.level ?? 'all',
     width: input.number('width'),
     height: input.number('height'),
-    ...(found && { over: marksOf(found.ids, part) }),
+    over: marksFor(look, part),
   })
 }
 
@@ -191,6 +206,25 @@ const lacks = (question: string, atlas: Atlas) => {
   return topicsOf(question, atlas).roles.some((role) => !has.has(role))
 }
 
+/** The picture of a fact, in the form of an answer. */
+function pictured({ look }: Fact): Answer {
+  const { question, family } = viewOf(look.view)
+  return { ...look, question, family, score: 1, ready: true, missing: [], doubts: [] }
+}
+
+/** The proof with all its rows, when a person wants more than the usual ones. */
+const complete = (proof: Proof, most = 0): Proof => {
+  if (most <= proof.rows.length || !proof.more) return proof
+  const { more: _, ...rest } = proof
+  return { ...rest, rows: allRows(proof) }
+}
+/** The first rows, and how many are left. */
+const cut = (proof: Proof, most: number): Proof => {
+  const rows = proof.rows.slice(0, most)
+  const more = proof.rows.length - rows.length + (proof.more ?? 0)
+  return { ...proof, rows, ...(more && { more }) }
+}
+
 export async function answer(input: Input): Promise<Result> {
   const source = await open(input)
   const { atlas, words } = source
@@ -202,25 +236,12 @@ export async function answer(input: Input): Promise<Result> {
   const asked = ask(question, atlas, { limit: 8 })
   const nearest = asked.answers.find((a) => a.ready)
   // Without its data, another view would answer another question.
-  const best = nearest && waiting(asked, nearest).length && lacks(question, atlas) ? undefined : nearest
-  const lost = lostName(asked, source)
-  if (lost) throw lost
+  const near = nearest && waiting(asked, nearest).length && lacks(question, atlas) ? undefined : nearest
   const { fact } = asked
+  const lost = fact ? undefined : lostName(asked, source)
+  if (lost) throw lost
   const most = input.number('limit')
-  // The number that the question asks for, with the rows that give it.
-  const facts = fact
-    ? [
-        `Answer: ${line(fact.text)}`,
-        `Where it comes from: ${line(fact.proof.how)}`,
-        ...rowLines(fact.proof, most ?? 5),
-      ]
-    : []
-  if (!best && fact && out === undefined)
-    return {
-      text: [`# ${line(question)}`, ...readAs(source), ...facts].join('\n'),
-      data: { question, fact, headline: fact.text, proof: fact.proof },
-      next: [run('questions', ...words)],
-    }
+  const best = fact ? pictured(fact) : near
   if (!best) {
     const closed = asked.answers
       .filter((a) => !a.ready)
@@ -243,7 +264,7 @@ export async function answer(input: Input): Promise<Result> {
   const drawn = pictureOf(atlas, look, style)
   const { scene, found, headlines } = drawn
   // A mark for the one capability of the question is no answer, and a filter is one.
-  const one = asked.where === undefined && found?.ids.length === 1
+  const one = !fact && asked.where === undefined && found?.ids.length === 1
   const first = headlines[one ? 1 : 0] ??
     headlines[0] ?? { text: scene.view.question, nodes: [], proof: { how: '', columns: [], rows: [] } }
   const own = input.text('title')
@@ -262,14 +283,14 @@ export async function answer(input: Input): Promise<Result> {
   if (file?.text !== undefined) return { text: file.text, data: {} }
 
   // A list tells its rows in full, and another proof only the most important ones.
-  const list = found !== undefined && first === headlines[0]
-  const proof = list ? found.proof : first.proof
+  const list = !fact && found !== undefined && first === headlines[0]
+  const proof = list ? found.proof : complete(first.proof, most)
   // The first sentence about a list is the answer again.
   const how = list ? proof.how.replace(/^.*? fits? this filter: .*?\.(?= |$)/, '').trim() : proof.how
   const other = others(first, drawn).map((h) => h.text)
   const also = (list ? listFacts(found, partFor(atlas, look)) : other).map(line)
   const next = asked.answers.filter((a) => a.ready && a !== best).slice(0, 2)
-  const closed = waiting(asked, best)
+  const closed = fact ? [] : waiting(asked, best)
   const more = next.map((a) => ({
     ...a,
     says: pictureOf(atlas, { ...lookOf(a, atlas), where: undefined }).headlines[0]?.text,
@@ -293,14 +314,13 @@ export async function answer(input: Input): Promise<Result> {
         (a) =>
           `Look out: ${a.view} (${a.question}) fits better, but needs more data. ${a.missing.map((m) => m.hint).join(' ')}`,
       ),
-      ...(part ? [`This is about ${line(part.name)} alone, because the question names it.`] : []),
+      ...(part && !fact ? [`This is about ${line(part.name)} alone, because the question names it.`] : []),
       ...(about.length ? [`In the question: ${about.map((x) => line(x.text)).join('; ')}.`] : []),
-      ...facts,
       headlines.length
-        ? `${fact ? 'The picture says' : asked.lacks ? 'Near to the question' : 'Answer'}: ${line(first.text)}`
-        : `${fact ? 'The picture says' : 'Answer'}: no clear one. This data has nothing that stands out in this picture.`,
-      ...(how && !fact ? [`Where it comes from: ${line(how)}`] : []),
-      ...(fact ? [] : rowLines(proof, most ?? (list ? 15 : 5))),
+        ? `${asked.lacks ? 'Near to the question' : 'Answer'}: ${line(first.text)}`
+        : `Answer: no clear one. This data has nothing that stands out in this picture.`,
+      ...(how ? [`Where it comes from: ${line(how)}`] : []),
+      ...rowLines(proof, most ?? (list ? 15 : 5)),
       ...(own === undefined ? [] : truthIn(own, scene, 'your title')),
       ...(also.length ? ['The data also says:', ...also.map((t) => `- ${t}`)] : []),
       ...best.doubts.map((d) => `Doubt: ${d}.`),
@@ -331,11 +351,11 @@ export async function answer(input: Input): Promise<Result> {
       view: best.view,
       headline: own ?? first.text,
       ...(own !== undefined && { data: first.text }),
-      proof: { ...proof, rows: proof.rows.slice(0, input.number('limit') ?? proof.rows.length) },
+      proof: cut(proof, most ?? (list ? proof.rows.length : usualRows)),
       also,
       doubts: best.doubts,
       ...(asked.about.length && { about: asked.about }),
-      ...(fact && { fact }),
+      ...(fact && { fact: { ...fact, proof: cut(proof, most ?? usualRows) } }),
       ...(asked.lacks && { lacks: asked.lacks }),
       ...(asked.unknown && { unknown: asked.unknown }),
       ...(found && { count: found.ids.length, of: found.of }),

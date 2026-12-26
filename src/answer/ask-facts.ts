@@ -158,11 +158,13 @@ const sets: readonly [RegExp, string, string][] = [
 
 /** The hours that the ranking of failures takes when nobody gives them, as in the command `rank`. */
 const outage = 24
+/** People start a loop by hand after this time, as in the picture of an outage and in the command. */
+const coldStart = 4
 /** `What are our single points of failure?` It is the ranking of all failures, the worst one first. */
 export function failureFact(question: string, names: readonly Match[], atlas: Atlas): Fact | undefined {
   if (!/\bsingle[- ]points?[- ]of[- ]failures?\b/i.test(question) || names.length) return undefined
   if (!atlas.full.written.length) return undefined
-  const all = rank(atlas, { hours: outage })
+  const all = rank(atlas, { hours: outage, coldStart })
   const rows = all.filter((r) => r.others)
   const [worst] = rows
   if (!worst) return undefined

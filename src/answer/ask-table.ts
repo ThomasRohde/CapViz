@@ -412,10 +412,13 @@ function lookOf(
     }
   }
   const gap = a.label.includes('gap to the target')
+  // At level 1, an owner or a system has a capability in almost each box. One level deeper tells where its work is.
+  const deep = where && atlas.levels.length > 2 && atlas.nodes.filter((n) => n.depth === 2).length <= 100
   return {
     view: land ? 'territory' : 'map',
     ...(a.measure && { encode: { [land ? 'size' : 'color']: a.measure.id } }),
     ...(gap && { params: { shows: 'gap' } }),
+    ...(deep && { detail: 2 }),
     ...(place?.node && { focus: place.node.id }),
     ...(where && { where }),
     asked: question,
