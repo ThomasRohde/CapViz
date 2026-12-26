@@ -2,6 +2,7 @@ import { Atlas, createAtlas, isMonth, toMonths } from '../model/atlas.js'
 import { compareValues } from '../model/compare.js'
 import { levelsAbove } from '../model/count.js'
 import type { CapabilityInput, ItemInput, ModelInput, Node, StepInput } from '../model/types.js'
+import { comment, personal } from '../model/table.js'
 import { plain } from '../model/words.js'
 import type { Scene } from '../scene/frame.js'
 import { listed, many } from './say.js'
@@ -34,6 +35,8 @@ export interface Holds {
   descriptions: boolean
   /** True when the file has ids of the sender, such as `CC-4711`, and not only names and places as ids. */
   ids: boolean
+  /** The columns and sets of the file that can have names of people: the owners, a contact, the comments. */
+  people: readonly string[]
   /** The columns that only the lists of marked capabilities have. */
   marked: readonly string[]
   /** The columns and sets of the model that are not in the file. */
@@ -347,6 +350,10 @@ const named = (list: readonly CapabilityInput[] | undefined, path = ''): boolean
 const described = (list: readonly CapabilityInput[] | undefined): boolean =>
   (list ?? []).some((c) => !!c.description || described(c.children))
 
+/** Units have no names of people, and a column with their names often has the role `owner` too. */
+const unit =
+  /\b(units?|departments?|teams?|divisions?|organi[sz]ations?|afdelinge?r?|enhed(?:er)?|abteilung(?:en)?)$/i
+
 /** What is in the model of a file. `atlas` is the complete model. */
 export function holdsOf(
   model: ModelInput,
@@ -396,6 +403,12 @@ export function holdsOf(
       !/^(Domain|Part|Group|Parent|Level|Id|Name)$/.test(title)
     )
   })
+  const people = [
+    ...measures.filter(
+      (m) => /^(text|category)$/.test(m.type) && (personal.test(m.label) || comment.test(m.label)),
+    ),
+    ...sets.filter((s) => personal.test(s.label) || (s.role === 'owner' && !unit.test(s.label))),
+  ].map((x) => x.label)
   const inList = (label: string) => marked.some((m) => m === label || m.startsWith(label + ' ('))
   return {
     names,
@@ -406,6 +419,7 @@ export function holdsOf(
     ...(name && { part: name }),
     descriptions: described(model.roots),
     ids: own,
+    people,
     marked,
     left: [
       ...[...full.measures.values()].filter((m) => m.coverage > 0 && !measures.some((x) => x.id === m.id)),
@@ -417,6 +431,7 @@ export function holdsOf(
       `This file has ${listed(all)}.` +
       (marked.length
         ? ` The list of the marked capabilities also has ${listed(marked.map((m) => 'the ' + low(m)))}.`
-        : ''),
+        : '') +
+      (people.length ? ` Names of people can be in ${listed(people.map((p) => 'the ' + low(p)))}.` : ''),
   }
 }

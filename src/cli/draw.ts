@@ -430,7 +430,7 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
     )
   if (kind === 'html')
     text.push(
-      `The page is one file that works without a network${drawn.length > 1 ? ', with one button for each view' : ''}. A reader can point to a capability for its values and owner, select, zoom and change settings. Send it only to people who can see the data.`,
+      `The page is one file that works without a network${drawn.length > 1 ? ', with one button for each view' : ''}. A reader can point to a capability for its values, select, zoom and change settings. Send it only to people who can see the data.`,
       files[0].holds!,
     )
   return {
@@ -500,9 +500,23 @@ async function write(
   const { atlas } = source
   if (kind === 'html') {
     const name = title ?? (drawn.length === 1 ? drawn[0].title : undefined)
-    const { html, holds, left } = page(source, drawn, look, name, texts)
+    const { html, holds, left } = page(
+      source,
+      drawn,
+      look,
+      name,
+      texts,
+      input.on('all-columns') ? 'all' : 'shown',
+    )
     const none = left.map((l) => `Look out: the page does not have ${l.id}. ${l.because}`)
-    return [{ ...save(out, html, source), holds: [holds.says, ...none].join('\n') }]
+    const { length } = holds.left
+    const without = length
+      ? [
+          `It does not have ${length === 1 ? 'the column' : `the ${length} columns`} that no view here uses: ` +
+            `${some(holds.left, 6)}. For a page with all columns, add --all-columns.`,
+        ]
+      : []
+    return [{ ...save(out, html, source), holds: [holds.says, ...without, ...none].join('\n') }]
   }
   if (kind === 'pptx') {
     let slides = 0

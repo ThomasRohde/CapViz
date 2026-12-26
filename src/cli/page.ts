@@ -16,8 +16,8 @@ export interface Shown {
 }
 
 /**
- * One HTML file with live views, the model, the library and the fonts. It needs no server and no network. When the
- * user opened a part of the model, the file has nothing of the rest.
+ * One HTML file with live views, their data, the library and the fonts. It needs no server and no network. It has
+ * only the columns that the views use. When the user opened a part of the model, the file has nothing of the rest.
  */
 export function page(
   source: Source,
@@ -25,7 +25,7 @@ export function page(
   options: DrawOptions,
   title?: string,
   texts: readonly string[] = [],
-  share: PageOptions['share'] = 'all',
+  share: PageOptions['share'] = 'shown',
 ): Page {
   const { atlas } = source
   const several = shown.length > 1

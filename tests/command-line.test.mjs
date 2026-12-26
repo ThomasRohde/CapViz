@@ -664,6 +664,33 @@ test('a control character in a name is left out, and CapViz names its row', asyn
   await text('draw', 'bell.json', '--view', 'map', '--out', 'bell-2.svg')
 })
 
+test('a page of draw has the columns of its views, and names each column with people', async () => {
+  const head = 'Domain,Capability,Maturity,Cost,Capability owner,Comments,Status'
+  write(
+    'people.csv',
+    `${head}\nA,Buy,2,5,Ann Berg,See mail from June,Agreed\nA,Sell,3,9,Bo Holm,Ask Ann,Draft\n`,
+  )
+  const draws = ['draw', 'people.csv', '--view', 'relief', '--out']
+  const said = await text(...draws, 'small.html')
+  assert.match(said, /^This file has 3 names, the maturity and the cost\.$/m)
+  const lacks = /does not have the 3 columns that no view here uses: (.+)\. For a page .+ --all-columns/
+  assert.deepEqual(
+    lacks
+      .exec(said)[1]
+      .split(/, | and /)
+      .sort(),
+    ['Capability owners', 'Comments', 'Status'],
+  )
+  const secret = /Ann Berg|Bo Holm|See mail|Ask Ann|Draft/
+  assert.doesNotMatch(read('small.html'), secret)
+  const all = await text(...draws, 'all.html', '--all-columns')
+  assert.match(all, /Names of people can be in the comments and the capability owners\./)
+  assert.match(read('all.html'), secret)
+  // A view of the owners has them, and the message says it.
+  const owners = await text('draw', 'people.csv', '--view', 'jugglers', '--out', 'owners.html')
+  assert.match(owners, /Names of people can be in the capability owners\./)
+})
+
 test('a question in plain words finds the view, also for one domain', async () => {
   const bank = 'sample:retail-bank'
   const firstOf = async (question) =>

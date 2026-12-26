@@ -250,7 +250,7 @@ The result goes to stdout as text. Errors and hints go to stderr. With `--json`,
 
 A `.png` needs Chrome, Edge or Chromium on the computer. CapViz looks in the usual places. For a different place, set `CAPVIZ_BROWSER` to the path of the program. `.html`, `.svg` and `.pptx` need no browser.
 
-A `.html` page and a `.json` file hold the complete model. When a reader can see only a part of the data, use `--focus`: then the file holds only that part.
+A `.html` page has all names of the model, but only the columns that its views use. CapViz tells which ones, and which of them can have names of people. For a page with all columns, add `--all-columns` to `draw`. A `.json` file holds the complete model. When a reader can see only a part of the data, use `--focus`: then the file holds only that part.
 
 ## Check a model in a build
 
