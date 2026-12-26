@@ -281,8 +281,11 @@ export class Data {
 
   bind(measure: Measure, of = (node: Node) => this.atlas.number(measure, node)): Bound {
     const date = measure.type === 'date'
-    const values = date ? this.atlas.leaves.map((l) => this.atlas.number(measure, l) ?? 0) : []
-    const [low, high] = date ? [0, Math.max(1, ...values)] : measure.domain
+    // The scale of a date is the age in months, up to the oldest one, when the model does not give it.
+    const [low, high] =
+      date && !this.atlas.input.measures?.[measure.id]?.domain
+        ? oldest(this.atlas, measure)
+        : measure.domain
     const unit = date ? 'months' : measure.unit
     const own = measure.type === 'number' || date ? this.limits[measure.id] : undefined
     const read = own && readBands(own, measure.role)
@@ -313,6 +316,12 @@ export class Data {
     }
   }
 }
+
+/** The scale of a date: from now to the oldest one, in months. */
+export const oldest = (atlas: Atlas, measure: Measure): [number, number] => [
+  0,
+  Math.max(1, ...atlas.leaves.map((l) => atlas.number(measure, l) ?? 0)),
+]
 
 /** Facts about the work, which say nothing about how good it is. */
 const separate = new Set(['automation', 'visibility'])

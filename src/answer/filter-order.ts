@@ -145,14 +145,12 @@ export function orderOf(words: readonly string[]): Order | undefined {
   }
   const top = make(first, -3, -1)
   if (top) return top
-  const numbered = words.map((w) => parts(w)[0]).filter((n) => n !== undefined)
+  // A column can have only the numbers, as text.
+  const numberOf = (w: string) => parts(w)[0] ?? (/^\d{1,2}$/.test(w.trim()) ? Number(w) : undefined)
+  const numbered = words.map(numberOf).filter((n) => n !== undefined)
   const [low, high] = [Math.min(...numbered), Math.max(...numbered)]
   // Below the middle is weak, as for a column with numbers.
-  return make(
-    (w) => parts(w)[0] ?? (/^\d{1,2}$/.test(w.trim()) ? Number(w) : undefined),
-    Math.ceil((low + high) / 2) - 1,
-    Math.ceil(low + (high - low) * 0.75),
-  )
+  return make(numberOf, Math.ceil((low + high) / 2) - 1, Math.ceil(low + (high - low) * 0.75))
 }
 
 /** The order of a column with words, when CapViz knows one. */

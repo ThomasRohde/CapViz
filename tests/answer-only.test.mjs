@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { filterOf, find, isOnly, onlyScene, pictureOf, ringed } from '../dist/answers.js'
 import { onlyModel } from '../dist/answer/only.js'
-import { createAtlas, draw } from '../dist/capviz.js'
+import { createAtlas, draw, toSvg } from '../dist/capviz.js'
 
 const box = (name, maturity, owner) => ({ id: name.toLowerCase(), name, maturity, owner })
 // The weak ones of Anna are Quotes and Load. Orders is weak and has another owner, and Sail is not weak.
@@ -102,5 +102,21 @@ test('an age counts from the latest date of the complete data, also in a picture
     const age = (a) => a.number(a.measures.get('reviewed'), a.find('quotes'))
     assert.equal(Math.round(age(all)), months)
     assert.equal(age(few), age(all), String(asOf))
+    // Load is new and Quotes is old. Alone, Load has the same colour as beside Quotes.
+    const look = { width: 900, height: 500, encode: { color: 'reviewed' } }
+    assert.equal(
+      fillOf(onlyScene(all, { ids: ['load'], of: 2 }, look), 'load'),
+      fillOf(draw(all, 'map', look), 'load'),
+    )
   }
+})
+
+test('a domain with a colour of its own keeps it in the picture of a few capabilities', () => {
+  const [sell, ...rest] = model.roots
+  const green = createAtlas({ ...model, roots: [{ ...sell, color: '#0b7a3b' }, ...rest] })
+  const size = { width: 900, height: 500, uid: 'x' }
+  const colour = (scene) => /#0b7a3b/i.test(toSvg(scene))
+  assert.ok(colour(draw(green, 'map', size)))
+  assert.ok(colour(onlyScene(green, found, size)))
+  assert.equal(onlyModel(green, found.ids).find('sell').color, '#0B7A3B')
 })

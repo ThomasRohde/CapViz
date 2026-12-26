@@ -4,7 +4,7 @@ import type { CapabilityInput, MeasureInput, ModelInput, Node, SetInput } from '
 import type { DrawOptions, Scene } from '../scene/frame.js'
 import { drawView } from '../scene/frame.js'
 import { map } from '../views/map.js'
-import { support } from '../views/view.js'
+import { oldest, support } from '../views/view.js'
 import type { View } from '../views/view.js'
 import { listed, many } from './say.js'
 import type { Found, Look } from './types.js'
@@ -39,12 +39,14 @@ function small(part: Atlas, ids: readonly string[]): Atlas {
   const by = new Map<Node, Node[]>(part.domains.map((d) => [d, []]))
   for (const n of nodes) by.get(n.domain)?.push(n)
   const measures = [...part.measures.values()]
+  /** The colour that the model gives to a domain. */
+  const colored = (n: Node) => (n.color ? { color: n.color } : {})
   const copy = (n: Node): CapabilityInput => {
     const values = measures.flatMap((m) => {
       const v = m.type === 'series' ? n.data[m.id] : (part.value(m, n) ?? undefined)
       return v === undefined ? [] : [[m.id, v]]
     })
-    return { id: n.id, name: n.name, short: n.short, ...Object.fromEntries(values) }
+    return { id: n.id, name: n.name, short: n.short, ...colored(n), ...Object.fromEntries(values) }
   }
   // The found capabilities can lose the latest date of the data, and all ages count from it.
   const asOf = isDate(part.input.asOf) ? part.input.asOf : undefined
@@ -55,7 +57,8 @@ function small(part: Atlas, ids: readonly string[]): Atlas {
     measures: Object.fromEntries(
       measures.map((m): [string, MeasureInput] => {
         const categories = Object.fromEntries(m.categories.map(({ value, ...c }) => [value, c]))
-        const { label, type, role, unit, domain, aggregate } = m
+        const { label, type, role, unit, aggregate } = m
+        const domain = type === 'date' ? oldest(part, m) : m.domain
         const own = { ...part.input.measures?.[m.id], label, type, role, unit, aggregate }
         return [m.id, { ...own, domain, ...(m.categories.length && { categories }) }]
       }),
@@ -78,7 +81,15 @@ function small(part: Atlas, ids: readonly string[]): Atlas {
         ? []
         : own.length === 1 && own[0] === d
           ? [copy(d)]
-          : [{ id: d.id, name: d.name, short: d.short, children: own.filter((n) => n !== d).map(copy) }],
+          : [
+              {
+                id: d.id,
+                name: d.name,
+                short: d.short,
+                ...colored(d),
+                children: own.filter((n) => n !== d).map(copy),
+              },
+            ],
     ),
   }
   made = createAtlas(model, { root: true, now: day })

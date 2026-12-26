@@ -537,4 +537,15 @@ test('the words of CMMI have the order of CMMI, and other words for maturity kee
   assert.deepEqual(orderOf(numbered, 'maturity<"3 - Defined"').sort(), ['1 - Initial', '2 - Managed'])
   assert.deepEqual(orderOf(numbered, 'maturity>="2 - Managed"').sort(), ['2 - Managed', '3 - Defined'])
   assert.deepEqual(orderOf(['1 - High', '2 - Medium', '3 - Low'], 'maturity<Medium'), ['3 - Low'])
+  // Numbers as text have a low and a high end too.
+  const text = new Atlas({
+    measures: { maturity: { label: 'Maturity', type: 'category', role: 'maturity' } },
+    roots: ['1', '2', '3', '4', '5'].map((maturity) => ({ name: 'Work ' + maturity, maturity })),
+  })
+  const names = (question) => {
+    const { ids } = find(wordsToFilter(question, text), text)
+    return ids.map((id) => text.find(id).name).sort()
+  }
+  assert.deepEqual(names('Show me the weak capabilities'), ['Work 1', 'Work 2'])
+  assert.deepEqual(names('the strong capabilities'), ['Work 4', 'Work 5'])
 })

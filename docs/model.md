@@ -99,7 +99,7 @@ When a name does not tell the role, or when you want a better label, declare the
 }
 ```
 
-`domain` is the scale, from the lowest value to the highest value. `aggregate` tells how a group gets its value: `mean`, `sum`, `max` or `min`.
+`domain` is the scale, from the lowest value to the highest value. For a date, it is the age in months. `aggregate` tells how a group gets its value: `mean`, `sum`, `max` or `min`.
 
 **Limits for red, amber and green.** `bands` gives a measure your own limits:
 
