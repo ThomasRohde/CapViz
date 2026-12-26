@@ -480,6 +480,7 @@ test('a second drawing of the same model says the same', () => {
   many.sets.programmes.items = [...items, ...extra]
   const full = createAtlas(many)
   const small = { width: 620, height: 380, uid: 'same' }
-  assert.match(toSvg(draw(full, 'eyes', small)), /more programme/)
-  assert.equal(toSvg(draw(full, 'eyes', small)), toSvg(draw(full, 'eyes', small)))
+  const first = toSvg(draw(full, 'eyes', small))
+  assert.match(first, /more programme/)
+  assert.equal(toSvg(draw(full, 'eyes', small)), first)
 })
