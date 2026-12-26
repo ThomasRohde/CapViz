@@ -396,14 +396,18 @@ export const bedrock = defineView({
             tall = below - above - 8
           const text = item?.name ?? soundText(s, stated)
           const upright = wide < 74 && tall > wide
-          const name = c.text.place(text, {
+          const place = {
             width: upright ? tall - 8 : wide - 14,
             height: upright ? wide - 6 : tall,
             max: Math.max(c.smallest, wide > 90 ? 17 : 13.5),
             min: Math.max(8, c.smallest),
             weight: 600,
             lines: 3,
-          })
+          }
+          const full = c.text.place(text, place)
+          // The colour of the block tells the state, so the number alone is enough in a low one.
+          const name =
+            full.cut && s.rest ? c.text.place(text.split(/ (?=ageing|at the)|,/)[0], place) : full
           const label = [
             item &&
               (bad === 2 || (bad === 0 && k > 1)) &&

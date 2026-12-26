@@ -1,0 +1,328 @@
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { test } from 'node:test'
+import { deckBytes, pictureOf } from '../dist/answers.js'
+import { createAtlas, toDeckBytes } from '../dist/capviz.js'
+import { cutAtWord } from '../dist/office/measure.js'
+import { slideSize } from '../dist/office/size.js'
+import { xmlText } from '../dist/office/xml.js'
+import { readZip } from '../dist/office/zip.js'
+import { json } from './samples.mjs'
+
+const folder = new URL('files/templates/', import.meta.url)
+const template = (name) =>
+  new Uint8Array(
+    readFileSync(
+      new URL(
+        readdirSync(folder).find((f) => f.startsWith(name + '.')),
+        folder,
+      ),
+    ),
+  )
+const plain = (s) => s.replace(/&amp;/g, '&').replace(/&#10;/g, ' ')
+
+/** The slides of a file: each text with its name and its size in points, and the notes. */
+async function slidesOf(bytes) {
+  const zip = readZip(bytes)
+  const part = async (name) => xmlText(await zip.get(name).read())
+  const names = [...zip.keys()].filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n))
+  names.sort((a, b) => a.match(/\d+/)[0] - b.match(/\d+/)[0])
+  return Promise.all(
+    names.map(async (name) => {
+      const xml = await part(name)
+      const shapes = [...xml.matchAll(/<p:sp>.*?<\/p:sp>/gs)].map(([s]) => ({
+        name: plain(/<p:cNvPr id="\d+" name="([^"]*)"/.exec(s)[1]),
+        text: plain([...s.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join(' ')),
+        sizes: [...s.matchAll(/<a:rPr[^>]* sz="(\d+)"[^>]*>(?:(?!<\/a:r>).)*<a:t>([^<]*)/gs)]
+          .filter((m) => m[2].trim())
+          .map((m) => m[1] / 100),
+      }))
+      const own = name.replace('slides/slide', 'notesSlides/notesSlide')
+      const notes = zip.has(own) ? plain((await part(own)).replace(/<[^>]+>/g, ' ')) : ''
+      return { shapes, notes, find: (n) => shapes.find((s) => s.name === n)?.text }
+    }),
+  )
+}
+
+/** Each text of a drawing, with its lines as one text. */
+function textsOf(scene) {
+  const words = (m) => m.children.map((c) => (typeof c === 'string' ? c : words(c))).join(' ')
+  const out = []
+  const visit = (m) => {
+    if (m.tag === 'text') out.push(words(m).replace(/\s+/g, ' ').trim())
+    else for (const c of m.children) if (typeof c !== 'string') visit(c)
+  }
+  scene.marks.forEach(visit)
+  return out.filter(Boolean)
+}
+const slide = (atlas, look, paper = slideSize) => pictureOf(atlas, look, paper).scene
+/** The letters as a word: `Aa`, `Ab`, and so on. No two names begin with the same word. */
+const word = (i) => String.fromCharCode(65 + Math.floor(i / 26)) + String.fromCharCode(97 + (i % 26))
+const flat = (n, more = () => ({})) =>
+  Array.from({ length: n }, (_, i) => ({ id: 'c' + i, name: `${word(i)}ro planning unit`, ...more(i) }))
+/** The place for a picture on a slide of 10 by 7.5 inches. */
+const small = { width: 564, height: 432, wide: { width: 757, height: 386 } }
+
+test('no picture of a slide has a text below 10 points, also in a template of 4:3', async () => {
+  const bank = json('retail-bank')
+  for (const options of [{}, { template: template('plain') }, { template: template('company') }]) {
+    const slides = await slidesOf(await toDeckBytes(bank, { parts: false, ...options }))
+    assert.ok(slides.length > 40)
+    const low = slides.flatMap((s) =>
+      s.shapes.flatMap((x) => x.sizes.filter((size) => size < 9.99).map((size) => `${size} ${x.text}`)),
+    )
+    assert.deepEqual(low, [])
+  }
+})
+
+test('a goods yard without room for each train has names on all trains that stay, and tells the others', () => {
+  // Capability i needs the i before it, so the trains have 0 to 39 wagons.
+  const links = Array.from({ length: 40 }, (_, i) =>
+    Array.from({ length: i }, (_, j) => ({ from: 'c' + j, to: 'c' + i })),
+  ).flat()
+  const atlas = createAtlas({ name: 'Yard', capabilities: flat(40), links })
+  const texts = textsOf(slide(atlas, { view: 'freight' }))
+  const says = texts
+    .map((t) => /^The (\d+) longest of 40 trains\. (\d+) more trains? ha/.exec(t))
+    .find(Boolean)
+  assert.ok(says, 'the slide tells that some trains are not there')
+  const [here, left] = [Number(says[1]), Number(says[2])]
+  assert.equal(here + left, 40)
+  assert.ok(here >= 2)
+  // The longest train belongs to the last capability, and its number of wagons stands on it.
+  assert.ok(texts.includes('39'))
+  assert.ok(texts.some((t) => t.startsWith(word(39) + 'ro')))
+  // The longest one that stays away has as many wagons as there are shorter ones: 40 - here - 1.
+  assert.match(says.input, new RegExp(`${left - 1} wagons? or fewer`))
+})
+
+test('a receipt on a slide has fewer products, and says what the others cost', () => {
+  // Five products with 9 capabilities each. A product k has lines of k + 1, so it costs 9, 18, 27, 36 and 45 of 135.
+  const capabilities = flat(45, (i) => ({ spend: Math.floor(i / 9) + 1 }))
+  const items = Array.from({ length: 5 }, (_, k) => ({
+    id: 'p' + k,
+    name: 'Product ' + word(k),
+    capabilities: capabilities.slice(k * 9, k * 9 + 9).map((c) => c.id),
+  }))
+  const atlas = createAtlas({
+    name: 'Shop',
+    attributes: [{ id: 'spend', label: 'Spend', role: 'cost', unit: 'euro' }],
+    capabilities,
+    sets: { products: { label: 'Products', role: 'products', items } },
+  })
+  const texts = textsOf(slide(atlas, { view: 'receipt' }, small))
+  const says = texts.map((t) =>
+    /^The (\d) largest of 5 receipts\. (\d) more receipts? ha\w+ (\d+)% of/.exec(t),
+  )
+  const [, here, left, part] = says.find(Boolean).map(Number)
+  assert.equal(here + left, 5)
+  const cheap = [9, 18, 27, 36].slice(0, left).reduce((a, b) => a + b)
+  assert.equal(part, Math.round((100 * cheap) / 135))
+  // The most expensive ones are there with their full names.
+  assert.ok(texts.includes('Product Ae'))
+  assert.ok(!texts.includes('Product Aa'))
+})
+
+test('a rock with very many old systems has names that fit, and one block for the others', () => {
+  const capabilities = Array.from({ length: 12 }, (_, d) => ({
+    id: 'd' + d,
+    name: 'Domain ' + word(d),
+    children: [{ id: 'c' + d, name: 'Part ' + word(d) }],
+  }))
+  // Each domain stands on 20 ageing systems and on 4 others.
+  const items = capabilities.flatMap((d, k) =>
+    Array.from({ length: 24 }, (_, i) => ({
+      id: `s${k}-${i}`,
+      name: `Core ${word(k)}${i}`,
+      state: i < 20 ? 'ageing' : 'current',
+      capabilities: ['c' + k],
+    })),
+  )
+  const atlas = createAtlas({
+    name: 'Rock',
+    capabilities,
+    sets: { systems: { label: 'Systems', role: 'systems', items } },
+  })
+  const texts = textsOf(slide(atlas, { view: 'bedrock' }))
+  for (let k = 0; k < 12; k++) {
+    const named = texts.filter((t) => t.startsWith(`Core ${word(k)}`)).length
+    assert.ok(named >= 3, `${named} names`)
+    assert.ok(texts.some((t) => [`${20 - named} more ageing`, `${20 - named} more`].includes(t)))
+  }
+  assert.equal(texts.filter((t) => t === '4 supported').length, 12)
+  assert.ok(!texts.some((t) => t.includes('…')))
+})
+
+test('the periodic table has a symbol in each cell, and asks about owners when it shows owners', () => {
+  const capabilities = Array.from({ length: 12 }, (_, d) => ({
+    id: 'd' + d,
+    name: 'Domain ' + word(d),
+    children: flat(9).map((c, i) => ({
+      id: `c${d}-${i}`,
+      name: `${word(d * 9 + i)}ro planning`,
+      owner: 'Ann',
+    })),
+  }))
+  const input = {
+    name: 'Table',
+    capabilities,
+    sets: {
+      owner: {
+        label: 'Capability owners',
+        role: 'units',
+        items: [{ id: 'ann', name: 'Ann', capabilities: capabilities.map((d) => d.children[0].id) }],
+      },
+    },
+  }
+  // A person chose the lowest level, so the slide has 108 small cells.
+  const scene = slide(createAtlas(input), { view: 'periodic', detail: 'all' })
+  const cells = textsOf(scene).filter((t) => /^\p{Lu}[\p{Ll}\d]+$/u.test(t) && t.length <= 3 && t !== 'Ann')
+  assert.equal(new Set(cells).size, 108)
+  assert.equal(scene.question, 'Which capabilities belong to each of the capability owners?')
+})
+
+test('the shock wave names each part, the capability that stops, and the time of the question', () => {
+  const capabilities = [
+    'Customer relations',
+    'Risk and compliance',
+    'Technology and data',
+    'Corporate services',
+  ].map((name, d) => ({
+    id: 'd' + d,
+    name,
+    // The last part is very small, and has almost no room at the ring.
+    children: flat(d === 3 ? 1 : 24).map((c, i) => ({ id: `c${d}-${i}`, name: `${word(d * 24 + i)}ro` })),
+  }))
+  const links = [
+    { from: 'c0-0', to: 'c1-0', delay: 2 },
+    { from: 'c0-0', to: 'c2-0', delay: 6 },
+    { from: 'c0-0', to: 'c2-1', delay: 40 },
+  ]
+  const atlas = createAtlas({ name: 'Wave', capabilities, links })
+  const texts = textsOf(slide(atlas, { view: 'shockwave', params: { capability: 'c0-0', hours: 8 } }))
+  for (const d of capabilities) assert.ok(texts.includes(d.name), d.name)
+  assert.ok(
+    texts.some((t) => t === 'Aaro'),
+    'the centre',
+  )
+  assert.ok(texts.includes('8 hours'))
+  // The two that feel it within 8 hours have a name in the ring or below it. Two days are too late.
+  const all = texts.join(' | ')
+  assert.match(all, new RegExp(word(24) + 'ro'))
+  assert.match(all, new RegExp(word(48) + 'ro'))
+})
+
+test('the arrivals have rows with their programme and their status on the slide of a company', () => {
+  const capabilities = Array.from({ length: 12 }, (_, d) => ({
+    id: 'd' + d,
+    name: 'Domain with a name ' + word(d),
+    children: [
+      { id: 'a' + d, name: `${word(d)}ro planning`, maturity: 2, target: 4 },
+      { id: 'b' + d, name: `${word(d + 12)}ro planning`, maturity: 2, target: 3 },
+    ],
+  }))
+  const atlas = createAtlas({
+    name: 'Board',
+    asOf: '2026-11-01',
+    attributes: [
+      { id: 'maturity', label: 'Maturity', role: 'maturity', min: 1, max: 5 },
+      { id: 'target', label: 'Target', role: 'target', min: 1, max: 5 },
+    ],
+    capabilities,
+    sets: {
+      projects: {
+        label: 'Projects',
+        role: 'programmes',
+        items: capabilities.map((d, i) => ({
+          id: 'p' + i,
+          name: 'Renew ' + word(i),
+          start: '2026-01',
+          end: `2027-${String(i + 1).padStart(2, '0')}`,
+          capabilities: ['a' + i],
+        })),
+      },
+    },
+  })
+  const texts = textsOf(slide(atlas, { view: 'arrivals', detail: 'all' }, small))
+  const rows = texts.filter((t) => /^Renew A\w$/.test(t))
+  assert.ok(rows.length >= 6, `${rows.length} rows`)
+  assert.equal(texts.filter((t) => t === 'On time').length, rows.length + 1)
+  // The legend of 12 gates took the place of the rows.
+  assert.ok(!texts.some((t) => t.startsWith('Domain with')))
+})
+
+test('a long title keeps its beginning, and the notes have it in full', async () => {
+  const title = Array.from({ length: 60 }, (_, i) => 'word' + i).join(' ')
+  const bank = createAtlas(json('retail-bank'))
+  const deck = { title: 'T', slides: [{ id: 'a', view: 'map', headline: title, own: true }] }
+  for (const options of [{}, { template: template('plain') }, { template: template('one') }]) {
+    const bytes = await deckBytes(deck, bank, { cover: false, ...options })
+    const [s] = await slidesOf(bytes)
+    const shown = s.find('Title')
+    assert.ok(shown.endsWith('…') && shown.length > 60, shown)
+    assert.ok(title.startsWith(shown.slice(0, -1) + ' '), 'the cut is at the end of a word')
+    assert.ok(s.notes.includes(title))
+  }
+  assert.equal(
+    cutAtWord('one two, three', (s) => s.length <= 9),
+    'one two…',
+  )
+  assert.equal(
+    cutAtWord('abcdefghij', (s) => s.length <= 5),
+    'abcd…',
+  )
+})
+
+test('the line at the bottom of a template says the model one time', async () => {
+  const input = { ...json('retail-bank'), name: 'Harbour bank', source: 'Harbour bank' }
+  const deck = { title: 'T', slides: [{ id: 'a', view: 'map', headline: 'A title', own: true }] }
+  for (const name of readdirSync(folder).map((f) => f.split('.')[0])) {
+    const bytes = await deckBytes(deck, createAtlas(input), { cover: false, template: template(name) })
+    const [s] = await slidesOf(bytes)
+    const small = s.shapes.filter((x) => /^(Label|Source|Label and source)$/.test(x.name))
+    assert.equal(
+      small
+        .map((x) => x.text)
+        .join(' ')
+        .split('Harbour bank').length - 1,
+      1,
+      name,
+    )
+    for (const x of small)
+      assert.ok(
+        x.sizes.every((size) => size >= 10),
+        name,
+      )
+  }
+})
+
+test('a ranking as the title has its rows beside the picture', async () => {
+  // Ann has 3 capabilities, Bo has 2 and Cy has 1.
+  const owners = ['Ann', 'Ann', 'Ann', 'Bo', 'Bo', 'Cy']
+  const atlas = createAtlas({
+    name: 'Owners',
+    capabilities: flat(6),
+    sets: {
+      owner: {
+        label: 'Capability owners',
+        role: 'units',
+        items: ['Ann', 'Bo', 'Cy'].map((name) => ({
+          id: name,
+          name,
+          capabilities: owners.flatMap((o, i) => (o === name ? ['c' + i] : [])),
+        })),
+      },
+    },
+  })
+  const { factOf } = await import('../dist/answer/ask.js')
+  const fact = factOf('Which owner has the most capabilities?', atlas)
+  assert.match(fact.text, /^Ann .*: 3$/)
+  const bytes = await deckBytes(
+    { title: 'T', slides: [{ id: 'a', headline: fact.text, ...fact.look }] },
+    atlas,
+    { cover: false },
+  )
+  const [s] = await slidesOf(bytes)
+  assert.equal(s.find('Title'), fact.text)
+  assert.match(s.find('Findings'), /^Ann: 3 Bo: 2 Cy: 1/)
+})

@@ -276,8 +276,9 @@ export const freight = defineView({
     const longest = c.param('order') === 'long'
     const ties = tiesOf(c)
     const lit = c.atlas.find(String(c.param('capability')))?.leaves[0] ?? hub(c)
-    const p = c.keep(['yard', direction, longest, c.smallest && lit.id].join(' '), () =>
-      planOf(c, trainsOf(c, ties, direction), longest, hub(c), lit),
+    const asked = lit === hub(c) ? undefined : lit
+    const p = c.keep(['yard', direction, longest, c.smallest && asked?.id].join(' '), () =>
+      planOf(c, trainsOf(c, ties, direction), longest, hub(c), asked),
     )
     if (p.enlarge > 1) c.enlarge = p.enlarge
     const yard: Yard = { c, p, look: lookOf(c.theme), lit }
@@ -288,10 +289,16 @@ export const freight = defineView({
     )
     legend(yard, direction, ties)
     if (p.left.length) {
-      const [most] = p.left.map((t) => t.wagons.length).sort((a, b) => b - a)
-      const here = c.atlas.leaves.length - p.left.length
+      const most = Math.max(...p.left.map((t) => t.wagons.length))
+      const here = p.bands.flatMap((b) => b.parts.flatMap((q) => (q.from ? [] : [q.train])))
+      // The train of the chosen capability can be a short one.
+      const extra = here.find((t) => t.node === asked && t.wagons.length < most)
+      const long = here.length - (extra ? 1 : 0)
+      const more = count(p.left.length, 'more train') + (p.left.length === 1 ? ' has ' : ' have ')
       c.leftOut(
-        `The ${here === 1 ? 'longest' : `${here} longest`} of ${c.atlas.leaves.length} trains. ${count(p.left.length, 'more train')} ${p.left.length === 1 ? 'has' : 'have'} ${most ? `${most} wagons or fewer` : 'no wagon'}`,
+        `The ${long === 1 ? 'longest' : `${long} longest`} of ${c.atlas.leaves.length} trains${extra ? `, and the one of ${extra.node.short}` : ''}. ` +
+          more +
+          (most ? `${count(most, 'wagon')} or fewer` : 'no wagon'),
       )
     }
     if (ties.list.some(({ from, to }) => isOut(from) || isOut(to)))

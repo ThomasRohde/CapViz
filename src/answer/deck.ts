@@ -13,7 +13,8 @@ import type { Drawn, Paper } from './deck-scene.js'
 import { ringed } from './filter-marks.js'
 import { isOnly } from './only.js'
 import { number } from './say.js'
-import type { DeckSlide, Headline, Proof, SavedDeck, SlideReview } from './types.js'
+import type { Scene } from '../scene/frame.js'
+import type { DeckSlide, Found, Headline, Proof, SavedDeck, SlideReview } from './types.js'
 
 export { planDeck, planDeckSteps, purposes, purposesFor } from './deck-plan.js'
 export type { PlanOptions, PlanProgress } from './deck-plan.js'
@@ -160,6 +161,12 @@ function roomFor(lines: readonly string[], { high, wide } = { high: 20, wide: 32
   return fits < 0 ? lines.length : Math.max(1, fits)
 }
 
+/** Nobody can ask a slide what a number at a ring says. */
+function ringText({ ids }: Found, scene: Scene) {
+  const most = ringed(ids, scene)
+  return most > 1 ? [`A ring with ${most} is around ${most} of the ${number(ids.length)}.`] : []
+}
+
 /**
  * The sentences at the side: the first names of a filter, or what else the picture says. A headline is true also when a
  * person does not see the picture, so the other headlines come first. A finding can tell about the groups of a higher
@@ -181,7 +188,11 @@ function textsOf(
       v === undefined || v === '' ? name : `${name}: ${exact(v)}${unit && unit !== '%' ? ' ' : ''}${unit}`,
     )
     const shown = lines.slice(0, roomFor(lines, dense))
-    return [...shown, ...(shown.length < ranked ? [`And ${number(ranked - shown.length)} more.`] : [])]
+    return [
+      ...shown,
+      ...(shown.length < ranked ? [`And ${number(ranked - shown.length)} more.`] : []),
+      ...(found && !isOnly(slide, found) ? ringText(found, scene) : []),
+    ]
   }
   if (found) {
     // A row tells only what the filter asks for. The notes have all columns.
@@ -194,12 +205,10 @@ function textsOf(
     const whole = [lines, names].find((l) => l.length >= all && roomFor(l, dense) >= all)
     const shown = whole ?? lines.slice(0, roomFor(lines, dense))
     const left = all - shown.length
-    // Nobody can ask a slide what a number at a ring says.
-    const most = isOnly(slide, found) ? 0 : ringed(found.ids, scene)
     return [
       ...shown,
       ...(left ? [`And ${number(left)} more.`] : []),
-      ...(most > 1 ? [`A ring with ${most} is around ${most} of the ${number(all)}.`] : []),
+      ...(isOnly(slide, found) ? [] : ringText(found, scene)),
     ]
   }
   const { atlas } = scene

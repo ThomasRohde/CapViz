@@ -302,8 +302,8 @@ export function planOf(
   trains: readonly Train[],
   longest: boolean,
   main: Node,
-  /** The train of this one never stays away. */
-  asked = main,
+  /** The train of the one that a person chose never stays away. */
+  asked?: Node,
 ): Plan & { left: readonly Train[] } {
   const all = yardOf(c, trains, longest, main)
   if (!c.smallest || all.enlarge === 1) return { ...all, left: [] }
