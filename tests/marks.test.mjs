@@ -194,7 +194,7 @@ test('the map can show the gap to the target', () => {
   const scene = draw(model, 'map', { params: { shows: 'gap' } })
   assert.deepEqual(says(scene).slice(1), [
     'The largest gap to the target is 2: A.',
-    '2 of 3 capabilities are at the target or above it.',
+    '2 of the 3 capabilities with a value are at the target or above it.',
   ])
   const shown = texts(scene)
   for (const text of ['Gap to the target', '2', '0', '-0.5', 'No value (1)'])
