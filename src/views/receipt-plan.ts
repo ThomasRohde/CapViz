@@ -71,7 +71,9 @@ export function planOf(
   note: boolean,
   /** The least width of a receipt and of the strip, so that most names have room. */
   least: { receipt: number; strip: number } = { receipt: paper.narrow, strip: paper.strip },
-): Plan {
+  /** The least scale, when a reader cannot see small letters. */
+  floor = width < 1000 ? 0.62 : 0.83,
+): Plan | undefined {
   let best: Plan | undefined
   let top = -1
   const items = lines.length
@@ -93,14 +95,14 @@ export function planOf(
             const across = folds * (least.strip + 12) + (folds ? 22 : 0)
             const grid = columns * least.receipt + (columns - 1) * paper.gap
             const largest = Math.min(
-              1.75,
+              Math.max(1.75, floor / 0.84),
               side ? width / (grid + across) : Math.min(width / grid, width / (across || 1)),
               height / (side || !folds ? needed : needed + tall(3) + 30),
             )
             // A little smaller can be better, when it gives room for all lines.
             for (const less of [1, 0.96, 0.92, 0.88, 0.84]) {
               const scale = largest * less
-              if (scale < (width < 1000 ? 0.62 : 0.83)) continue
+              if (scale < floor) continue
               const left = side ? height : height - (needed + 26) * scale
               const room = folds ? Math.min(loose, folded(left, folds, scale)) : 0
               if (folds && room < Math.min(3, loose)) continue
@@ -155,21 +157,21 @@ export function planOf(
             }
           }
       }
-  // A very small space gets the receipts alone, with few lines.
-  return (
-    best ?? {
-      scale: 0.5,
-      most: 3,
-      columns: items,
-      rows: 1,
-      place: width / items,
-      width: (width / items) * 0.9,
-      left: 0,
-      below: false,
-      folds: 0,
-      strip: 0,
-      box: { x: width, y: 0, width: 0, height },
-      room: 0,
-    }
-  )
+  return best
 }
+
+/** A very small space gets the receipts alone, with few lines. */
+export const tinyPlan = (width: number, height: number, items: number): Plan => ({
+  scale: 0.5,
+  most: 3,
+  columns: items,
+  rows: 1,
+  place: width / items,
+  width: (width / items) * 0.9,
+  left: 0,
+  below: false,
+  folds: 0,
+  strip: 0,
+  box: { x: width, y: 0, width: 0, height },
+  room: 0,
+})

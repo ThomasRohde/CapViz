@@ -2,7 +2,7 @@ import { contrast } from '../scene/color.js'
 import type { Theme } from '../scene/theme.js'
 import { isWide, sectionsXml } from './design.js'
 import type { Design, Page, Parts, Slides, TextPage, ViewPage } from './design.js'
-import { fitList, linesOf, sizeFor, sizesFrom, widthOf } from './measure.js'
+import { cutAtWord, fitList, linesOf, sizeFor, sizesFrom, widthOf } from './measure.js'
 import type { Print } from './measure.js'
 import { addNotesMaster, addSettings } from './own.js'
 import { endingOf, pathTo, relsOf } from './package.js'
@@ -119,6 +119,11 @@ const bodyOf = (t: Template, l: Layout) =>
     .filter((p) => isText(p) && p.type !== 'subTitle' && visible(t.page, p.spot))
     .sort((a, b) => areaOf(b.spot!) - areaOf(a.spot!))[0] as Place | undefined
 
+/** True for "Retail Bank Reference Model" and the name "Retail bank". A part of a word is not enough. */
+const beginsWith = (text: string, name: string) =>
+  text.trim().toLowerCase().startsWith(name.toLowerCase()) &&
+  !/^\p{L}/u.test(text.trim().slice(name.length))
+
 /** The name of the view and the source share one line, when the layout has no place for one of them. */
 function needsLine(t: Template, l: Layout) {
   const { sub, foot } = t.lines(l, titleOf(t, l)?.spot)
@@ -220,7 +225,8 @@ function choose(t: Template): Choice {
 /** The place of the picture on a slide with sentences. */
 function pictureIn(t: Template, c: Choice, wide = false) {
   const room = titleOf(t, c.view) ? c.room : belowTitle(c.room, t.scale)
-  return placesIn(room, t.scale, true, needsLine(t, c.view), 0, wide).picture
+  // Each slide of a deck has a link back to the answer, and it can take a line from the picture.
+  return placesIn(room, t.scale, true, needsLine(t, c.view), 1, wide).picture
 }
 
 /** The ground of the picture: the slide itself, or a white card where a drawing does not suit the slide. */
@@ -257,7 +263,8 @@ export async function templateLook(bytes: Uint8Array): Promise<TemplateLook> {
   const c = choose(t)
   const picture = pictureIn(t, c)
   const wide = pictureIn(t, c, true)
-  const size = (v: number, least: number) => Math.max(least, Math.round((v / t.scale) * units))
+  // Letters have the same size in points on a small slide, so its picture has fewer of them, and not smaller ones.
+  const size = (v: number, least: number) => Math.max(least, Math.round((v / Math.max(1, t.scale)) * units))
   const { major, minor } = c.view.master.theme
   const notes: string[] = []
   const strange = [...new Set([minor, major])].filter((f) => widthOf(f) === undefined)
@@ -294,6 +301,9 @@ async function labelled(t: Template) {
   const own = links.find((r) => r.type === 'custom-properties')?.part
   return own !== undefined && /MSIP_Label_/.test(await t.file.text(own))
 }
+
+/** The smallest text on a slide in points. */
+const least = 10
 
 // The slides --------------------------------------------------------------------------------------
 
@@ -372,6 +382,7 @@ class CompanyDesign implements Design {
     return {
       shapes,
       layout: layout.part,
+      ...(this.full && { full: this.full }),
       ...(map && {
         map: `<p:clrMapOvr><a:overrideClrMapping${Object.entries(map.attrs)
           .filter(([k]) => !k.includes(':'))
@@ -385,25 +396,30 @@ class CompanyDesign implements Design {
    * A text that the template has a place for. It gets smaller before it goes out of its place. A line can be
    * smaller than the others: `part` is its size next to theirs.
    */
+  /** The complete title of the last slide, when the slide has only its first words. */
+  private full?: string
   private filled(
     layout: Layout,
     place: Place,
     id: number,
     name: string,
-    lines: readonly { text: string; part?: number }[],
+    given: readonly { text: string; part?: number }[],
     /** Another place than the one of the layout. */
     spot?: Spot,
   ): string {
+    let lines = given
     const { t } = this
     const w = t.writing(layout, spot ? { ...place, spot } : place)
     const look: Print = { font: w.font, bold: w.bold, caps: w.caps }
-    const of = (size: number, part = 1) => (part === 1 ? size : Math.max(8, Math.round(size * part)))
+    const of = (size: number, part = 1) => (part === 1 ? size : Math.max(10, Math.round(size * part)))
     const counts = (s: number) => lines.map((l) => linesOf(l.text, of(s, l.part), w.width * 0.98, look))
-    const sizes = sizesFrom(w.size, Math.min(w.size, Math.max(9, w.size * 0.4)))
+    // The place of the company can be for a very small text, and a board cannot read that.
+    const usual = Math.max(w.size, least)
+    const sizes = sizesFrom(usual, Math.min(usual, Math.max(name === 'Title' ? 12 : least, w.size * 0.4)))
     const fits = (s: number) => {
       const used = counts(s)
       // The company says that one line of the usual size fits here.
-      if (lines.length === 1 && used[0] === 1 && s === w.size) return true
+      if (lines.length === 1 && used[0] === 1 && s === usual) return true
       const high = lines.reduce((sum, l, i) => sum + used[i] * of(s, l.part) * w.leading, 0)
       return high + (lines.length - 1) * w.before * (s / w.size) <= w.height * 1.01
     }
@@ -411,6 +427,15 @@ class CompanyDesign implements Design {
     const size =
       sizes.find((s) => s >= w.size * 0.8 && lines.length === 1 && counts(s)[0] === 1 && fits(s)) ??
       sizeFor(sizes, fits)
+    if (given.length === 1) {
+      const [{ text, part }] = given
+      const short = cutAtWord(text, (cut) => {
+        lines = [{ text: cut, part }]
+        return fits(size) || counts(size)[0] === 1
+      })
+      lines = [{ text: short, part }]
+      if (short !== text && name === 'Title') this.full = text
+    }
     const color = this.colorFor(layout, place)
     return holder({
       id,
@@ -442,6 +467,7 @@ class CompanyDesign implements Design {
   }
 
   private title(layout: Layout, text: string, room: Spot) {
+    this.full = undefined
     const place = titleOf(this.t, layout)
     if (place) {
       const w = this.t.writing(layout, place)
@@ -455,9 +481,15 @@ class CompanyDesign implements Design {
     const height = titleHeight * scale
     const font = layout.master.theme.major
     const size = sizeFor(
-      sizesFrom(Math.round(26 * scale), 10),
+      sizesFrom(Math.round(26 * scale), 12),
       (s) => linesOf(text, s, room.width * 72 * 0.97, { font, bold: true }) === 1,
     )
+    const rows = Math.max(1, Math.floor((height * 72) / (size * 1.2)))
+    const short = cutAtWord(
+      text,
+      (cut) => linesOf(cut, size, room.width * 72 * 0.97, { font, bold: true }) <= rows,
+    )
+    if (short !== text) this.full = text
     const spot = { ...room, height }
     const { xml } = this.t.inkOn(layout, this.t.groundAt(layout, spot))
     return {
@@ -467,7 +499,7 @@ class CompanyDesign implements Design {
         spot,
         body: flush('t'),
         text: paragraph(
-          text,
+          short,
           '',
           sized(size) + ' b="1"',
           `<a:solidFill>${xml}</a:solidFill><a:latin typeface="+mj-lt"/>`,
@@ -542,6 +574,20 @@ class CompanyDesign implements Design {
    * no place there goes in one line at the bottom of the free room.
    */
   private small(layout: Layout, spot: Spot, label: string | undefined, source: string | undefined) {
+    // The label often has the name of the model, and one time is enough.
+    if (source && label?.includes(source.trim())) source = undefined
+    if (source)
+      label = label
+        ?.split(/(?<=[.?!]) /)
+        .filter((part) => !beginsWith(source!, part.replace(/\.$/, '')))
+        .map((part) => {
+          // "Iceberg, Insurer." keeps the name of the view.
+          const at = part.lastIndexOf(', ')
+          return at > 0 && beginsWith(source!, part.slice(at + 2).replace(/\.$/, ''))
+            ? part.slice(0, at) + '.'
+            : part
+        })
+        .join(' ')
     const { t } = this
     const { sub, foot } = t.lines(layout, titleOf(t, layout)?.spot)
     let xml = ''
@@ -551,15 +597,17 @@ class CompanyDesign implements Design {
     if (source && foot) xml += this.filled(layout, foot, 6, 'Source', [{ text: source }])
     else if (source) rest.push(source)
     if (!rest.length) return { xml, line: false }
-    const text = rest
+    const all = rest
       .map((s) => s.trim())
       .join('. ')
       .replace(/([.!?…])\. /g, '$1 ')
-    const font = layout.master.theme.minor
+    const look = { font: layout.master.theme.minor }
+    const fits = (size: number) => (s: string) => linesOf(s, size, spot.width * 72 * 0.96, look) === 1
     const size = sizeFor(
-      sizesFrom(Math.max(9, Math.round(10 * t.scale)), Math.max(8, Math.round(9 * t.scale))),
-      (s) => linesOf(text, s, spot.width * 72 * 0.96, { font }) === 1,
+      sizesFrom(Math.max(least, Math.round(10 * t.scale)), Math.max(least, Math.round(9 * t.scale))),
+      (s) => fits(s)(all),
     )
+    const text = cutAtWord(all, fits(size))
     const o = { id: 8, name: rest.length > 1 ? 'Label and source' : label ? 'Label' : 'Source', spot, size }
     return { xml: xml + this.note(layout, { ...o, lines: [text], quiet: true, anchor: 'b' }), line: true }
   }
@@ -601,7 +649,7 @@ class CompanyDesign implements Design {
     const wide = p.findings.length > 0 && isWide(p.shape, places(false).picture, places(true).picture)
     const at = places(wide)
     const sizes = (wide ? [14, 13, 12] : [16, 15, 14, 13, 12, 11, 10]).map((s) =>
-      Math.max(9, Math.round(s * scale * 2) / 2),
+      Math.max(least, Math.round(s * scale * 2) / 2),
     )
     const gap = (wide ? 3 : 9) * scale
     const { size, shown } = fitList(p.findings, at.findings, sizes, layout.master.theme.minor, gap)
@@ -611,7 +659,7 @@ class CompanyDesign implements Design {
         id: 2e6 + i,
         name: 'Link: ' + l.label,
         spot: { ...at.link, y: at.link.y - (p.links.length - 1 - i) * at.link.height },
-        size: Math.max(9, Math.round(11 * scale)),
+        size: Math.max(least, Math.round(11 * scale)),
         lines: [l.label],
         align: 'r',
         anchor: 'b',
@@ -643,10 +691,10 @@ class CompanyDesign implements Design {
     const strong = p.points.some((q) => q.more)
     const bold = strong || w?.bold
     const leading = w?.leading ?? 1.2
-    const least = 12 * scale
+    const good = 12 * scale
     // The space before the arrow does not break, so the arrow never stands alone on a line.
     const after = (i: number) => (p.rels[i] ? '\u00A0→' : '')
-    const smaller = (s: number) => Math.max(8, Math.round(s * 0.7))
+    const smaller = (s: number) => Math.max(least, Math.round(s * 0.7))
 
     /** The size and the space between the sentences in a place. */
     const fit = (spot: Spot) => {
@@ -671,7 +719,7 @@ class CompanyDesign implements Design {
       // A sentence on one line reads faster, so a size that is a little smaller can be better.
       const single = (s: number) =>
         p.points.every((q, i) => linesOf(q.text + after(i), s, wide * 0.95, { ...look, bold }) === 1)
-      const sizes = sizesFrom(largest, 7)
+      const sizes = sizesFrom(largest, least)
       const size =
         sizes.find((s) => s >= Math.max(largest * 0.82, 14 * scale) && single(s) && fits(s)) ??
         sizeFor(sizes, fits)
@@ -684,7 +732,7 @@ class CompanyDesign implements Design {
     const clipped = { ...full, y: top, height: Math.max(0.3, end - top) }
     let best = fit(clipped)
     // Some places are only for a few words. Then the sentences take all the free room.
-    if (best.size < least && areaOf(at.picture) > 1.2 * areaOf(clipped)) best = fit(at.picture)
+    if (best.size < good && areaOf(at.picture) > 1.2 * areaOf(clipped)) best = fit(at.picture)
     const { spot, size, before } = best
     const moved = !place || spot !== clipped || Math.abs(clipped.height - full.height) > 0.01
 

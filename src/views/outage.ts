@@ -414,7 +414,7 @@ export const outage = defineView({
       H = c.height
     const top = 34
     const axisH = 24
-    const least = 15.5
+    const least = Math.max(15.5, c.smallest * 1.35)
     const lowHead = opened ? Math.max(74, 49 + 17 * (under.length - 1)) : 74
     const note = all.length * least > H - top - lowHead - axisH - 4 || outside > 0
     const noteH = note ? 22 : 0
@@ -450,7 +450,7 @@ export const outage = defineView({
     )
     const y0 = top + headH + axisH
     const pitch = Math.min(44, (high - headH) / Math.max(1, rows.length))
-    const size = clamp(pitch * 0.6, 10, 14)
+    const size = Math.max(clamp(pitch * 0.6, 10, 14), c.smallest)
     const barH = Math.min(20, pitch * 0.66)
     const mid = (i: number) => y0 + (i + 0.5) * pitch
     const bottom = y0 + rows.length * pitch

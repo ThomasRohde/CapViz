@@ -13,7 +13,8 @@ import type { Drawn, Paper } from './deck-scene.js'
 import { ringed } from './filter-marks.js'
 import { isOnly } from './only.js'
 import { listed, number } from './say.js'
-import type { DeckSlide, Headline, Proof, SavedDeck, SlideReview } from './types.js'
+import type { Scene } from '../scene/frame.js'
+import type { DeckSlide, Found, Headline, Proof, SavedDeck, SlideReview } from './types.js'
 
 export { planDeck, planDeckSteps, purposes, purposesFor } from './deck-plan.js'
 export type { PlanOptions, PlanProgress } from './deck-plan.js'
@@ -130,6 +131,10 @@ function withLabel(title: string, value: string) {
   return `${low} ${value}${unit && unit !== '%' ? ' ' : ''}${unit}`
 }
 
+/** A number with the two decimals that the title of a fact has. */
+const exact = (v: string | number) =>
+  typeof v === 'number' ? v.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : v
+
 /** The most important rows of a proof, each one on its own line. */
 function rowsOf({ columns, rows, more = 0 }: Proof, most: number, all = false) {
   // A column with one value in all rows tells nothing in a short list, such as the owner in a list of one owner.
@@ -162,6 +167,12 @@ function roomFor(lines: readonly string[], { high, wide } = { high: 20, wide: 32
   return fits < 0 ? lines.length : Math.max(1, fits)
 }
 
+/** Nobody can ask a slide what a number at a ring says. */
+function ringText({ ids }: Found, scene: Scene) {
+  const most = ringed(ids, scene)
+  return most > 1 ? [`A ring with ${most} is around ${most} of the ${number(ids.length)}.`] : []
+}
+
 /**
  * The sentences at the side: the first names of a filter, or what else the picture says. A headline is true also when a
  * person does not see the picture, so the other headlines come first. A finding can tell about the groups of a higher
@@ -173,6 +184,22 @@ function textsOf(
   { scene, found, headlines }: Drawn,
 ): readonly string[] {
   if (slide.texts) return slide.texts
+  // The title is the first of a ranking, or a total. The rows beside it are the others.
+  const fact = slide.asked === undefined ? undefined : headlines.find((h) => h.text === headline)
+  const ranked = fact ? fact.proof.rows.length + (fact.proof.more ?? 0) : 0
+  if (fact && ranked > 1 && ranked <= 24) {
+    // The title says what the numbers are, so each row has only its name and its number.
+    const unit = /\(([^()]*)\)$/.exec(fact.proof.columns[0] ?? '')?.[1] ?? ''
+    const lines = fact.proof.rows.map(({ name, values: [v] }) =>
+      v === undefined || v === '' ? name : `${name}: ${exact(v)}${unit && unit !== '%' ? ' ' : ''}${unit}`,
+    )
+    const shown = lines.slice(0, roomFor(lines, dense))
+    return [
+      ...shown,
+      ...(shown.length < ranked ? [`And ${number(ranked - shown.length)} more.`] : []),
+      ...(found && !isOnly(slide, found) ? ringText(found, scene) : []),
+    ]
+  }
   if (found) {
     // A row tells only what the filter asks for. The notes have all columns.
     const { filter, proof } = found
@@ -184,12 +211,10 @@ function textsOf(
     const whole = [lines, names].find((l) => l.length >= all && roomFor(l, dense) >= all)
     const shown = whole ?? lines.slice(0, roomFor(lines, dense))
     const left = all - shown.length
-    // Nobody can ask a slide what a number at a ring says.
-    const most = isOnly(slide, found) ? 0 : ringed(found.ids, scene)
     return [
       ...shown,
       ...(left ? [`And ${number(left)} more.`] : []),
-      ...(most > 1 ? [`A ring with ${most} is around ${most} of the ${number(all)}.`] : []),
+      ...(isOnly(slide, found) ? [] : ringText(found, scene)),
     ]
   }
   const { atlas } = scene
@@ -315,7 +340,7 @@ export async function deckScenes(
   const views = left.map(({ slide, review }): SlideInput & { title: string; question: string } => {
     const drawn = pictureOf(model, slide, paper)
     const { scene } = drawn
-    const { question } = scene.view
+    const { question } = scene
     const headline = slide.own ? slide.headline : (review.now?.text ?? slide.headline)
     const title = headline.trim() || question
     // A link needs an id for one slide only, and a person can copy a slide.

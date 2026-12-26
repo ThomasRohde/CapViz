@@ -16,6 +16,8 @@ interface Strip {
   sound?: number
   /** How many of them have a state that is not known. */
   open?: number
+  /** The states of the systems with a problem that have no room for their names. They are one block. */
+  rest?: number[]
   from: number
   to: number
   /** For each column, the top and the bottom of the system as parts of the layer. */
@@ -51,9 +53,9 @@ function widest(parts: readonly Part[], first: number, last: number): Place {
 }
 
 /** Where the name of a system stands. After a large step, the name stands there again. */
-function places(parts: readonly Part[], column: number): Place[] {
+function places(parts: readonly Part[], column: number, least = 80): Place[] {
   const visit = (first: number, last: number, always: boolean): Place[] => {
-    if (first >= last || (!always && (last - first) * column < 80)) return []
+    if (first >= last || (!always && (last - first) * column < least)) return []
     const best = widest(parts, first, last)
     return [best, ...visit(first, best.from, false), ...visit(best.to, last, false)]
   }
@@ -64,7 +66,13 @@ function places(parts: readonly Part[], column: number): Place[] {
 type State = (item: Item) => number | undefined
 
 /** The words on a block of many systems. */
-function soundText({ sound, open = 0 }: Strip, stated: boolean) {
+function soundText({ sound, open = 0, rest, parts: [[top]] }: Strip, stated: boolean) {
+  const more = top > 0
+  if (rest) {
+    const ended = rest.filter((s) => s > 1).length
+    const all = decimal(rest.length) + (more ? ' more' : '')
+    return all + (!ended ? ' ageing' : ended === rest.length ? ' at the end' : `, ${ended} ended`)
+  }
   if (sound === undefined) return 'Not known'
   if (!stated) return count(sound, 'system')
   return open ? `${sound - open} supported, ${open} not known` : sound + ' supported'
@@ -74,31 +82,55 @@ function soundText({ sound, open = 0 }: Strip, stated: boolean) {
  * A layer with very many systems. The systems with a problem come first, and all of them have the same height. The
  * others stand together below them as one block, so the height of the weak rock compares one group with the next.
  */
-function sorted(layer: string, on: readonly Item[][], state: State) {
+function sorted(
+  layer: string,
+  on: readonly Item[][],
+  state: State,
+  /** The height of the layer in rows that each have room for one name. */
+  room = Infinity,
+) {
   const reach = (it: Item) => on.filter((here) => here.includes(it)).length
   const weak = on.map((here) =>
     here
       .filter((it) => state(it))
       .sort((a, b) => state(b)! - state(a)! || reach(b) - reach(a) || a.index - b.index),
   )
-  const tracks = Math.max(1, ...weak.map((x) => x.length)) + 1.5
+  // A slide has no room for each name, so the systems of the fewest groups become one block too.
+  const longest = Math.max(1, ...weak.map((x) => x.length))
+  const named = longest + 1.5 <= room ? longest : Math.max(0, Math.floor(room - 2.5))
+  const tracks = named < longest ? named + 2.5 : longest + 1.5
   const out: Strip[] = []
   const part = (i: number, it: Item): Part => {
     const k = weak[i].indexOf(it)
     return [k / tracks, (k + 1) / tracks]
   }
+  const shown = (i: number, it: Item) => {
+    const k = weak[i].indexOf(it)
+    return k >= 0 && (k < named || weak[i].length === named + 1)
+  }
   weak.forEach((here, i) => {
     const sound = on[i].length - here.length
+    // One system alone has a name, because its block is not smaller.
+    const own = here.length === named + 1 ? here.length : named
+    const rest = here.slice(own)
+    const rows = Math.min(here.length, own) + (rest.length ? 1 : 0)
+    if (rest.length)
+      out.push({
+        from: i,
+        to: i + 1,
+        parts: [[own / tracks, rows / tracks]],
+        rest: rest.map((it) => state(it)!),
+      })
     out.push({
       from: i,
       to: i + 1,
-      parts: [[here.length / tracks, 1]],
+      parts: [[rows / tracks, 1]],
       ...(on[i].length ? { sound, open: on[i].filter((it) => state(it) === undefined).length } : {}),
     })
-    for (const item of here) {
-      if (i && weak[i - 1].includes(item)) continue
+    for (const item of here.slice(0, own)) {
+      if (i && shown(i - 1, item)) continue
       let to = i + 1
-      while (to < weak.length && weak[to].includes(item)) to++
+      while (to < weak.length && shown(to, item)) to++
       out.push({ item, from: i, to, parts: range(to - i).map((q) => part(i + q, item)) })
     }
   })
@@ -135,7 +167,8 @@ export const bedrock = defineView({
     const X = (i: number) => side + i * w
     const house = Math.min(165, c.height * 0.25)
     // With more systems than this below one group, the names are too small to read.
-    const crowd = (c.height - house) / layers.length / 19
+    const high = (c.height - house) / layers.length
+    const crowd = high / 19
     const state: State = (it) => supportOf(c.atlas, set, it)
     // A set without one known state says nothing about support, so the rock has only its own colours.
     const stated = set.items.some((it) => state(it) !== undefined)
@@ -145,7 +178,13 @@ export const bedrock = defineView({
         items.filter((i) => i.nodes.some((l) => (many ? l.domain : l.group) === col)),
       )
       const most = Math.max(...on.map((x) => x.length))
-      if (most > crowd) return sorted(layer, on, state)
+      if (most > crowd) {
+        if (!c.smallest) return sorted(layer, on, state)
+        // Most names need two lines when they are wider than one group.
+        const wide = items.map((it) => c.text.width(it.name, c.smallest, 600)).sort((a, b) => a - b)
+        const lines = wide[Math.floor(wide.length * 0.8)] > w - 14 ? 2 : 1
+        return sorted(layer, on, state, (high - 14) / (c.smallest * 1.25 * lines + 8))
+      }
       const out: Strip[] = []
       const busy: (Item | undefined)[][] = []
       // Each system keeps one track while it goes under groups that are next to each other.
@@ -235,13 +274,13 @@ export const bedrock = defineView({
         const hue = c.color(col)
         const fill = c.given(hue) ? hue : night ? c.tint(hue, 0.15) : c.shade(hue, 0.25)
         const y = wave(0, X(i) + w / 2) - house
-        const size = Math.min(15, w * 0.34)
+        const size = Math.max(c.smallest, Math.min(15, w * 0.34))
         const flat = w > 88
         const name = c.text.place(col.short, {
           width: flat ? w - 14 : house - 20,
           height: flat ? house - 20 : w - 10,
           max: flat ? 15 : size,
-          min: 8,
+          min: Math.max(8, c.smallest),
           weight: 600,
           lines: 3,
         })
@@ -282,15 +321,15 @@ export const bedrock = defineView({
         width: side - 14,
         height: Y[k + 1] - Y[k],
         max: 16,
-        min: 10,
+        min: Math.max(10, c.smallest),
         weight: 700,
       })
       c.add(c.block(0, mid, title, { 'text-anchor': 'start', 'font-weight': 700 }))
       for (const s of out) {
         const { item } = s
         // Rock that nobody described is not a problem, so it is quiet.
-        const unknown = item ? stated && state(item) === undefined : s.sound === undefined
-        const bad = (item && state(item)) ?? 0
+        const unknown = item ? stated && state(item) === undefined : !s.rest && s.sound === undefined
+        const bad = (item && state(item)) ?? (s.rest ? Math.max(...s.rest) : 0)
         const fill = unknown ? dust : bad === 0 ? tone(k) : bad === 1 ? old : bad === 2 ? end : none
         const joint = { stroke: c.ground, 'stroke-width': 3.2, 'stroke-linejoin': 'round' }
         const marks: Mark[] = [path(band(k, s), { fill, ...joint, 'data-mark': 1 })]
@@ -347,7 +386,7 @@ export const bedrock = defineView({
               ),
             )
           }
-        for (const best of item || wide > 70 ? places(s.parts, w) : []) {
+        for (const best of item || wide > 70 ? places(s.parts, w, c.smallest ? 60 : 80) : []) {
           const from = a + best.from * w,
             wide = (best.to - best.from) * w
           const cx = from + wide / 2,
@@ -357,14 +396,18 @@ export const bedrock = defineView({
             tall = below - above - 8
           const text = item?.name ?? soundText(s, stated)
           const upright = wide < 74 && tall > wide
-          const name = c.text.place(text, {
+          const place = {
             width: upright ? tall - 8 : wide - 14,
             height: upright ? wide - 6 : tall,
-            max: wide > 90 ? 17 : 13.5,
-            min: 8,
+            max: Math.max(c.smallest, wide > 90 ? 17 : 13.5),
+            min: Math.max(8, c.smallest),
             weight: 600,
             lines: 3,
-          })
+          }
+          const full = c.text.place(text, place)
+          // The colour of the block tells the state, so the number alone is enough in a low one.
+          const name =
+            full.cut && s.rest ? c.text.place(text.split(/ (?=ageing|at the)|,/)[0], place) : full
           const label = [
             item &&
               (bad === 2 || (bad === 0 && k > 1)) &&
@@ -402,7 +445,7 @@ export const bedrock = defineView({
           : [{ label: 'A system', color: rock[1] }]),
         ...(set.items.some((i) => state(i) === 3) ? [{ label: 'No support', color: none }] : []),
         ...((stated && open.length) ||
-        strips.some((s) => s.out.some((x) => !x.item && x.sound === undefined))
+        strips.some((s) => s.out.some((x) => !x.item && x.sound === undefined && !x.rest))
           ? [{ label: 'Not known', color: dust }]
           : []),
       ],

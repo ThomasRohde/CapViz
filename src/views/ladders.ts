@@ -471,7 +471,7 @@ export const ladders = defineView({
       edges(c, board, bands),
     )
 
-    const tiny = c.width < 1000 ? 7.5 : 9.5
+    const tiny = Math.max(c.width < 1000 ? 7.5 : 9.5, c.smallest)
     // The other capabilities of a level share a square. Each one is a dot in the colour of its domain.
     places.forEach((p, i) => p.others && c.add(crowdMark(c, innerOf(board, i), p.others)))
     const skin = skins(c.theme.alert, c.theme.dark)
@@ -711,14 +711,15 @@ function flag(c: Context, square: Box, covered: Covered, h: number): Mark | unde
 
 /** A sign at the first square of a level: the name of the measure when it has room. */
 function tab(c: Context, square: Box, head: number, level: Bound, value: number) {
-  const size = clamp(head - 4.5, 8, 11.5)
+  const size = Math.max(clamp(head - 4.5, 8, 11.5), c.smallest)
   const full = level.label + ' ' + level.short(value)
   const text = c.text.width(full, size, 700) + 10 <= square.width - 42 ? full : level.short(value)
   const width = c.text.width(text, size, 700) + 10,
-    height = size + 4.5
+    // On a slide, the letters are larger, and the name below the sign still needs its room.
+    height = size + (c.smallest ? 2 : 4.5)
   const box = {
     x: square.x + square.width - width - 4,
-    y: square.y + Math.max(3, head - height + 1),
+    y: square.y + Math.max(c.smallest ? 1 : 3, head - height + 1),
     width,
     height,
   }

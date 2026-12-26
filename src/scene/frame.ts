@@ -87,6 +87,8 @@ export interface Scene {
   notes: ReadonlyMap<string, readonly [string, string][]>
   findings: Finding[]
   description: string
+  /** The question that the picture answers. It is the one of the view, or a better one for this data. */
+  question: string
   support: Support
   params: Param[]
   /** The value of each parameter after defaults and limits. */
@@ -249,7 +251,8 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
   const v = values(atlas, params, options.params ?? {})
   const ground = view.ground?.(theme) ?? theme.ground
   const uid = options.uid ?? 'c' + Math.floor(random(atlas.id + view.id)() * 1e6).toString(36)
-  const make = (w: number, ht: number) => new Context(data, w, ht, theme, ground, v, uid, options)
+  const make = (w: number, ht: number, scale = 1) =>
+    new Context(data, w, ht, theme, ground, v, uid, options, (options.minText ?? 0) * scale)
 
   // A sheet for a wall has larger titles and a larger legend, and not a very wide margin.
   const page = Math.max(1, Math.sqrt(width * height) / 2200)
@@ -301,11 +304,11 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
   const draw = (h1: number) => {
     const high = Math.max(120, h1)
     let scale = Math.max(1, (view.least ?? 0) / Math.sqrt(inner * high))
-    let c = make(inner * scale, high * scale)
+    let c = make(inner * scale, high * scale, scale)
     view.draw(c)
     for (let i = 0; i < 3 && c.enlarge > 1.001; i++) {
       scale *= c.enlarge
-      c = make(inner * scale, high * scale)
+      c = make(inner * scale, high * scale, scale)
       view.draw(c)
     }
     if (view.inner) c.findCrossing()
@@ -315,9 +318,11 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
   // The legend depends on the drawing, so the first pass assumes one row.
   const space = height - top - foot - (poster ? 10 : pad)
   const withLegend = options.legend !== false
+  // The legend of a slide is not larger than necessary, because a long one takes the room of the picture.
+  const sized = page === 1 && options.minText ? Math.min(1, (options.minText * 1.04) / 13) : page
   const rowOf = (c: Context) => {
-    const row = legendRow(c, withLegend ? c.legends : [], pad / page, 0, inner / page)
-    return { ...row, height: row.height * page }
+    const row = legendRow(c, withLegend ? c.legends : [], pad / sized, 0, inner / sized)
+    return { ...row, height: row.height * sized }
   }
   const need = (row: Row) => (row.height ? row.height + 10 : 0)
   // Most changes keep the legend, so its last height saves one of the two passes. It is kept only when both
@@ -378,7 +383,7 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
             'translate(0 ' +
             n(top + picture.height + 10) +
             ')' +
-            (page > 1 ? ' scale(' + page.toFixed(4) + ')' : ''),
+            (sized !== 1 ? ' scale(' + sized.toFixed(4) + ')' : ''),
           class: 'cv-legend',
         },
         ...row.marks,
@@ -420,6 +425,7 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
     notes: c.notes,
     findings: c.findings,
     description: c.description || view.question,
+    question: c.question || view.question,
     support: s,
     params,
     values: v,

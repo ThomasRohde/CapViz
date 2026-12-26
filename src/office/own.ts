@@ -6,7 +6,7 @@ import type { Theme } from '../scene/theme.js'
 import { count } from '../views/view.js'
 import { isWide, sectionsXml } from './design.js'
 import type { Design, Page, Parts, Slides, TextPage, ViewPage } from './design.js'
-import { fitList, linesOf, sizeFor } from './measure.js'
+import { cutAtWord, fitList, linesOf, sizeFor } from './measure.js'
 import { inkOf } from './paint.js'
 import type { Cover } from './pptx.js'
 import {
@@ -312,11 +312,18 @@ export const notesXml = (text: string) =>
   ) +
   `</p:cSld>${inherit}</p:notes>`
 
-/** The size for a title that goes on one line, with 28 points as the largest. */
-function fitTitle(title: string) {
+/**
+ * A title goes on one line, with 28 points as the largest size, or on two lines. A longer one loses its last words,
+ * because the picture stands below it.
+ */
+function fitTitle(title: string): { text: string; size: number; full?: string } {
   const width = spots.title.width * 72 * 0.97
-  const sizes = [28, 26, 24, 22, 20, 18]
-  return sizes.find((size) => systemFonts.body.width(title, size, 700) <= width) ?? 18
+  const one = [28, 26, 24, 22, 20, 18].find((size) => systemFonts.body.width(title, size, 700) <= width)
+  if (one) return { text: title, size: one }
+  const fits = (size: number) => (text: string) =>
+    linesOf(text, size, width, { font: 'Arial', bold: true }) <= 2
+  const two = [18, 17, 16].find((size) => fits(size)(title))
+  return two ? { text: title, size: two } : { text: cutAtWord(title, fits(16)), size: 16, full: title }
 }
 
 /** The capabilities as squares in the colours of the domains, in a place of the first slide. */
@@ -384,7 +391,7 @@ const numbered = (id: number, n: number) =>
   holder({ id, name: 'Slide number', ph: sldNum, text: numberField.replace('‹#›', String(n)) })
 /** The parts that a slide with a view and a slide with text have in common. */
 const titled = (p: { title: string; label?: string; source?: string; number: number }) => {
-  const large = fitTitle(p.title)
+  const { text, size } = fitTitle(p.title)
   const small = (id: number, name: string, idx: number, text: string | undefined) =>
     text ? holder({ id, name, ph: `type="body" sz="quarter" idx="${idx}"`, text: paragraph(text) }) : ''
   return {
@@ -392,7 +399,7 @@ const titled = (p: { title: string; label?: string; source?: string; number: num
       id: 2,
       name: 'Title',
       ph: 'type="title"',
-      text: paragraph(p.title, '', large === 28 ? '' : ` sz="${large * 100}"`),
+      text: paragraph(text, '', size === 28 ? '' : ` sz="${size * 100}"`),
     }),
     label: small(3, 'Label', 12, p.label),
     source: small(6, 'Source', 13, p.source),
@@ -402,7 +409,7 @@ const titled = (p: { title: string; label?: string; source?: string; number: num
 
 /** A size for the sentences and the lines below them, with the height of each row. */
 function fitPoints(points: TextPage['points'], width: number, height: number) {
-  const smaller = (size: number) => Math.max(8, Math.round(size * 0.64))
+  const smaller = (size: number) => Math.max(10, Math.round(size * 0.64))
   const tall = (size: number) =>
     points.map(
       (p) =>
@@ -528,8 +535,8 @@ export function ownDesign(theme: Theme): Design {
     format: 'Widescreen',
     open: () => false,
     cover: (cover) => on(1)(coverShapes(cover)),
-    view: (p) => on(2)(viewShapes(p)),
-    text: (p) => on(3)(textShapes(p)),
+    view: (p) => ({ ...on(2)(viewShapes(p)), full: fitTitle(p.title).full }),
+    text: (p) => ({ ...on(3)(textShapes(p)), full: fitTitle(p.title).full }),
     finish(parts, slides) {
       parts.part('ppt/theme/theme1.xml', 'theme', themeXml(theme, 'CapViz'))
       parts.part('ppt/slideMasters/slideMaster1.xml', 'presentationml.slideMaster', masterXml(theme.dark))

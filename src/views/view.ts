@@ -481,6 +481,8 @@ export class Context extends Data {
   /** Values that the view computes for a capability. The tooltip shows them. */
   readonly notes = new Map<string, [string, string][]>()
   description = ''
+  /** The question of this picture, when its data asks another one than the view. */
+  question = ''
   /**
    * How many times larger the space must be for a clear drawing. A view sets it when its parts do not fit. Then
    * CapViz draws the view again in a larger space, and shows it smaller.
@@ -508,10 +510,12 @@ export class Context extends Data {
     /** A prefix for ids, so that two views can be in one page. */
     readonly uid: string,
     private readonly look: Look = {},
+    /** The smallest text that this reader can see, in the units of the drawing. Zero means each size. */
+    readonly smallest = 0,
   ) {
     super(data.atlas, data.view, data.encoding, data.limits)
     this.window = (data.view.sheet && look.window) || { x: 0, y: 0, width, height }
-    this.text = new TextTools(theme.fonts.label, look.minText)
+    this.text = new TextTools(theme.fonts.label, smallest)
     this.body = new TextTools(theme.fonts.body)
     this.ink = readable(ground, theme.dark ? '#0C1C24' : theme.ink, theme.dark ? theme.ink : '#FFFFFF')
     this.quiet = legible(mix(this.ink, ground, 0.32), ground, this.ink, 4.6)
@@ -694,7 +698,7 @@ export class Context extends Data {
         this.height,
         this.theme.fonts.label.family,
         this.look.names ?? 'full',
-        this.look.minText ?? 0,
+        this.smallest,
         JSON.stringify(this.encoding),
         key,
       ].join('|'),
@@ -761,6 +765,11 @@ export class Context extends Data {
     })
     const none = this.noValue(m.of)
     if (none.length) this.legends.push({ type: 'items', items: none })
+  }
+
+  /** Tell what the picture has no room for. It stands beside the legend, so each file has it. */
+  leftOut(text: string) {
+    this.legends.push({ type: 'items', label: text, items: [] })
   }
 
   // Bands ---------------------------------------------------------------------------------------

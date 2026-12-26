@@ -3,7 +3,7 @@ import { chainOf } from '../model/chain.js'
 import type { Reach } from '../model/chain.js'
 import type { Node } from '../model/types.js'
 import { circle, line, n, path, rect } from '../scene/node.js'
-import type { Mark } from '../scene/node.js'
+import type { Child, Mark } from '../scene/node.js'
 import { clamp, polar } from '../scene/geometry.js'
 import { delayText, followsAll, shareInside, startOf } from './outage-words.js'
 import { panel } from './parts.js'
@@ -91,6 +91,80 @@ const longTime = (h: number) =>
 const feels = (n: number) => (n < 2 ? ' feels it in ' : ' feel it in ')
 const capability = (n: number) => (n === 1 ? ' capability' : ' capabilities')
 
+/**
+ * Where the circle stands. With names beside the ring, the numbers need a column of their own at the left. A narrow
+ * drawing has no place beside the ring, so `side` is zero.
+ */
+function sides(c: Context, R: number) {
+  const edge = R + 20
+  const free = c.width - 2 * edge
+  const small = Math.max(c.smallest, 13)
+  const least = small * 8
+  const numbers = free - 2 * least >= 185
+  const side = free < 2 * least ? 0 : numbers ? least : Math.min(small * 13, free / 2)
+  const tight = Math.min(230, c.width / 2 - R - 40)
+  const w = side ? (numbers ? Math.min(230, free - 2 * side - 10) : 0) : tight
+  const cx = side && numbers ? c.width - side - edge : c.width / 2
+  const cy = c.height / 2
+  /** The names on straight lines at the two sides, each one as near to its part of the ring as the others permit. */
+  const beside = (
+    domains: readonly Node[],
+    share: readonly number[],
+    unit: number,
+    gap: number,
+    top: number,
+  ) => {
+    let a = -Math.PI / 2 + (gap + top) / 2
+    const all = domains.map((d, i) => {
+      const m = a + (share[i] * unit) / 2
+      a += share[i] * unit + gap
+      const text = c.text.place(d.short, {
+        width: side,
+        height: small * 2.5,
+        max: small,
+        min: Math.max(c.smallest, 10),
+        weight: 700,
+        lines: 2,
+      })
+      const high = text.lines.length * text.leading
+      return { d, m, text, high, y: cy + (R + 12) * Math.sin(m) }
+    })
+    return [true, false].flatMap((right) => {
+      const own = all.filter(({ m }) => Math.cos(m) >= 0 === right).sort((p, q) => p.y - q.y)
+      let low = 0
+      for (const q of own) low = (q.y = Math.max(q.y, low + q.high / 2)) + q.high / 2 + 3
+      let high = c.height
+      for (const q of [...own].reverse()) high = (q.y = Math.min(q.y, high - q.high / 2)) - q.high / 2 - 3
+      const way = right ? 1 : -1
+      return own.map(({ d, m, text, y }) => {
+        const from = polar(cx, cy, R + 3, m)
+        // The name stays outside the ring, also when another name moved it.
+        const out = Math.sqrt(Math.max(0, (R + 12) ** 2 - (Math.abs(y - cy) - text.leading / 2) ** 2))
+        const x = cx + way * (Math.max(out, Math.abs(from[0] - cx)) + 8)
+        const marks: Child[] = [
+          line(from[0], from[1], x - way * 4, y, { stroke: c.color(d), 'stroke-width': 1.4 }),
+          c.lines(
+            x,
+            y - ((text.lines.length - 1) * text.leading) / 2 + text.size * 0.35,
+            text.lines,
+            text.size,
+            text.leading,
+            { 'font-weight': 700, ...(!right && { 'text-anchor': 'end' }) },
+          ),
+        ]
+        const box = {
+          x: right ? x : x - text.width,
+          y: y - text.height / 2,
+          width: text.width,
+          height: text.height,
+        }
+        return c.cap(d, box, { 'data-group': 1 }, ...marks)
+      })
+    })
+  }
+  return { cx, side, beside, w }
+}
+
 export const shockwave = defineView({
   id: 'shockwave',
   title: 'Shock wave',
@@ -157,11 +231,22 @@ export const shockwave = defineView({
     const time = new Map(
       leaves.flatMap((l) => (wave.at(l) === undefined ? [] : [[l, wave.at(l)!] as const])),
     )
-    const cx = c.width / 2,
-      cy = c.height / 2
-    const R = Math.min(cy, cx) - 30
-    const core = R * 0.155
-    const r0 = R * 0.29,
+    const cy = c.height / 2
+    const R = Math.min(cy, c.width / 2) - 30
+    const { cx, side, beside, w } = sides(c, R)
+    // On a slide, the centre is as large as its name needs.
+    const called = (core: number) =>
+      c.text.place(start.short, {
+        width: core * 1.7,
+        height: core * 1.3,
+        max: Math.max(17, c.smallest),
+        min: Math.max(7.5, c.smallest),
+        weight: 700,
+      })
+    const cores = [0.155, 0.175, 0.195, 0.215, 0.235].map((part) => part * R)
+    const core = (c.smallest && cores.find((r) => !called(r).cut)) || cores[c.smallest ? 4 : 0]
+    const name = called(core)
+    const r0 = core + R * 0.135,
       r1 = R * 0.83
     const ringAt = (t: number) =>
       timed
@@ -200,6 +285,7 @@ export const shockwave = defineView({
           'stroke-linecap': 'round',
         }),
       )
+    const asked = now < end && now > 0 && !stops.some(([t]) => t === now)
     const gap = Math.min(0.06, 0.5 / domains.length)
     const hit = (l: Node) => !own.has(l) && (time.get(l) ?? Infinity) <= end
     // Domains with many names get more of the circle.
@@ -210,9 +296,23 @@ export const shockwave = defineView({
     const rays: Mark[] = [],
       dots: Mark[] = []
     const crowd = leaves.filter(hit).length > 70 || R < 190
-    const size = Math.max(9, Math.min(13.5, R / 28)) * (crowd ? 0.9 : 1)
+    const size = Math.max(c.smallest, Math.max(9, Math.min(13.5, R / 28)) * (crowd ? 0.9 : 1))
     const names: Name[] = [],
       spots: Turned[] = []
+    const arcOf = (i: number) => (share[i] * unit + gap) * (R + 13) - 8
+    const title = (i: number) => {
+      const o = {
+        width: arcOf(i),
+        height: 18,
+        max: 15,
+        min: Math.max(9, c.smallest),
+        weight: 700,
+        lines: 1,
+      }
+      return arcOf(i) > 60 ? c.text.place(domains[i].short, o) : c.text.fit(domains[i].short, o)
+    }
+    // Names that do not fit on their parts of the ring stand beside it, on straight lines.
+    const straight = side > 0 && domains.some((_, i) => title(i)?.cut !== false)
     domains.forEach((d, index) => {
       const from = a,
         to = a + share[index] * unit
@@ -227,9 +327,7 @@ export const shockwave = defineView({
       const big = to - from > Math.PI ? 1 : 0
       const [tx, ty] = polar(cx, cy, R + 13, m)
       const deg = (m * 180) / Math.PI + 90
-      const arc = (to - from + gap) * (R + 13) - 8
-      const title = { width: arc, height: 18, max: 15, min: 9, weight: 700, lines: 1 }
-      const name = arc > 60 ? c.text.place(d.short, title) : c.text.fit(d.short, title)
+      const name = straight ? undefined : title(index)
       rays.push(
         c.cap(
           d,
@@ -276,6 +374,8 @@ export const shockwave = defineView({
         const k = struck.indexOf(l)
         const at = own.has(l) ? 0 : k < 0 ? R - 13 : ringAt(time.get(l)!)
         let t = k < 0 ? from + (i + 0.5) * step : from + ((k + 0.5) * (to - from)) / struck.length
+        if (asked && Math.sin(t) > 0 && Math.abs(at * Math.cos(t)) < 36 && Math.abs(at - ringAt(now)) < 24)
+          t = Math.PI / 2 + (Math.cos(t) < 0 ? 1 : -1) * Math.asin(Math.min(1, 36 / at))
         // The names of the rings stand at the top, so no dot goes there.
         if (k >= 0 && Math.sin(t) < 0 && Math.abs(at * Math.cos(t)) < 36)
           t = -Math.PI / 2 + (index < domains.length / 2 ? 1 : -1) * Math.asin(Math.min(1, 36 / at))
@@ -370,8 +470,16 @@ export const shockwave = defineView({
       height: 17,
       label,
     }))
+    // The time of the question stands on its own ring, at the bottom.
+    const mine = asked && {
+      x: cx,
+      y: cy + ringAt(now) + 11,
+      turn: 0,
+      width: c.text.width(timed ? longTime(now) : count(now, 'step'), 12, 700) + 14,
+      height: 17,
+    }
     // The first ones to feel it get their names first. A name with no room is in the tooltip only.
-    const taken: Turned[] = [...pills, ...spots]
+    const taken: Turned[] = [...pills, ...(mine ? [mine] : []), ...spots]
     const kept: { name: Name; box: Turned & { end: boolean }; all?: boolean }[] = []
     for (const name of names.sort((p, q) => p.time - q.time || p.l.index - q.l.index)) {
       const box = name.boxes.find((b) => !taken.some((o) => crosses(o, b)))
@@ -386,20 +494,22 @@ export const shockwave = defineView({
       taken.push(wide)
       q.all = true
     }
-    const name = c.text.place(start.short, {
-      width: core * 1.7,
-      height: core * 1.3,
-      max: 17,
-      min: 7.5,
-      weight: 700,
-    })
     c.add(
       rays,
+      straight && beside(domains, share, unit, gap, top),
       pills.map(({ y, width, label }) => [
         rect(cx - width / 2, y - 8.5, width, 17, { rx: 8.5, fill: '#0E2430' }),
         c.label(cx, y + 4.2, label, 12, { 'text-anchor': 'middle', 'font-weight': 600, fill: '#CFE8F1' }),
       ]),
       dots,
+      mine && [
+        rect(cx - mine.width / 2, mine.y - 8.5, mine.width, 17, { rx: 8.5, fill: '#FF8552' }),
+        c.label(cx, mine.y + 4.2, timed ? longTime(now) : count(now, 'step'), 12, {
+          'text-anchor': 'middle',
+          'font-weight': 700,
+          fill: '#1B120D',
+        }),
+      ],
       // A name comes when the failure reaches its capability.
       kept.map(({ name: { l, mark }, box, all }) =>
         c.cap(l, { x: box.x - 6, y: box.y - 6, width: 12, height: 12 }, {}, mark(box.end, !!all)),
@@ -412,7 +522,18 @@ export const shockwave = defineView({
         c.block(cx, cy, name, { 'font-weight': 700, fill: '#1B120D' }),
       ),
     )
-    const w = Math.min(230, cx - R - 40)
+    const reached = names.filter((q) => q.time <= now)
+    const bare = reached.filter((q) => !kept.some((k) => k.name === q))
+    if (c.smallest && bare.length)
+      c.leftOut(
+        bare.length > 12
+          ? `${decimal(kept.length)} of the ${decimal(reached.length)} that feel it have their names here`
+          : (kept.length ? 'Without a name above: ' : 'They feel it: ') +
+              list(
+                bare.map((q) => q.l.short),
+                12,
+              ),
+      )
     // A failure does not stop at the edge of an opened part, so the words are about the full model.
     const ids = new Set(c.atlas.wide.leaves.flatMap((l) => (stopped(l) ? l.id : [])))
     const all = c.atlas.wide.leaves.filter((l) => !ids.has(l.id) && (wave.at(l) ?? Infinity) <= end)

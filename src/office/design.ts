@@ -9,6 +9,8 @@ export interface Page {
   shapes: string
   /** The name of the layout in the file. */
   layout: string
+  /** The complete title, when the slide has only its first words. */
+  full?: string
   /** The colour map of the slide. Without it, the slide has the one of its master. */
   map?: string
 }

@@ -9,7 +9,7 @@ import type { Band, Part, Plan } from './freight-plan.js'
 import { shorten } from './freight-names.js'
 import { degrees, isOut, tiesOf, trainsOf } from './freight-trains.js'
 import type { Direction, Ties, Train, Wagon } from './freight-trains.js'
-import { defineView } from './view.js'
+import { count, defineView } from './view.js'
 import type { Context, Data } from './view.js'
 
 /** The capability that most others need. */
@@ -275,11 +275,12 @@ export const freight = defineView({
     const direction = c.param('direction') as Direction
     const longest = c.param('order') === 'long'
     const ties = tiesOf(c)
-    const p = c.keep('yard ' + direction + ' ' + longest, () =>
-      planOf(c, trainsOf(c, ties, direction), longest, hub(c)),
+    const lit = c.atlas.find(String(c.param('capability')))?.leaves[0] ?? hub(c)
+    const asked = lit === hub(c) ? undefined : lit
+    const p = c.keep(['yard', direction, longest, c.smallest && asked?.id].join(' '), () =>
+      planOf(c, trainsOf(c, ties, direction), longest, hub(c), asked),
     )
     if (p.enlarge > 1) c.enlarge = p.enlarge
-    const lit = c.atlas.find(String(c.param('capability')))?.leaves[0] ?? hub(c)
     const yard: Yard = { c, p, look: lookOf(c.theme), lit }
     c.add(
       empty(yard),
@@ -287,6 +288,19 @@ export const freight = defineView({
       p.bands.map((b) => b.parts.map((q) => partOf(yard, q))),
     )
     legend(yard, direction, ties)
+    if (p.left.length) {
+      const most = Math.max(...p.left.map((t) => t.wagons.length))
+      const here = p.bands.flatMap((b) => b.parts.flatMap((q) => (q.from ? [] : [q.train])))
+      // The train of the chosen capability can be a short one.
+      const extra = here.find((t) => t.node === asked && t.wagons.length < most)
+      const long = here.length - (extra ? 1 : 0)
+      const more = count(p.left.length, 'more train') + (p.left.length === 1 ? ' has ' : ' have ')
+      c.leftOut(
+        `The ${long === 1 ? 'longest' : `${long} longest`} of ${c.atlas.leaves.length} trains${extra ? `, and the one of ${extra.node.short}` : ''}. ` +
+          more +
+          (most ? `${count(most, 'wagon')} or fewer` : 'no wagon'),
+      )
+    }
     if (ties.list.some(({ from, to }) => isOut(from) || isOut(to)))
       c.legends.push({
         type: 'items',

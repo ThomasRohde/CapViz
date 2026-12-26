@@ -231,13 +231,14 @@ const noPlace = 'No place at the table'
 /** The places round the table and their names. The table is as large as the names permit. */
 function placesOf(c: Context, p: Plan, id: string, seated: readonly Party[], waits: readonly Late[]) {
   const { s, text, room } = p
-  const note = Math.max(p.small ? 8.5 : 11, 12.5 * s)
+  const note = Math.max(p.small ? 8.5 : 11, 12.5 * s, c.smallest)
+  const min = Math.max(text * 0.8, c.smallest)
   const names = seated.map((q) => {
     const fit = c.text.place(q.name, {
-      width: 92 * s,
-      height: 60 * s,
-      max: text,
-      min: text * 0.8,
+      width: Math.max(92 * s, min * 7),
+      height: Math.max(60 * s, min * 3.6),
+      max: Math.max(text, min),
+      min,
       weight: 700,
       lines: 3,
     })
@@ -313,7 +314,7 @@ function dealt(
   needed: ReadonlySet<Node>,
   owners: Owners,
 ) {
-  const least = Math.max(p.small ? 7.2 : 10, c.text.floor)
+  const least = Math.max(p.small ? 7.2 : 10, c.text.floor, c.smallest)
   const deal = (most: number, from: number, named = true) => {
     const hands = seated.map(({ cards }) => {
       if (cards.length <= most) return { cards, rest: 0 }
@@ -396,7 +397,8 @@ function dealt(
       if (next && (!best || next.cost < best.cost)) best = next
     }
     // On a phone, the cards have no names when a card would lie on another one. A touch shows the name.
-    if (p.small && !(best && best.cost < 30)) best = deal(Infinity, 8.5, false) ?? best
+    // A slide does the same, and its legend tells it.
+    if ((p.small || c.smallest) && !(best && best.cost < 30)) best = deal(Infinity, 8.5, false) ?? best
     return (
       best ?? {
         cost: 0,
@@ -765,6 +767,10 @@ export const table = defineView({
         type: 'items',
         items: [{ label: 'Small dot on a card: this unit owns it too', color: c.quiet, shape: 'dot' }],
       })
+    if (c.smallest && !(deal.named && deal.hands.some((h) => h.cards.length)))
+      c.leftOut(
+        `The table has no room for the names of its ${count(item.nodes.length, 'capability', 'capabilities')}`,
+      )
     if (guests.length)
       c.legends.push({
         type: 'items',

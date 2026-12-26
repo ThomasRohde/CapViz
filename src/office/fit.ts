@@ -26,7 +26,7 @@ export interface Place {
 const point = (9.3 * 72) / slideSize.width
 /** The smallest letters of a name that a board must read, and of a number at an axis, in points. */
 const leastName = 10
-const leastTick = 9
+const leastTick = 10
 /** A drawing rounds its sizes, so a little less is the same size. */
 const near = 0.05
 
@@ -50,44 +50,50 @@ interface Rule {
   grow?: boolean
   /** The least height of a place. In a lower one, the parts of the drawing lie over each other. */
   low?: number
+  /** Each capability has a cell, and a cell without a name says nothing. */
+  each?: boolean
   /** Each domain has its name in its colour in the picture, so the legend of the usual colours says nothing new. */
   named?: boolean
   /** The settings that suit a slide. A setting of the person is stronger. */
   params?: Readonly<Record<string, string | number>>
 }
 const usual = [1, 0.84, 0.72] as const
+/** From this fault, a slide has almost no names, or its texts stand on each other. */
+const hopeless = 20
 const rules: Readonly<Record<string, Rule>> = {
   autumn: { sizes: [0.78, 0.7] },
-  arrivals: { sizes: [0.84, 0.72], keep: true },
+  arrivals: { wide: [1], sizes: [1] },
   balance: { sizes: [0.72, 0.65] },
   bedrock: { wide: [1.08, 1] },
   circuit: { most: 40, sizes: [0.84, 0.72], keep: true, grow: true },
   chains: { keep: true, trim: 7.5, grow: true, wide: [1] },
   clockwork: { wide: [0.8] },
   compass: { wide: [1, 0.84, 0.72] },
-  division: { sizes: [0.78] },
+  division: { wide: [0.9, 0.78], sizes: [0.78] },
   eyes: { trim: 9 },
   fortress: { sizes: [0.84] },
+  freight: { wide: [1], sizes: [1] },
   garden: { wide: [1, 0.84, 0.72] },
   iris: { sizes: [0.95, 0.84], named: true },
-  ladders: { low: 380, wide: [0.92, 0.76] },
-  contact: { sizes: [0.72] },
+  ladders: { each: true, low: 380, wide: [0.92, 0.76] },
+  contact: { wide: [1], sizes: [0.72] },
   forecast: { sizes: [0.82] },
   loom: { wide: [1] },
-  map: { most: 48, sizes: [1] },
+  map: { each: true, most: 48, sizes: [1] },
   orchard: { wide: [0.92, 0.84, 1] },
   mobile: { wide: [0.8, 0.72], sizes: [0.77, 0.72], keep: true },
   outage: { sizes: [0.84] },
   patchwork: { most: 40 },
+  periodic: { each: true, most: 48 },
   pinball: { sizes: [0.72] },
   pulse: { wide: [1, 0.84, 0.72] },
-  receipt: { keep: true, wide: [1] },
-  redline: { most: 48, sizes: [1] },
+  receipt: { wide: [1], sizes: [1] },
+  redline: { each: true, most: 48, sizes: [1] },
   regatta: { wide: [0.76] },
-  relief: { most: 40, sizes: [1] },
-  fog: { most: 40, sizes: [1] },
+  relief: { each: true, most: 40, sizes: [1] },
+  fog: { each: true, most: 40, sizes: [1] },
   sealevel: { most: 40, sizes: [1] },
-  spread: { wide: [1], sizes: [1] },
+  spread: { most: 120, wide: [1], sizes: [1] },
   stadium: { least: 480, trim: 9, sizes: [0.9], params: { names: 5 } },
   table: { trim: 9, wide: [1, 0.72] },
   tenants: { wide: [1] },
@@ -116,6 +122,8 @@ export interface Reading {
   /** The names of capabilities and of items in the picture. */
   names: number
   texts: number
+  /** The cells without a name, in a view where each capability has one. */
+  bare: number
 }
 
 const wordsOf = (m: Mark): string =>
@@ -132,7 +140,9 @@ const namesOf = (atlas: Atlas) =>
 /** Read all texts of a drawing. `points` is the size of one unit of the drawing on the slide. */
 export function readingOf(scene: Scene, points: number): Reading {
   const known = namesOf(scene.atlas)
-  const out = { least: Infinity, small: 0, lack: 0, cut: 0, names: 0, texts: 0 }
+  const out = { least: Infinity, small: 0, lack: 0, cut: 0, names: 0, texts: 0, bare: 0 }
+  const seen = new Set<string>()
+  const isKnown = (t: string) => known.has(tight(t)) || known.has(tight(t).replace(/-(?=\p{Ll})/gu, ''))
   const visit = (mark: Mark, scale: number, sign = false) => {
     const move = mark.attrs.transform
     if (move)
@@ -147,11 +157,10 @@ export function readingOf(scene: Scene, points: number): Reading {
     out.texts++
     out.least = Math.min(out.least, size)
     const cut = text.includes('…')
+    seen.add(tight(text).replace(/-(?=\p{Ll})/gu, ''))
     // A name that breaks inside a word has a hyphen that is not in the model.
     const name =
-      !sign &&
-      /\p{L}{2}/u.test(text) &&
-      (cut || known.has(tight(text)) || known.has(tight(text).replace(/-(?=\p{Ll})/gu, '')))
+      !sign && /\p{L}{2}/u.test(text) && (cut || isKnown(text) || isKnown(text.replace(/ [\d.,]+$/, '')))
     // One point too small is a half fault.
     const lack = (name ? leastName : leastTick) - size
     if (lack > 2 * near) {
@@ -162,6 +171,11 @@ export function readingOf(scene: Scene, points: number): Reading {
     if (name) out.names++
   }
   for (const m of scene.marks) visit(m, 1)
+  if (rules[scene.view.id]?.each) {
+    const told = (name: string) => seen.has(tight(name).replace(/-(?=\p{Ll})/gu, ''))
+    const bare = scene.atlas.leaves.filter((l) => !told(l.short) && !told(l.name)).length
+    out.bare = Math.max(0, bare - out.cut)
+  }
   return out
 }
 
@@ -173,7 +187,7 @@ export const isLow = (view: View, { height, wide }: Place) =>
 export function faultOf(r: Reading, scene: Scene): number {
   const wanted = Math.min(4, scene.atlas.leaves.length / 2)
   const free = Math.max(1, Math.floor(r.names * 0.05))
-  return r.lack * 2 + Math.max(0, r.cut - free) + (r.names < wanted ? 20 : 0)
+  return r.lack * 2 + Math.max(0, r.cut + r.bare - free) + (r.names < wanted ? 20 : 0)
 }
 
 /**
@@ -240,6 +254,7 @@ function grown(scene: Scene, points: number): Scene {
     if (mark.tag !== 'text')
       return mark.children.length ? { ...mark, children: mark.children.map((c) => visit(c, scale)) } : mark
     const text = wordsOf(mark).replace(/\s+/g, ' ')
+    if (!text.trim()) return mark
     const old = sizeOf(mark)
     const more = (known.has(tight(text)) ? leastName : leastTick) / (old * scale * points)
     if (more <= 1) return mark
@@ -269,7 +284,7 @@ function grown(scene: Scene, points: number): Scene {
 }
 
 /** How many lines of text stand over another line, or go out of the drawing. */
-function clashesIn(scene: Scene): number {
+export function clashesIn(scene: Scene): number {
   type Line = { left: number; right: number; top: number; bottom: number }
   const lines: Line[] = []
   const visit = (mark: Mark, x0: number, y0: number, k: number) => {
@@ -309,6 +324,13 @@ function clashesIn(scene: Scene): number {
       if (lines[j].left < a.right - 1 && a.left < lines[j].right - 1) count++
   })
   return count
+}
+
+/** The last small texts become larger, when no text then stands over another one. */
+function enlarged(scene: Scene, points: number): Scene {
+  if (!readingOf(scene, points).small) return scene
+  const large = grown(scene, points)
+  return clashesIn(large) > clashesIn(scene) ? scene : large
 }
 
 /** The levels that a slide can show, the best one first. */
@@ -361,31 +383,35 @@ export function slideScene(
     ...((wide && rule.wide) ?? []).map((size) => ({ box: wide!, size })),
     ...(rule.sizes ?? (wide && rule.wide ? [] : usual)).map((size) => ({ box: place, size })),
   ]
+  /** Another place, and the names in the legend. They are for a slide on which a person can read almost nothing. */
+  const others = [...(wide ? [wide] : []), place].flatMap((box) =>
+    [1, 0.84, 0.72, 0.6].map((size) => ({ box, size, legend: true })),
+  )
   const params = rule.params && { ...rule.params, ...rest.params }
   const drawn: View = rule.least === undefined ? view : { ...view, least: rule.least }
   let best: { scene: Scene; fault: number } | undefined
   for (const detail of slideLevels(part, view, place, options).slice(0, 3)) {
     let here: typeof best
-    for (const { box, size } of tries) {
+    for (const { box, size, legend } of [...tries.map((t) => ({ ...t, legend: false })), ...others]) {
+      if (legend && here!.fault < hopeless) break
       const raw = drawView(part, drawn, {
-        ...(rule.named && !rest.encode && { legend: false }),
+        ...(rule.named && !rest.encode && !legend && { legend: false }),
         ...rest,
         ...(params && { params }),
         detail,
         width: Math.round(box.width * size),
         height: Math.round(box.height * size),
         ...(!rule.keep && {
-          minText: ((leastName - near) * size) / point,
-          minNumber: ((leastTick - near) * size) / point,
+          minText: ((leastName + near) * size) / point,
+          minNumber: ((leastTick + near) * size) / point,
         }),
       })
       const points = pointsOf(raw, place)
       const less = trimmed(raw, points, rule.trim ?? 0)
-      const scene = rule.grow ? grown(less, points) : less
+      const scene = rule.grow ? grown(less, points) : enlarged(less, points)
       // A cut name that went away is also a name that the board does not get.
       const { cut } = readingOf(raw, points)
-      const fault =
-        faultOf({ ...readingOf(scene, points), cut }, scene) + (rule.grow ? 2 * clashesIn(scene) : 0)
+      const fault = faultOf({ ...readingOf(scene, points), cut }, scene) + 2 * clashesIn(scene)
       if (!here || fault < here.fault) here = { scene, fault }
       if (!fault) break
     }

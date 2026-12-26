@@ -220,7 +220,7 @@ function tries(c: Context, size: number, count: number, word: number, heads: Nam
  * Find the yard with the largest names, for one column or more. A name that is cut makes a yard worse.
  * `main` is the name that is in strong letters.
  */
-export function planOf(c: Context, trains: readonly Train[], longest: boolean, main: Node): Plan {
+function yardOf(c: Context, trains: readonly Train[], longest: boolean, main: Node): Plan {
   const groups = groupsOf(trains)
   if (longest) for (const g of groups) g.trains.sort((a, b) => b.wagons.length - a.wagons.length)
   const signs = groups.flatMap((g) => g.domain?.short.split(/\s+/) ?? [])
@@ -232,6 +232,7 @@ export function planOf(c: Context, trains: readonly Train[], longest: boolean, m
     const each = Math.ceil(all.length / count)
     return range(Math.ceil(all.length / each)).map((i) => ({ trains: all.slice(i * each, (i + 1) * each) }))
   }
+  const smallest = Math.max(least, c.smallest)
   const heads = namesOf(
     trains.map((t) => widthOf(c, t.node.short, 700)),
     3,
@@ -249,7 +250,7 @@ export function planOf(c: Context, trains: readonly Train[], longest: boolean, m
     for (let count = 1; count <= 4; count++) {
       const lengths = split(count).map((g) => g.trains.map((t) => t.wagons.length))
       if (lengths.length < count) break
-      for (let size = largest; size >= least; size -= size > 18 ? 1 : 0.5)
+      for (let size = largest; size >= smallest; size -= size > 18 ? 1 : 0.5)
         for (const { s, score } of tries(c, size, count, word, heads, loads)) {
           if (best && score <= best.score) continue
           const pitch = pitchOf(s)
@@ -267,8 +268,17 @@ export function planOf(c: Context, trains: readonly Train[], longest: boolean, m
   if (!best) search(false)
   if (best) return settle(c, best.s, best.count, split(best.count), longest, best.need)
   // The names are longer than the drawing is wide.
-  const s: Sizes = { size: least, width: c.width, sign: 0, fan: 0, engine: 0, wagon: 0, gap: 3, indent: 25 }
-  s.sign = Math.min(c.width * 0.2, word * least * 1.2)
+  const s: Sizes = {
+    size: smallest,
+    width: c.width,
+    sign: 0,
+    fan: 0,
+    engine: 0,
+    wagon: 0,
+    gap: 3,
+    indent: 25,
+  }
+  s.sign = Math.min(c.width * 0.2, word * smallest * 1.2)
   s.fan = c.width * 0.03
   s.engine = c.width * 0.4
   s.wagon = c.width * 0.3
@@ -281,6 +291,42 @@ export function planOf(c: Context, trains: readonly Train[], longest: boolean, m
       ).length * pitchOf(s),
   )
   return settle(c, s, 1, groups, longest, heightOf(s, rows, 1).high / c.height)
+}
+
+/**
+ * The yard for this reader. A slide has no room for each train of a large model with names that a board can read. So
+ * the trains with the fewest wagons stay away, and `left` has them.
+ */
+export function planOf(
+  c: Context,
+  trains: readonly Train[],
+  longest: boolean,
+  main: Node,
+  /** The train of the one that a person chose never stays away. */
+  asked?: Node,
+): Plan & { left: readonly Train[] } {
+  const all = yardOf(c, trains, longest, main)
+  if (!c.smallest || all.enlarge === 1) return { ...all, left: [] }
+  const rank = [...trains].sort(
+    (a, b) => Number(b.node === asked) - Number(a.node === asked) || b.wagons.length - a.wagons.length,
+  )
+  let best = { ...all, left: [] as readonly Train[] }
+  for (let few = 1, many = rank.length - 1; few <= many; ) {
+    const n = (few + many) >> 1
+    const left = new Set(rank.slice(n))
+    const yard = yardOf(
+      c,
+      trains.filter((t) => !left.has(t)),
+      longest,
+      main,
+    )
+    if (yard.enlarge > 1) many = n - 1
+    else {
+      best = { ...yard, left: [...left] }
+      few = n + 1
+    }
+  }
+  return best
 }
 
 /** Divide the domains into columns, and tell the height of the highest one. */

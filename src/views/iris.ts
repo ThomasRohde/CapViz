@@ -190,7 +190,7 @@ export const iris = defineView({
         'font-weight': 600,
         fill: '#FFFFFF',
       }),
-      c.label(cx, cy + core * 0.42, 'target ' + decimal(meanGoal), Math.max(10, core * 0.19), {
+      c.label(cx, cy + core * 0.42, 'target ' + decimal(meanGoal), Math.max(10, c.smallest, core * 0.19), {
         'text-anchor': 'middle',
         fill: '#C9DAE0',
       }),
