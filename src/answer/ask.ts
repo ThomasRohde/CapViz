@@ -15,6 +15,7 @@ import { everyday, inData, sinceToday } from './ask-everyday.js'
 import { factIn, failureFact } from './ask-facts.js'
 import { chooses, isJudging, leftOver, unusedText, without } from './ask-guard.js'
 import { lacksIn } from './ask-lacks.js'
+import { gradeFact } from './ask-grade.js'
 import { heldFact, itemFact } from './ask-item.js'
 import { ownerFact } from './ask-owner.js'
 import { amongFact, bestFact, partFact, shareFact } from './ask-part.js'
@@ -493,6 +494,7 @@ function factFor(
     () => failureFact(plain, u.names, atlas),
     () => amongFact(plain, atlas),
     () => shareFact(plain, atlas),
+    () => (out ? undefined : gradeFact(plain, u.names, raw, atlas, full)),
     () => (out ? undefined : itemFact(plain, u.names, raw, atlas, full)),
     () => (out ? undefined : ownerFact(plain, u.names, raw, atlas, full)),
     () => (out ? undefined : tableFact(plain, u.names, raw, atlas, full)),
@@ -511,7 +513,7 @@ function factFor(
     const { taken = '', lacks, asked = plain, text, nodes, proof, look } = found
     const rest = leftOver(without(asked, taken), u.names, found, atlas, full)
     if (!rest.length)
-      return { fact: { text, nodes, proof, look: { ...look, asked: question } }, lacks, sure: i < 7 }
+      return { fact: { text, nodes, proof, look: { ...look, asked: question } }, lacks, sure: i < 8 }
     left ??= rest
   }
   return { left }
@@ -881,7 +883,8 @@ const valuesOf = (atlas: Atlas) =>
       new Set(
         [...atlas.sets.values()]
           .flatMap((set) => groupsOf(set, atlas))
-          .flatMap((g) => g.things.list.flatMap((t) => split(t.name))),
+          .flatMap((g) => [g.label, ...g.things.list.map((t) => t.name)])
+          .flatMap(split),
       ),
   )
 

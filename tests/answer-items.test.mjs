@@ -287,3 +287,134 @@ test('the headline of an item is no false headline, and its slide stays the same
     assert.equal(reviewDeck(deck, atlas)[0].state, 'same', question)
   }
 })
+
+test('the worst risk is the one with the highest severity, and many can have it', () => {
+  const risk = (name, Severity, score, on, more = {}) => ({
+    name,
+    ...(Severity && { Severity }),
+    ...(score && { 'Risk score': score }),
+    Category: 'Operations',
+    ...more,
+    capabilities: on,
+  })
+  const graded = (items, label = 'Risks') =>
+    createAtlas({ ...input, sets: { risks: { label, role: 'risks', items } } })
+  const words = graded([
+    risk('Power cut', 'High', 0, ['b1', 'd1']),
+    risk('Ice', 'Medium', 0, ['a1']),
+    risk('Bird strike', 'Low', 0, ['a1', 'a2']),
+    risk('Sorter stop', 'High', 0, ['b1']),
+    risk('Pandemic', 'Low', 0, []),
+  ])
+  const says = (question, atlas = words) => ask(question, atlas).fact?.text
+  const high = '2 of the 5 risks have the highest severity, High: Power cut and Sorter stop'
+  for (const question of [
+    'Which risk has the highest severity?',
+    'What are the most severe risks?',
+    'What is our worst risk?',
+    'What are our top risks?',
+    'What is the biggest risk?',
+  ])
+    assert.equal(says(question), high, question)
+  assert.equal(
+    says('Which risk is the least severe?'),
+    '2 of the 5 risks have the lowest severity, Low: Bird strike and Pandemic',
+  )
+  for (const question of ['Show the risks by severity', 'How many risks do we have by severity?'])
+    assert.equal(says(question), '2 of the 5 risks have severity High, 1 Medium and 2 Low', question)
+  assert.equal(
+    says('What is the worst risk in Airside?'),
+    'Ice has the highest severity of the 2 risks in Airside: Medium',
+  )
+  assert.equal(
+    says('What is the worst risk in Digital?'),
+    'Power cut has the highest severity in Digital, High: it is the only risk there',
+  )
+  // One severity for each risk is nothing to count, and the maturity of its capabilities is not the risk.
+  for (const question of ['Which risk has the most categories?', 'What is our best risk?'])
+    assert.equal(says(question), undefined, question)
+  assert.match(
+    says('Which risk touches the most capabilities?'),
+    /have the most capabilities of the 5 risks/,
+  )
+
+  // Three of them have the second place, so there is no top 3.
+  const top = ask('What are our top 3 risks?', words)
+  assert.match(top.fact.text, /^3 of the 5 risks have the highest severity, 2 High and 1 Medium: /)
+  assert.equal(top.lacks, undefined)
+  const one = ask('What is our top 1 risk?', words)
+  assert.equal(one.fact.text, high)
+  assert.match(one.lacks, /^2 risks have the same severity, so your data does not give a top 1/)
+
+  // A score is better than the severity, and a risk without a score is not in the answer.
+  const scores = graded([
+    risk('Storm', 'High', 20, ['a1'], { state: 'Red' }),
+    risk('Fraud', 'High', 15, ['c1'], { state: 'Amber' }),
+    risk('Leak', 'Low', 12, ['b1'], { state: 'Green' }),
+    risk('Fire', 'Low', 0, ['b1']),
+  ])
+  assert.equal(
+    says('What is our worst risk?', scores),
+    'Storm has the highest risk score of the 3 risks with a value: 20',
+  )
+  assert.equal(
+    says('What are our top 2 risks?', scores),
+    'Storm and Fraud have the highest risk score of the 3 risks with a value: 20 and 15',
+  )
+  assert.equal(
+    says('Which risk has the worst status?', scores),
+    'Storm has the worst status of the 3 risks with a value: Red',
+  )
+  // Without a column for it, CapViz does not know the worst one.
+  const bare = graded([risk('Storm', '', 0, ['a1']), risk('Fraud', '', 0, ['c1'])])
+  assert.equal(says('What is our worst risk?', bare), undefined)
+})
+
+test('a word that chooses is no name, also when a name in the lists has this word', () => {
+  const slogans = [
+    'Grow income outside aviation',
+    'Work without paper',
+    'Nothing except care',
+    'Excluding travel days',
+    'Besides the road',
+    'More than money',
+    'At least one friend',
+    'Fewer steps',
+    'Until dawn',
+    'Do not print forms',
+  ].map((name) => ({ name, capabilities: ['a1'] }))
+  const plain = createAtlas(input)
+  const told = (question, atlas) => {
+    const r = ask(question, atlas)
+    if (r.fact) return r.fact.text
+    const d = pictureOf(
+      atlas,
+      r.answers.find((a) => a.ready),
+    )
+    return [r.where, d.headlines[0].text].join(' ')
+  }
+  for (const role of ['goals', 'programmes', undefined]) {
+    const other = createAtlas({
+      ...input,
+      sets: { ...input.sets, slogans: { label: 'Slogans', role, items: slogans } },
+    })
+    for (const question of [
+      'How many capabilities outside Baggage do we have?',
+      'How many capabilities except Baggage do we have?',
+      'How many capabilities do we have excluding Baggage?',
+      'How many capabilities besides Baggage do we have?',
+      'How many capabilities are not in Baggage?',
+      'Which owners have at least 2 capabilities?',
+      'Which owners have fewer than 2 capabilities?',
+      'Which owner has more than 1 capability?',
+    ])
+      assert.equal(told(question, other), told(question, plain), question)
+    assert.match(
+      told('How many capabilities outside Baggage do we have?', other),
+      /4 of 6 capabilities fit/,
+    )
+    // The complete name is still a name.
+    const [name] = ask('Which capabilities have Grow income outside aviation?', other).about
+    assert.equal(name.text, 'Grow income outside aviation')
+  }
+})

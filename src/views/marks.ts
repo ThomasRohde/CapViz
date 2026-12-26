@@ -1,3 +1,4 @@
+import type { Atlas } from '../model/atlas.js'
 import type { Item, ItemSet, Node } from '../model/types.js'
 import { levelName, shareOf } from '../model/count.js'
 import { sum } from '../scene/geometry.js'
@@ -52,13 +53,15 @@ const ink = '#102B35'
 const NONE = 'none'
 const ALL = 'all'
 
-const usable = (data: Data) =>
-  [...data.atlas.sets.values()].filter((s) => s.items.some((i) => i.nodes.length))
+const usable = (atlas: Atlas) => [...atlas.sets.values()].filter((s) => s.items.some((i) => i.nodes.length))
 const isSign = (s: ItemSet) => s.role !== undefined && s.role in signs
+/** The sets that a choice of marks stands for: one, all with a sign of their own, or none. */
+export const markedSets = (atlas: Atlas, choice: unknown): ItemSet[] =>
+  usable(atlas).filter((s) => (choice === ALL ? isSign(s) : s.id === choice))
 
 /** The choice of what the marks stand for. A model without a list has no choice. */
-export function markParam(data: Data): Param[] {
-  const sets = usable(data)
+export function markParam({ atlas }: Pick<Data, 'atlas'>): Param[] {
+  const sets = usable(atlas)
   if (!sets.length) return []
   const own = sets.filter(isSign)
   const first = own.find((s) => asked.includes(s.role!))
@@ -87,6 +90,18 @@ export function markParam(data: Data): Param[] {
       default: !first ? NONE : own.length > 1 ? ALL : first.id,
     },
   ]
+}
+
+/**
+ * The choice of marks for a part of a model, with the signs of the complete one. A part can lose a list, and with one
+ * list `All` is no choice any more.
+ */
+export function marksOfPart(part: Atlas, whole: Atlas, given: unknown): string {
+  const [param] = markParam({ atlas: whole })
+  if (param?.type !== 'choice') return NONE
+  const choice = param.options.some((o) => o.value === given) ? given : param.default
+  const sets = markedSets(part, choice)
+  return !sets.length ? NONE : sets.length > 1 ? ALL : sets[0].id
 }
 
 /** One set on the map. */
@@ -129,8 +144,7 @@ export class Marks {
   private short = false
 
   constructor(private readonly c: Context) {
-    const value = String(c.param('marks') ?? NONE)
-    const sets = usable(c).filter((s) => (value === ALL ? isSign(s) : s.id === value))
+    const sets = markedSets(c.atlas, c.param('marks'))
     this.kinds = sets.map((set) => {
       const { shape, color } = signs[set.role ?? ''] ?? plain
       // A project that has ended works on nothing now, so it has no sign.
@@ -405,7 +419,7 @@ export class Marks {
   private unsolved() {
     const { c } = this
     const troubles = this.kinds.filter((k) => k.set.role === 'issues' || k.set.role === 'risks')
-    const work = usable(c).find((s) => s.role === 'programmes')
+    const work = usable(c.atlas).find((s) => s.role === 'programmes')
     if (!troubles.length || !work) return
     const { full } = c.atlas
     const lowest = (set: ItemSet) =>

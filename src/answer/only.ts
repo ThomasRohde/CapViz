@@ -1,9 +1,17 @@
 import { Atlas, createAtlas, isDate } from '../model/atlas.js'
 import { dayOf } from '../model/day.js'
-import type { CapabilityInput, MeasureInput, ModelInput, Node, SetInput } from '../model/types.js'
+import type {
+  CapabilityInput,
+  ItemInput,
+  MeasureInput,
+  ModelInput,
+  Node,
+  SetInput,
+} from '../model/types.js'
 import type { DrawOptions, Scene } from '../scene/frame.js'
 import { drawView } from '../scene/frame.js'
 import { map } from '../views/map.js'
+import { marksOfPart } from '../views/marks.js'
 import { oldest, support } from '../views/view.js'
 import type { View } from '../views/view.js'
 import { listed, many } from './say.js'
@@ -65,11 +73,14 @@ function small(part: Atlas, ids: readonly string[]): Atlas {
     ),
     sets: Object.fromEntries(
       [...part.sets.values()].map((s): [string, SetInput] => {
-        const items = s.items.map(({ id, name, state, layer, nodes: on }) => ({
+        const items = s.items.map(({ id, name, state, layer, nodes: on, data }) => ({
           id,
           name,
           state,
           layer,
+          // A project that has ended has no mark.
+          start: (data as ItemInput).start,
+          end: (data as ItemInput).end,
           capabilities: on.map((n) => n.id).filter((id) => inside.has(id)),
         }))
         return [s.id, { label: s.label, role: s.role, layers: s.layers, items }]
@@ -127,6 +138,7 @@ export function onlyScene(
   const shown = small(whole, ids)
   const scene = draw(shown, map, {
     ...options,
+    params: { ...options.params, marks: marksOfPart(shown, whole, options.params?.marks) },
     encode: encoding,
     focus: undefined,
     detail: 'all',

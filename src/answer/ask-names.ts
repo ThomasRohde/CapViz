@@ -83,6 +83,19 @@ const leaves = new RegExp(
     'outside|without|except|excluding|excludes?|besides|other than|apart from|aside from|but not|leaving out|leave out|' +
     `ignoring|ignore|not counting|not including|all but|everything but|minus)${small}`,
 )
+/**
+ * Words that choose. `Outside Payments` leaves Payments out, also when a goal has the name `Grow outside Europe`. So such
+ * a word is a part of a name only between other words of it, or when the question has the complete name.
+ */
+const choosing = new Set(
+  (
+    'outside without except excluding excluded exclude excludes minus besides not no none never nobody nothing only ' +
+    'more less most least fewer fewest than before after since until till between during within above below over under ' +
+    'both either neither each every all other others rest remaining apart aside ignoring ignore leave leaving left ' +
+    'per share percent average mean total sum together worst best highest lowest biggest largest smallest cheapest ' +
+    'first second third last next previous this versus compare compared how many much which what when who why where'
+  ).split(' '),
+)
 /** Mark the names that a question leaves out. A picture must not open them. */
 export const withLeft = (names: readonly Match[], words: readonly Word[]): Match[] => {
   const text = (from: number, to: number) =>
@@ -185,6 +198,11 @@ export function named(
     for (const s of new Set(free))
       for (const entry of (s && by.get(s)) || []) {
         const at = placeOf(entry, free, words)
+        if (at.length < entry.stems.length) {
+          while (at.length && choosing.has(words[at[0]].text)) at.shift()
+          while (at.length && choosing.has(words[at.at(-1)!].text)) at.pop()
+          if (!at.length) continue
+        }
         // `Price` and `Pricing` have one stem, but they are not one name.
         const alike = entry.stems.length > 1 || plural(split(entry.name)[0], words[at[0]].text)
         const full = at.length === entry.stems.length && alike

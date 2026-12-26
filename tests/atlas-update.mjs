@@ -644,7 +644,6 @@ try {
   await create(names, ships)
   const newer = json('newer.json', money('Late return fees', fresh))
   await file(names, newer)
-  await names.click('.up-way.first')
   await review(names)
   const asked = names.locator('.up-question')
   assert.deepEqual((await asked.locator('.up-asked p').allTextContents()).sort(), [

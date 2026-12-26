@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { filterOf, find, isOnly, onlyScene, pictureOf, ringed } from '../dist/answers.js'
+import { deckPage, filterOf, find, isOnly, onlyScene, pictureOf, ringed } from '../dist/answers.js'
 import { onlyModel } from '../dist/answer/only.js'
 import { createAtlas, draw, toSvg } from '../dist/capviz.js'
 
@@ -119,4 +119,59 @@ test('a domain with a colour of its own keeps it in the picture of a few capabil
   assert.ok(colour(draw(green, 'map', size)))
   assert.ok(colour(onlyScene(green, found, size)))
   assert.equal(onlyModel(green, found.ids).find('sell').color, '#0B7A3B')
+})
+
+test('a small map and the page to send keep the marks: all lists, and no project that has ended', () => {
+  const marked = {
+    ...model,
+    asOf: '2026-12-15',
+    sets: {
+      pains: { label: 'Pain points', role: 'issues', items: [{ name: 'Late', capabilities: ['quotes'] }] },
+      risks: { label: 'Risks', role: 'risks', items: [{ name: 'Storm', capabilities: ['load', 'sail'] }] },
+      projects: {
+        label: 'Projects',
+        role: 'programmes',
+        items: [
+          { name: 'Old gate', end: '2025-12-31', capabilities: ['quotes'] },
+          { name: 'New gate', start: '2026-10-01', end: '2027-06-30', capabilities: ['load', 'invoice'] },
+        ],
+      },
+    },
+  }
+  const atlas = createAtlas(marked)
+  /** The colours of the signs in the box of a capability: pain points, risks and projects. */
+  const signs = (scene, id) => {
+    const inside = (marks) =>
+      marks.flatMap((m) => (typeof m === 'string' ? [] : [m, ...inside(m.children ?? [])]))
+    const own = inside(scene.marks).filter((m) => m.attrs?.['data-cap'] === id)
+    const known = ['#C2410C', '#A11235', '#1D5FA8']
+    return [...new Set(inside(own).map((m) => m.attrs?.fill))].filter((x) => known.includes(x)).sort()
+  }
+  const size = { width: 1200, height: 700 }
+  const all = draw(atlas, 'map', size)
+  assert.equal(all.values.marks, 'all')
+  const few = onlyScene(atlas, { ids: ['quotes', 'load'], of: 5 }, size)
+  for (const id of ['quotes', 'load']) {
+    assert.equal(signs(all, id).length, id === 'load' ? 2 : 1, id)
+    assert.deepEqual(signs(few, id), signs(all, id), id)
+  }
+  // Only the projects have something here, and they keep their sign.
+  const one = onlyScene(atlas, { ids: ['invoice'], of: 5 }, size)
+  assert.equal(one.values.marks, 'projects')
+  assert.deepEqual(signs(one, 'invoice'), ['#1D5FA8'])
+
+  const kit = JSON.parse(readFileSync('dist/page-kit.json', 'utf8'))
+  const slide = (more) => ({ id: 'map', view: 'map', headline: 'The map', ...more })
+  for (const more of [{}, { where: 'maturity < 3' }]) {
+    const { html } = deckPage(kit, atlas, { version: 1, title: 'Plan', slides: [slide(more)] })
+    const {
+      model: sent,
+      options,
+      slides,
+    } = JSON.parse(/^load\('answer\/reader\.js'\)\.read\((.*), load\)$/m.exec(html)[1])
+    assert.deepEqual(Object.keys(sent.sets ?? {}).sort(), ['pains', 'projects', 'risks'])
+    const { params, encode } = slides[0].look
+    const scene = draw(createAtlas(sent, options), 'map', { ...size, params, encode })
+    for (const id of ['quotes', 'load']) assert.deepEqual(signs(scene, id), signs(all, id), id)
+  }
 })

@@ -74,6 +74,10 @@ export function wordsOf(set: ItemSet): string {
   const own = [set.label, singular(set.label)].map(escape).filter((s) => s.length > 2)
   return [...own, ...(calls[set.role ?? ''] ? [calls[set.role!][2]] : [])].join('|')
 }
+/** A list of bad things. Its worst item has the highest severity, and not the weakest capabilities. */
+export const isBad = (set: ItemSet) =>
+  /\b(?:risks?|threats?|issues?|incidents?|problems?|findings?|pain points?|vulnerabilit\w+)\b/i.test(set.label)
+
 /** The role that a word asks for, also when the model has no such set. */
 export const roleAsked = (word: string) =>
   Object.keys(calls).find((r) => new RegExp(`^(?:${calls[r][2]})$`, 'i').test(word))

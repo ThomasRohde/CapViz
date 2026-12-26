@@ -6,6 +6,7 @@ import type { CapabilityInput, ItemInput, ModelInput, Node, StepInput } from '..
 import { comment, personal } from '../model/table.js'
 import { plain } from '../model/words.js'
 import type { Scene } from '../scene/frame.js'
+import { markedSets } from '../views/marks.js'
 import { listed, many, number } from './say.js'
 
 /** The data that some pictures use. A file for other people needs nothing else. */
@@ -70,6 +71,8 @@ export function usedBy(scenes: readonly Scene[]): Used {
     if (/^(?:map|deep)$/.test(view.id) && typeof color === 'string') legends.add(color)
     // The strips of a spectrum are a set that a reader can change.
     for (const v of Object.values(values)) if (atlas.sets.has(String(v))) used.sets.add(String(v))
+    // The marks of a map can be those of all sets with a sign.
+    if (view.id === 'map') for (const s of markedSets(atlas, values.marks)) used.sets.add(s.id)
     // A spectrum also names another set, when that one answers the question better.
     if (view.id === 'spectrum')
       for (const s of atlas.sets.values())

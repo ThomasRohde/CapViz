@@ -36,6 +36,7 @@ import {
   domainsOf,
   gapOf,
   groupsOf,
+  isBad,
   itemsOf,
   labelIn,
   levelOf,
@@ -235,8 +236,11 @@ function amountIn(
   // `The most systems` counts what the thing has. The words of the things themselves are not there any more.
   for (const k of kinds) {
     if (k.things === things || k.things.list === things.list) continue
-    if (s.take(new RegExp(`(?:\\^|\\bhow many|\\bnumber of) (?:${k.words})\\b`)))
+    if (s.take(new RegExp(`(?:\\^|\\bhow many|\\bnumber of) (?:${k.words})\\b`))) {
+      // A risk has one severity, so there is nothing to count.
+      if (set && k.things.set === set && k.things.list[0]?.items) return undefined
       return k.words.includes('capabilit') ? capabilitiesOf(pool) : countOf(k.things, pool)
+    }
   }
   return undefined
 }
@@ -1514,6 +1518,8 @@ function factOfTable(
   }
   if (!things.list.length) return undefined
   const { wish, way, wanted } = wishIn(sup)
+  // `Our worst risk` is not the one with the weakest capabilities.
+  if (sup && things.set && isBad(things.set) && /\b(?:worst|best)\b/.test(sup[0])) return undefined
   if (wish && way && things.one !== 'capability' && s.has(/\^ capability\b/) && nth > 1) return undefined
   if (wish && way && things.one !== 'capability' && s.has(/\^ capability\b/))
     return holder(
