@@ -188,8 +188,8 @@ export class Work {
     )
     // The browser asks the user, because a change would go away with the page.
     addEventListener('beforeunload', (e) => {
-      if (this.held.size || store.loose || (this.card && (this.state === 'failed' || !store.lasting)))
-        e.preventDefault()
+      const only = this.state === 'failed' || (this.state === 'later' && !store.lasting)
+      if (this.held.size || store.loose || (this.card && only)) e.preventDefault()
     })
     store.hear((news) => void this.hear(news))
   }
@@ -307,7 +307,10 @@ export class Work {
   private async release() {
     for (const [id, h] of this.held) {
       const { model } = h
-      const other = await this.fit(() => store.save(h.card, [['models', id, model]])).catch(() => h.card)
+      const other = await this.fit(() => store.save(h.card, [['models', id, model]])).catch((error) => {
+        this.full = isFull(error)
+        return h.card
+      })
       // After a change of another tab, the user has to look, so it waits until he opens the model.
       if (other || this.held.get(id) !== h || h.model !== model) continue
       this.held.delete(id)
@@ -739,6 +742,7 @@ export class Work {
     } else this.tell()
     if (save) return this.later('model')
     clearTimeout(this.timer)
+    this.since = 0
     this.waiting = null
     this.state = 'saved'
     this.common = { model, extra }

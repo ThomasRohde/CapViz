@@ -932,13 +932,18 @@ export class SharedFiles {
     const again = ['Try again', () => void work.retry()] as const
     const backup = ['Download a backup of all models', () => void this.backup()] as const
     let told: Told | null = null
-    if (!store.lasting && (lost || work.card || store.loose))
+    const mine = lost || work.card
+    if (!store.lasting && store.outdated && !store.loose)
+      // The models are safe in the store. Only the last change is not there.
       told = {
-        text:
-          store.refused +
-          (lost || work.card ? ' Your model goes' : ' Your models go') +
-          ' away with this page.',
-        does: [lost || work.card ? copy : backup],
+        text: store.refused + (lost ? ' Save your last changes as a file first.' : ''),
+        does: [...(lost ? [copy] : []), ['Load again', () => location.reload()]],
+        alarm: true,
+      }
+    else if (!store.lasting && (mine || store.loose))
+      told = {
+        text: store.refused + (mine ? ' Your model goes' : ' Your models go') + ' away with this page.',
+        does: [mine ? copy : backup],
         alarm: true,
       }
     else if (lost)

@@ -1,4 +1,4 @@
-import { mergeModels, mount, overview, viewOf, views } from '@trohde/capviz'
+import { mergeModels, modelCount, mount, overview, viewOf, views } from '@trohde/capviz'
 import type { Atlas, Channel, Detail, ModelInput, Mounted, Scene, View } from '@trohde/capviz'
 import { Check } from './check.js'
 import { el, get, light, toast } from './dom.js'
@@ -749,9 +749,7 @@ function openFind() {
               { class: 'nothing' },
               input.value.trim()
                 ? 'No capability has this name'
-                : 'Type a part of a name. The search looks at all ' +
-                    atlas.nodes.length.toLocaleString('en-GB') +
-                    ' capabilities.',
+                : 'Type a part of a name. The search looks at all levels: ' + modelCount(atlas) + '.',
             ),
           ]),
     )
