@@ -944,11 +944,14 @@ export class SharedFiles {
     else if (lost)
       told = {
         text:
-          (id === work.id
-            ? 'The browser did not store your last change.'
+          id === work.id
+            ? 'The browser did not store your last change.' +
+              (work.full ? ' It has no room for more data.' : '')
             : 'The browser did not store your last changes of ' +
               lost.name +
-              '. They are only in this page.') + (work.full ? ' It has no room for more data.' : ''),
+              (work.full
+                ? '. It has no room for more data, so they are only in this page.'
+                : '. They are only in this page.'),
         does: [copy, again],
         alarm: true,
       }

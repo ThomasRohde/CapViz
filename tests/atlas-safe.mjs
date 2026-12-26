@@ -226,7 +226,7 @@ try {
   await page.waitForFunction(() => window.atlasApp.work.id === 'insurer')
   await line(
     page,
-    'The browser did not store your last changes of Retail bank. They are only in this page.',
+    'The browser did not store your last changes of Retail bank. It has no room for more data, so they are',
   )
   await page.evaluate((id) => window.atlasApp.work.open(id), mine)
   assert.equal(await nameOf(page, 'pricing'), 'Only here 3')

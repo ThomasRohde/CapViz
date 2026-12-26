@@ -139,6 +139,7 @@ const view = defineView({
 | `shareOf(c.atlas, 36)`                      | 36 of 87 capabilities                      | 36 of the 90 capabilities at level 2                      |
 | `groupShare(c.atlas, 5)`                    | 5 of 24 groups                             | 5 of 12 domains                                           |
 | `modelCount(c.atlas)`                       | 87 capabilities in 8 domains and 24 groups | 3,073 capabilities on 5 levels, 2,230 at the lowest level |
+| `insideText(c.atlas, node)`                 | 9 capabilities                             | 249 capabilities, 180 at the lowest level                 |
 | `atLevel(c.atlas, 'The largest gap is 2.')` | The largest gap is 2.                      | At level 2, the largest gap is 2.                         |
 
 Use them in the first finding and in the description. The other sentences can be shorter.
