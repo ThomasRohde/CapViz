@@ -497,8 +497,14 @@ const stadium: Teller = (t) => {
               (name) =>
                 s.before(`start with ${name.list(lead.map((x) => x.node))}: the ${q.best} ${q.noun}`),
               (name) => s.before(`start with ${name.list(lead.map((x) => x.node))}`),
+              (name) => `start with ${name.list(lead.map((x) => x.node))}`,
             ],
-      brief: (name) => s.before(`start with ${name(lead[0].node)}: the ${q.best} ${q.noun}`),
+      brief: (name) =>
+        s.before(
+          lead.length < 2
+            ? `start with ${name(lead[0].node)}: the ${q.best} ${q.noun}`
+            : `start with ${name(lead[0].node)} and ${whole(lead.length - 1)} more`,
+        ),
       nodes: lead.map((x) => x.node),
       how,
       columns,
@@ -666,7 +672,7 @@ const jigsaw: Teller = (t) => {
     return {
       text: [
         () =>
-          `${open.length === high.length ? 'all' : whole(open.length) + ' of the'} ${whole(high.length)} capabilities with ${lower(m.label)} ${limit(m, line)} or more ${chosen ? 'have ' + only : 'are not complete'}`,
+          `${open.length === high.length ? 'all' : whole(open.length) + ' of the'} ${whole(high.length)} capabilities with ${lower(m.label)} ${amount(m, line)} or more ${chosen ? 'have ' + only : 'are not complete'}`,
       ],
       nodes: open,
       how:

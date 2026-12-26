@@ -358,6 +358,12 @@ const mobile: Teller = (t) => {
 
 const sealevel: Teller = (t) => {
   const level = Number(t.setting('level'))
+  /** The level as the picture writes it, when a reader who counts with it gets the same number. */
+  const written = (m: Bound, all: readonly { value: number }[]) => {
+    const short = Number(level.toFixed(1))
+    const same = all.every((x) => x.value > level === x.value > short)
+    return limit(m, same ? short : level)
+  }
   const about = (s: Stock): Draft | undefined => {
     const m = s.measure('value')
     const all = s.known(m).sort((x, y) => y.value - x.value || x.node.index - y.node.index)
@@ -374,7 +380,7 @@ const sealevel: Teller = (t) => {
         rows: [{ node: all[0].node, values: [cell(all[0].value)] }],
       }
     const p = s.part(dry.length, all.length)
-    const market = limit(m, level)
+    const market = written(m, all)
     return {
       text: () => `${p.text} ${p.have} ${a(s.label(m))} above ${market}`,
       nodes: dry.map((x) => x.node),
@@ -427,12 +433,12 @@ const sealevel: Teller = (t) => {
       lost.length < domains.length && {
         text:
           lost.length === 1
-            ? (name) => `no ${s.one} in ${name(lost[0].d)} has ${a(s.label(m))} above ${limit(m, level)}`
+            ? (name) => `no ${s.one} in ${name(lost[0].d)} has ${a(s.label(m))} above ${written(m, all)}`
             : () =>
-                `${whole(lost.length)} of ${whole(domains.length)} ${parts} have no ${s.one} with ${a(s.label(m))} above ${limit(m, level)}`,
+                `${whole(lost.length)} of ${whole(domains.length)} ${parts} have no ${s.one} with ${a(s.label(m))} above ${written(m, all)}`,
         nodes: lost.map((x) => x.d),
         how:
-          `The ${s.many} in each of the ${parts} with ${a(s.label(m))} above ${limit(m, level)}, the level of the market in the picture.` +
+          `The ${s.many} in each of the ${parts} with ${a(s.label(m))} above ${written(m, all)}, the level of the market in the picture.` +
           s.notes(t, m),
         columns: ['Above the market', capital(s.many)],
         rows: [...domains]
@@ -680,7 +686,10 @@ function fruits(t: Telling, s: Stock) {
   const part = (list: typeof all, size = share) =>
     `${size(sum(list.map((x) => x.value)), value)} of the estimated value for ${share(sum(list.map((x) => x.effort)), effort)} of the effort`
   // The best ones by value for each unit of effort, until they give half of the value.
-  const order = [...all].sort((x, y) => y.value / y.effort - x.value / x.effort)
+  // Many are equal, and then the picture takes the one with the least effort first.
+  const order = [...all]
+    .sort((x, y) => x.effort - y.effort || y.value - x.value)
+    .sort((x, y) => y.value / y.effort - x.value / x.effort)
   const few: typeof all = []
   for (let have = 0; have < value / 2 && few.length < order.length; ) {
     have += order[few.length].value

@@ -158,7 +158,7 @@ const iris: Teller = (t) => {
       average > 0 && {
         text: [
           () =>
-            `the mean ${lower(now.label)} is ${text(now, meanNow!)}, ${stepLimit(now, average)} below the mean ${lower(target.label)} of ${text(target, meanGoal!)}`,
+            `the mean ${lower(now.label)} is ${text(now, meanNow!)}, ${stepLimit(now, average)} below the mean target of ${text(target, meanGoal!)}`,
           () => `on average, the ${lower(now.label)} is ${stepLimit(now, average)} below the target`,
         ],
         how:
