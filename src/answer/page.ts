@@ -139,8 +139,13 @@ export function compose(
   given: Atlas,
   shots: readonly Shot[],
   size: { width?: number; height?: number },
-  { share: how = 'shown', theme = 'light', part: cut = how === 'shown' }: PageOptions & { part?: boolean },
-  words: Pick<PageData, 'kind' | 'title' | 'subtitle' | 'date' | 'source'>,
+  {
+    share: how = 'shown',
+    theme = 'light',
+    date = given.input.asOf,
+    part: cut = how === 'shown',
+  }: PageOptions & { part?: boolean },
+  words: Pick<PageData, 'kind' | 'title' | 'subtitle' | 'texts' | 'source'>,
 ): Composed {
   const draw = (atlas: Atlas, { view, look }: Shot, more: Partial<Shot['look']> = {}) => {
     const { params, encode, focus, detail } = { ...look, ...more }
@@ -230,7 +235,7 @@ export function compose(
         given,
         shots.filter((_, i) => parts[i]),
         size,
-        { share: how, theme, part: cut },
+        { share: how, theme, date, part: cut },
         words,
       )
       return {
@@ -287,8 +292,10 @@ export function compose(
   const lists = slides.flatMap((s) => s.marked?.columns ?? [])
   const holds = holdsOf(file.model, given, part, lists)
   const kind = words.kind === 'deck' && slides.length === 1 ? 'one' : words.kind
+  const dated = typeof date === 'string' && date ? { date: dateText(date), day: date } : {}
+  const { model, options } = file
   return {
-    data: { ...words, kind, model: file.model, options: file.options, theme, slides, says: holds.says },
+    data: { ...words, ...dated, kind, model, options, theme, slides, says: holds.says },
     holds,
     views: [...new Set(shots.map((s) => s.view))],
     left: [],
@@ -338,15 +345,15 @@ function markup(kit: PageKit, { data, views }: Composed): string {
   const theme = makeTheme(data.theme)
   const [first] = slides
   const name = data.model.name && data.model.name !== title ? data.model.name : undefined
-  const over = [name, date && `Data of ${date}`].filter((x) => x !== undefined && x !== '')
-  const line = over.length ? `<p class="over">${over.map((x) => escape(x!)).join(' · ')}</p>\n` : ''
+  const line = name ? `<p class="over">${escape(name)}</p>\n` : ''
+  const dated = `<p class="date">${date ? `Data of ${escape(date)}` : 'The data has no date'}</p>\n`
   const sub = subtitle ? `<p class="sub">${escape(subtitle)}</p>\n` : ''
   const head = {
     deck: `<header id="top">
 ${line}<h1>${escape(title ?? '')}</h1>
-${sub}</header>`,
+${sub}${dated}</header>`,
     one: `<header id="top">
-<p class="over">${[title, ...over]
+<p class="over">${[title, name]
       .filter((x) => x && bare(x) !== bare(first.headline))
       .map((x) => escape(x!))
       .join(' · ')}</p>
@@ -411,7 +418,7 @@ ${head}
 <main id="page">
 ${list}<article id="one"${kind === 'deck' ? ' hidden' : ''}>
 ${bar}<div id="says"></div>
-<p id="marked" class="marked" hidden></p>
+${dated}<p id="marked" class="marked" hidden></p>
 <div id="tools">
 <div id="find-box"><label for="find">Find a capability</label><input id="find" type="search" placeholder="Name of a capability" role="combobox" autocomplete="off" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" spellcheck="false" /><ul id="hits" role="listbox" aria-label="Capabilities" hidden></ul></div>
 <div id="changed" role="status"></div>
@@ -485,12 +492,10 @@ export function deckPage(
         ? `The model has the data for no slide of this deck. ${left[0].because}`
         : 'The deck has no slides',
     )
-  const date = options.date ?? given.input.asOf
   const made = compose(given, shots, screenSize, options, {
     kind: 'deck',
     title: deck.title.trim() || given.name,
     subtitle: deck.subtitle,
-    date: typeof date === 'string' && date ? dateText(date) : undefined,
     source: given.source,
   })
   return { html: markup(kit, made), holds: made.holds, left: [...left, ...made.left] }

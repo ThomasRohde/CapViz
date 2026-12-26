@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createAtlas, draw, overview, toSvg, viewOf, views } from '../dist/capviz.js'
 import { dateText, deckPage, find, filterOf, headlines } from '../dist/answers.js'
+import { ageText } from '../dist/answer/reader.js'
 
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'))
 const kit = json('dist/page-kit.json')
@@ -491,6 +492,27 @@ test('the sentence about the file says when the ids tell more than the names', (
   const own = says('CC-4711')
   assert.equal(own.ids, true)
   assert.match(own.says, /^This file has 2 names with their ids/)
+})
+
+test('each kind of page says how old its data is', () => {
+  const at = (day, today) => ageText(day, new Date(`${today}T12:00:00`))
+  assert.equal(at('2026-12-01', '2027-02-28'), undefined)
+  assert.equal(at('2026-12-01', '2027-03-01'), '3 months old')
+  assert.equal(at('2026-12-15', '2027-03-14'), undefined)
+  assert.equal(at('2026-12', '2028-02-10'), '14 months old')
+  assert.equal(at('2026-12-01', '2029-01-01'), '2 years old')
+  assert.equal(at('2026-12-01', '2020-01-01'), undefined)
+  assert.equal(at('last spring', '2028-02-10'), undefined)
+  assert.equal(at(undefined, '2028-02-10'), undefined)
+  // The date is above the list of answers, and beside each picture.
+  const dates = (html) => [...html.matchAll(/<p class="date">([^<]*)<\/p>/g)].map((m) => m[1])
+  const two = deckPage(kit, bank, deck(slide('map'), slide('iris')))
+  assert.deepEqual(dates(two.html), ['Data of 1 December 2026', 'Data of 1 December 2026'])
+  const one = deckPage(kit, bank, deck(slide('map')), { date: '2027-01' })
+  assert.deepEqual(dates(one.html), ['Data of January 2027'])
+  assert.equal(inside(one).day, '2027-01')
+  const { asOf: _, ...undated } = structuredClone(bank)
+  assert.deepEqual(dates(deckPage(kit, undated, deck(slide('map'))).html), ['The data has no date'])
 })
 
 test('the date is in words', () => {

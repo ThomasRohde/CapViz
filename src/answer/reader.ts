@@ -55,6 +55,8 @@ export interface PageData {
   texts?: readonly string[]
   /** The date of the data, in words. */
   date?: string
+  /** The same date as the model has it, such as `2026-12-01` or `2026-12`. The page finds the age with it. */
+  day?: string
   source?: string
   model: ModelInput
   options: AtlasOptions
@@ -62,6 +64,21 @@ export interface PageData {
   slides: readonly PageSlide[]
   /** What is in the file, in one sentence. */
   says: string
+}
+
+/**
+ * The age of data that is three months old or more, in words. A page stays in a mailbox for years, so it must tell
+ * this itself, with the clock of its reader.
+ */
+export function ageText(day: string | undefined, today: Date): string | undefined {
+  const [, year, month, date = '1'] = /^(\d{4})-(\d\d)(?:-(\d\d))?/.exec(day ?? '') ?? []
+  if (!month) return undefined
+  const months =
+    (today.getFullYear() - Number(year)) * 12 +
+    (today.getMonth() + 1 - Number(month)) -
+    (today.getDate() < Number(date) ? 1 : 0)
+  if (!(months >= 3)) return undefined
+  return months < 24 ? `${months} months old` : `${Math.floor(months / 12)} years old`
 }
 
 type Load = (module: string) => Record<string, unknown>
@@ -741,6 +758,11 @@ export function read(data: PageData, load: Load): void {
 
   // Start ---------------------------------------------------------------------------------------
 
+  const old = ageText(data.day, new Date())
+  for (const line of old ? document.querySelectorAll('.date') : []) {
+    line.append(` · ${old}`)
+    line.classList.add('old')
+  }
   document.body.classList.add('live')
   const first = here()
   if (first || kind !== 'deck') go(first ?? slides[0], 'none')
