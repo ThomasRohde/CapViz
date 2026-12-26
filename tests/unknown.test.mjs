@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { createAtlas, draw, toSvg } from '../dist/capviz.js'
+import { headlines } from '../dist/answers.js'
 
 // A value that is missing is not a low value, and a tie has no single winner. Each test counts the true answer from the
 // model file, not with the code of the view.
@@ -126,7 +127,7 @@ test('Iceberg: a capability without a value is not below the water', () => {
   }
 })
 
-test('Iceberg: with journeys only, the customer does not see the others', () => {
+test('Iceberg: with journeys only, it does not say what the customer sees', () => {
   // The customer meets the first capability of each journey: 3 and 4.
   const money = sum(values.cost)
   for (const model of [ten(0, ['seen']), ten(0, ['seen'])].map((m, i) =>
@@ -136,12 +137,51 @@ test('Iceberg: with journeys only, the customer does not see the others', () => 
     const text = scene.findings.map((f) => f.text).join(' ')
     assert.ok(
       text.includes(
-        `${percent(1 - (5 + 15) / money)} of the money is in work that the customer does not see: 8 of 10 capabilities.`,
+        `${percent(1 - (5 + 15) / money)} of the money is in work that is not at the start of a journey: 8 of 10 capabilities.`,
       ),
       text,
     )
-    assert.doesNotMatch(text + legend(scene), /not known|with a value/i)
+    assert.doesNotMatch(text + legend(scene), /not known|with a value|customer/i)
   }
+})
+
+test('Iceberg: without the visibility and journeys, it says what others need', () => {
+  // A supplies B and C, B supplies C, and D has no link. C and D are not needed: 30 of 100, and A supports C only.
+  const model = {
+    measures: { spend: { label: 'Cost', role: 'cost' } },
+    roots: [
+      {
+        id: 'x',
+        name: 'X',
+        children: [
+          { id: 'a', name: 'A', spend: 60 },
+          { id: 'b', name: 'B', spend: 10 },
+        ],
+      },
+      {
+        id: 'y',
+        name: 'Y',
+        children: [
+          { id: 'c', name: 'C', spend: 25 },
+          { id: 'd', name: 'D', spend: 5 },
+        ],
+      },
+    ],
+    links: [
+      { from: 'a', to: 'b' },
+      { from: 'a', to: 'c' },
+      { from: 'b', to: 'c' },
+    ],
+  }
+  const scene = draw(model, 'iceberg', size)
+  const told = [...headlines(scene).map((h) => h.text), ...scene.findings.map((f) => f.text)]
+  assert.equal(
+    told[0],
+    '70% of the cost is in capabilities that other capabilities need: 2 of 4 capabilities',
+  )
+  assert.ok(told.includes('A has the largest cost of the ones that others need: 60'), told.join('\n'))
+  assert.doesNotMatch(told.join(' ') + toSvg(scene), /customer/i)
+  for (const h of headlines(scene)) assert.match(h.proof.how, /does not say what the customer sees/)
 })
 
 test('Iceberg: complete data has no word about missing values', () => {

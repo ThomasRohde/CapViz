@@ -6,7 +6,7 @@ import { supportOf } from '../../model/support.js'
 import type { Item, Link, Node } from '../../model/types.js'
 import { loopsOf, waitsAt, waitingAt, worksOf } from '../../views/clockwork-net.js'
 import { firstSplit, splitsOf } from '../../views/division-split.js'
-import { carryOf, depthsOf, supportFor, viewer as viewerOf } from '../../views/iceberg-depth.js'
+import { carryOf, depthsOf, sightOf, supportFor } from '../../views/iceberg-depth.js'
 import { standsFor } from '../../views/inside.js'
 import { startOf } from '../../views/outage-words.js'
 import { lower } from '../../views/parts.js'
@@ -1207,7 +1207,7 @@ const iceberg: Teller = (t) => {
   const { parts, dry, home, level, rule: how, steps, unknown } = depthsOf(t)
   const leaf = capabilitiesAt(level),
     capabilities = counting(leaf)
-  const viewer = viewerOf(t)
+  const sight = sightOf(t)
   // Without an amount above zero, there is no share to tell.
   const amounts = t.maybe('size')
   const size = amounts && parts.some((l) => (amounts.of(l) ?? 0) > 0) ? amounts : undefined
@@ -1231,8 +1231,8 @@ const iceberg: Teller = (t) => {
   const rule = /^Visib/.test(how)
     ? `A capability is in sight when “${seenBy!.label}” is ${seenBy!.text((seenBy!.low + seenBy!.high) / 2)} or more.`
     : /^The first step/.test(how)
-      ? 'Only the first step of each journey is in sight.'
-      : 'Only a capability that no other one needs is in sight.'
+      ? 'The model does not say what the customer sees. Only the first step of each journey is above the water.'
+      : 'The model does not say what the customer sees. A capability that no other one needs is above the water.'
   const absent = blank
     ? ` ${capabilities(blank)} ${one(blank, 'has', 'have')} no ${lower(size!.label)}.`
     : ''
@@ -1241,7 +1241,7 @@ const iceberg: Teller = (t) => {
   if (!under.length && !dark.length)
     return [
       say(
-        text(`${viewer} sees each of the ${capabilities(parts.length)}`),
+        text(sight.above(`${sight.seen ? 'each of the ' : ''}${capabilities(parts.length)}`, parts.length)),
         seenAs(t, parts),
         `${rule} That is each row.${note}`,
         columns,
@@ -1259,6 +1259,8 @@ const iceberg: Teller = (t) => {
       ),
     ]
     const open = chain.some((l) => unknown.has(l))
+    // Without data about the customer, all that it needs is below the water.
+    const behind = sight.seen ? ' ' + sight.behind : ''
     out.push(
       say(
         open
@@ -1269,15 +1271,12 @@ const iceberg: Teller = (t) => {
           : chain.length
             ? fit(
                 text(
-                  `${nameOf(atlas, top)} needs ${capabilities(chain.length)} that ${viewer} does not see${size ? `, with ${share(chain)} of ${what}` : ''}`,
+                  `${nameOf(atlas, top)} needs ${capabilities(chain.length)}${behind}${size ? `, with ${share(chain)} of ${what}` : ''}`,
                   true,
                 ),
-                text(
-                  `${nameOf(atlas, top)} needs ${capabilities(chain.length)} that ${viewer} does not see`,
-                  true,
-                ),
+                text(`${nameOf(atlas, top)} needs ${capabilities(chain.length)}${behind}`, true),
               )
-            : text(`${nameOf(atlas, top)} needs no other ${leaf[0]} that ${viewer} does not see`, true),
+            : text(`${nameOf(atlas, top)} needs no other ${leaf[0]}${behind}`, true),
         [top, ...seenAs(t, chain)],
         `The rows are all that ${nameOf(atlas, top)} needs, directly or through others. ${rule}${note}`,
         columns,
@@ -1299,14 +1298,21 @@ const iceberg: Teller = (t) => {
           ? fit(
               ...(dark.length
                 ? // The ones that nobody knows can also be out of sight.
-                  [text(`at least ${below} of ${what} is in work that ${viewer} does not see`)]
+                  [text(`at least ${below} of ${what} is ${sight.inWork}`)]
                 : [
-                    text(`${below} of ${what} is in work that ${viewer} does not see: ${hidden}`, true),
-                    text(`${below} of ${what} is in ${hidden}, which ${viewer} does not see`, true),
+                    text(`${below} of ${what} is ${sight.inWork}: ${hidden}`, true),
+                    ...(sight.seen
+                      ? [
+                          text(
+                            `${below} of ${what} is in ${hidden}, which ${sight.goal} does not see`,
+                            true,
+                          ),
+                        ]
+                      : []),
                   ]),
-              text(`${below} of ${what} is in work that ${viewer} does not see`, true),
+              text(`${below} of ${what} is ${sight.inWork}`, true),
             )
-          : text(`${viewer} does not see ${hidden}`),
+          : text(sight.under(hidden, under.length)),
         seenAs(t, under),
         paid(under)
           ? `The sum of the ${under.length > 1 ? decimal(under.length) + ' rows' : 'one row'} is ${size!.text(total(under.map(worth)))} of ${size!.text(all)}. ${rule}${note}`
@@ -1318,7 +1324,7 @@ const iceberg: Teller = (t) => {
   else if (dry.length && dark.length)
     out.push(
       say(
-        text(`${viewer} sees ${part(dry.length, dry.length, leaf)} with a value`),
+        text(sight.above(`${part(dry.length, dry.length, leaf)} with a value`, dry.length)),
         seenAs(t, dry),
         `${rule} That is each row.${note}`,
         columns,
@@ -1329,7 +1335,9 @@ const iceberg: Teller = (t) => {
     out.push(
       say(
         text(
-          `it is not known if ${viewer} sees ${dark.length < parts.length ? partOf(dark.length, parts.length, leaf) : `any of the ${capabilities(parts.length)}`}`,
+          sight.seen
+            ? `it is not known if ${sight.goal} sees ${dark.length < parts.length ? partOf(dark.length, parts.length, leaf) : `any of the ${capabilities(parts.length)}`}`
+            : `other capabilities need each of the ${capabilities(parts.length)}`,
         ),
         seenAs(t, dark),
         (seenBy
@@ -1345,46 +1353,71 @@ const iceberg: Teller = (t) => {
   const { most, all: key } = tops([...carried.keys()], (l) => carried.get(l)!)
   if (key.length && most > 1 && dry.length > 1) {
     const names = namesOf(atlas, key)
-    const need = `${partOf(most, dry.length, leaf)} that ${viewer} sees`
+    const need = `${partOf(most, dry.length, leaf)} ${sight.top}`
     out.push(
       say(
         fit(
-          ...(key.length < 3
+          ...(key.length > 2
+            ? []
+            : sight.seen
+              ? [
+                  text(`${need} need ${listed(names)}, which ${sight.goal} does not see`),
+                  text(`${need} need ${listed(names)}`),
+                ]
+              : [text(`${listed(names)} ${one(key.length, 'supports', 'support')} ${need}`)]),
+          ...(sight.seen
             ? [
-                text(`${need} need ${listed(names)}, which ${viewer} does not see`),
-                text(`${need} need ${listed(names)}`),
+                less(text(`${need} need the same ${capabilities(key.length)} behind them`)),
+                less(text(`${need} need the same ${key.length} behind them`)),
               ]
-            : []),
-          less(text(`${need} need the same ${capabilities(key.length)} behind them`)),
-          less(text(`${need} need the same ${key.length} behind them`)),
+            : [
+                less(
+                  text(
+                    `${capabilities(key.length)} ${one(key.length, 'supports', 'each support')} ${need}`,
+                  ),
+                ),
+              ]),
         ),
         seenAs(t, key),
-        `Each row is out of sight, with the number of capabilities in sight that need it, directly or through others. ${rule}${note}`,
-        [`${capital(leaf[1])} in sight that need it`, ...columns],
+        `Each row is below the water, with the number of capabilities above it that need the row, directly or through others. ${rule}${note}`,
+        [`${capital(leaf[1])} above the water that need it`, ...columns],
         [...carried.keys()]
           .sort((a, b) => carried.get(b)! - carried.get(a)! || worth(b) - worth(a))
           .map((l) => rowOf(atlas, l, carried.get(l), ...row(l).values)),
       ),
     )
   }
-  // One of the capabilities without a value can have a larger amount out of sight.
+  // One of the capabilities without a value can have a larger amount below the water.
   if (size && !top && !dark.length) {
     const large = tops(under, worth)
     if (large.all.length === 1 && large.most > 0 && under.length > 1)
       out.push(
         say(
           fit(
-            text(
-              `${nameOf(atlas, large.all[0])} has the largest ${blank ? 'known ' : ''}${lower(size.label)} that ${viewer} does not see: ${size.text(large.most)}`,
-              true,
-            ),
-            text(
-              `${viewer} does not see ${nameOf(atlas, large.all[0])}, with ${size.text(large.most)} of ${lower(size.label)}`,
-            ),
-            text(`${viewer} does not see ${nameOf(atlas, large.all[0])}, with ${size.text(large.most)}`),
+            ...(sight.seen
+              ? [
+                  text(
+                    `${nameOf(atlas, large.all[0])} has the largest ${blank ? 'known ' : ''}${lower(size.label)} ${sight.behind}: ${size.text(large.most)}`,
+                    true,
+                  ),
+                  text(
+                    `${sight.goal} does not see ${nameOf(atlas, large.all[0])}, with ${size.text(large.most)} of ${lower(size.label)}`,
+                  ),
+                  text(
+                    `${sight.goal} does not see ${nameOf(atlas, large.all[0])}, with ${size.text(large.most)}`,
+                  ),
+                ]
+              : [
+                  ...[`: ${size.text(large.most)}`, ''].map((end) =>
+                    text(
+                      `${nameOf(atlas, large.all[0])} has the largest ${blank ? 'known ' : ''}${lower(size.label)} of the ones ${sight.behind}${end}`,
+                      true,
+                    ),
+                  ),
+                ]),
           ),
           seenAs(t, large.all),
-          `The first row has the largest value of all ${decimal(under.length)} that are out of sight. ${rule}${note}`,
+          `The first row has the largest value of all ${decimal(under.length)} below the water. ${rule}${note}`,
           columns,
           heavy(under).map(row),
         ),
@@ -1397,13 +1430,13 @@ const iceberg: Teller = (t) => {
         fit(
           ...[capabilities(loose.length), decimal(loose.length)].map((some) =>
             text(
-              `${some} ${one(loose.length, 'has', 'have')} no ${dark.length ? 'known ' : ''}path to ${viewer}${paid(loose) ? `, and ${one(loose.length, 'takes', 'take')} ${share(loose)} of ${what}` : ''}`,
+              `${some} ${one(loose.length, 'has', 'have')} no ${dark.length ? 'known ' : ''}path to ${sight.goal}${paid(loose) ? `, and ${one(loose.length, 'takes', 'take')} ${share(loose)} of ${what}` : ''}`,
               true,
             ),
           ),
         ),
         seenAs(t, loose),
-        `No way of links leads from these rows to one that ${viewer} ${dark.length ? 'is known to see' : 'sees'}. ${rule}${note}`,
+        `No way of links leads from these rows to one that is ${dark.length ? 'known to be ' : ''}above the water. ${rule}${note}`,
         columns,
         heavy(loose).map(row),
       ),
