@@ -108,7 +108,10 @@ test('the host can choose the level, and a small model keeps all its levels', ()
   // A view that needs a long time for each capability stops at a level that it can draw.
   for (const detail of ['all', 5, 4, 3])
     assert.equal(draw(bank, 'clockwork', { detail }).atlas.leaves.length, 405, String(detail))
-  assert.equal(draw(bank, 'clockwork', { detail: 'all', focus: '5' }).atlas.leaves.length, 191)
+  // The links are given at level 3, so a view of links does not go below it, and says so.
+  const loops = draw(bank, 'clockwork', { detail: 'all', focus: '5' })
+  assert.equal(loops.atlas.leaves.length, 31)
+  assert.match(loops.findings.at(-1).text, /gives its links at level 3, so this picture stops there/)
   assert.equal(draw(bank.with({ level: 3 }), 'map').atlas.leaves.length, 405)
   for (const name of ['retail-bank', 'city-hospital', 'small-city']) {
     const atlas = createAtlas(json(name))

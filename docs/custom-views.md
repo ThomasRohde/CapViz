@@ -137,6 +137,7 @@ const view = defineView({
 | ------------------------------------------- | ------------------------------------------ | --------------------------------------------------------- |
 | `shownCount(c.atlas)`                       | 87 capabilities                            | 90 capabilities at level 2                                |
 | `shareOf(c.atlas, 36)`                      | 36 of 87 capabilities                      | 36 of the 90 capabilities at level 2                      |
+| `shareOf(c.atlas, c.atlas.leaves.length)`   | all 87 capabilities                        | all 90 capabilities at level 2                            |
 | `groupShare(c.atlas, 5)`                    | 5 of 24 groups                             | 5 of 12 domains                                           |
 | `modelCount(c.atlas)`                       | 87 capabilities in 8 domains and 24 groups | 3,073 capabilities on 5 levels, 2,230 at the lowest level |
 | `insideText(c.atlas, node)`                 | 9 capabilities                             | 249 capabilities, 180 at the lowest level                 |
@@ -147,6 +148,8 @@ Use them in the first finding and in the description. The other sentences can be
 A view can also hold all levels on one sheet, as the [deep map](views.md#deep-map) does. Give it `sheet`, a function that gets the atlas, the width and the height, and gives the box of each capability as a `Map`. The view then draws again at each step of a zoom, and `c.window` is the part that is visible. [The deep map](../src/views/deep.ts) is the example to read.
 
 A channel with `kind: 'links'` can have `whole: true`. Then the view gets the links to and from other parts of the model too, also when the reader has opened only one part. When your picture has only the links inside that part, give the view `inner: true`. Then a finding tells how many links it does not show.
+
+A view with a links channel stops at the level where the model has its links, because below it nobody knows which part needs which other one. `atlas.lastLinked` is that level, `atlas.written` has the links as the model gives them, and `atlas.partners(node)` has the two sides of one capability. `atlas.supplier(node)` is the capability whose links tell what needs this one: itself, or the nearest one above it. When your view follows each link itself, as the [outage](views.md#outage) does, give it `chained: true`. Then it can go deeper.
 
 ## Slow movement
 

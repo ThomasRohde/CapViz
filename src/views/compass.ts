@@ -162,7 +162,7 @@ export const compass = defineView({
             }),
             isOut(node)
               ? circle(dot, mid, 5, { fill: c.theme.surface, stroke: c.quiet, 'stroke-width': 2 })
-              : circle(dot, mid, 6, { fill: c.color(own(node)) }),
+              : circle(dot, mid, 6, { fill: c.color(own(node)), stroke: c.rim(c.color(own(node))) }),
             c.block(isWest ? x + cardW - 29 : x + 29, mid, name, {
               'text-anchor': isWest ? 'end' : 'start',
               fill: c.on(c.theme.surface),
@@ -288,7 +288,8 @@ export const compass = defineView({
             }),
       )
     }
-    const hue = c.plate(night ? c.color(own(me)) : c.shade(c.color(own(me)), 0.3))
+    const plain = c.color(own(me))
+    const hue = c.plate(night || c.given(plain) ? plain : c.shade(plain, 0.3))
     const ink = c.on(hue)
     const name = c.text.place(me.name, {
       width: half * 2 - 28,
@@ -313,7 +314,12 @@ export const compass = defineView({
         me,
         { x: cx - half, y: cy - tall, width: half * 2, height: tall * 2 },
         {},
-        rect(cx - half, cy - tall, half * 2, tall * 2, { rx: 10, fill: hue, 'data-mark': 1 }),
+        rect(cx - half, cy - tall, half * 2, tall * 2, {
+          rx: 10,
+          fill: hue,
+          stroke: c.rim(hue),
+          'data-mark': 1,
+        }),
         c.label(
           cx,
           cy - all / 2 + 11,
@@ -349,14 +355,14 @@ export const compass = defineView({
     c.find(
       me.name +
         ' needs ' +
-        count(west.length, 'capability') +
+        (west.length ? count(west.length, 'capability') : 'no capability') +
         level +
         '. ' +
-        count(east.length, 'capability') +
+        (east.length ? count(east.length, 'capability') : 'No capability') +
         level +
-        (east.length === 1 ? ' needs it.' : ' need it.') +
+        (east.length < 2 ? ' needs it.' : ' need it.') +
         (away && !isOut(me)
-          ? ` ${away === east.length ? 'All' : away} of them ${away === 1 ? 'is' : 'are'} outside ${c.atlas.name}.`
+          ? ` ${east.length === 1 ? 'That one' : (away < east.length ? away : away === 2 ? 'Both' : 'All') + ' of them'} ${away === 1 ? 'is' : 'are'} outside ${c.atlas.name}.`
           : ''),
       [me, ...west.map((l) => l.from), ...east.map((l) => l.to)],
     )
@@ -379,13 +385,18 @@ function busyPart(c: Context, wide: Atlas, me: Node, east: readonly Link[]) {
     const other = home(to)
     if (other && other !== me) parts.get(from)?.add(other)
   }
-  const [part, users] = [...parts].reduce((a, b) => (b[1].size > a[1].size ? b : a))
-  if (users.size < 2) return
+  const most = Math.max(...[...parts.values()].map((users) => users.size))
+  if (most < 2) return
+  // Two parts can have the same number.
+  const top = [...parts].filter(([, users]) => users.size === most)
+  const names = list(top.map(([part]) => part.short))
+  const one = top.length === 1
   c.find(
-    users.size === east.length
-      ? 'All of them need its part ' + part.short + '.'
-      : 'Its part that most others need is ' + part.short + ': ' + users.size + ' of ' + east.length + '.',
-    [me, ...users],
+    most === east.length
+      ? `All of them need its ${one ? 'part' : 'parts'} ${names}.`
+      : `Its ${one ? 'part that most others need is' : 'parts that most others need are'} ${names}: ` +
+          `${most} of ${east.length}${one ? '' : ' each'}.`,
+    [me, ...top.flatMap(([, users]) => [...users])],
   )
 }
 

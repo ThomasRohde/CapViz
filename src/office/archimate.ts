@@ -254,7 +254,18 @@ const kinds: readonly Kind[] = [
   },
   { id: 'products', role: 'products', label: 'Products', types: { Product: '' }, steps: 1 },
   { id: 'programmes', role: 'programmes', label: 'Programmes', types: { WorkPackage: '' }, steps: 2 },
+  { id: 'goals', role: 'goals', label: 'Goals', types: { Goal: '', Outcome: '' }, steps: 0 },
+  { id: 'issues', role: 'issues', label: 'Assessments', types: { Assessment: '' }, steps: 0 },
+  {
+    id: 'policies',
+    role: 'policies',
+    label: 'Principles and requirements',
+    types: { Principle: '', Requirement: '', Constraint: '' },
+    steps: 0,
+  },
 ]
+/** The reasons for a capability. The capability realizes them, so their arrows go the other way. */
+const reasons = kinds.filter((k) => !k.steps).flatMap((k) => Object.keys(k.types))
 const states = ['state', 'status', 'lifecycle', 'lifecyclestatus', 'lifecyclestate', 'time', 'disposition']
 const starts = ['start', 'startdate', 'begin', 'from']
 const ends = ['end', 'enddate', 'finish', 'to', 'until']
@@ -562,6 +573,10 @@ function toModel(source: Source, options: ArchimateOptions): ModelInput {
     if (r.type === 'Association' || parts.includes(r.type)) {
       if (known.has(r.to)) touch(r.from, r.to)
       if (known.has(r.from) && r.type === 'Association') touch(r.to, r.from)
+    }
+    if (r.type === 'Realization' || r.type === 'Influence') {
+      if (known.has(r.from) && reasons.includes(concepts.get(r.to)?.type ?? '')) touch(r.to, r.from)
+      if (known.has(r.to) && reasons.includes(concepts.get(r.from)?.type ?? '')) touch(r.from, r.to)
     }
   }
   for (const kind of kinds) {

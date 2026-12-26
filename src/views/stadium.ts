@@ -142,9 +142,9 @@ export const stadium = defineView({
     legend(c, q, look)
     report(c, q, first)
     c.description =
-      'A stadium from above. Each of the ' +
+      'A stadium from above with ' +
       count(q.seats.length, 'seat') +
-      ' is a capability, and the ones that need us most sit next to the field. The field shows ' +
+      '. Each seat is a capability, and the ones that need us most sit next to the field. The field shows ' +
       count(first.length, 'name') +
       '.'
   },

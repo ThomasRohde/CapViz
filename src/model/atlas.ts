@@ -7,6 +7,7 @@ import type {
   CapabilityInput,
   Issue,
   Item,
+  ItemInput,
   ItemSet,
   Link,
   Measure,
@@ -344,6 +345,12 @@ function baseOf(input: AtlasInput): Base {
   }
 }
 
+/** True when a node is this group, or is somewhere below it. */
+function within(node: Node, group: Node) {
+  for (let n: Node | null = node; n && n.depth >= group.depth; n = n.parent) if (n === group) return true
+  return false
+}
+
 /** Letters without case and accents, so that a search for "resume" finds "Résumé". */
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
@@ -364,6 +371,11 @@ export class Atlas {
   readonly nodes: Node[] = []
   readonly measures: ReadonlyMap<string, Measure>
   readonly links: Link[] = []
+  /**
+   * The links of a group that has too many capabilities here. `links` has the other ones. The model does not say
+   * which capability of the group needs which other one, so no picture makes a line for them.
+   */
+  readonly broad: Link[] = []
   readonly sets = new Map<string, ItemSet>()
   readonly input: ModelInput
   readonly options: AtlasOptions
@@ -568,22 +580,24 @@ export class Atlas {
       if (this.around(l.from) || this.around(l.to)) continue
       const suppliers = this.resolve(l.from),
         receivers = this.resolve(l.to)
-      // A link between two large groups is not a link between each pair of their capabilities.
-      const pairs = suppliers.length * receivers.length
-      const many = Math.max(suppliers.length, receivers.length)
-      const some = pairs > 16
-      for (let k = 0; k < (some ? many : pairs); k++) {
-        const from = suppliers[some ? k % suppliers.length : Math.floor(k / receivers.length)],
-          to = receivers[k % receivers.length]
-        if (from === to) continue
-        const key = from.id + '\n' + to.id
-        const old = merged.get(key)
-        const delay = typeof l.delay === 'number' ? Math.max(0, l.delay) : undefined
-        if (old) {
-          old.weight += l.weight ?? 1
-          if (delay !== undefined) old.delay = Math.min(old.delay ?? Infinity, delay)
-        } else merged.set(key, { from, to, delay, weight: l.weight ?? 1, kind: l.kind })
+      const delay = typeof l.delay === 'number' ? Math.max(0, l.delay) : undefined
+      const [weight, kind] = [l.weight ?? 1, l.kind]
+      // A link of a group stands for all its capabilities. Between two large groups, that says nothing about a pair.
+      if (suppliers.length * receivers.length > 16) {
+        const [from, to] = [this.visible(l.from)!, this.visible(l.to)!]
+        if (from !== to) this.broad.push({ from, to, delay, weight, kind })
+        continue
       }
+      for (const from of suppliers)
+        for (const to of receivers) {
+          if (from === to) continue
+          const key = from.id + '\n' + to.id
+          const old = merged.get(key)
+          if (old) {
+            old.weight += weight
+            if (delay !== undefined) old.delay = Math.min(old.delay ?? Infinity, delay)
+          } else merged.set(key, { from, to, delay, weight, kind })
+        }
     }
     this.links.push(...merged.values())
 
@@ -606,22 +620,41 @@ export class Atlas {
         }
         return undefined
       }
+      /** The start and the end of an item or of a step. When the end comes first, nobody knows which one is wrong. */
+      const span = (x: { start?: unknown; end?: unknown }, name: string, id?: string) => {
+        const [start, end] = [time(x.start), time(x.end)]
+        if (start === undefined || end === undefined || end >= start) return { start, end }
+        // A month without a day lasts to its end, so a start in the same month is correct.
+        if (/^\d{4}-\d{2}$/.test(String(x.end)) && Math.floor(start) === end) return { start, end: start }
+        this.issues.push({
+          code: 'invalid-dates',
+          severity: 'warning',
+          id,
+          message: `${name} ends at ${x.end}, before its start at ${x.start}. CapViz does not use these two values`,
+        })
+        return {}
+      }
+      const role = s.role ?? guessRole(id, s.label, setRoles)
+      const mine = role === 'units' ? this.nearest(s.items) : undefined
       const items: Item[] = s.items.map((it, index) => {
         const steps: Step[] = []
         for (const c of it.capabilities ?? []) {
           const step = typeof c === 'string' ? { capability: c } : c
           if (!known(step.capability, it.name)) continue
+          const { name } = this.raw.get(step.capability)!
+          const { start, end } = span(step, `${name} in ${it.name ?? it.id}`, step.capability)
           for (const node of this.resolve(step.capability))
-            steps.push({ node, start: time(step.start), end: time(step.end), data: step })
+            if (!mine || mine(step.capability, node)) steps.push({ node, start, end, data: step })
         }
+        const { start, end } = span(it, it.name ?? it.id, it.id)
         return {
           id: it.id ?? String(index + 1),
           name: it.name ?? it.id,
           index,
           steps,
           nodes: [...new Set(steps.map((x) => x.node))].sort((a, b) => a.index - b.index),
-          start: time(it.start),
-          end: time(it.end),
+          start,
+          end,
           layer: it.layer,
           state: it.state,
           color: it.color,
@@ -633,12 +666,36 @@ export class Atlas {
       this.sets.set(id, {
         id,
         label: s.label ?? id.replace(/^./, (c) => c.toUpperCase()),
-        role: s.role ?? guessRole(id, s.label, setRoles),
+        role,
         items,
         layers,
         periods: [...(s.periods ?? [])],
         dated,
       })
+    }
+  }
+
+  /**
+   * The rule for owners, when the model names them at more than one level. For a capability at the lowest level, the
+   * nearest owner wins: its own one, or the one of the nearest group above it. A visible group has all owners that
+   * its lowest parts have.
+   */
+  private nearest(items: readonly ItemInput[]) {
+    const named = new Set<Raw>()
+    for (const it of items)
+      for (const c of it.capabilities ?? []) {
+        const raw = this.raw.get(typeof c === 'string' ? c : c?.capability)
+        if (raw) named.add(raw)
+      }
+    /** True when a lowest part takes the owner that stands here, or the next one above. */
+    const open = (r: Raw): boolean => !r.children.length || r.children.some((p) => !named.has(p) && open(p))
+    return (id: string, node: Node) => {
+      const owned = this.raw.get(id)!,
+        leaf = this.raw.get(node.id)!
+      for (let r: Raw | null = owned; r; r = r.parent) if (r === leaf) return open(owned)
+      // The owner stands above. No other one can stand between them.
+      for (let r: Raw | null = leaf; r && r !== owned; r = r.parent) if (named.has(r)) return false
+      return open(leaf)
     }
   }
 
@@ -744,6 +801,30 @@ export class Atlas {
         for (const it of this.input.sets?.[what.set]?.items ?? [])
           for (const c of it.capabilities ?? []) id(typeof c === 'string' ? c : c?.capability)
       return Math.max(1, most)
+    })
+  }
+
+  /**
+   * The last level, below the focus, where a picture of the links is true. Below it, more than one link in ten
+   * stands at a group, and the model does not say which parts of that group it is about.
+   */
+  get lastLinked(): number {
+    return this.memo('last linked', () => {
+      const depth = new Map<Raw, number>()
+      this.top.forEach(function walk(r) {
+        depth.set(r, (depth.get(r.parent!) ?? 0) + 1)
+        r.children.forEach(walk)
+      })
+      const levels: number[] = []
+      for (const l of Array.isArray(this.input.links) ? this.input.links : []) {
+        const ends = [l?.from, l?.to]
+          .map((id) => this.raw.get(id))
+          .filter((r) => r && depth.has(r)) as Raw[]
+        if (ends.length)
+          levels.push(Math.min(...ends.map((r) => (r.children.length ? depth.get(r)! : Infinity))))
+      }
+      levels.sort((a, b) => a - b)
+      return Math.min(this.levels.length, levels[Math.floor(levels.length / 10)] ?? Infinity)
     })
   }
 
@@ -876,6 +957,40 @@ export class Atlas {
     return m && this.memo('overall\n' + m.id, () => this.numeric(m, this.joined(m, this.top)))
   }
 
+  /**
+   * How far a node is from its target. For a group, it is the mean of the gaps of its lowest parts that have both
+   * values. The mean of all values and the mean of all targets can come from different parts, so they do not tell it.
+   */
+  gap(now: Measure, target: Measure, node: Node): number | undefined {
+    return this.memo(['gap', now.id, target.id, node.id].join('\n'), () => {
+      if (now.aggregate !== 'mean' || target.aggregate !== 'mean') {
+        const [a, b] = [this.number(now, node), this.number(target, node)]
+        return a === undefined || b === undefined ? undefined : b - a
+      }
+      const found: [number, number][] = []
+      for (const n of node.implicit ? node.leaves : [node]) {
+        const raw = this.raw.get(n.id)!
+        /** The value of the nearest capability above this one. It applies to each part without an own value. */
+        const [upper, higher] = [now, target].map((m) => {
+          for (let r = raw.parent; r; r = r.parent) if (given(r.input[m.id])) return r.input[m.id]
+          return undefined
+        })
+        const walk = (r: Raw, a: unknown, b: unknown) => {
+          if (!given(a)) a = r.input[now.id]
+          if (!given(b)) b = r.input[target.id]
+          if (!r.children.length) {
+            if (!given(a)) a = upper
+            if (!given(b)) b = higher
+          }
+          if (typeof a === 'number' && typeof b === 'number') found.push([b - a, r.ends])
+          else r.children.forEach((p) => walk(p, a, b))
+        }
+        walk(raw, undefined, undefined)
+      }
+      return found.length ? combine.mean(found) : undefined
+    })
+  }
+
   /** The same as `value`, but only finite numbers. A date becomes an age in months. */
   number(measure: string | Measure, node: Node): number | undefined {
     const m = typeof measure === 'string' ? this.measures.get(measure) : measure
@@ -908,25 +1023,105 @@ export class Atlas {
     return list
   }
 
-  /** The number of links to and from a node. For a group, links between its own capabilities do not count. */
-  degree(node: Node): { in: number; out: number } {
-    const own = new Set(node.leaves)
-    const out = { in: 0, out: 0 }
-    for (const l of this.links) {
-      if (own.has(l.to) && !own.has(l.from)) out.in++
-      if (own.has(l.from) && !own.has(l.to)) out.out++
+  /**
+   * The links as the model has them, between two visible nodes. An end can be a group. `links` has only the visible
+   * capabilities at the end of each branch, for a picture that shows no groups.
+   */
+  get written(): readonly Link[] {
+    return this.memo('written', () => {
+      const all = new Map<string, Link>()
+      for (const l of Array.isArray(this.input.links) ? this.input.links : []) {
+        const [from, to] = [this.visible(l?.from), this.visible(l?.to)]
+        if (!from || !to || within(from, to) || within(to, from)) continue
+        const key = from.id + '\n' + to.id
+        const delay = typeof l.delay === 'number' ? Math.max(0, l.delay) : undefined
+        const old = all.get(key)
+        if (!old) all.set(key, { from, to, delay, weight: l.weight ?? 1, kind: l.kind })
+        else {
+          old.weight += l.weight ?? 1
+          if (delay !== undefined) old.delay = Math.min(old.delay ?? Infinity, delay)
+        }
+      }
+      return [...all.values()]
+    })
+  }
+
+  /**
+   * The capabilities that a node needs, and those that need it, each with the shortest delay. They stand where the
+   * model has the link, so one of them can be a group. A link of the group above the node counts too, and a link
+   * between two parts of the node does not.
+   */
+  partners(node: Node): { needs: Map<Node, number | undefined>; neededBy: Map<Node, number | undefined> } {
+    const mine = (n: Node) =>
+      node.implicit ? node.leaves.includes(n) || within(node, n) : within(n, node) || within(node, n)
+    const [needs, neededBy] = [new Map<Node, number | undefined>(), new Map<Node, number | undefined>()]
+    const add = (to: Map<Node, number | undefined>, n: Node, delay: number | undefined) =>
+      to.set(n, to.has(n) ? Math.min(to.get(n) ?? Infinity, delay ?? Infinity) : delay)
+    for (const { from, to, delay } of this.written) {
+      const [a, b] = [mine(from), mine(to)]
+      if (b && !a) add(needs, from, delay)
+      if (a && !b) add(neededBy, to, delay)
     }
-    return out
+    for (const side of [needs, neededBy])
+      for (const [n, delay] of side) if (delay === Infinity) side.set(n, undefined)
+    return { needs, neededBy }
+  }
+
+  /**
+   * The capability whose links tell what needs this one: itself, when the model has such a link for it or for a part
+   * of it, or the nearest one above it that has. It is empty when no capability needs it. It can stand above the
+   * opened part.
+   */
+  supplier(node: Node): Node | undefined {
+    const { full } = this
+    const { linked, around } = full.memo('suppliers', () => {
+      const linked = new Set(full.written.map((l) => l.from))
+      return { linked, around: new Set([...linked].flatMap((n) => full.path(n))) }
+    })
+    const own = full.find(node.id)
+    if (!own || around.has(own)) return own && node
+    for (let n = own.parent; n; n = n.parent) if (linked.has(n)) return this.find(n.id) ?? n
+    return undefined
+  }
+
+  /** The number of links to and from a node, counted in the same way. */
+  degree(node: Node): { in: number; out: number } {
+    const known = this.memo('degree', () => {
+      const all = new Map<Node, { in: number; out: number }>()
+      const add = (n: Node, side: 'in' | 'out') => {
+        if (!all.has(n)) all.set(n, { in: 0, out: 0 })
+        all.get(n)![side]++
+      }
+      const around = (n: Node) => {
+        const set = new Set(this.path(n))
+        n.children.forEach(function walk(c) {
+          set.add(c)
+          c.children.forEach(walk)
+        })
+        return set
+      }
+      for (const l of this.written) {
+        const [from, to] = [around(l.from), around(l.to)]
+        for (const n of from) if (!to.has(n)) add(n, 'out')
+        for (const n of to) if (!from.has(n)) add(n, 'in')
+      }
+      return all
+    })
+    if (!node.implicit) return known.get(node) ?? { in: 0, out: 0 }
+    const { needs, neededBy } = this.partners(node)
+    return { in: needs.size, out: neededBy.size }
   }
 
   /** The links between two groups or two domains as one line each, the strongest first. */
   linksBetween(level: 'group' | 'domain'): { from: Node; to: Node; count: number }[] {
     return this.memo('between ' + level, () => {
       const sums = new Map<string, { from: Node; to: Node; count: number }>()
-      for (const l of this.links) {
+      for (const l of [...this.links, ...this.broad]) {
         const from = l.from[level],
           to = l.to[level]
-        if (from === to) continue
+        // A link of a domain is not one of its groups.
+        const domain = (n: Node) => n.depth === 1 && n.children.length > 0
+        if (from === to || (level === 'group' && (domain(l.from) || domain(l.to)))) continue
         const key = from.id + '\n' + to.id
         const sum = sums.get(key) ?? { from, to, count: 0 }
         sum.count++

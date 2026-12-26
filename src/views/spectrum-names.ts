@@ -168,7 +168,7 @@ export function nameMarks(
           transform: 'translate(' + (to + size * 0.35).toFixed(2) + ' ' + v.toFixed(2) + ') rotate(-90)',
         })
   if (!names.moved) return label
-  const stroke = look.strong ? '#FFFFFF' : glow(c, node)
+  const stroke = look.strong ? '#FFFFFF' : c.thin(glow(c, node))
   const group = node.children.length > 0
   const start = p.ref[1] + (group ? 4 : 1)
   const thin = { fill: 'none', stroke, 'stroke-width': look.strong ? 1.3 : 0.9, 'pointer-events': 'none' }

@@ -1,9 +1,10 @@
+import { groupWords } from '../model/count.js'
 import { overlap, range, sum } from '../scene/geometry.js'
 import type { Box } from '../scene/geometry.js'
 import { circle, g, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
-import { groupsOf } from './jugglers-load.js'
-import type { Ball, Loads, Part } from './jugglers-load.js'
+import { countOf, groupsOf } from './jugglers-load.js'
+import type { Ball, Loads, Share } from './jugglers-load.js'
 import type { Tones } from './jugglers-stage.js'
 import { amount } from './jugglers-report.js'
 import { halo } from './parts.js'
@@ -56,6 +57,12 @@ export function bandOf(c: Context, pitch: number, q: Loads, m: Bound | undefined
   return { height, name, small, lines: own, other, weak, groups }
 }
 
+/** "5 groups", or "2 other domains" when the picture shows only the domains. */
+export function groupText(c: Context, value: number, other = ''): string {
+  const [one, more] = groupWords(c.atlas)
+  return `${decimal(value)} ${other}${value === 1 ? one : more}`
+}
+
 /** The groups with their numbers in a few lines. A long name takes two lines, so that it is not cut. */
 function groupLines(
   c: Context,
@@ -66,7 +73,7 @@ function groupLines(
   sized: boolean,
 ): string[] {
   const all = groupsOf(balls, sized)
-  const single = !sized && all.every((q) => q.balls.length === 1)
+  const single = !sized && all.every((q) => q.load === 1)
   const out: string[] = []
   let left = all.length
   for (const q of all) {
@@ -80,7 +87,7 @@ function groupLines(
     out.push(...lines.map((s) => c.text.cut(s, size, width)))
     left--
   }
-  if (left) out.push(left === all.length ? count(left, 'group') : 'and ' + count(left, 'other group'))
+  if (left) out.push(left === all.length ? groupText(c, left) : 'and ' + groupText(c, left, 'other '))
   return out
 }
 
@@ -227,7 +234,7 @@ export function times(c: Context, t: Tones, taken: Taken, o: Ruler): Mark | unde
 /** One group in a list, with its load. Its balls light up below the pointer. */
 export function groupRow(
   c: Context,
-  q: Part,
+  q: Share,
   o: { x: number; y: number; size: number; text: string; load: string; middle?: boolean },
 ): Mark {
   const { x, y, size, text, load } = o
@@ -280,8 +287,8 @@ export function holdings(
     x: sky.x + Math.floor(i / rows) * wide,
     y: sky.y + size * 3.4 + (i % rows) * step,
   })
-  const load = m ? amount(m, sum(o.balls.map((b) => b.size))) : count(o.balls.length, 'capability')
-  const title = o.name + ' has ' + load + ' in ' + count(groups.length, 'group')
+  const load = m ? amount(m, sum(o.balls.map((b) => b.size))) : count(countOf(o.balls), 'capability')
+  const title = `${o.name} has ${load} in ${groupText(c, groups.length)}`
   return g(
     {},
     c.label(sky.x, sky.y + size * 1.3, c.text.cut(title, size * 1.3, sky.width, 700), size * 1.3, {
@@ -292,7 +299,7 @@ export function holdings(
       c.label(
         cell(shown.length).x + 14,
         cell(shown.length).y,
-        'and ' + count(groups.length - shown.length, 'other group'),
+        'and ' + groupText(c, groups.length - shown.length, 'other '),
         size,
         { fill: c.quiet },
       ),

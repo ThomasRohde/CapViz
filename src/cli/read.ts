@@ -1,6 +1,6 @@
 import { basename } from 'node:path'
 import { overview } from '../capviz.js'
-import { insideText, isDeep, levelName, modelCount, shareOf, shownCount } from '../model/count.js'
+import { insideText, isDeep, levelName, modelCount, sentence, shareOf, shownCount } from '../model/count.js'
 import type { Atlas, CapabilityNode, Measure } from '../capviz.js'
 import type { Input } from './args.js'
 import { capability, columnsOf, measureOf, nearest, open, setOf } from './files.js'
@@ -372,12 +372,10 @@ export async function show(input: Input): Promise<Result> {
       ? []
       : [{ id: m.id, label: m.label, role: m.role || undefined, value: wordOf(m, v), unit: m.unit }]
   })
-  const ends = (from: 'from' | 'to', to: 'from' | 'to') =>
-    atlas.links
-      .filter((l) => inside.has(l[to]) && !inside.has(l[from]))
-      .map((l) => ({ node: l[from], hours: l.delay }))
-  const needs = ends('from', 'to')
-  const feeds = ends('to', 'from')
+  const partners = atlas.partners(node)
+  const ends = (side: 'needs' | 'neededBy') => [...partners[side]].map(([node, hours]) => ({ node, hours }))
+  const needs = ends('needs')
+  const feeds = ends('neededBy')
   const sets = [...atlas.sets.values()].flatMap((s) => {
     const items = s.items.filter((i) => i.nodes.some((n) => inside.has(n)))
     return items.length ? [{ id: s.id, label: s.label, items: items.map((i) => i.name) }] : []
@@ -439,7 +437,7 @@ export async function show(input: Input): Promise<Result> {
           ]
         : []),
       ...(feeds.length ? [run('simulate', ...insertOption(words, '--fail', node.id), '--hours', '8')] : []),
-      ...(atlas.links.length && !inner
+      ...(atlas.written.length && !inner
         ? [run('draw', ...words, '--view', 'compass', '--set', `capability=${node.leaves[0].id}`)]
         : []),
     ],
@@ -470,8 +468,8 @@ function fieldOf(source: Source, word: string): Field {
     level: (n) => n.depth,
     domain: (n) => n.domain.name,
     parent: (n) => n.parent?.name,
-    needs: (n) => atlas.links.filter((l) => l.to === n).length,
-    supplies: (n) => atlas.links.filter((l) => l.from === n).length,
+    needs: (n) => atlas.degree(n).in,
+    supplies: (n) => atlas.degree(n).out,
   }
   if (Object.hasOwn(facts, word)) return { key: word, title: word, of: facts[word] }
   const m = measureOf(atlas, word)
@@ -703,7 +701,7 @@ export async function query(input: Input): Promise<Result> {
   })
   return {
     text: [
-      shareOf(atlas, found.length) +
+      sentence(shareOf(atlas, found.length)) +
         levelOption(atlas) +
         (by ? `, in ${many(rows.length, 'group')}` : '') +
         '.',

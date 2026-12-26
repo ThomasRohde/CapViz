@@ -17,6 +17,7 @@ import { At, insideOf } from './inside.js'
 import { halo } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
+import { firstOf, gapText, idleText, splitOf } from './work.js'
 
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const long = [
@@ -35,16 +36,19 @@ const long = [
 ]
 const monthAt = (t: number, names = months) => names[((t % 12) + 12) % 12] + ' ' + Math.floor(t / 12)
 
-const firesOf = (set: ItemSet) => set.items.filter((i) => i.nodes.length)
+/** The programmes that still work or start later. One that has ended gives no light. */
+const firesOf = (data: Data) => splitOf(data.atlas, data.set('programmes')).live
 
 /** The first and the last month of the programmes, or undefined when they have no time. */
-function timeOf(set: ItemSet): Point | undefined {
-  const timed = firesOf(set).filter((i) => i.start !== undefined && i.end !== undefined)
+function timeOf(data: Data): Point | undefined {
+  if (!data.set('programmes')?.dated) return undefined
+  const { live, over } = splitOf(data.atlas, data.set('programmes'))
+  const timed = live.filter((i) => i.start !== undefined && i.end !== undefined)
   if (!timed.length) return undefined
-  return [
-    Math.floor(Math.min(...timed.map((i) => i.start!))),
-    Math.floor(Math.max(...timed.map((i) => i.end!))),
-  ]
+  const first = Math.min(...timed.map((i) => i.start!)),
+    last = Math.max(...timed.map((i) => i.end!))
+  // The picture does not have the programmes that have ended, so it cannot show the months in which they worked.
+  return [Math.floor(over.length ? Math.max(first, data.atlas.today()) : first), Math.floor(last)]
 }
 
 const stateOf = (item: Item, at: number | undefined): FireState =>
@@ -60,7 +64,7 @@ function readWho(c: Data): Who[] {
   const maturity = c.measure('maturity'),
     target = c.measure('target'),
     importance = c.maybe('importance')
-  const items = firesOf(c.set('programmes')!)
+  const items = firesOf(c)
   return c.atlas.leaves.map((node) => {
     const a = maturity.of(node),
       b = target.of(node)
@@ -171,6 +175,7 @@ export const eyes = defineView({
       label: 'Fires',
       kind: 'set',
       roles: ['programmes'],
+      whole: true,
       hint: 'Add a set of change programmes with the role "programmes". Give each one a start, an end and the capabilities that it changes.',
     },
     {
@@ -197,8 +202,7 @@ export const eyes = defineView({
     },
   ],
   params: (data) => {
-    const set = data.set('programmes')
-    const time = set && set.dated && timeOf(set)
+    const time = timeOf(data)
     return time
       ? [
           {
@@ -217,8 +221,8 @@ export const eyes = defineView({
   },
   draw(c) {
     const set = c.set('programmes')!
-    const items = firesOf(set)
-    const time = set.dated ? timeOf(set) : undefined
+    const items = firesOf(c)
+    const time = timeOf(c)
     const step = c.range('month')
     const now = time && step > 0 ? time[0] + step - 1 : undefined
     const who = readWho(c)
@@ -249,7 +253,7 @@ export const eyes = defineView({
     if (others.length) c.add(drawOthers(c, others, who, fires))
 
     notes(c, who, now)
-    c.legends.push(...legend(c, calm))
+    c.legends.push(...legend(c, calm, items.length > 0))
     if (c.atlas.domains.length <= 12) c.domainLegend()
     tell(c, { items, dark, calm, lit, waits, now })
     c.description =
@@ -672,7 +676,7 @@ function notes(c: Context, who: readonly Who[], now: number | undefined) {
   }
 }
 
-function legend(c: Context, calm: readonly Who[]) {
+function legend(c: Context, calm: readonly Who[], fires: boolean) {
   const art = (label: string, width: number, ...marks: Mark[]) => ({
     type: 'art' as const,
     label,
@@ -690,13 +694,17 @@ function legend(c: Context, calm: readonly Who[]) {
       path(owl(10, 22, 17), { fill: dim(c, one, 0.8) }),
       ...look(10, 22, 17, { time: 6, delay: 0 }),
     ),
-    art(
-      'One programme',
-      22,
-      path(owl(10, 22, 17), { fill: hue }),
-      path(wings(10, 22, 17), { fill: mix(hue, '#1A1008', 0.32) }),
-    ),
-    art('One more', 12, path(spark(5, 19, 12), { fill: '#FFC04D' })),
+    ...(fires
+      ? [
+          art(
+            'One programme',
+            22,
+            path(owl(10, 22, 17), { fill: hue }),
+            path(wings(10, 22, 17), { fill: mix(hue, '#1A1008', 0.32) }),
+          ),
+          art('One more', 12, path(spark(5, 19, 12), { fill: '#FFC04D' })),
+        ]
+      : []),
     ...(calm.some((w) => w.gap !== undefined) ? [art('No gap', 20, path(tree, { fill: '#3E626D' }))] : []),
     ...(calm.some((w) => w.gap === undefined)
       ? [
@@ -748,25 +756,34 @@ function tell(c: Context, { items, dark, calm, lit, waits, now }: Story) {
       [...waits, ...closed].map((w) => w.node),
     )
   }
-  if (order.length === 1)
+  const has = (w: readonly Who[]) => (w.length === 1 ? ' has' : ' have')
+  // Without any programme in the picture, this is the answer. A gap that is not known does not count as no gap.
+  const idle = idleText(c.atlas, c.set('programmes'))
+  const known = [...dark, ...calm, ...lit].filter((w) => w.gap !== undefined).length
+  if (idle)
     c.find(
-      '1 capability' + levelEnd(c.atlas) + ' has a gap and no programme: ' + order[0].node.short + '.',
-      [order[0].node],
+      `${idle} ${gapText(c.atlas, order.length, known)}` + (order.length ? ' ' + largest(order) : ''),
+      order.map((w) => w.node),
     )
   else if (order.length)
     c.find(
-      shownCount(c.atlas, order.length) +
-        ' have a gap and no programme. The largest eyes: ' +
-        names(order.slice(0, 2)) +
-        '.',
+      shownCount(c.atlas, order.length) + has(order) + ' a gap and no programme. ' + largest(order),
       order.map((w) => w.node),
     )
-  else c.find('A programme works on each capability' + levelEnd(c.atlas) + ' with a gap.')
-  tellInside(c)
+  const inside = darkInside(c)
+  if (!idle && !order.length)
+    c.find(
+      (inside ? 'A programme works on a part of each capability' : 'A programme works on each capability') +
+        levelEnd(c.atlas) +
+        (known < c.atlas.leaves.length ? ' with a known gap.' : ' with a gap.'),
+    )
+  if (inside) tellInside(c, inside)
+  tellEnded(c)
   const done = lit.filter((w) => w.gap === 0)
   if (done.length && order.length)
     c.find(
-      count(done.length, 'capability is', 'capabilities are') +
+      shownCount(c.atlas, done.length) +
+        (done.length === 1 ? ' is' : ' are') +
         ' already at the target, but a programme changes ' +
         (done.length === 1 ? 'it' : 'them') +
         ': ' +
@@ -799,21 +816,63 @@ function tell(c: Context, { items, dark, calm, lit, waits, now }: Story) {
     )
 }
 
+/** The largest eyes. Many can have the same size, and then no single pair is the largest. */
+function largest(order: readonly Who[]) {
+  const [one] = order
+  if (order.length === 1) return 'It is ' + one.node.short + '.'
+  const first = firstOf(order, (w) => w.need)
+  if (first.length > 3)
+    return decimal(first.length) + ' have the largest eyes. One is ' + one.node.short + '.'
+  // The second name is there only when nobody else has eyes of that size.
+  const second = first.length > 1 ? [] : firstOf(order.slice(1), (w) => w.need)
+  const names = [...first, ...(second.length === 1 ? second : [])].map((w) => w.node.short)
+  return 'The largest eyes: ' + list(names) + '.'
+}
+
+/** A programme that has ended works on nothing now. This tells what it left open. */
+function tellEnded(c: Context) {
+  const { live, over } = splitOf(c.atlas, c.set('programmes'))
+  if (!over.length) return
+  const left = readWho(c).filter(
+    (w) => w.gap && !w.fires.length && over.some((i) => i.nodes.includes(w.node)),
+  )
+  // The first sentence says that all of them have ended.
+  if (!left.length && !live.length) return
+  c.find(
+    (live.length ? count(over.length, 'programme has', 'programmes have') + ' ended. ' : '') +
+      (left.length
+        ? shownCount(c.atlas, left.length) +
+          ' that ' +
+          (over.length === 1 ? 'it' : 'they') +
+          ' changed still ' +
+          (left.length === 1 ? 'has' : 'have') +
+          ' a gap: ' +
+          list(left.sort((a, b) => b.need - a.need).map((w) => w.node.short)) +
+          '.'
+        : 'No gap is left without another programme.'),
+    left.map((w) => w.node),
+  )
+}
+
 /** A programme for one part of a capability gives light to all of it, so most gaps in the dark are inside. */
-function tellInside(c: Context) {
+function darkInside(c: Context) {
   const inside = insideOf(c, 'maturity', 'target', 'programmes')
-  if (!inside) return
+  if (!inside) return undefined
   const open = readWho(inside.data).filter((w) => w.gap)
   const dark = open.filter((w) => !w.fires.length).sort((a, b) => b.need - a.need)
-  if (!dark.length) return
-  c.find(
-    At(inside) +
-      ', ' +
-      (dark.length === 1
-        ? 'one gap has no programme: '
-        : `${decimal(dark.length)} of ${decimal(open.length)} gaps have no programme. The most important is `) +
-      inside.name(dark[0].node) +
-      '.',
-    [inside.holder(dark[0].node)],
-  )
+  return dark.length ? { inside, dark, all: open.length } : undefined
+}
+function tellInside(c: Context, { inside, dark, all }: NonNullable<ReturnType<typeof darkInside>>) {
+  const first = firstOf(dark, (w) => w.need)
+  const { node } = first[0]
+  const share =
+    dark.length === 1
+      ? 'one gap has no programme: '
+      : (dark.length === all
+          ? `none of the ${decimal(all)} gaps has a programme. `
+          : `${decimal(dark.length)} of ${decimal(all)} gaps have no programme. `) +
+        (first.length === 1
+          ? 'The most important is '
+          : `${decimal(first.length)} are the most important. One is `)
+  c.find(`${At(inside)}, ${share}${inside.name(node)}.`, [inside.holder(node)])
 }

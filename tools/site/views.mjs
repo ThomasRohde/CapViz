@@ -295,6 +295,8 @@ function hero(id, text) {
     '--narrow': `${width} / ${height}`,
     '--ratio': (size[0] / size[1]).toFixed(3),
     '--rows': rows,
+    // The controls of the view and the choice of the page stand in two boxes, each with its own edge.
+    '--boxes': (large.params.length ? 1 : 0) + (rows > large.params.length ? 1 : 0),
     // On a phone, only the sliders of a view with many controls stand above the picture.
     ...(many && { '--sliders': sliders }),
     ...(text.pan && { '--pan': width + 'px' }),

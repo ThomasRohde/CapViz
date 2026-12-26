@@ -268,7 +268,7 @@ async function ask(input: Input, question: string): Promise<Result> {
   const by = extras
     .filter((r) => chosen.includes(r.view))
     .flatMap((r) => ['--by', `${r.channel}=${r.word}`])
-  const links = !source || source.atlas.links.length > 0
+  const links = !source || source.atlas.written.length > 0
   const has = (role: string) => holds.some((x) => x.role === role)
   const lists: Record<string, readonly [sort: string, what: string]> = {
     gap: ['-gap', 'the largest gaps to the target'],

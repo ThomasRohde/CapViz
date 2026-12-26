@@ -1004,16 +1004,16 @@ function report(c: Context, fruits: readonly Fruit[], picks: readonly Fruit[]) {
     return
   }
   const { given, taken } = shares(picks, fruits)
+  // When the reader can take all of them, a part of the value says nothing.
+  const some = given < 100 || taken < 100
+  const names = list(picks.map((f) => f.node.short))
   c.find(
     atLevel(
       c.atlas,
-      (picks.length === 1 ? 'Pick ' : 'Pick these first: ') +
-        list(picks.map((f) => f.node.short)) +
-        (picks.length === 1 ? ' first. It gives ' : '. They give ') +
-        given +
-        '% of the value for ' +
-        taken +
-        '% of the effort.',
+      (picks.length === 1 ? `Pick ${names} first.` : `Pick these first: ${names}.`) +
+        (some
+          ? ` ${picks.length === 1 ? 'It gives' : 'They give'} ${given}% of the value for ${taken}% of the effort.`
+          : ''),
     ),
     picks.map((f) => f.node),
   )
@@ -1021,11 +1021,16 @@ function report(c: Context, fruits: readonly Fruit[], picks: readonly Fruit[]) {
   const inside = insideOf(c, 'now', 'target', 'importance', 'cost')
   if (inside) {
     const all = gaps(inside.data)
-    const first = harvest(all, c.range('reach'), 1).picks[0]
-    if (first)
-      c.find(At(inside) + ', the largest fruit within reach is ' + inside.name(first.node) + '.', [
-        inside.holder(first.node),
-      ])
+    // Each level has its own usual ladder. The one of the lowest level gives the same fruit in each picture.
+    const own = c.range('reach')
+    const reach = own === usual(gaps(c), crates(c)) ? usual(all, crates(inside.data)) : own
+    const { picks } = harvest(all, reach, 2)
+    const [first, second] = picks
+    if (first && first.value > (second?.value ?? 0) + 1e-9)
+      c.find(
+        `${At(inside)}, the largest fruit that a ladder to ${reach}% reaches is ${inside.name(first.node)}.`,
+        [inside.holder(first.node)],
+      )
     tellHalf(c, all, inside)
   } else tellHalf(c, fruits)
   const top = [...fruits].sort((a, b) => b.effort - a.effort)[0]

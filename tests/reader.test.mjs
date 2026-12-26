@@ -187,7 +187,8 @@ test('a person can change what a sheet, a column and a question mean', async () 
   const { model, reading } = await read(november.sheets, { plan })
   assert.equal(model.sets.projects, undefined)
   assert.ok(sum(leaves(model), 'Run cost 2026') > 1e8)
-  assert.equal(Object.values(model.sets).find((s) => s.role === 'units').items.length, 48)
+  // Forms that differ only in capitals are always one name.
+  assert.equal(Object.values(model.sets).find((s) => s.role === 'units').items.length, 36)
   assert.ok(leaves(model).some((n) => n['Strategic importance'] === 'Very high'))
   assert.ok(flat(model).every((n) => n.Comments === undefined))
   assert.equal(createAtlas(model).measures.get('Maturity (to-be)').role, '')
@@ -1090,7 +1091,7 @@ test('`Total Plan` on the first level is a total, and `Total rewards` with capab
 test('a column with several names in a cell is a list, also when CapViz does not know its name', async () => {
   const { model, reading } = await read(
     sheet('Map', [
-      ['Domain', 'Capability', 'Pain points', 'Comments', 'Policy'],
+      ['Domain', 'Capability', 'Pain points', 'Comments', 'Zone'],
       ['Sales', 'Pricing', 'Late data; High cost', 'This is fine; but look again', 'P1'],
       ['Sales', 'Discounts', 'High cost', 'A second look', 'P1'],
       ['Sales', 'Quotes', 'Late data', '', 'P2'],
@@ -1099,7 +1100,7 @@ test('a column with several names in a cell is a list, also when CapViz does not
     ]),
   )
   const use = Object.fromEntries(reading.columns.map((c) => [c.name, c.use]))
-  assert.deepEqual([use['Pain points'], use.Comments, use.Policy], ['items', 'text', 'category'])
+  assert.deepEqual([use['Pain points'], use.Comments, use.Zone], ['items', 'text', 'category'])
   assert.deepEqual(
     model.sets['pain-points'].items.map((i) => i.name),
     ['Late data', 'High cost', 'Manual work'],

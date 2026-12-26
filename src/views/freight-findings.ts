@@ -1,3 +1,4 @@
+import { allOf } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { degrees, isOut } from './freight-trains.js'
 import type { Ties } from './freight-trains.js'
@@ -180,11 +181,13 @@ export function tell(c: Context, ties: Ties, lit: Node, hub: Node) {
     }
     const [often] = [...times].reduce((a, b) => (b[1] > a[1] ? b : a))
     c.find(
-      foreign.length +
-        ' of ' +
-        count(ties.list.length, 'dependency') +
+      (foreign.length < ties.list.length
+        ? foreign.length + ' of ' + count(ties.list.length, 'dependency')
+        : allOf(foreign.length, 'dependency', 'dependencies')) +
         (foreign.length === 1 ? ' is' : ' are') +
-        ' with another part of the model, most often with ' +
+        ' with another part of the model, ' +
+        (foreign.length === 1 ? '' : 'most often ') +
+        'with ' +
         often +
         '.',
     )

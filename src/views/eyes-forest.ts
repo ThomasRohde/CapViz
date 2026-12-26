@@ -93,7 +93,7 @@ export function plantForest(c: Context, dark: readonly Who[], calm: readonly Who
   const eyes = order.slice(0, mostEyes)
   // With few gaps, each one has a name. With many, the names go close together.
   const easy = Math.max(6, Math.floor((W * high) / 19500))
-  const crowded = dark.length > easy
+  let crowded = dark.length > easy
   const named = crowded ? Math.max(6, Math.floor((W * high) / 11000)) : easy
 
   /** The best free place for an owl with a name, on a branch or on the ground. */
@@ -183,14 +183,25 @@ export function plantForest(c: Context, dark: readonly Who[], calm: readonly Who
     return { perches, pairs, missing: [] }
   }
 
+  const many = (f: Found) => f.perches.length + f.pairs.length
   let found: Found = { perches: [], pairs: [], missing: eyes }
   const crowd = Math.sqrt(sum(eyes.map((w) => w.need / most)) || 1)
-  let scale = Math.min(high * 0.4, W * 0.15, (0.7 * Math.sqrt(W * high)) / crowd)
+  const largest = Math.min(high * 0.4, W * 0.15, (0.7 * Math.sqrt(W * high)) / crowd)
+  let scale = largest
   for (let t = 0; t < 24; t++, scale *= 0.93) {
     const next = attempt(scale, Math.min(eyes.length, Math.round(named * 0.985 ** t)))
     if (!next) continue
     found = next
-    if (next.perches.length + next.pairs.length === eyes.length) break
+    if (many(next) === eyes.length) break
+  }
+  // Without room for so many names, fewer owls have one. A forest without any eyes looks as if all is well.
+  if (!many(found) && eyes.length) {
+    crowded = true
+    const all = Math.min(eyes.length, named)
+    for (let t = 1; t < 24 && many(found) < eyes.length; t++) {
+      const next = attempt(largest * 0.95 ** t, Math.floor(all * 0.92 ** t))
+      if (next && many(next) > many(found)) found = next
+    }
   }
   const on = new Set([...found.perches, ...found.pairs].map((p) => p.who))
   found = { ...found, missing: order.filter((w) => !on.has(w)) }
