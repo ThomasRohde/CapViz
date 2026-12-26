@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { applyEdits, createAtlas } from '../dist/capviz.js'
 import * as data from '../dist/atlas/editor-data.js'
+import * as paste from '../dist/atlas/editor-paste.js'
 
 // The part of the editor that needs no page: what a text means, which rows an action takes, and what it says.
 const { Sheet } = data
@@ -149,4 +150,61 @@ test('one text does not make a text of a column with numbers, and a column can c
   )
   const dates = make(['2026-01', '12/2026', '1 Mar 2025'], { type: 'text' })
   assert.equal(data.retype(dates, column(dates), 'date'), 1)
+})
+
+test('a pasted part of a sheet keeps all names, their levels and their values', () => {
+  const sheet = open('retail-bank')
+  const all = data.columnsOf(sheet.atlas)
+  const tree = (text) => {
+    const p = paste.readTree(text, sheet, all, all.slice(1))
+    return (
+      p && [
+        p.columns.map((c) => c?.id ?? null),
+        p.lines.map((l) => ' '.repeat(l.level - 1) + [l.name, ...l.cells.filter(Boolean)].join('|')),
+      ]
+    )
+  }
+  // A column for each level, with and without headings. The names of the groups repeat.
+  const rows = 'Wealth\tAdvice\tPlan\t3\nWealth\tAdvice\tReview\t4\nWealth\tTrade\tExecute\t2,5'
+  const wealth = ['Wealth', ' Advice', '  Plan|3', '  Review|4', ' Trade', '  Execute|2.5']
+  assert.deepEqual(tree('Level 1\tLevel 2\tLevel 3\tMaturity\n' + rows), [['maturity'], wealth])
+  assert.deepEqual(tree(rows), [['maturity'], wealth])
+  // The same with empty cells in place of the names that repeat.
+  const merged = 'Wealth\tAdvice\tPlan\t3\n\t\tReview\t4\n\tTrade\tExecute\t2,5'
+  assert.deepEqual(tree(merged), [['maturity'], wealth])
+  // A staircase with the values behind it.
+  assert.deepEqual(tree('Alpha\t\t\t2\tx\n\tBeta\t\t3\t\n\t\tGamma\t4\ty\nOmega\t\t\t5\t'), [
+    ['maturity', 'target'],
+    ['Alpha|2|x', ' Beta|3', '  Gamma|4|y', 'Omega|5'],
+  ])
+  // The meaning of a column finds its place, when the name does not.
+  assert.deepEqual(
+    tree('Domain\tCapability\tCost\tOwner\nWealth\tAdvice\t0,250\tAnn\nWealth\tTrade\t1,5\tBo'),
+    [
+      ['spend', 'units'],
+      ['Wealth', ' Advice|0.25|Ann', ' Trade|1.5|Bo'],
+    ],
+  )
+  // Names in one column are not a tree.
+  assert.equal(tree('Pricing\t3\nOffers\t4'), null)
+  assert.equal(tree('Pricing\t3\nPricing\t4'), null)
+  assert.equal(paste.readLines('Pricing\t3\n\t4', all, all.slice(1)).lost, 1)
+
+  // New names go below their own parent, which can be new too.
+  const p = paste.readTree(
+    'Level 1\tLevel 2\tLevel 3\nCustomer and market\tMarket insight\tPanels\nCustomer and market\tFairs\tBooths\nWealth\tAdvice\tPlan',
+    sheet,
+    all,
+    [],
+  )
+  assert.deepEqual(
+    paste
+      .newLines(p.lines, paste.matchLines(sheet, p.lines))
+      .map((g) => [g.parent?.name ?? null, ...g.lines.map((l) => l.level + l.name)]),
+    [
+      ['Market insight', '1Panels'],
+      ['Customer and market', '1Fairs', '2Booths'],
+      [null, '1Wealth', '2Advice', '3Plan'],
+    ],
+  )
 })

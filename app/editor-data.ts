@@ -91,7 +91,7 @@ export function isBlank(model: ModelInput) {
 
 /** The names of a set for each capability, as the model gives them. Most edits keep the same set. */
 const lists = new WeakMap<object, Map<string, string[]>>()
-function namesIn(set: SetInput) {
+export function namesIn(set: SetInput) {
   let map = lists.get(set)
   if (!map) {
     lists.set(set, (map = new Map<string, string[]>()))

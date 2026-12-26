@@ -1,7 +1,7 @@
 // Text from the clipboard: cells of a spreadsheet, an indented list, or a sheet with headings. No page is necessary.
-import { fromTable, parseTable } from '@trohde/capviz'
+import { createAtlas, fromTable, parseTable } from '@trohde/capviz'
 import type { CapabilityInput, CapabilityNode, Edit, ModelInput } from '@trohde/capviz'
-import { nameKey } from './editor-data.js'
+import { nameKey, namesIn } from './editor-data.js'
 import type { Column, Sheet } from './editor-data.js'
 
 /** The cells of a text: a tab between cells, and quotes round a cell with a line break in it. */
@@ -73,6 +73,12 @@ export interface Pasted {
   /** The first row had the names of the columns. */
   header: boolean
   levels: number
+  /** The headings of the cells after the name, for a person who chooses a place for them. */
+  titles?: string[]
+  /** The reader of the library made the numbers, so they have a point before the decimals. */
+  point?: boolean
+  /** Rows with values and without a name. */
+  lost: number
 }
 
 const number = /^\s*(\d+(?:\.\d+)*)[.)]?\s+(?=\S)/
@@ -91,8 +97,10 @@ export function readLines(text: string, all: readonly Column[], next: readonly C
   const own = head.findIndex((k) => names.includes(k))
   const header = rows.length > 1 && (own >= 0 || head.slice(1).some((k) => k && labels(k)))
   let columns: (Column | null)[] | null = null
+  let titles: string[] = []
   if (header) {
     const at = own >= 0 ? own : 0
+    titles = rows[0].flatMap((c, i) => (i === at ? [] : [c.trim()]))
     columns = head.flatMap((k, i) => (i === at ? [] : [(k && labels(k)) || null]))
     rows = rows.slice(1).map((r) => [r[at] ?? '', ...r.filter((_, i) => i !== at)])
   }
@@ -136,6 +144,98 @@ export function readLines(text: string, all: readonly Column[], next: readonly C
     columns: Array.from({ length: width }, (_, i) => (columns ? (columns[i] ?? null) : (next[i] ?? null))),
     header,
     levels: Math.max(1, ...out.map((l) => l.level)),
+    ...(header && { titles }),
+    lost: read.length - lines.length,
+  }
+}
+
+/** The first cells of the rows are levels: a column for each level, or a staircase. How many, without headings? */
+function levelColumns(rows: readonly (readonly string[])[]): number {
+  const firsts = rows.map((r) => r.findIndex((c) => c.trim()))
+  const deep = Math.max(...firsts)
+  // In a staircase, a row has one name, and then the values behind the last level.
+  if (deep > 0 && rows.every((r, i) => r.slice(firsts[i] + 1, deep + 1).every((c) => !c.trim())))
+    return deep + 1
+  const again = rows.slice(1).some((r, i) => !r[0]?.trim() || r[0].trim() === rows[i][0]?.trim())
+  if (!again) return 0
+  const numbers = rows[0].findIndex((_, i) =>
+    rows.some((r) => /^[-+\d.,\s€$£%]*\d[\d.,\s€$£%]*$/.test(r[i] ?? '')),
+  )
+  return numbers < 0 ? rows[0].length : numbers
+}
+
+/**
+ * A part of a sheet with a column for each level, with a staircase or with parents: one line for each name, with its
+ * level and its values. The reader of the library finds the tree. Null means that the names are only in one column.
+ */
+export function readTree(
+  text: string,
+  { atlas }: Sheet,
+  all: readonly Column[],
+  next: readonly Column[],
+): Pasted | null {
+  const roleOf = (c: Column) => (c.kind === 'set' ? atlas.sets.get(c.id)?.role : c.measure?.role)
+  const model = readSheet(text)
+  if (!model?.roots?.some((r) => r.children?.length)) return null
+  const lines: Line[] = []
+  const sets = Object.entries(model.sets ?? {})
+  const keys = [...Object.keys(model.measures ?? {})]
+  const walk = (list: readonly CapabilityInput[], level: number) => {
+    for (const { id, name, children, ...values } of list) {
+      const cells: string[] = []
+      for (const [k, v] of Object.entries(values)) {
+        if (v === undefined || v === null || v === '') continue
+        if (!keys.includes(k)) keys.push(k)
+        cells[keys.indexOf(k)] = Array.isArray(v) ? v.join(' ') : String(v)
+      }
+      lines.push({ name: name ?? '', level, cells })
+      own.push(id)
+      walk(children ?? [], level + 1)
+    }
+  }
+  const own: (string | undefined)[] = []
+  walk(model.roots, 1)
+  sets.forEach(([, set], i) => {
+    const names = namesIn(set)
+    own.forEach((id, k) => {
+      const list = id === undefined ? undefined : names.get(id)
+      if (list) lines[k].cells[keys.length + i] = list.join('; ')
+    })
+  })
+  const heads = [
+    ...keys.map((k) => [k, model.measures?.[k]?.label ?? k]),
+    ...sets.map(([k, set]) => [k, set.label ?? k]),
+  ]
+  for (const l of lines) l.cells = heads.map((_, i) => l.cells[i] ?? '')
+  const levels = levelColumns(readCells(text).filter((r) => r.some((c) => c.trim())))
+  const place = (k: string) => {
+    // Without headings, the place in the row tells the column.
+    const n = /^Column (\d+)$/.exec(k)
+    return n ? next[Number(n[1]) - levels - 1] : undefined
+  }
+  // `Cost` and `Yearly spend` have other names, but the same meaning for a view.
+  const { measures, sets: lists } = createAtlas(model)
+  const roles = heads.map(([k], i) => (i < keys.length ? measures : lists).get(k)?.role)
+  return {
+    lines,
+    columns: heads.map(([k, label], i) => {
+      const names = [nameKey(k), nameKey(label)]
+      const one = all.filter(
+        (c) => c.kind === (i < keys.length ? 'measure' : 'set') && roleOf(c) === roles[i],
+      )
+      return (
+        all.find(
+          (c) => c.kind !== 'name' && names.some((x) => x === nameKey(c.label) || x === nameKey(c.id)),
+        ) ??
+        place(k) ??
+        (roles[i] && one.length === 1 ? one[0] : null)
+      )
+    }),
+    header: true,
+    titles: heads.map(([, label]) => label),
+    levels: Math.max(...lines.map((l) => l.level)),
+    point: true,
+    lost: 0,
   }
 }
 
@@ -164,14 +264,12 @@ export function readSheet(text: string): ModelInput | null {
   const wide = rows.filter((r) => r.filter((c) => c.trim()).length > 1).length
   if (rows.length < 2 || wide < rows.length / 2) return null
   try {
-    const first = rows[0].map((c) => c.trim())
-    // Names on the left that stay the same for some rows, without headings: a column for each level.
-    const levels = rows[0].filter((_, i) =>
-      rows.every((r) => !/^[\d.,\s]+$/.test(r[i] ?? '') || !r[i]),
-    ).length
-    const known = first.some((c) => /capabilit|domain|name|level|area|parent|^l\d$/i.test(c))
-    const same = rows.slice(1).some((r, i) => !r[0].trim() || r[0].trim() === rows[i][0].trim())
-    if (!known && !same) return null
+    const known =
+      !rows[0].some((c) => /^[\d.,\s]+$/.test(c) && c.trim()) &&
+      rows[0].some((c) => /capabilit|domain|name|level|area|parent|^l\d$/i.test(c.trim()))
+    // Without headings, the names on the left that stay the same for some rows are a column for each level.
+    const levels = known ? 0 : levelColumns(rows)
+    if (!known && levels < 2) return null
     const src = known
       ? text
       : rows[0].map((_, i) => (i < levels ? 'Level ' + (i + 1) : 'Column ' + (i + 1))).join('\t') +
@@ -211,14 +309,42 @@ export function matchLines(sheet: Sheet, lines: readonly Line[]): Match[] {
   })
 }
 
+/**
+ * The lines that the model does not have, each below its own parent: a new one, one of the model, or `null` when the
+ * clipboard does not tell it.
+ */
+export function newLines(lines: readonly Line[], matches: readonly Match[]) {
+  interface Group {
+    parent: CapabilityNode | null
+    lines: Line[]
+  }
+  const groups = new Map<string, Group>()
+  const stack: { level: number; node: CapabilityNode | null; group: Group | null; deep: number }[] = []
+  lines.forEach((l, i) => {
+    while (stack.length && stack.at(-1)!.level >= l.level) stack.pop()
+    const up = stack.at(-1)
+    const { nodes } = matches[i]
+    let group: Group | null = null
+    if (!nodes.length) {
+      const parent = up?.node ?? null
+      group = up?.group ?? groups.get(parent?.id ?? '') ?? { parent, lines: [] }
+      if (!up?.group) groups.set(parent?.id ?? '', group)
+      group.lines.push({ ...l, level: up?.group ? up.deep + 1 : 1 })
+    }
+    const node = nodes.length === 1 ? nodes[0] : null
+    stack.push({ level: l.level, node, group, deep: group ? group.lines.at(-1)!.level : 0 })
+  })
+  return [...groups.values()]
+}
+
 /** The edits that add a tree of names. Each new capability gets an id, so that the edits for its values can use it. */
 export function addLines(
   sheet: Sheet,
   lines: readonly Line[],
   parent: string | null,
   at: number,
+  used = new Set(sheet.order.keys()),
 ): { edits: Edit[]; ids: string[] } {
-  const used = new Set(sheet.order.keys())
   const ids: string[] = []
   const give = (n: CapabilityInput & { line: number }): CapabilityInput => {
     const base = nameKey(n.name).replace(/ /g, '-').slice(0, 60) || 'capability'

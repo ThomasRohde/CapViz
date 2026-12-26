@@ -365,6 +365,31 @@ try {
     assert.equal(await value('Omega', 'parent'), 'Market insight')
     await undo(/^Paste 5 capabilities$/)
     assert.equal(await total(), 119)
+
+    // A part of a sheet with a column for each level: each name one time, with its level and its value.
+    await cell('Market research').click()
+    await clip(
+      'Level 1\tLevel 2\tLevel 3\tMaturity\r\nWealth\tAdvice\tPlan\t3\r\nWealth\tAdvice\tReview\t4\r\n',
+    )
+    await keys('Control+v')
+    assert.equal(await page.locator('.ed-paste h2').textContent(), 'Paste 4 names')
+    await page.getByRole('button', { name: 'Add all as new capabilities' }).click()
+    assert.deepEqual(
+      [await value('Plan', 'parent'), await value('Advice', 'parent'), await value('Review', 'maturity')],
+      ['Advice', 'Wealth', 4],
+    )
+    await undo(/^Paste 4 capabilities$/)
+    // Values for the names that are there, and the new name with them: one undo takes both back.
+    const all = await ui.total()
+    await clip('Name\tMaturity\r\nMarket research\t4\r\nBrand new\t2\r\n')
+    await cell('Competitor intelligence').click()
+    await keys('Control+v')
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: 'Set the values' }).click()
+    assert.equal(await value('Brand new', 'maturity'), 2)
+    assert.equal(await value('Market research', 'maturity'), 4)
+    await undo(/^Paste Maturity for 1 capability, and add 1 capability$/)
+    assert.equal(await ui.total(), all)
     await ui.close()
   }
 

@@ -42,7 +42,16 @@ import {
 import type { Column, Condition, Filter, Order, Row } from './editor-data.js'
 import { columnDialog, conditionPanel, pasteDialog, phoneSheet, swatches } from './editor-dialogs.js'
 import { Later } from './editor-later.js'
-import { addLines, matchLines, readCells, readLines, readSheet, writeCells } from './editor-paste.js'
+import {
+  addLines,
+  matchLines,
+  newLines,
+  readCells,
+  readLines,
+  readSheet,
+  readTree,
+  writeCells,
+} from './editor-paste.js'
 import type { Pasted } from './editor-paste.js'
 import { ask, marked, menu, panel, Suggest } from './editor-parts.js'
 import type { Item } from './editor-parts.js'
@@ -2653,12 +2662,14 @@ export class Editor {
   private pasteRows(text: string, parent: string | null, at: number) {
     const sheet = this.sheet!
     const k = this.columns.findIndex((c) => c.key === 'name')
-    const pasted = readLines(text, this.all, this.columns.slice(k + 1))
+    const next = this.columns.slice(k + 1)
+    const pasted = readTree(text, sheet, this.all, next) ?? readLines(text, this.all, next)
     const matches = matchLines(sheet, pasted.lines)
     const known = matches.filter((m) => m.nodes.length).length
     const values = pasted.lines.some((l) => l.cells.some(Boolean))
     // Only new names: no question is necessary.
-    if (!known && !values) return this.pasteNew(text, parent, at)
+    if (!known && !values)
+      return pasted.point ? this.addPasted(pasted, parent, at) : this.pasteNew(text, parent, at)
     pasteDialog({
       sheet,
       columns: this.all,
@@ -2667,9 +2678,34 @@ export class Editor {
       place: this.node!,
       back: () => this.focus(),
       add: (lines, columns) => this.addPasted({ ...pasted, lines, columns }, parent, at),
-      set: (edits, columns, label, note) => {
-        this.safe(edits.length, label)
-        if (this.change([...keepType(sheet, columns), ...edits], label)) toast(note)
+      set: (edits, map, label, note, extra) => {
+        // The new names come with the same change, so one undo takes all of it back.
+        const p = { ...pasted, columns: map }
+        const used = new Set(sheet.order.keys())
+        const added = (extra ? newLines(pasted.lines, matches) : []).map(({ parent: up, lines }) =>
+          up
+            ? this.pasted({ ...p, lines }, up.id, up.children.length, used)
+            : this.pasted({ ...p, lines }, parent, at, used),
+        )
+        const all = [...edits, ...added.flatMap((a) => [...a.adds, ...a.values])]
+        const ids = added.flatMap((a) => a.ids)
+        const wrong = added.reduce((a, x) => a + x.wrong, 0)
+        const more = ids.length ? capabilities(ids.length) : ''
+        const whole = label + (more && (label ? ', and add ' : 'Add ') + more)
+        this.safe(all.length, whole)
+        if (this.change([...this.typesOf(map), ...all], whole)) {
+          for (const id of ids)
+            for (let q = this.sheet!.node(id)?.parent; q; q = q.parent) this.opened.add(q.id)
+          if (ids.length) {
+            this.build()
+            this.pick([ids[0]])
+          }
+          toast(
+            [note, more && 'Added ' + more, wrong && plural(wrong, 'value') + ' did not fit the column']
+              .filter(Boolean)
+              .join('. '),
+          )
+        }
         this.after()
       },
     })
@@ -2691,25 +2727,31 @@ export class Editor {
     }
     this.addPasted(readLines(text, this.all, this.columns.slice(1)), parent, at)
   }
-  private addPasted(p: Pasted, parent: string | null, at: number) {
+  private typesOf(columns: readonly (Column | null)[]) {
+    return keepType(
+      this.sheet!,
+      columns.flatMap((c) => c ?? []),
+    )
+  }
+  /** The edits for pasted lines: the new capabilities, and then their values. */
+  private pasted(p: Pasted, parent: string | null, at: number, used?: Set<string>) {
     const sheet = this.sheet!
-    if (!p.lines.length) return toast('The clipboard has no names')
-    const { edits, ids } = addLines(sheet, p.lines, parent, at)
+    const { edits, ids } = addLines(sheet, p.lines, parent, at, used)
     const all = p.lines.flatMap((l) => l.cells)
     const commas = p.columns.map((c, k) =>
-      c
-        ? commaIn(
+      p.point || !c
+        ? false
+        : commaIn(
             sheet,
             c,
             p.lines.flatMap((l) => l.cells[k] ?? []),
             all,
-          )
-        : undefined,
+          ),
     )
     const values: Edit[] = []
     let wrong = 0
     let two = ''
-    const sure = usesComma(all) !== undefined
+    const sure = p.point || usesComma(all) !== undefined
     p.lines.forEach((l, i) =>
       l.cells.forEach((text, k) => {
         const c = p.columns[k]
@@ -2720,12 +2762,22 @@ export class Editor {
         if (c.type === 'number' && !sure) two ||= twoWays(text, to.value)
       }),
     )
-    const roots = edits.flatMap((e) => (e.do === 'add' ? [e.capability] : []))
-    if (!this.addNew(roots, parent, at, 'Paste ' + capabilities(p.lines.length), values)) return
+    return { adds: edits, values, ids, wrong, two }
+  }
+  private addPasted(p: Pasted, parent: string | null, at: number) {
+    if (!p.lines.length) return toast('The clipboard has no names')
+    const { adds, values, ids, wrong, two } = this.pasted(p, parent, at)
+    const roots = adds.flatMap((e) => (e.do === 'add' ? [e.capability] : []))
+    const more = [...this.typesOf(p.columns), ...values]
+    if (!this.addNew(roots, parent, at, 'Paste ' + capabilities(p.lines.length), more)) return
     if (parent) this.opened.add(parent)
     // A short list shows all of it.
     if (ids.length <= 60) for (const id of ids) this.opened.add(id)
-    this.pastedNow(p.lines.length, wrong, two)
+    this.pastedNow(
+      p.lines.length,
+      wrong,
+      [two, p.lost && plural(p.lost, 'row') + ' had no name'].filter(Boolean).join('. '),
+    )
     this.pick([ids[0]])
     this.after()
   }

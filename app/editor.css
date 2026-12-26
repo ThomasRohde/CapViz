@@ -1013,6 +1013,13 @@ textarea.ed-input {
   background: var(--page);
   font-weight: 700;
 }
+.ed-rows-of thead span {
+  display: block;
+  padding: 2px 0 4px;
+}
+.ed-rows-of thead th {
+  vertical-align: bottom;
+}
 .ed-rows-of thead select {
   min-width: 120px;
   height: 28px;

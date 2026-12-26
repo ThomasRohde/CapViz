@@ -24,6 +24,7 @@ import {
   testsOf,
 } from './editor-data.js'
 import type { Column, Condition, Sheet } from './editor-data.js'
+import { newLines } from './editor-paste.js'
 import type { Line, Match, Pasted } from './editor-paste.js'
 import { Suggest } from './editor-parts.js'
 
@@ -625,23 +626,27 @@ interface PasteDialog {
   pasted: Pasted
   matches: readonly Match[]
   place: CapabilityNode
-  set: (edits: Edit[], columns: Column[], label: string, note: string) => void
+  /** `extra`: also add the names that the model does not have. */
+  set: (edits: Edit[], columns: (Column | null)[], label: string, note: string, extra: boolean) => void
   add: (lines: Line[], columns: (Column | null)[]) => void
   back: () => void
 }
 /** The user sees which pasted names the model has, and where each column goes, before something changes. */
 export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, back }: PasteDialog) {
-  const box = dialog('ed-paste', 'Paste ' + plural(pasted.lines.length, 'row'), back)
+  // In a tree, one row of the clipboard can have more than one name.
+  const what = 'Paste ' + plural(pasted.lines.length, pasted.point ? 'name' : 'row')
+  const box = dialog('ed-paste', what, back)
   const map = [...pasted.columns]
   const one = matches.filter((m) => m.nodes.length === 1).length
   const twice = matches.filter((m) => m.nodes.length > 1)
   const none = matches.filter((m) => !m.nodes.length)
   const picks = columns.filter((c) => c.kind !== 'name' && c.type !== 'series')
   const all = pasted.lines.flatMap((l) => l.cells)
-  const sure = usesComma(all) !== undefined
+  const sure = pasted.point || usesComma(all) !== undefined
   /** The way to read the numbers of a pasted column, for its place in the model. */
   const commas = new Map<string, boolean | undefined>()
   const commaAt = (c: Column, k: number) => {
+    if (pasted.point) return false
     const key = c.key + '\n' + k
     if (!commas.has(key))
       commas.set(
@@ -687,7 +692,7 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
   }
   const says = el('p', { class: 'ed-says', role: 'status' })
   const go = el('button', { type: 'button', class: 'solid' }, 'Set the values')
-  const extra = el('input', { type: 'checkbox' })
+  const extra = el('input', { type: 'checkbox', onchange: () => update() })
   const update = () => {
     const { edits, bad, two, kept, count } = values()
     const doubles = new Set(used().map((c) => c.key)).size < used().length
@@ -707,7 +712,7 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
             : '') +
           (two && '. ' + two) +
           '.'
-    go.disabled = doubles || !edits.length
+    go.disabled = doubles || !(edits.length || extra.checked)
     // A value that does not fit is red, so the user finds it.
     for (const [cell, text, k] of shown) {
       const c = map[k]
@@ -734,14 +739,15 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
           })
           pick.append(new Option('Leave out', ''), ...picks.map((x) => new Option(x.label, x.key)))
           pick.value = c && picks.includes(c) ? c.key : ''
-          return el('th', {}, pick)
+          const title = pasted.titles?.[k]
+          return el('th', {}, title && el('span', {}, title), pick)
         }),
       )
     : null
   // The rows with a question come first. The user must see them.
   const rows = [...twice, ...none, ...matches.filter((m) => m.nodes.length === 1)].slice(0, 200)
   box.append(
-    el('h2', {}, 'Paste ' + plural(pasted.lines.length, 'row')),
+    el('h2', {}, what),
     el(
       'p',
       {},
@@ -754,6 +760,10 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
           plural(again, 'row') +
             (again === 1 ? ' has' : ' have') +
             ' a name that comes again, and the last one counts',
+        pasted.lost &&
+          plural(pasted.lost, 'row') +
+            (pasted.lost === 1 ? ' has' : ' have') +
+            ' no name, so CapViz leaves it out',
         twice.length &&
           (twice.length === 1 ? '1 name is' : twice.length.toLocaleString('en-GB') + ' names are') +
             ' there more than one time, so CapViz leaves ' +
@@ -815,7 +825,11 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
             'label',
             { class: 'ed-check' },
             extra,
-            ' Also add the new ' + (none.length === 1 ? 'name' : 'names') + ' below ' + short(place.name),
+            ' Also add the new ' +
+              (none.length === 1 ? 'name' : 'names') +
+              (newLines(pasted.lines, matches).some((g) => g.parent)
+                ? ', each in its own parent'
+                : ' below ' + short(place.name)),
           ),
         ]
       : []),
@@ -847,20 +861,12 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
       (list.length === 1 ? list[0].label : plural(list.length, 'column')) +
       ' for ' +
       capabilities(count)
-    set(
-      edits,
-      list,
-      label,
+    const note =
       capabilities(count) +
-        (count === 1 ? ' has' : ' have') +
-        ' new values' +
-        (bad ? '. ' + plural(bad, 'cell') + ' did not fit' : ''),
-    )
-    if (extra.checked)
-      add(
-        none.map((m) => ({ ...pasted.lines[m.line], level: 1 })),
-        map,
-      )
+      (count === 1 ? ' has' : ' have') +
+      ' new values' +
+      (bad ? '. ' + plural(bad, 'cell') + ' did not fit' : '')
+    set(edits, map, edits.length ? label : '', edits.length ? note : '', extra.checked)
   })
   if (known) update()
   else if (!cells)
