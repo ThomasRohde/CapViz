@@ -14,7 +14,7 @@ import { samples } from './samples.js'
 import { SharedFiles } from './shared-file.js'
 import { Shelf } from './shelf.js'
 import { Side } from './side.js'
-import { answers } from './stage.js'
+import { answers, answersNow } from './stage.js'
 import type { Room, Stage } from './stage.js'
 import { emptyBin, store } from './store.js'
 import type { Card } from './store.js'
@@ -61,6 +61,7 @@ let chosen = ''
 /** The marks on the screen. The files get the same ones. */
 let over: Parameters<Mounted['update']>[0]['over']
 const hearers: (() => void)[] = []
+const markers: (() => void)[] = []
 /** An earlier version on the screen, in the place of the model. Nobody can change it. */
 let old: Atlas | null = null
 
@@ -352,6 +353,9 @@ function go(view: string, params: Record<string, string | number> = {}, push = t
   }
   state.view = view
   state.params = params
+  // The sentence belongs to the last picture.
+  finding = null
+  over = marks()
   first.update({
     ...look(view, !!second),
     view,
@@ -359,6 +363,7 @@ function go(view: string, params: Record<string, string | number> = {}, push = t
     encode: encodingOf(state, viewOf(view)),
     selected: state.select,
     highlight: null,
+    over,
   })
   rail.mark(view)
   address(push)
@@ -755,18 +760,24 @@ function check() {
 
 // The question, the headline and the deck -----------------------------------------------------------
 
-/** Draw the marks of the chosen sentence or of the filter, or take them away. */
+/** The marks of the chosen sentence or of the filter. Undefined when the library is not here yet. */
+function marks() {
+  const library = answersNow()
+  if (!library || !(where || finding)) return undefined
+  try {
+    return library.marksFor({ where: where ?? undefined, finding: finding ?? undefined }, atlas)
+  } catch (error) {
+    where = null
+    toast(error instanceof Error ? error.message : String(error))
+    return undefined
+  }
+}
+/** Draw the marks, or take them away. */
 async function mark() {
-  over = undefined
-  if (where || finding)
-    try {
-      const { marksFor } = await answers()
-      over = marksFor({ where: where ?? undefined, finding: finding ?? undefined }, atlas)
-    } catch (error) {
-      where = null
-      toast(error instanceof Error ? error.message : String(error))
-    }
-  first?.update({ over, motion: 0 })
+  if ((where || finding) && !answersNow()) await answers()
+  const had = over
+  over = marks()
+  if (over || had) first?.update({ over, motion: 0 })
 }
 
 const stage: Stage = {
@@ -802,8 +813,11 @@ const stage: Stage = {
     state.encode[wish.view] = { ...(wish.encode as Record<string, string>) }
     state.focus = wish.focus ?? null
     state.level = typeof wish.detail === 'number' ? wish.detail : null
-    const marks = wish.where ?? null
-    const sentence = wish.finding ?? null
+    where = wish.where ?? null
+    finding = wish.finding ?? null
+    chosen = ''
+    over = marks()
+    for (const f of markers) f()
     first.update({
       ...look(wish.view, !!second),
       view: wish.view,
@@ -813,13 +827,10 @@ const stage: Stage = {
       detail: detail(),
       selected: state.select,
       highlight: null,
+      over,
     })
-    if (marks !== where || sentence !== finding) {
-      where = marks
-      finding = sentence
-      chosen = ''
-      void mark()
-    }
+    // Without the library, the marks come a moment later.
+    if ((where || finding) && !answersNow()) void mark()
     rail.mark(wish.view)
     levels()
     address(true)
@@ -828,6 +839,7 @@ const stage: Stage = {
     if (text) enter('view')
     where = text
     finding = null
+    for (const f of markers) f()
     void mark()
     address(true)
   },
@@ -838,6 +850,7 @@ const stage: Stage = {
   },
   enter,
   entered: (f) => void enterers.push(f),
+  marked: (f) => void markers.push(f),
   on: (f) => void hearers.push(f),
 }
 

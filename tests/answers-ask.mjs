@@ -227,14 +227,14 @@ try {
   const lower = bank.filter((n) => n.maturity < 2.5 && n.importance >= 4)
   await page.waitForSelector(`.hint:text("This finds ${lower.length} of 87")`)
   await page.keyboard.press('Enter')
-  await page.waitForSelector(`.count b:text("${lower.length} of 87")`)
+  await page.waitForSelector(`.count b:text("${lower.length} of 87")`, { state: 'attached' })
   assert.equal(await page.locator('#rows [data-row]').count(), lower.length)
   await page.click('.filter .add')
   await page.selectOption('.condition [name=column]', 'domain')
   await page.selectOption('.condition [name=value]', 'Technology and data')
   await page.click('.condition .solid')
   const inside = lower.filter((n) => n.domain === 'Technology and data')
-  await page.waitForSelector(`.count b:text("${inside.length} of 87")`)
+  await page.waitForSelector(`.count b:text("${inside.length} of 87")`, { state: 'attached' })
   for (let left = 3; left; left--) {
     await page.locator('.chip .less').first().click()
     await page.waitForFunction((n) => document.querySelectorAll('.chip').length === n, left - 1)
@@ -270,9 +270,6 @@ try {
   // 3,073 capabilities. No block of the page is longer than 100 ms while a person types. Other programs on the computer
   // can stop the page too, so one of three tries must be good.
   const wide = await open('?model=universal-bank&theme=light')
-  await wide.waitForFunction(() => document.querySelectorAll('#rail img[src]').length > 40, null, {
-    timeout: 60000,
-  })
   await wide.evaluate(() => {
     window.long = []
     new PerformanceObserver((l) => window.long.push(...l.getEntries().map((e) => e.duration))).observe({

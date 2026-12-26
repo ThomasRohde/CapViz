@@ -4,6 +4,7 @@ import type { Asked, Look } from '@trohde/capviz/answers'
 import { el, get, plural } from './dom.js'
 import { headline, promise } from './headline.js'
 import { filtering } from './list.js'
+import { painted } from './slides.js'
 import { orders } from './stage.js'
 import type { Stage } from './stage.js'
 import { ideas, load, Thinker } from './think.js'
@@ -204,7 +205,7 @@ class Asking {
     const { atlas, work, scene, dark } = this.stage
     if (this.sent !== atlas) {
       this.sent = atlas
-      this.send!({ model: work.model })
+      this.send!({ model: work.model, options: atlas.options })
     }
     // The same size as the picture on the screen gives the same level, and so the same numbers.
     const wide = scene && !matchMedia('(max-width: 860px)').matches
@@ -560,13 +561,15 @@ class Asking {
     }
   }
 
-  private choose(at: number) {
+  private async choose(at: number) {
     const row = this.rows[at]
     if (!row) return
     const { look, where, id, deck } = row
     const { stage } = this
     this.close()
     this.input.blur()
+    // The list goes away at once, and then the picture comes.
+    await painted()
     if (id) {
       this.input.value = ''
       stage.select(id)
@@ -580,10 +583,14 @@ class Asking {
     // The answer that a person chose stays the headline, also when the picture has marks.
     const { question } = row.element.dataset
     if (question) promise(row.element.querySelector('.ask-line')!.textContent!)
+    // The list takes a part of the width, so the picture has its new size from the beginning.
+    if (where) {
+      document.body.classList.add('with-rows')
+      this.filter.expect()
+    }
     stage.show(look.detail === 'all' ? { ...look, detail: stage.atlas.levels.length } : look)
-    if (where) this.filter.open(where)
     // The next Tab goes to the rows behind the answer, and a screen reader says the answer.
-    else document.querySelector<HTMLElement>('.headline')!.focus({ preventScroll: true })
+    if (!where) document.querySelector<HTMLElement>('.headline')!.focus({ preventScroll: true })
   }
 }
 

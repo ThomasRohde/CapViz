@@ -1,4 +1,4 @@
-import type { Detail, Encoding, ModelInput } from '@trohde/capviz'
+import type { AtlasOptions, Detail, Encoding, ModelInput } from '@trohde/capviz'
 import type { Asked, Found, Suggestion } from '@trohde/capviz/answers'
 
 type Base = typeof import('@trohde/capviz')
@@ -23,7 +23,7 @@ export type Reply = { turn: number } &
     | { kind: 'picture'; at: number; svg: string; ground: string }
     | { kind: 'done' }
   )
-export type Message = { model: ModelInput } | Wish
+export type Message = { model: ModelInput; options?: AtlasOptions } | Wish
 
 interface Setting {
   view: string
@@ -44,6 +44,7 @@ export const ideas = 6
 export class Thinker {
   private atlas: ReturnType<Base['createAtlas']> | undefined
   private model: ModelInput | undefined
+  private options: AtlasOptions | undefined
   private work: Iterator<unknown> | undefined
   private busy = false
   /** The ideas for this model. A person comes back to them many times. */
@@ -59,6 +60,7 @@ export class Thinker {
   hear(message: Message) {
     if ('model' in message) {
       this.model = message.model
+      this.options = message.options
       this.atlas = undefined
       this.known = []
       this.more = undefined
@@ -88,7 +90,7 @@ export class Thinker {
   }
 
   private get all() {
-    return (this.atlas ??= this.base.createAtlas(this.model!))
+    return (this.atlas ??= this.base.createAtlas(this.model!, this.options))
   }
 
   private *answers({ turn, size, dark }: Wish, question: string): Generator {

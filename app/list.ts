@@ -170,6 +170,7 @@ class Filtering {
     document.addEventListener('pointerdown', (e) => {
       if (this.menu && !this.menu.contains(e.target as Node)) this.shut()
     })
+    stage.marked(() => this.look())
     stage.on(() => this.look())
     void answers().then((library) => {
       this.library = library
@@ -177,11 +178,9 @@ class Filtering {
     })
   }
 
-  /** Show the marks of a filter, and its list. */
-  open(where: string) {
+  /** The next picture has a filter, and a person wants its list too. */
+  expect() {
     this.wanted = true
-    if (this.stage.look.where === where) this.look()
-    else this.stage.mark(where)
   }
 
   /** The button in the bar: begin a filter, or take it away. */
@@ -248,7 +247,7 @@ class Filtering {
       return
     }
     bar.hidden = false
-    const open = this.rows.kind === 'list'
+    const open = this.wanted || this.rows.kind === 'list'
     const texts = found?.filter.conditions.map(textOf) ?? []
     const parts = [
       el(
