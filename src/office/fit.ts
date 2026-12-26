@@ -48,13 +48,15 @@ interface Rule {
   trim?: number
   /** The small names and numbers become larger in their place. A name over another one is then a fault. */
   grow?: boolean
+  /** The least height of a place. In a lower one, the parts of the drawing lie over each other. */
+  low?: number
   /** The settings that suit a slide. A setting of the person is stronger. */
   params?: Readonly<Record<string, string | number>>
 }
 const usual = [1, 0.84, 0.72] as const
 const rules: Readonly<Record<string, Rule>> = {
   autumn: { sizes: [0.78, 0.7] },
-  arrivals: { sizes: [0.84] },
+  arrivals: { sizes: [0.84, 0.72], keep: true },
   balance: { sizes: [0.72, 0.65] },
   bedrock: { wide: [1.08, 1] },
   circuit: { most: 40, sizes: [0.84, 0.72], keep: true, grow: true },
@@ -66,12 +68,12 @@ const rules: Readonly<Record<string, Rule>> = {
   fortress: { sizes: [0.84] },
   garden: { wide: [1, 0.84, 0.72] },
   iris: { sizes: [0.84] },
-  ladders: { wide: [0.92, 0.76] },
+  ladders: { low: 380, wide: [0.92, 0.76] },
   contact: { sizes: [0.72] },
   forecast: { sizes: [0.82] },
   loom: { wide: [1] },
   map: { most: 48, sizes: [1] },
-  orchard: { wide: [0.84, 1] },
+  orchard: { wide: [0.92, 0.84, 1] },
   mobile: { wide: [0.8, 0.72], sizes: [0.77, 0.72] },
   outage: { sizes: [0.84] },
   patchwork: { most: 40 },
@@ -160,6 +162,10 @@ export function readingOf(scene: Scene, points: number): Reading {
   for (const m of scene.marks) visit(m, 1)
   return out
 }
+
+/** True when the place is too low for the parts of this view. */
+export const isLow = (view: View, { height, wide }: Place) =>
+  (wide?.height ?? height) < (rules[view.id]?.low ?? 0)
 
 /** How much a person cannot read. Zero is a good slide. */
 export function faultOf(r: Reading, scene: Scene): number {

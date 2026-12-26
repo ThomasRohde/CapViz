@@ -1,6 +1,6 @@
 import type { Atlas } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
-import { faultOf, pointsOf, readingOf, slideAtlas, slideScene } from '../office/fit.js'
+import { faultOf, isLow, pointsOf, readingOf, slideAtlas, slideScene } from '../office/fit.js'
 import type { Place } from '../office/fit.js'
 import { screenSize, slideSize } from '../office/size.js'
 import { drawView, stillGuide } from '../scene/frame.js'
@@ -33,7 +33,7 @@ export interface Drawn {
 /** A few small numbers are no problem. Many small or cut names are one. */
 const hardOf = (scene: Scene, place: Place) => {
   const reading = readingOf(scene, pointsOf(scene, place))
-  return faultOf(reading, scene) > Math.max(3, reading.names * 0.15)
+  return isLow(scene.view, place) || faultOf(reading, scene) > Math.max(3, reading.names * 0.15)
 }
 
 /** The part of the model that a picture is about, with all its levels. */
@@ -210,11 +210,15 @@ function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
     const found = where === undefined ? undefined : find(filterOf(where, part), part)
     const told = sentenceFor(part, look)
     const marked = told?.nodes ?? found?.ids
+    // A slide of a company can have less room. It still shows the level of a usual slide, because the headline has
+    // the numbers of that level.
+    const usual = place.width === slideSize.width && place.height === slideSize.height
+    const level = usual ? undefined : slideAtlas(part, viewOf(view), slideSize, look).options.level
     const scene = slideScene(part, viewOf(view), place, {
       theme,
       params,
       encode,
-      detail,
+      detail: detail ?? (usual ? undefined : (level ?? 'all')),
       // Two slides with one view can be in one page, so each picture has its own names for its parts.
       uid: 'd' + Math.floor(random(key)() * 2 ** 32).toString(36),
       over: marked && ((s) => marksOf(marked, part, 10 / pointsOf(s, place))(s)),

@@ -146,7 +146,7 @@ export const stories: readonly Story[] = [
     steps: [
       { views: ['outage', 'shockwave', 'compass'], tells: 'what a failure does', rank: 1, answers: true },
       { views: ['bedrock'], tells: 'which systems carry the work', rank: 2 },
-      { views: ['ladders'], tells: 'which weak part carries a strong one', rank: 4 },
+      { views: ['ladders', 'shockwave'], tells: 'which part carries many others', rank: 4 },
       { views: ['pulse', 'forecast'], tells: 'when the work is most difficult', rank: 5 },
       { views: [loops], tells: 'what makes a restart slow', rank: 3 },
     ],

@@ -13,8 +13,17 @@ import {
   refreshDeck,
   reviewDeck,
 } from '../dist/answers.js'
-import { createAtlas, drawSlide, toSvg, slideSize, toPptxBytes, viewOf } from '../dist/capviz.js'
+import {
+  createAtlas,
+  drawSlide,
+  slideSize,
+  templateLook,
+  toPptxBytes,
+  toSvg,
+  viewOf,
+} from '../dist/capviz.js'
 import { difference, patternOf, repeats, successor } from '../dist/answer/deck-same.js'
+import { pictureOf } from '../dist/answer/deck-scene.js'
 import { readZip } from '../dist/office/zip.js'
 import { json } from './samples.mjs'
 
@@ -464,6 +473,24 @@ test('a deck goes into the template of a company', async () => {
   const zip = readZip(await deckBytes(deck, bank, { template }))
   assert.equal([...zip.keys()].filter((n) => /^ppt\/slides\/[^/]+$/.test(n)).length, 8)
   assert.ok(zip.has('ppt/media/logo-1.PNG'))
+})
+
+test('a deck for the smaller place of a company has only pictures that a board can read there', async () => {
+  const template = new Uint8Array(readFileSync(new URL('files/templates/company.potx', import.meta.url)))
+  const { picture: paper } = await templateLook(template)
+  for (const name of ['retail-bank', 'universal-bank']) {
+    const atlas = atlases.get(name)
+    for (const { id } of purposesFor(atlas).slice(0, 4)) {
+      const { slides } = planDeck(atlas, { about: id, paper })
+      assert.ok(slides.length >= 3, `${name}, ${id}: ${slides.length} slides`)
+      for (const slide of slides) {
+        const drawn = pictureOf(atlas, slide, paper)
+        assert.equal(drawn.hard, false, `${name}, ${id}: ${slide.view}`)
+        // The picture has the level of its headline.
+        assert.equal(drawn.scene.atlas.options.level ?? 'all', slide.detail)
+      }
+    }
+  }
 })
 
 test('two sentences with one fact are the same news', () => {

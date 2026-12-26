@@ -1,5 +1,6 @@
 import type { Atlas } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
+import type { Place } from '../office/fit.js'
 import { viewOf } from '../views/index.js'
 import { ask } from './ask.js'
 import { repeats } from './deck-same.js'
@@ -31,6 +32,11 @@ export interface PlanOptions {
   slides?: number
   /** Only one part of the model. */
   focus?: string
+  /**
+   * The place for a picture on the slides of a company: the `picture` of `templateLook`. Then the deck has only
+   * pictures that a person can read there.
+   */
+  paper?: Place
 }
 
 /** How far a plan is, before it draws the next picture. */
@@ -105,7 +111,7 @@ function saved(look: Look, { scene }: Drawn): Look {
   const params = Object.fromEntries(
     Object.keys(look.params ?? {}).flatMap((k) => (k in scene.values ? [[k, scene.values[k]]] : [])),
   )
-  const detail = look.detail ?? scene.atlas.options.level
+  const detail = look.detail ?? scene.atlas.options.level ?? 'all'
   return {
     view: look.view,
     ...(Object.keys(params).length && { params }),
@@ -135,9 +141,9 @@ const doubtsOf = (look: Look, ...given: Parameters<typeof doubts>) =>
   doubts(...given).filter((d) => !look.encode || !/ and its question is about /.test(d))
 
 /** Why a person cannot trust a picture, or cannot have it. An empty list is a good picture. */
-function faults(atlas: Atlas, { look, needs = [] }: Wish): string[] {
+function faults(atlas: Atlas, { look, needs = [] }: Wish, paper?: Place): string[] {
   try {
-    const { shows, view, support } = ready(atlas, look)
+    const { shows, view, support } = ready(atlas, look, paper)
     if (!support.ready) return support.missing.map((m) => m.hint)
     const without = view.channels.filter(
       (c) => needs.includes(c.key) && support.encoding[c.key] === undefined,
@@ -151,9 +157,9 @@ function faults(atlas: Atlas, { look, needs = [] }: Wish): string[] {
 }
 
 /** The picture, or nothing when CapViz cannot draw it. Then the next view of the step gets its place. */
-function drawnOr(model: Atlas, look: Look): Drawn | undefined {
+function drawnOr(model: Atlas, look: Look, paper?: Place): Drawn | undefined {
   try {
-    return pictureOf(model, look)
+    return pictureOf(model, look, paper)
   } catch (error) {
     if (error instanceof ModelError) return undefined
     throw error
@@ -161,7 +167,7 @@ function drawnOr(model: Atlas, look: Look): Drawn | undefined {
 }
 
 /** The slides that a question or a story wants, in the order of the deck. */
-function wanted(model: Atlas, { about, focus }: PlanOptions) {
+function wanted(model: Atlas, { about, focus, paper }: PlanOptions) {
   const text = about.trim()
   const parts: Part[] = []
   let story = stories.find((s) => s.id === text.toLowerCase() || plain(s.title) === plain(text))
@@ -187,7 +193,7 @@ function wanted(model: Atlas, { about, focus }: PlanOptions) {
         }
       })
     // The first answers are nearly as good as each other, so one without a doubt is the best.
-    const safe = wishes.slice(0, 3).findIndex((w) => !faults(model, w).length)
+    const safe = wishes.slice(0, 3).findIndex((w) => !faults(model, w, paper).length)
     if (safe > 0) wishes.unshift(...wishes.splice(safe, 1))
     if (wishes.length) parts.push({ rank: 0, wishes, direct: true })
     const other = asked.together?.filter((v) => v !== wishes[0]?.look.view) ?? []
@@ -268,7 +274,10 @@ export function* planDeckSteps(atlas: Atlas, options: PlanOptions): Generator<Pl
   const most = wish >= 1 ? Math.floor(wish) : 1
   // This looks at the data only, so it is fast. After it, each picture that CapViz draws can be in the deck.
   const usable = new Map<Part, Wish[]>(
-    parts.map((p) => [p, p.direct ? p.wishes : p.wishes.filter((w) => !faults(model, w).length)]),
+    parts.map((p) => [
+      p,
+      p.direct ? p.wishes : p.wishes.filter((w) => !faults(model, w, options.paper).length),
+    ]),
   )
   const taken: Headline[] = []
   const inDeck = () => parts.flatMap((p) => p.slide ?? [])
@@ -287,8 +296,8 @@ export function* planDeckSteps(atlas: Atlas, options: PlanOptions): Generator<Pl
     for (const wish of told ? [] : usable.get(next)!) {
       const { look } = wish
       if (has(look.view)) continue
-      yield { slides: inDeck(), of: chosen.size, next: ready(model, look).view.question }
-      const drawn = drawnOr(model, look)
+      yield { slides: inDeck(), of: chosen.size, next: ready(model, look, options.paper).view.question }
+      const drawn = drawnOr(model, look, options.paper)
       // A board cannot read the names of this model in this view. So the next view of the step gets its place.
       if (!drawn || (drawn.hard && !next.direct)) continue
       const { scene } = drawn
@@ -327,8 +336,8 @@ export function* planDeckSteps(atlas: Atlas, options: PlanOptions): Generator<Pl
   const slides = inDeck()
   if (!slides.length) {
     const look: Look = { view: 'map', focus: plan.part.options.focus }
-    yield { slides, of: 1, next: ready(model, look).view.question }
-    const drawn = pictureOf(model, look)
+    yield { slides, of: 1, next: ready(model, look, options.paper).view.question }
+    const drawn = pictureOf(model, look, options.paper)
     slides.push({
       id: 'map',
       ...saved(look, drawn),
