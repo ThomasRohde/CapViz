@@ -47,10 +47,12 @@ export type {
   PlannedChange,
   PlanQuestion,
   PlanScope,
+  ScaleQuestion,
   UpdateChoice,
   UpdateOptions,
   UpdatePlan,
 } from './model/update.js'
+export type { UnitAnswer, UnitWay } from './model/scale.js'
 export { slideSize } from './office/size.js'
 export type { ArchimateOptions } from './office/archimate.js'
 export type { WorkbookOutput } from './office/book.js'

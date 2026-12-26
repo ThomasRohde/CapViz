@@ -19,7 +19,9 @@ import type {
   PlanQuestion,
   Question,
   ReadingPlan,
+  ScaleQuestion,
   SheetUse,
+  UnitAnswer,
   UpdatePlan,
 } from '@trohde/capviz'
 import { ask, checks, swap } from './asks.js'
@@ -63,7 +65,7 @@ interface LastFile {
   /** What the user decided about the columns of the file, so that the next file does not ask again. */
   columns?: Session['columns']
   sets?: Session['sets']
-  units?: Session['units']
+  units?: UpdatePlan['units']
 }
 interface Base extends Partial<Omit<LastFile, 'version'>> {
   model: ModelInput
@@ -149,6 +151,8 @@ interface Total {
   key: string
   label: string
   unit: string
+  /** The unit of the value before, when the update changes it. A scale is a unit too. */
+  was?: string
   sum: boolean
   before?: number
   after?: number
@@ -165,8 +169,13 @@ interface Session {
   columns: Record<string, string | null>
   /** The same for the lists, such as the owners. */
   sets: Record<string, string | null>
-  /** For a column of the file in another unit, the number that Atlas divides it by. */
-  units: Record<string, number>
+  /**
+   * For a column of the file in another unit, what happens with its values. With `null`, the answer of the last file
+   * does not count any more.
+   */
+  units: Record<string, UnitAnswer | null>
+  /** The rate that the user typed, for a question that is still open. */
+  rates: Record<string, string>
   /** From when the values are, after this update. Two states of the same model have it as a normal change. */
   asOf?: string
   done: (taken: boolean) => void
@@ -444,6 +453,7 @@ export class Update {
         columns: {},
         sets: {},
         units: {},
+        rates: {},
         done,
       })
     })
@@ -496,16 +506,6 @@ export class Update {
           more = true
         }
     if (more) this.think()
-    // The file can have the unit of the model now. So Atlas looks at the numbers, and not only at the last answer.
-    const units = this.plan.questions.flatMap((q) => {
-      if (q.kind !== 'scale') return []
-      const k = this.fileOf(q.column)
-      const by = base.units?.[k]
-      return by && unitOf(q.factor) === by ? [[k, by] as const] : []
-    })
-    if (!units.length) return
-    Object.assign(session.units, Object.fromEntries(units))
-    this.think()
   }
   /** The column of the file that goes to an attribute of the model. */
   private fileOf(column: string) {
@@ -538,14 +538,16 @@ export class Update {
 
   /** Make the plan again, for example after an answer. The ticks of the user stay. */
   private think() {
-    const { origin, answers, touched, columns, sets, units } = this.session!
+    const { origin, answers, touched, columns, sets } = this.session!
+    // The library uses the answers for the last file only when this one has the same units.
+    const units = Object.entries({ ...this.base?.units, ...this.session!.units })
     const theirs = origin.base ? this.session!.theirs : undated(this.session!.theirs)
     this.plan = planUpdate(this.work.model, theirs, {
       ...(this.base && { base: this.base.model, codes: this.base.codes }),
       pairs: answers,
       columns,
       sets,
-      units,
+      units: Object.fromEntries(units.flatMap(([k, a]) => (a && typeof a === 'object' ? [[k, a]] : []))),
       unread: unread(this.session!.origin.source),
       rows: !!this.session!.origin.source?.reading,
       ...(this.session!.origin.base && { exact: true, whole: true }),
@@ -631,7 +633,9 @@ export class Update {
     if (!session) return false
     const { touched, answers } = session
     const more = (part: 'columns' | 'sets' | 'units') =>
-      Object.entries(session[part]).some(([k, v]) => base?.[part]?.[k] !== v)
+      Object.entries(session[part]).some(
+        ([k, v]) => (base?.[part]?.[k] ?? (part === 'units' && null)) !== v,
+      )
     return (
       answers.length > 0 ||
       plan.changes.some((c) => touched.has(c.key)) ||
@@ -671,7 +675,9 @@ export class Update {
   }
   /** Go to the next decision. */
   private next() {
-    const open = this.dialog.querySelector<HTMLElement>('.up-ask:not(.done) button')
+    const open = this.dialog.querySelector<HTMLElement>(
+      '.up-ask:not(.done) :is(.up-rate input:placeholder-shown, button)',
+    )
     ;(open ?? this.dialog.querySelector<HTMLElement>('#up-take'))?.focus({ preventScroll: !open })
     open?.closest('.up-ask')?.scrollIntoView({ block: 'nearest' })
   }
@@ -773,6 +779,7 @@ export class Update {
         ),
       )
     }
+    if (q.kind === 'scale') return this.scale(q)
     const byKey = new Map(this.plan.changes.map((c) => [c.key, c]))
     const changes = q.changes.map((k) => byKey.get(k)!)
     const on = () => this.decided(q) && this.taken.has(q.changes[0])
@@ -781,78 +788,163 @@ export class Update {
       this.tick(changes, take)
       this.next()
     }
-    if (q.kind === 'gone')
-      return this.asking(
-        q,
-        el(
-          'p',
-          {},
-          el('b', {}, q.mine.name),
-          ' is not in the file' + (q.count > 1 ? ', with all that is in it.' : '.'),
-        ),
-        [place(q.mine), caps(q.count)].filter(Boolean).join(' · '),
-        this.pick(1, 'Keep it', 'The file has only a part of the model', off, choose(false)),
-        this.pick(2, 'Remove it', caps(q.count) + ' go', on, choose(true)),
-      )
-    const large = q.factor > 1
-    const file = this.fileOf(q.column)
-    const unit = unitOf(q.factor)
-    const part = this.plan.scope.kind !== 'all'
-    const n = changes.filter((c) => c.kind === 'value').length
-    const times = number(large ? q.factor : 1 / q.factor, 0)
-    const one = changes.find((c) => !none(c.from)) ?? changes[0]
     return this.asking(
       q,
       el(
         'p',
         {},
-        el('b', {}, q.label),
-        ' is about ' + times + ' times ' + (large ? 'larger' : 'smaller') + ' in the file.',
+        el('b', {}, q.mine.name),
+        ' is not in the file' + (q.count > 1 ? ', with all that is in it.' : '.'),
       ),
-      (q.mine
-        ? 'The unit is ' + q.mine + ' in the model and ' + q.theirs + ' in the file. Example: '
-        : 'Perhaps the file has another unit. Example: ') +
-        one.name +
-        ', ' +
-        word(one.from) +
-        ' and ' +
-        word(one.to),
-      ...(unit
-        ? [
-            this.pick(
-              1,
-              (large ? 'Divide by ' : 'Multiply by ') + times,
-              q.mine ? 'Then the values are in ' + q.mine : 'Then Atlas compares the values again',
-              () => false,
-              () => {
-                this.session!.units[file] = unit
-                this.redo()
-              },
-            ),
-          ]
-        : []),
-      this.pick(
-        unit ? 2 : 1,
-        'Leave the values out',
-        caps(n) + (n === 1 ? ' stays as it is' : ' stay as they are'),
-        off,
-        choose(false),
-      ),
-      // In a part of the model, the values of the file cannot have a unit of their own.
-      ...(part && q.mine
-        ? []
-        : [
-            this.pick(
-              unit ? 3 : 2,
-              'Take them as they are',
-              plural(n, 'value') +
-                (n === 1 ? ' comes in' : ' come in') +
-                (q.theirs ? ', and the unit is ' + q.theirs : ''),
-              on,
-              choose(true),
-            ),
-          ]),
+      [place(q.mine), caps(q.count)].filter(Boolean).join(' · '),
+      this.pick(1, 'Keep it', 'The file has only a part of the model', off, choose(false)),
+      this.pick(2, 'Remove it', caps(q.count) + ' go', on, choose(true)),
     )
+  }
+
+  /** A column in another unit or on another scale. All its values wait for one answer. */
+  private scale(q: ScaleQuestion) {
+    const session = this.session!
+    const file = this.fileOf(q.column)
+    const { mine, theirs, rate, example: one } = q
+    const answer = (does: UnitAnswer['do'], by?: number, plus?: number) => {
+      session.units[file] = {
+        do: does,
+        ...(by && { by, ...(plus && { plus }) }),
+        ...(mine && { mine }),
+        ...(theirs && { theirs }),
+      }
+      this.redo()
+    }
+    const at = (v: number, u?: string) => word(v) + (u && !isScale(u) ? (u === '%' ? '' : ' ') + u : '')
+    /** What the answer does with one capability that the user knows. */
+    const becomes = (by: number, plus = 0) =>
+      one ? one.name + ': ' + at(one.theirs, theirs) + ' becomes ' + at(one.theirs / by + plus, mine) : ''
+
+    const input = el('input', {
+      type: 'text',
+      inputmode: 'decimal',
+      autocomplete: 'off',
+      placeholder: ' ',
+      value: session.rates[file] ?? (rate?.guess === undefined ? '' : String(rate.guess)),
+      oninput: () => {
+        session.rates[file] = input.value
+        input.removeAttribute('aria-invalid')
+        show()
+      },
+      onkeydown: (e: KeyboardEvent) => {
+        if (e.key !== 'Enter') return
+        e.preventDefault()
+        convert()
+      },
+    })
+    const typed = () => {
+      const v = Number(
+        input.value
+          .trim()
+          .replace(/[\s'’]/g, '')
+          .replace(',', '.'),
+      )
+      return v > 0 && Number.isFinite(v) ? v * rate!.size : undefined
+    }
+    const effect = el('span', {})
+    const show = () => {
+      const by = rate ? typed() : q.way!.by
+      if (!by) return (effect.textContent = 'Type the number first')
+      const text = becomes(by, q.way?.plus)
+      const times = by > 1 ? 'Divide by ' + word(by) : 'Multiply by ' + word(1 / by)
+      // The two units say it already.
+      return (effect.textContent =
+        (mine && !q.quiet) || q.way?.plus ? text : [times, text].filter(Boolean).join('. '))
+    }
+    show()
+    /** Do it with the rate, or go to the field when it has no number. */
+    const withRate = (does: UnitAnswer['do']) => () => {
+      const by = rate ? typed() : q.way!.by
+      if (by) return answer(does, by, q.way?.plus)
+      input.setAttribute('aria-invalid', 'true')
+      input.focus()
+    }
+    const convert = withRate('convert')
+
+    const others = plural(q.left, 'other value') + ' of the model'
+    const change = (label: string, about: string | Node, f: () => void) => [label, about, f] as const
+    const picks = [
+      q.same &&
+        mine &&
+        change(
+          'The numbers are ' + (isScale(mine) ? 'on ' : 'in ') + named(mine),
+          'Only the heading of the file is another one',
+          () => answer('convert', 1),
+        ),
+      change(mine ? 'Convert to ' + named(mine) : 'Convert them', effect, convert),
+      change('Leave ' + q.label + ' out', 'The model keeps its values', () => answer('leave')),
+      theirs
+        ? change(
+            'Change the model to ' + named(theirs),
+            q.same
+              ? 'All numbers stay as they are'
+              : 'The values come in as they are' +
+                  (q.left ? '. ' + others + (q.left === 1 ? ' is' : ' are') + ' converted' : ''),
+            q.same
+              ? () => answer('take', 1)
+              : rate && !q.left
+                ? () => answer('take', typed())
+                : withRate('take'),
+          )
+        : change('Take them as they are', 'The values did change, and the unit is correct', () =>
+            answer('take'),
+          ),
+    ].filter((x) => !!x)
+
+    const large = q.factor > 1
+    const title =
+      theirs && !(q.quiet && !isScale(theirs))
+        ? q.quiet
+          ? ' seems to have ' + named(theirs) + ' in the file. In the model, it has ' + named(mine!) + '.'
+          : ' ' +
+            inUnit(theirs) +
+            ' in the file, and ' +
+            (mine ? inUnit(mine, theirs) : 'has no unit') +
+            ' in the model.'
+        : ' is about ' +
+          number(large ? q.factor : 1 / q.factor) +
+          ' times ' +
+          (large ? 'larger' : 'smaller') +
+          ' in the file. Perhaps the file has another unit.'
+    const about =
+      one &&
+      one.name +
+        (one.mine === undefined
+          ? ' has ' + at(one.theirs, theirs) + ' in the file'
+          : ' has ' +
+            at(one.mine, mine) +
+            ' in the model, and ' +
+            at(one.theirs, theirs) +
+            ' in the file') +
+        (q.same ? '. Most of the numbers are the same in both' : '')
+    const box = this.asking(
+      q,
+      el('p', {}, el('b', {}, q.label), title),
+      about ?? null,
+      ...picks.map(([label, about, f], i) => this.pick(i + 1, label, about, () => false, f)),
+    )
+    if (rate)
+      box
+        .querySelector('.up-picks')!
+        .before(
+          el(
+            'label',
+            { class: 'up-rate' },
+            el('span', {}, rate.mine ? '1 ' + rate.mine + ' is' : 'Divide the values of the file by'),
+            ' ',
+            input,
+            ' ',
+            rate.theirs && el('span', {}, rate.theirs),
+            rate.guess !== undefined && el('small', {}, 'The numbers of the two files give ' + rate.guess),
+          ),
+        )
+    return box
   }
 
   private conflict(c: PlannedChange) {
@@ -930,14 +1022,14 @@ export class Update {
       if (changes.length) out.push({ key, label, part, changes, ...more })
     }
     // What waits for a decision is with the decisions. A question about many changes also has them here.
-    const pairs = new Set(this.plan.questions.flatMap((q) => (q.kind === 'pair' ? [q.key] : [])))
+    const asks = new Set(this.plan.questions.flatMap((q) => (q.kind === 'gone' ? [] : [q.key])))
     const own = list.filter(
       (c) =>
         c.by !== 'you' &&
         c.hold !== 'empty' &&
         c.hold !== 'outside' &&
         c.hold !== 'conflict' &&
-        !(c.hold === 'question' && pairs.has(c.ask!)),
+        !(c.hold === 'question' && asks.has(c.ask!)),
     )
     const of = (kind: PlannedChange['kind'], column?: string) =>
       own.filter((c) => c.kind === kind && (column === undefined || c.column === column))
@@ -1224,10 +1316,17 @@ export class Update {
             : c.to === undefined
               ? el('span', { class: 'up-step' }, 'Gone')
               : step(shown(c.from), shown(c.to))
-      case 'attribute':
+      case 'attribute': {
+        // 1 and 5 are the two ends of a scale.
+        const ends = (v: unknown) => {
+          const { domain, ...rest } = (v ?? {}) as { domain?: number[] }
+          return { ...(domain && { scale: domain.join(' to ') }), ...rest }
+        }
+        const text = c.says?.join('. ')
         return c.from === undefined
-          ? el('span', { class: 'up-step' }, 'New: ' + word(c.to))
-          : step(shown(c.from), shown(c.to))
+          ? el('span', { class: 'up-step' }, 'New: ' + word(ends(c.to)))
+          : el('span', {}, step(shown(ends(c.from)), shown(ends(c.to))), text && el('small', {}, text))
+      }
       default:
         return step(shown(c.from, c.to), shown(c.to, c.from))
     }
@@ -1539,8 +1638,8 @@ export class Update {
   /** What the user decided about pairs, so that a wrong click is easy to correct. */
   private answered() {
     const { answers, theirs, units } = this.session!
-    const divided = Object.entries(units)
-    if (!answers.length && !divided.length) return null
+    const settled = Object.entries(this.plan.units)
+    if (!answers.length && !settled.length) return null
     const change = (f: () => void) =>
       button('Change', () => {
         f()
@@ -1557,14 +1656,13 @@ export class Update {
     return el(
       'ul',
       { class: 'up-answers' },
-      ...divided.map(([k, by]) =>
+      ...settled.map(([k, a]) =>
         el(
           'li',
           {},
-          el('b', {}, this.plan.columns.find((c) => c.file === k)?.label ?? k),
-          by > 1 ? ' is divided by ' + number(by) : ' is multiplied by ' + number(1 / by),
-          this.base?.units?.[k] === by ? ', as for ' + this.base.name + '. ' : '. ',
-          change(() => delete units[k]),
+          el('b', {}, this.plan.columns.find((c) => c.kind === 'attribute' && c.file === k)?.label ?? k),
+          typeof a === 'object' && settledAs(a) + (units[k] ? '. ' : ', as for ' + this.base?.name + '. '),
+          change(() => (units[k] = null)),
         ),
       ),
       ...[...done].map(([id, a]) =>
@@ -1612,11 +1710,9 @@ export class Update {
         el(
           'p',
           {},
-          'Atlas does not guess here. Without a decision, the model stays as it is. Press ',
+          'Atlas does not guess here. Without a decision, the model stays as it is. Press the number of an answer, such as ',
           el('kbd', {}, '1'),
-          ' or ',
-          el('kbd', {}, '2'),
-          ' to choose.',
+          ', to choose it.',
         ),
       (conflicts.length > 3 || pairs.length > 3) &&
         el(
@@ -1850,15 +1946,28 @@ export class Update {
   private sums(atlas: Atlas, next: ModelInput) {
     if (this.before?.atlas !== this.mine)
       this.before = { atlas: this.mine, totals: new Map(this.totals(this.mine).map((t) => [t.key, t])) }
-    this.now = this.totals(atlas).map((t) => ({ ...t, before: this.before!.totals.get(t.key)?.after }))
+    const turned = new Map(
+      this.plan.changes
+        .filter((c) => c.kind === 'attribute' && c.key.endsWith('\nunit') && this.taken.has(c.key))
+        // A unit for numbers that had none, and that stay the same, is no other unit.
+        .filter((c) => c.says || unitIn(c.from))
+        .map((c) => [c.id, [c.from, c.to].map(unitIn)]),
+    )
+    this.now = this.totals(atlas).map((t) => {
+      const [was, unit] = turned.get(t.key) ?? []
+      const before = this.before!.totals.get(t.key)?.after
+      return { ...t, before, ...(was !== unit && { was: was || 'no unit', unit: unit || t.unit }) }
+    })
     // One capability above all others is the name of the model, and not one of its capabilities. When that
     // changes, only a count of all of them agrees with the list.
     const [a, b] = [this.work.model, next].map((m) => m.roots ?? [])
     if ((a.length === 1) !== (b.length === 1))
       Object.assign(this.now[0], { before: sizeOf(a), after: sizeOf(b) })
     const line = (t: Total) => {
-      const { before, after } = t
+      const { before, after, was } = t
       if (after === undefined && before === undefined) return null
+      // The difference between euros and crowns is not a number.
+      if (was) return { before, after, change: '', about: isScale(was) ? 'another scale' : 'another unit' }
       // The difference of the numbers that the user sees.
       const round = (v = 0) => Math.round(v * 100) / 100
       const d = round(after) - round(before)
@@ -1872,13 +1981,17 @@ export class Update {
       const l = t && line(t)
       box.textContent = !l
         ? ''
-        : (t.sum ? '' : 'mean ') +
-          (l.before === undefined ? '' : number(l.before) + (l.change ? ' to ' : '')) +
-          (l.change || l.before === undefined ? number(l.after ?? 0) : '')
+        : t.was
+          ? l.about
+          : (t.sum ? '' : 'mean ') +
+            (l.before === undefined ? '' : number(l.before) + (l.change ? ' to ' : '')) +
+            (l.change || l.before === undefined ? number(l.after ?? 0) : '')
     }
     // The totals that the user must know. A mean of a column without a change is not one of them.
     const values = new Set(this.plan.changes.filter((c) => c.kind === 'value').map((c) => c.column))
-    const show = this.now.filter((t) => t.key === 'count' || t.sum || values.has(t.key)).slice(0, 7)
+    const show = this.now
+      .filter((t) => t.key === 'count' || t.sum || t.was || values.has(t.key))
+      .slice(0, 7)
     const table = this.dialog.querySelector('.up-totals')
     table?.replaceChildren(
       el(
@@ -1905,10 +2018,20 @@ export class Update {
                     'th',
                     { scope: 'row' },
                     t.sum ? t.label : t.label + ', mean',
-                    t.unit && el('small', {}, t.unit),
+                    !t.was && t.unit && el('small', {}, t.unit),
                   ),
-                  el('td', {}, l.before === undefined ? '' : number(l.before)),
-                  el('td', {}, l.after === undefined ? '' : number(l.after)),
+                  el(
+                    'td',
+                    {},
+                    l.before === undefined ? '' : number(l.before),
+                    t.was && el('small', {}, per(t.was)),
+                  ),
+                  el(
+                    'td',
+                    {},
+                    l.after === undefined ? '' : number(l.after),
+                    t.was && el('small', {}, per(t.unit)),
+                  ),
                   el('td', { class: !l.change && 'same' }, l.about),
                 ),
               ]
@@ -1965,7 +2088,8 @@ export class Update {
         // An answer about a column that this file does not have counts for a later one.
         const columns = { ...this.base?.columns, ...session.columns }
         const sets = { ...this.base?.sets, ...session.sets }
-        const units = { ...this.base?.units, ...session.units }
+        const units = { ...this.base?.units, ...plan.units }
+        for (const [k, a] of Object.entries(session.units)) if (!a && !plan.units[k]) delete units[k]
         mark = {
           version: v.id,
           name: origin.origin,
@@ -2049,14 +2173,18 @@ export class Update {
     lines.push('')
     for (const t of now) {
       if (t.before === undefined || t.after === undefined) continue
-      if (t.key !== 'count' && Math.abs(t.after - t.before) < 0.005) continue
+      if (t.key !== 'count' && !t.was && Math.abs(t.after - t.before) < 0.005) continue
       lines.push(
         t.label +
           (t.sum ? '' : ', mean') +
           ': ' +
           number(t.before) +
-          (Math.abs(t.after - t.before) < 0.005 ? ', the same' : ' to ' + number(t.after)) +
-          (t.unit ? ' ' + t.unit : ''),
+          (t.was
+            ? ' ' + per(t.was) + ', now ' + number(t.after)
+            : Math.abs(t.after - t.before) < 0.005
+              ? ', the same'
+              : ' to ' + number(t.after)) +
+          (t.unit ? ' ' + per(t.unit) : ''),
       )
     }
     const some = (title: string, kind: PlannedChange['kind'], text: (c: PlannedChange) => string) => {
@@ -2140,10 +2268,34 @@ const unread = (source?: Source) =>
     .reduce((n, q) => n + q.count, 0)
 const sizeOf = (nodes: NonNullable<ModelInput['roots']>): number =>
   nodes.reduce((n, x) => n + 1 + sizeOf(x.children ?? []), 0)
-/** 1,000 and 1,000,000 are units. 137 is not, and gives nothing. */
-function unitOf(factor: number) {
-  const unit = 10 ** Math.round(Math.log10(factor))
-  return Math.abs(factor / unit - 1) < 0.05 ? unit : undefined
+const isScale = (unit: string) => /^-?[\d.]+ to [\d.]+$/.test(unit)
+const named = (unit: string) => (isScale(unit) ? 'the scale ' + unit : unit === '%' ? 'percent' : unit)
+/** After a number: `2.9 of 5`, and `4 EUR m`. */
+const per = (unit: string) => (isScale(unit) ? 'of ' + unit.split(' ')[2] : unit)
+/** With `after`, the unit that stands before it in the same sentence. */
+const inUnit = (unit: string, after?: string) =>
+  after !== undefined && isScale(after) === isScale(unit)
+    ? isScale(unit)
+      ? unit
+      : 'in ' + named(unit)
+    : (isScale(unit) ? 'has ' : 'is in ') + named(unit)
+/** The unit or the scale in the facts of a column. */
+const unitIn = (facts: unknown) => {
+  const { unit, domain } = (facts ?? {}) as { unit?: string; domain?: number[] }
+  return unit || domain?.join(' to ')
+}
+/** What the user decided about a column in another unit. */
+function settledAs({ do: does, by = 1, plus, mine, theirs, quiet }: UnitAnswer) {
+  if (does === 'leave') return ' stays out' + (theirs ? '. In the file, it ' + inUnit(theirs) : '')
+  if (does === 'take')
+    return theirs ? ' ' + inUnit(theirs) + ' now, in the full model' : ' comes in as it is in the file'
+  const between = mine && theirs && !(quiet && !isScale(mine))
+  if (by === 1 && !plus)
+    return ' comes in with the numbers of the file' + (mine ? ', and it ' + inUnit(mine) : '')
+  return (
+    (plus ? ' is converted' : by > 1 ? ' is divided by ' + word(by) : ' is multiplied by ' + word(1 / by)) +
+    (between ? ', from ' + named(theirs) + ' to ' + named(mine) : '')
+  )
 }
 /** The model without what Atlas keeps in it. */
 const bare = ({ baseline: _, lastFile: __, ...model }: ModelInput): ModelInput => model
