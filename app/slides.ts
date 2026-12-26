@@ -1,8 +1,8 @@
 import { slideSize } from '@trohde/capviz'
 import type { Atlas, DrawOptions, Scene } from '@trohde/capviz'
-import type { DeckSlide, Look, SavedDeck, SlideReview } from '@trohde/capviz/answers'
+import type { Care, DeckSlide, Look, Paper, SavedDeck, SlideReview } from '@trohde/capviz/answers'
 import { current } from './headline.js'
-import { answers } from './stage.js'
+import { answers, completed } from './stage.js'
 import type { Stage } from './stage.js'
 
 /** Work that can wait until the page has nothing else to do. Safari does not have the function for it. */
@@ -165,11 +165,17 @@ export class Slides {
     this.set({ ...this.deck, slides }, 'Move a slide')
   }
 
-  /** The slide that shows this picture, or -1. */
+  /** The slide that shows this picture, or -1. A slide of CapViz can leave its level to the size of the slide. */
   has(look: Look) {
     const { atlas } = this.stage
     const text = lookText(look, atlas)
-    return this.slides.findIndex((s) => lookText(s, atlas) === text)
+    return this.slides.findIndex((s) => lookText(this.lookOf(s), atlas) === text)
+  }
+  private readonly looks = new WeakMap<DeckSlide, { atlas: Atlas; look: Look }>()
+  /** All of the picture of a slide, with the level that it shows. Before its first drawing, it is as it was written. */
+  lookOf(slide: DeckSlide): Look {
+    const known = this.looks.get(slide)
+    return known?.atlas === this.stage.atlas ? known.look : slide
   }
 
   // Look at the data --------------------------------------------------------------------------------
@@ -243,6 +249,10 @@ export class Slides {
       if (all.size > 60) all.delete(all.keys().next().value!)
       all.set(key, made)
     }
+    if (this.looks.get(slide)?.atlas !== atlas)
+      void made.then(({ scene }) => {
+        if (scene) this.looks.set(slide, { atlas, look: completed(slide, scene) })
+      })
     return made
   }
   private line: Promise<unknown> = Promise.resolve()
@@ -282,15 +292,26 @@ export class Slides {
   }
 }
 
-/** The picture on the screen as a slide. */
-export async function slideNow(stage: Stage): Promise<DeckSlide | null> {
-  const { scene, look } = stage
+export const careText = ({ says, level }: Care) =>
+  says + (level ? ` On level ${level}, a person can read all of them.` : '')
+
+/** The picture on the screen as a slide. `care` tells what a person cannot read on it. */
+export async function slideNow(
+  stage: Stage,
+  paper: Paper = slideSize,
+): Promise<{ slide: DeckSlide; care?: Care } | null> {
+  const { scene, look, atlas } = stage
   if (!scene) return null
-  const { reviewDeck } = await answers()
+  const { careOf, pictureOf } = await answers()
   const { headline, own } = current()
-  const slide: DeckSlide = { id: look.view, ...look, headline, ...(own && headline && { own: true }) }
-  if (slide.own) return slide
-  // A slide has another shape than the window, so the picture can show another level. Its headline must fit it.
-  const [review] = reviewDeck({ version: 1, title: '', slides: [slide] }, stage.atlas)
-  return { ...slide, headline: review.now?.text ?? (headline || scene.view.question) }
+  const slide: DeckSlide = {
+    id: look.view,
+    ...look,
+    headline: headline || scene.view.question,
+    ...(own && headline && { own: true }),
+  }
+  const place = { ...paper, theme: stage.dark ? ('dark' as const) : undefined }
+  // With new data, the number of the sentence helps CapViz to find the same one again.
+  const nth = own ? 0 : pictureOf(atlas, slide, place).headlines.findIndex((h) => h.text === headline)
+  return { slide: { ...slide, ...(nth > 0 && { nth }) }, care: careOf(atlas, slide, place) }
 }

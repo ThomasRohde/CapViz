@@ -17,7 +17,7 @@ import type { Handle } from './shared-file.js'
 import { Shelf } from './shelf.js'
 import { Side } from './side.js'
 import { why } from './source.js'
-import { answers, answersNow } from './stage.js'
+import { answers, answersNow, completed } from './stage.js'
 import type { Room, Stage } from './stage.js'
 import { emptyBin, store } from './store.js'
 import type { Card } from './store.js'
@@ -151,7 +151,10 @@ const notes = new Notes({
   },
   go: (view, id) => {
     state.select = id
+    // This is a new question, so the filter of the last one is over.
+    where = null
     go(view)
+    for (const f of markers) f()
   },
   open: (id) => first.open(id),
   ready: (view) => rail.ready.includes(view),
@@ -246,10 +249,10 @@ const shared = () => ({
   options: {
     theme: theme() as 'light' | 'dark',
     fonts: 'atlas' as const,
-    params: state.params,
+    params: stage.look.params ?? {},
     encode: encodingOf(state, first.view),
     focus: state.focus,
-    detail: detail(),
+    detail: stage.look.detail ?? detail(),
     over,
     // A file from a phone has the same short names as its screen.
     ...(phone.matches &&
@@ -878,6 +881,8 @@ function marks() {
     return undefined
   }
 }
+const forget = (): Record<string, undefined> =>
+  Object.fromEntries(Object.keys(first.scene?.values ?? {}).map((k) => [k, undefined]))
 /** Draw the marks, or take them away. */
 async function mark() {
   if ((where || finding) && !answersNow()) await answers()
@@ -902,18 +907,16 @@ const stage: Stage = {
   },
   get look() {
     const encode = encodingOf(state, viewOf(state.view))
-    // The number of a sentence belongs to the list of one level, so the level on the screen goes with it.
-    const level =
-      state.level ?? (finding ? (first?.scene?.atlas.options.level ?? part().levels.length) : null)
-    return {
+    const chosen = {
       view: state.view,
       ...(Object.keys(state.params).length && { params: { ...state.params } }),
       ...(encode && Object.keys(encode).length && { encode: { ...encode } }),
       ...(state.focus && { focus: state.focus }),
-      ...(level && { detail: level }),
+      ...(state.level && { detail: state.level }),
       ...(where && { where }),
       ...(finding && { finding }),
     }
+    return first?.scene ? completed(chosen, first.scene) : chosen
   },
   get level() {
     return state.level
@@ -930,11 +933,15 @@ const stage: Stage = {
     finding = wish.finding ?? null
     chosen = ''
     over = marks()
+    const { follows } = viewOf(wish.view)
+    // The capability of the answer is stronger than the one that was selected before.
+    if (follows) state.select = (state.params[follows] as string | undefined) ?? null
     for (const f of markers) f()
     first.update({
       ...look(wish.view, !!second),
       view: wish.view,
-      params: state.params,
+      // The settings of the last picture of this view are not a part of the new one.
+      params: { ...forget(), ...state.params },
       encode: encodingOf(state, viewOf(wish.view)),
       focus: state.focus,
       detail: detail(),

@@ -15,7 +15,8 @@ export {
   reviewDeckSteps,
 } from './answer/deck.js'
 export type { AnswerDeckOptions, DeckScenes, PlanOptions, PlanProgress } from './answer/deck.js'
-export { foundLine } from './answer/deck-scene.js'
+export { careOf, foundLine, pictureOf } from './answer/deck-scene.js'
+export type { Care, Drawn, Paper } from './answer/deck-scene.js'
 export { doubts } from './answer/doubts.js'
 export { headlines } from './answer/headline.js'
 export type { HeadlineOptions } from './answer/headline.js'

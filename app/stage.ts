@@ -29,8 +29,8 @@ export interface Stage {
   /** The ids of the views that have their data. */
   readonly ready: readonly string[]
   /**
-   * The picture on the screen: the view, its settings, the opened part and the marks. With `finding`, it has the level
-   * on the screen too, because the number of a sentence belongs to one level.
+   * All of the picture on the screen: the view, its settings, the opened part, the marks, the level that is really
+   * drawn, and the capability that the view follows. A slide, a file and a page from this look show the same thing.
    */
   readonly look: Look
   /** The level that the person chose. `null`: the view takes the level that fits. */
@@ -49,4 +49,17 @@ export interface Stage {
   marked(f: () => void): void
   /** Hear each drawing. It comes often, for example during a movement of a slider. */
   on(f: () => void): void
+}
+
+/**
+ * A look with all that its picture chose by itself: the level, and the capability of a view that follows the selection.
+ * Without these two, another size of the picture shows another level, and a slide is about another capability.
+ */
+export function completed(look: Look, { atlas, view, values }: Scene): Look {
+  const subject = view.follows && values[view.follows]
+  return {
+    ...look,
+    ...(subject && { params: { ...look.params, [view.follows!]: subject } }),
+    detail: atlas.options.level ?? 'all',
+  }
 }

@@ -1,6 +1,6 @@
 import { embedFonts, templateLook, toPng } from '@trohde/capviz'
-import type { DeckSlide, Page, PageKit, SavedDeck } from '@trohde/capviz/answers'
-import { el, get, light, plural, put, save, toast } from './dom.js'
+import type { Care, DeckSlide, Page, PageKit, SavedDeck } from '@trohde/capviz/answers'
+import { el, get, hush, light, plural, put, save, toast } from './dom.js'
 import { actions, fileScene } from './share.js'
 import type { Shared } from './share.js'
 import { painted, slideNow } from './slides.js'
@@ -210,17 +210,73 @@ async function presentation(
 const saveSlides = (name: string, bytes: Uint8Array) =>
   save(fileName(name) + '.pptx', new Blob([bytes as Uint8Array<ArrayBuffer>], { type: pptx }))
 
-async function screenDeck(stage: Stage): Promise<{ slide: DeckSlide; deck: SavedDeck }> {
-  const slide = await slideNow(stage)
-  if (!slide) throw Object.assign(new Error('This view needs more data'), { code: 'no-picture' })
-  return { slide, deck: { version: 1, title: slide.headline, slides: [slide] } }
+async function screenDeck(stage: Stage) {
+  const paper = await templatePaper()
+  const now = await slideNow(stage, paper)
+  if (!now) throw Object.assign(new Error('This view needs more data'), { code: 'no-picture' })
+  const deck: SavedDeck = { version: 1, title: now.slide.headline, slides: [now.slide] }
+  return { ...now, deck }
+}
+
+/** Tell what a person cannot read on the slide, before the file is there. True: make the slide. */
+function accept(stage: Stage, slide: DeckSlide, care: Care): Promise<boolean> {
+  const dialog = get<HTMLDialogElement>('send')
+  return new Promise((done) => {
+    let make = false
+    const { level } = care
+    const end = () => {
+      dialog.close()
+    }
+    dialog.addEventListener('close', () => done(make), { once: true })
+    fill(
+      dialog,
+      'Small names on this slide',
+      el('p', { role: 'status' }, care.says),
+      level && el('p', {}, `Level ${level} is easy to read on a slide. It has its own headline.`),
+      el(
+        'div',
+        { class: 'send-act' },
+        el(
+          'button',
+          {
+            type: 'button',
+            class: 'solid',
+            onclick: () => {
+              make = true
+              end()
+            },
+          },
+          'Make the slide',
+        ),
+        level &&
+          el(
+            'button',
+            {
+              type: 'button',
+              onclick: () => {
+                end()
+                const { id: _, headline: _h, own: _o, nth: _n, ...look } = slide
+                stage.show({ ...look, detail: level })
+              },
+            },
+            `Show level ${level} on the screen`,
+          ),
+      ),
+    )
+  })
 }
 
 /** The picture on the screen as one slide. The title of the slide is the headline. */
 async function slideFile(stage: Stage) {
   toast('Making the slide', true)
   await painted()
-  const { deck } = await screenDeck(stage)
+  const { deck, slide, care } = await screenDeck(stage)
+  if (care) {
+    hush()
+    if (!(await accept(stage, slide, care))) return
+    toast('Making the slide', true)
+    await painted()
+  }
   const bytes = await presentation(stage, deck, false)
   saveSlides(stage.atlas.name + ' ' + (stage.scene?.view.title ?? ''), bytes)
   toast('The PowerPoint file is ready')

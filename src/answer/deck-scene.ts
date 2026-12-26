@@ -1,6 +1,6 @@
 import type { Atlas } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
-import { faultOf, isLow, pointsOf, readingOf, slideAtlas, slideScene } from '../office/fit.js'
+import { faultOf, isLow, pointsOf, readingOf, slideAtlas, slideLevels, slideScene } from '../office/fit.js'
 import type { Place } from '../office/fit.js'
 import { screenSize, slideSize } from '../office/size.js'
 import { drawView, stillGuide } from '../scene/frame.js'
@@ -34,6 +34,28 @@ export interface Drawn {
 const hardOf = (scene: Scene, place: Place) => {
   const reading = readingOf(scene, pointsOf(scene, place))
   return isLow(scene.view, place) || faultOf(reading, scene) > Math.max(3, reading.names * 0.15)
+}
+
+/** What a person cannot read on a slide with this picture, and the level that is easy to read. */
+export interface Care {
+  says: string
+  level?: number
+}
+/**
+ * A person chose the level on the screen, and the slide keeps it. When its names do not fit with 10 points, the person
+ * must hear it before the file is there.
+ */
+export function careOf(atlas: Atlas, look: Look, paper: Paper = slideSize): Care | undefined {
+  const { hard, scene } = pictureOf(atlas, look, paper)
+  if (!hard) return undefined
+  const part = partOf(atlas, look)
+  const { level = part.levels.length } = scene.atlas.options
+  const [best] = slideLevels(part, scene.view, placeOf(look, paper), { encode: look.encode })
+  const says =
+    part.levels.length > 1
+      ? `Level ${level} has more names than a slide can show with 10 points or more. The slide keeps level ${level}, and some names are small, cut or missing.`
+      : 'This picture has more names than a slide can show with 10 points or more. Some names are small, cut or missing.'
+  return { says, ...(typeof best === 'number' && best < level && { level: best }) }
 }
 
 /** The part of the model that a picture is about, with all its levels. */

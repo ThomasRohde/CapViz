@@ -4,7 +4,8 @@ import type { Checked, DeckSlide, PlanProgress, SavedDeck, SlideReview } from '@
 import { el, get, plural, put, toast } from './dom.js'
 import { deckFile, sendPage, sending, templateLine, templatePaper } from './send.js'
 import { show } from './show.js'
-import { painted, quiet, slideNow, Slides } from './slides.js'
+import { promise } from './headline.js'
+import { careText, painted, quiet, slideNow, Slides } from './slides.js'
 import type { Shown } from './slides.js'
 import { answers, orders } from './stage.js'
 import type { Stage } from './stage.js'
@@ -74,11 +75,12 @@ export function addButton(stage: Stage, slides: Slides, panel: Panel): HTMLButto
     if (at >= 0) return panel.open(slides.slides[at].id)
     button.disabled = true
     void slideNow(stage)
-      .then((slide) => {
-        if (!slide) return
+      .then((made) => {
+        if (!made) return
         const { scene } = stage
-        slides.add(slide, stage.atlas.name)
+        slides.add(made.slide, stage.atlas.name)
         if (scene) fly(scene)
+        if (made.care) toast(careText(made.care))
       })
       .catch((error: unknown) => toast(error instanceof Error ? error.message : String(error)))
       .finally(renew)
@@ -648,7 +650,11 @@ class Panel {
     const slide = this.slides.slides.find((s) => s.id === this.at)
     if (!slide) return
     this.close()
-    const { id: _, headline: _h, own: _o, nth: _n, texts: _t, notes: _s, ...look } = slide
+    const { id: _, headline, own, nth: _n, texts: _t, notes: _s, ...look } = {
+      ...slide,
+      ...this.slides.lookOf(slide),
+    }
+    promise(headline, own)
     this.stage.show(look)
   }
   private take() {

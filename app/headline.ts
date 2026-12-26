@@ -13,11 +13,16 @@ interface Choice {
 }
 
 let now = { headline: '', own: false }
+/** The sentence of the picture on the screen can still wait for the end of a movement. This writes it now. */
+let settle: (() => void) | undefined
 /** The headline on the screen, and if a person wrote it. */
-export const current = () => now
+export const current = () => {
+  settle?.()
+  return now
+}
 /** The headline that the next picture must have, because a person chose this answer. */
-let promised = ''
-export const promise = (text: string) => void (promised = text)
+let promised: { text: string; own: boolean } | null = null
+export const promise = (text: string, own = false) => void (promised = { text, own })
 
 /** How many other headlines a person can take. */
 const others = 4
@@ -123,6 +128,7 @@ class Heading {
     })
     void import('@trohde/capviz/headlines').then((light) => {
       this.light = light
+      settle = () => this.settle()
       this.show()
       let width = 0
       new ResizeObserver(() => {
@@ -141,6 +147,12 @@ class Heading {
     if (!this.light || this.stage.scene === this.scene) return
     if (this.cost < 12) this.show()
     else this.timer = window.setTimeout(() => this.show(), 90)
+  }
+
+  private settle() {
+    if (!this.light || this.stage.scene === this.scene) return
+    clearTimeout(this.timer)
+    this.show()
   }
 
   private get choice(): Choice {
@@ -176,10 +188,12 @@ class Heading {
     this.list = scene ? this.told(scene) : []
     this.cost = performance.now() - start
     if (promised && scene) {
-      const nth = this.list.findIndex((h) => h.text === promised)
+      const { text, own } = promised
+      const nth = this.list.findIndex((h) => h.text === text)
+      if (own) this.choose({ own: text })
       // The own words of a person stay.
-      if (nth >= 0 && this.choice.own === undefined) this.choose(nth ? { nth } : null)
-      promised = ''
+      else if (nth >= 0 && this.choice.own === undefined) this.choose(nth ? { nth } : null)
+      promised = null
     }
     this.draw()
     this.writer?.look()
