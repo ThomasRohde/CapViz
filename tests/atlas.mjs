@@ -277,8 +277,8 @@ try {
   assert.ok(slide.has('ppt/media/image1.svg') && !slide.has('ppt/slides/slide2.xml'))
   // A first slide, and one for each view. This takes about 9 seconds on a computer with 4 cores.
   const deck = readZip(await download('deck', 60_000))
-  // On a slide, the map shows the groups, so each of the 8 domains has a slide of its own.
-  const last = 1 + 8 + (await page.evaluate(() => window.atlasApp.views.length))
+  // On its slide, the map has the names of all 87 capabilities, so no domain needs a slide of its own.
+  const last = 1 + (await page.evaluate(() => window.atlasApp.views.length))
   assert.ok(deck.has(`ppt/slides/slide${last}.xml`) && !deck.has(`ppt/slides/slide${last + 1}.xml`))
   assert.ok(deck.has('ppt/media/image23.png') || deck.has('ppt/media/image22.png'))
   await page.waitForSelector('text=The PowerPoint file is ready')

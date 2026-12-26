@@ -2,7 +2,7 @@ import { browser } from '../tools/browser.mjs'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -46,6 +46,9 @@ try {
 
   // Only the found ones, and one button for the complete map ------------------------------------------
   await ask(question)
+  // The list is the complete answer. The other pictures are not a part of it, and the box says what they show.
+  assert.doesNotMatch(await page.locator('#ask-panel').textContent(), /answer it together/)
+  assert.equal(await page.locator('.ask-heading').textContent(), 'Pictures of all capabilities')
   await page.click('.ask-row.found')
   await says('11 of 2,230 capabilities')
   await page.waitForSelector('#only-open[aria-pressed=true]')
@@ -77,6 +80,14 @@ try {
   const file = join(mkdtempSync(join(tmpdir(), 'capviz-only-')), 'page.html')
   await page.click('#share-open')
   await page.click('[data-file=page]')
+  // The first choice is a file with only this list, because the name of the button on the screen says so too.
+  await page.waitForSelector('#send .solid:not(:disabled)')
+  const choices = () =>
+    page.locator('#send input[name=send-share]').evaluateAll((all) => all.map((i) => i.value))
+  assert.deepEqual(await choices(), ['only', 'shown', 'all'])
+  assert.equal(await page.locator('#send input[value=only]').isChecked(), true)
+  assert.match(await page.locator('#send label').first().textContent(), /^Only these 11 capabilities/)
+  assert.match(await page.locator('.send-says').textContent(), /only the 11 capabilities of the list/)
   const [d] = await Promise.all([
     page.waitForEvent('download', { timeout: 60000 }),
     page.click('#send .solid >> text=/page/i'),
@@ -89,6 +100,13 @@ try {
   assert.equal(await read.locator('#map [data-cap]:not([data-group])').count(), 11)
   assert.equal(await read.locator('#changed').textContent(), '')
   assert.match(await read.locator('#headline').textContent(), /^11 of 2,230 capabilities/)
+  assert.doesNotMatch(readFileSync(file, 'utf8'), /Lucas Meyer|"Enterprise architecture"/)
+  // The values of a domain need all of its capabilities, so this file has none for it.
+  await read
+    .locator('#map [data-group]')
+    .first()
+    .hover({ position: { x: 20, y: 8 } })
+  assert.match(await read.locator('.cv-tip').textContent(), /: \d+ capabilit(y|ies) of the list$/)
   await read.close()
 
   // The rows are always about the headline -----------------------------------------------------------

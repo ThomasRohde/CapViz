@@ -152,6 +152,8 @@ capviz deck new.xlsx --from deck.json --out board.pptx
 
 `deck` chooses the views, puts them in an order that tells a story, and writes the cover, the answer on one page, one slide for each view and the notes for the speaker. For each slide, it prints the headline, its proof and the id of the view. With `--out board.html`, it makes a page to send.
 
+The page with all headlines starts with the answer: one or two sentences with the names and the numbers of the slides. Only one slide tells where to start, so two slides never give two answers. When the model has no data for the question, the answer says so, and says what to add.
+
 - `--about` takes any question, or one of the usual reasons: `invest`, `save`, `stop`, `target`, `changed`, `first`, `domain` and `what`. `capviz deck` alone tells what each one is about.
 - `--slides 4` makes it shorter, and `--focus Payments` makes it about one part.
 - In a template, the slides get its layouts, colours, fonts and logo. `draw --out deck.pptx` takes `--template` too.
@@ -197,6 +199,7 @@ capviz compare 2025.xlsx 2026.xlsx --out changes.html
 ```
 
 - In a picture, `gap` is the maturity minus the target. So a value below 0 is far from the target, and it is red with `--theme traffic`. In `query`, `gap` is the target minus the maturity.
+- `rank` stops each capability for 8 hours. The worst one has the most hours down in all, and it is the same one as in the view of the outage. In a large model, it takes the last level with 200 capabilities or fewer. `--level 3` takes another level, and `--level all` takes each capability.
 - Capabilities that need each other are a loop. In `simulate` and `rank`, people start a loop by hand after 4 hours, as in the view of the outage. `--cold-start 8` is a different time, and with `--cold-start never` nobody helps.
 
 ## Choose a view with the user

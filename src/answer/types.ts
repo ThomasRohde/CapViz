@@ -149,11 +149,18 @@ export interface DeckSlide extends Look {
   texts?: readonly string[]
   /** What the speaker says. It comes before the notes of CapViz. */
   notes?: string
+  /** This slide answers the question of a person, so its title is the answer of the deck. */
+  answers?: boolean
 }
 export interface SavedDeck {
   version: 1
   title: string
   subtitle?: string
+  /**
+   * The id of the purpose, or the question of a person. It stays when a person changes the title, and CapViz uses it to
+   * write the answer of the deck above its facts. A deck that a person puts together has none.
+   */
+  about?: string
   slides: readonly DeckSlide[]
 }
 

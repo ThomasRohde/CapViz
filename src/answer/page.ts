@@ -10,12 +10,13 @@ import type { ThemeInput } from '../scene/theme.js'
 import { viewOf } from '../views/index.js'
 import type { ViewId } from '../views/index.js'
 import type { Encoding, View } from '../views/view.js'
+import { deckAnswer } from './deck.js'
 import { foundLine, sentenceOf } from './deck-scene.js'
 import { doubts } from './doubts.js'
 import { measureOf } from './filter-columns.js'
 import { factOf } from './ask.js'
 import { filterOf, find } from './filter.js'
-import { isOnly } from './only.js'
+import { isOnly, onlyModel } from './only.js'
 import { headlines } from './headline.js'
 import { pageStyle } from './page-style.js'
 import type { PageData, PageProof, PageSlide } from './reader.js'
@@ -43,9 +44,10 @@ export interface PageOptions {
   /**
    * `shown` is the default: the file has only the columns, the sets and the links that its pictures use. When all
    * pictures are inside one capability, it has only that part of the model. `all` puts the complete model in the
-   * file.
+   * file. `only` is for one map with only the capabilities of a list: the names and the values of the others are not
+   * in the file.
    */
-  share?: 'shown' | 'all'
+  share?: 'shown' | 'all' | 'only'
   theme?: ThemeInput
   /** The date of the data, such as `2026-12-01`. Without it, the date of the model. */
   date?: string
@@ -170,19 +172,23 @@ export function compose(
     date = given.input.asOf,
     part: cut = how === 'shown',
   }: PageOptions & { part?: boolean },
-  words: Pick<PageData, 'kind' | 'title' | 'subtitle' | 'texts' | 'source'>,
+  words: Pick<PageData, 'kind' | 'title' | 'subtitle' | 'answer' | 'texts' | 'source'>,
 ): Composed {
   const draw = (atlas: Atlas, { view, look }: Shot, more: Partial<Shot['look']> = {}) => {
     const { params, encode, focus, detail } = { ...look, ...more }
     return drawView(atlas, view, { ...size, params, encode, focus, detail, uid: 'p' })
   }
   const first = shots.map((s) => s.scene ?? draw(given, s))
-  let used: Used | undefined = how === 'shown' ? usedBy(first) : undefined
+  let used: Used | undefined = how === 'all' ? undefined : usedBy(first)
   const focus = shots.map((s) => s.look.focus ?? given.options.focus)
+  /** The capabilities of the list, when the file has no others. */
+  const alone = how === 'only' ? listOf(given, shots, focus[0]) : undefined
+  /** The model that the file comes from. */
+  const from = alone ? onlyModel(given.with({ focus: focus[0], level: undefined }), alone) : given
   /** All of the model, or one part of it, and how a page draws a picture from it. */
   const fileOf = (part?: string) => {
-    const model = share(given, used, part)
-    const { focus: open, root } = given.options
+    const model = share(from, used, part)
+    const { focus: open, root } = from.options
     // The columns with dates are perhaps not in the file, and the same programmes must have ended in it.
     const now = model.asOf === undefined ? (given.options.now ?? latest(given.full)) : undefined
     const options: AtlasOptions = {
@@ -198,8 +204,8 @@ export function compose(
       const look = {
         params: values,
         encode,
-        focus: focus[i] === options.focus ? undefined : focus[i],
-        detail: seen.options.level ?? ('all' as const),
+        focus: alone || focus[i] === options.focus ? undefined : focus[i],
+        detail: alone ? ('all' as const) : (seen.options.level ?? ('all' as const)),
       }
       return { look, scene: draw(atlas, s, look) }
     }
@@ -237,7 +243,7 @@ export function compose(
   /** The headlines of each picture, before the file has only a part of the model. */
   const said = sights.map(({ scene }) => headlines(scene))
 
-  const part = cut ? around(given, focus) : undefined
+  const part = cut && !alone ? around(given, focus) : undefined
   if (part !== undefined) {
     file = fileOf(part)
     // The words can be different, because a group is the top level of the file. The facts must be the same.
@@ -285,13 +291,16 @@ export function compose(
     // The headline can count what the filter finds. Then the list of the marked capabilities is its proof.
     const counts = found?.of && bare(foundLine(found, first[i].atlas).text) === bare(s.headline)
     const fact = s.look.asked === undefined ? undefined : factOf(s.look.asked, given)
-    const best = counts ? undefined : (mine ?? told ?? (fact && within(fact, scene.atlas)) ?? lines[0])
+    // A file with only a list has no other capability, so only the list proves its headline.
+    const best =
+      counts || alone ? undefined : (mine ?? told ?? (fact && within(fact, scene.atlas)) ?? lines[0])
     const about = fact?.nodes.filter((id) => id !== focus[i] && scene.atlas.full.find(id))
     const lacks = (f: { text: string }) =>
       leaves.test(f.text)
         ? !scene.findings.some((x) => leaves.test(x.text))
         : fresh.test(f.text) && !scene.findings.some((x) => x.text === f.text)
-    const beyond = first[i].findings.find(lacks)?.text
+    // What the complete map says can have the names of capabilities that are not in the file.
+    const beyond = alone ? undefined : first[i].findings.find(lacks)?.text
     return {
       id: s.id,
       view: view.id,
@@ -300,9 +309,11 @@ export function compose(
       guide: view.guide,
       headline: s.headline,
       ...(s.texts?.length && { texts: s.texts }),
-      doubts: doubts(scene.atlas, view, scene.support),
-      nodes: (mine ?? told)?.nodes ?? (counts ? found.ids : (about ?? [])),
-      ...(first[i].description !== scene.description && { about: first[i].description }),
+      doubts: alone
+        ? doubts(first[i].atlas, view, first[i].support)
+        : doubts(scene.atlas, view, scene.support),
+      nodes: alone ?? (mine ?? told)?.nodes ?? (counts ? found.ids : (about ?? [])),
+      ...(!alone && first[i].description !== scene.description && { about: first[i].description }),
       ...(beyond && { beyond }),
       look: { ...look, focus: look.focus ?? null },
       ...(s.look.finding !== undefined && {
@@ -329,7 +340,13 @@ export function compose(
     }
   })
   const lists = slides.flatMap((s) => [...(s.marked?.columns ?? []), ...listIn(s.proof, given)])
-  const holds = holdsOf(file.model, given, part, lists)
+  const holds = holdsOf(
+    file.model,
+    given,
+    part,
+    lists,
+    alone && { count: alone.length, group: given.with({ focus: focus[0] }).topLevel },
+  )
   const kind = words.kind === 'deck' && slides.length === 1 ? 'one' : words.kind
   const dated =
     typeof date === 'string' && date
@@ -340,11 +357,31 @@ export function compose(
       : {}
   const { model, options } = file
   return {
-    data: { ...words, ...dated, kind, model, options, theme, slides, says: holds.says },
+    data: {
+      ...words,
+      ...dated,
+      kind,
+      model,
+      options,
+      theme,
+      slides,
+      ...(alone && { alone: true }),
+      says: holds.says,
+    },
     holds,
     views: [...new Set(shots.map((s) => s.view))],
     left: [],
   }
+}
+
+/** The capabilities of the list that one picture shows. No other picture can have a file without the others. */
+function listOf(given: Atlas, shots: readonly Shot[], focus: string | undefined): readonly string[] {
+  const [{ view, look }] = shots
+  const at = given.with({ focus, level: undefined })
+  const found = look.where === undefined ? undefined : find(filterOf(look.where, at), at)
+  if (shots.length > 1 || !found || !isOnly({ view: view.id, ...look }, found))
+    throw new ModelError('no-list', 'Only a page with one map of a short list can leave all others out')
+  return found.ids
 }
 
 /** What a picture needs can be outside the file. Then there is no picture, and that is no fault. */
@@ -405,7 +442,7 @@ function around(atlas: Atlas, focus: readonly (string | undefined)[]): string | 
 
 /** The proof of a sentence as a table. It is in the file as text, so that it is there without scripts too. */
 function markup(kit: PageKit, { data, views }: Composed): string {
-  const { kind, title, subtitle, date, source, slides, says } = data
+  const { kind, title, subtitle, answer, date, source, slides, says } = data
   const theme = makeTheme(data.theme)
   const [first] = slides
   const name = data.model.name && data.model.name !== title ? data.model.name : undefined
@@ -438,7 +475,7 @@ ${(data.texts ?? []).map((t) => `<p class="own-text">${escape(t)}</p>\n`).join('
     kind === 'deck'
       ? `<section id="all" aria-labelledby="all-title">
 <h2 id="all-title">The answer on one page</h2>
-<ol id="answers">
+${answer ? `<p class="answer">${escape(answer)}</p>\n` : ''}<ol id="answers">
 ${slides
   .map(
     (s) =>
@@ -556,6 +593,7 @@ export function deckPage(
     kind: 'deck',
     title: deck.title.trim() || given.name,
     subtitle: deck.subtitle,
+    answer: deckAnswer(deck, given),
     source: given.source,
   })
   return { html: markup(kit, made), holds: made.holds, left: [...left, ...made.left] }

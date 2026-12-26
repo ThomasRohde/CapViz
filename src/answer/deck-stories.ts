@@ -1,5 +1,7 @@
 import type { Atlas } from '../model/atlas.js'
 import type { Node } from '../model/types.js'
+import * as tell from './deck-answer.js'
+import type { Said } from './deck-answer.js'
 import type { Look, Purpose } from './types.js'
 
 /** One slide of a story: the views that can fill it, the best one first. */
@@ -29,6 +31,8 @@ export interface Choice {
 }
 export interface Story extends Purpose {
   steps: readonly Step[]
+  /** The answer of the deck in the words of its question, from what its slides say. */
+  answer: (said: Said) => string | undefined
   /** The usual number of slides, when it is not 6. */
   slides?: number
   /** Words in a question of a person that lead to this story. */
@@ -48,7 +52,6 @@ const few: Choice = {
   view: 'stadium',
   needs: ['value', 'importance'],
   says: /\bimportant (and|capabilities)\b/,
-  only: (text) => !/^(At [^,]+, )?start with\b/i.test(text),
 }
 /**
  * Who does the same work is a way to save money when it is a part of the model that a person can see. Five of 405
@@ -101,6 +104,7 @@ export const stories: readonly Story[] = [
     about: 'For the people who decide about the budget.',
     words: /\b(invest\w*|fund(s|ed|ing)?|budget\w*|spend more|money to|worth)\b/i,
     leads: ['orchard', 'stadium', 'mobile', 'relief', 'fortress', 'sealevel'],
+    answer: tell.investFirst,
     steps: [
       { views: ['mobile', 'territory', 'balance'], tells: 'where the money goes now', rank: 2 },
       { views: ['relief', 'spread'], tells: 'what is weak', rank: 3 },
@@ -118,6 +122,7 @@ export const stories: readonly Story[] = [
     words:
       /\b(sav(e|es|ing|ings)|cheap\w*|cut|cuts|reduc\w*|lower|costs?|expensive|double|twice|duplicat\w*)\b/i,
     leads: ['territory', 'balance', 'autumn', 'receipt', 'spectrum', 'tenants', 'circuit', 'iceberg'],
+    answer: tell.saveFirst,
     steps: [
       { views: ['balance', 'territory'], tells: 'where the money goes', rank: 2 },
       { views: ['mobile', 'relief'], tells: 'what gets too much', rank: 3 },
@@ -143,6 +148,7 @@ export const stories: readonly Story[] = [
     words:
       /\b(stops?|stopp\w*|outages?|fail\w*|down|crash\w*|resilien\w*|critical|depend\w*|break\w*|disaster|recover\w*)\b/i,
     leads: ['outage', 'shockwave', 'clockwork', 'bedrock', 'ladders', 'compass', 'forecast'],
+    answer: tell.stopsUs,
     steps: [
       { views: ['outage', 'shockwave', 'compass'], tells: 'what a failure does', rank: 1, answers: true },
       { views: ['bedrock'], tells: 'which systems carry the work', rank: 2 },
@@ -157,6 +163,7 @@ export const stories: readonly Story[] = [
     about: 'For the people who follow the progress.',
     words: /\b(good|matur\w*|targets?|gaps?|weak\w*|strong\w*|progress|on track|behind|improv\w*)\b/i,
     leads: ['iris', 'spread', 'garden', 'fog', 'arrivals', 'regatta', 'wordmap'],
+    answer: tell.reachTarget,
     steps: [
       { views: ['iris', important], tells: 'how far we are from the target', rank: 1, answers: true },
       { views: ['spread'], tells: 'what the mean hides', rank: 4 },
@@ -174,6 +181,7 @@ export const stories: readonly Story[] = [
     role: 'goals',
     words: /\b(goals?|objectives?|okrs?|strateg(y|ic)|promis\w*|outcomes?)\b/i,
     leads: ['chains'],
+    answer: tell.reachGoals,
     steps: [
       { views: ['iris', important], tells: 'how far we are from the target', rank: 4 },
       { views: [together], tells: 'what the goals need together', rank: 3 },
@@ -194,6 +202,7 @@ export const stories: readonly Story[] = [
     about: 'For the people who saw the last version.',
     words: /\b(chang\w*|new|since|differen\w*|last (time|month|year|version)|versions?|before|coming)\b/i,
     leads: ['redline'],
+    answer: tell.changedAndNext,
     steps: [
       { views: ['redline'], tells: 'what is different', rank: 1, answers: true },
       { views: ['iris'], tells: 'how far we are from the target', rank: 7 },
@@ -210,6 +219,7 @@ export const stories: readonly Story[] = [
     about: 'For the people who plan the work of the next year.',
     words: /\b(first|start|priorit\w*|urgent|order|next|plan|roadmap|begin)\b/i,
     leads: ['ascent', 'stadium', 'loom', 'eyes', 'pulse', 'table'],
+    answer: tell.doFirst,
     steps: [
       { views: [few, 'iris', important], tells: 'which few need us first', rank: 5 },
       { views: ['eyes', 'arrivals'], tells: 'which gaps have no plan', rank: 3 },
@@ -236,6 +246,7 @@ export const stories: readonly Story[] = [
     slides: 5,
     words: /\b(domain|department|division|part of)\b/i,
     leads: [],
+    answer: tell.oneDomain,
     steps: [
       { views: [{ view: 'map', says: /lowest/ }, 'deep'], tells: 'what is inside', rank: 1, answers: true },
       { views: ['iris', important], tells: 'how good it is', rank: 2 },
@@ -251,6 +262,7 @@ export const stories: readonly Story[] = [
     about: 'For a new member of the board.',
     words: /\b(what do we (have|do)|overview|summary|everything|products?|explain|about us|board|know)\b/i,
     leads: ['map', 'deep', 'periodic', 'transit'],
+    answer: tell.whatWeHave,
     steps: [
       { views: ['map', 'deep'], tells: 'what we do', rank: 1, answers: true },
       {
@@ -273,6 +285,7 @@ export const stories: readonly Story[] = [
     words:
       /\b(who|owns?|owners?|units?|teams?|organi[sz]\w*|reorgani\w*|merge\w*|split\w*|hands?|silos?)\b/i,
     leads: ['patchwork', 'jugglers', 'pinball', 'division', 'contact', 'constellations', 'zipper', 'score'],
+    answer: tell.rightPlace,
     steps: [
       { views: ['patchwork', 'spectrum'], tells: 'who does the work', rank: 1, answers: true },
       { views: ['pinball', 'transit'], tells: 'how the work moves', rank: 2 },

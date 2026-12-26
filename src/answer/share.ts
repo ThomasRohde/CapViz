@@ -5,7 +5,7 @@ import type { CapabilityInput, ItemInput, ModelInput, Node, StepInput } from '..
 import { comment, personal } from '../model/table.js'
 import { plain } from '../model/words.js'
 import type { Scene } from '../scene/frame.js'
-import { listed, many } from './say.js'
+import { listed, many, number } from './say.js'
 
 /** The data that some pictures use. A file for other people needs nothing else. */
 export interface Used {
@@ -343,7 +343,9 @@ const named = (list: readonly CapabilityInput[] | undefined, path = ''): boolean
     const place = path + (i + 1)
     const name = words(`${c.name} ${c.short ?? ''}`)
     return (
-      (String(c.id) !== place && [...words(String(c.id))].some((w) => !name.has(w))) ||
+      (c.id !== undefined &&
+        String(c.id) !== place &&
+        [...words(String(c.id))].some((w) => !name.has(w))) ||
       named(c.children, place + '.')
     )
   })
@@ -361,6 +363,8 @@ export function holdsOf(
   part?: string,
   /** The titles of the columns of the lists with marked capabilities. */
   lists: readonly string[] = [],
+  /** The number of capabilities, and the word for the groups round them, when the file has only those of a list. */
+  only?: { count: number; group: string },
 ): Holds {
   const full = atlas.full
   const file = createAtlas(model, { root: true })
@@ -384,9 +388,18 @@ export function holdsOf(
   ]
   // A long list says less than its first names. All of them are in `measures` and `sets`.
   const some = columns.length > 9 ? 6 : columns.length
-  const own = named(model.roots)
+  // In a file with only a list, each capability has the id of its place in the complete model, or its own id.
+  const own = named(only ? atlas.full.input.roots : model.roots)
   const all = [
-    many(names, 'name') + (name ? ` in ${name}` : '') + (own ? ` with their ids` : ''),
+    (only === undefined
+      ? many(names, 'name') + (name ? ` in ${name}` : '')
+      : `only the ${many(only.count, 'capability', 'capabilities')} of the list`) +
+      (own ? ` with their ids` : ''),
+    ...(only && names > only.count
+      ? [
+          `the ${names - only.count > 1 ? `names of their ${number(names - only.count)} ${only.group}s` : `name of their ${only.group}`}`,
+        ]
+      : []),
     ...columns.slice(0, some),
     ...(columns.length > some ? [many(columns.length - some, 'more column')] : []),
     ...(links ? [many(links, 'link')] : []),

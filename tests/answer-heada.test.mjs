@@ -361,7 +361,7 @@ const first = {
     const best = own.filter((x) => Math.abs(x[1] - most) < 1e-9).map((x) => x[0].id)
     assert.deepEqual([...h.nodes].sort(), best.sort())
   },
-  relief(p, s, h) {
+  relief(p, s, h, { full }) {
     const [m, tone] = [using(p, s, 'height'), using(p, s, 'color')]
     const list = p.leaves
       .map((l) => [p.amount(l, m.key), p.value(l, tone.key)])
@@ -369,8 +369,12 @@ const first = {
     const total = sum(list.map((x) => x[0]))
     // With no weak capability, the sentence is about the largest ones.
     if (!/border/.test(h.proof.how)) return assert.ok(!/ below /.test(h.text))
-    // The border is the value in the middle, with one decimal. The sentence and its proof have the same one.
-    const order = list.map((x) => x[1]).sort((a, b) => a - b)
+    // The border is the value in the middle of the last level, with one decimal. A higher level has the same border.
+    const lowest = full.leaves.flatMap((l) => {
+      const [v, score] = [full.amount(l, m.key), full.value(l, tone.key)]
+      return v === undefined || score === undefined ? [] : [score]
+    })
+    const order = lowest.sort((a, b) => a - b)
     const place = Math.floor(order.length / 2) + 1
     const border = Number(order[place - 1].toFixed(1))
     has(h.proof.how, `is ${border}`)
@@ -1054,7 +1058,7 @@ test('the headline about the picture has the numbers of a finding', () => {
   const added = [
     /\bof (the )?[\d,]+ (aspects|products|important)/i,
     / cost [\d.]+ million euro,/,
-    / and \d+ (more$|others: )/,
+    / and \d+ (more$|more have |others: )/,
   ]
   added.push(/ less than 1%/, /, up to [\d.]+ points$/, /\d+ of the (?=.* have the lowest )/)
   const agree = [

@@ -1,10 +1,18 @@
 import { readFileSync } from 'node:fs'
 import { extname } from 'node:path'
-import { pictureOf } from '../answer/deck-scene.js'
+import { careOf, pictureOf } from '../answer/deck-scene.js'
 import type { Drawn } from '../answer/deck-scene.js'
 import { named } from '../answer/deck-plan.js'
 import { ask, questionIn } from '../answer/ask.js'
-import { deckBytes, planDeck, purposes, purposesFor, refreshDeck, reviewDeckSteps } from '../answer/deck.js'
+import {
+  deckAnswer,
+  deckBytes,
+  planDeck,
+  purposes,
+  purposesFor,
+  refreshDeck,
+  reviewDeckSteps,
+} from '../answer/deck.js'
 import { difference, modelOf, otherModel } from '../answer/deck-same.js'
 import { deckPage } from '../answer/page.js'
 import type { DeckSlide, Headline, SavedDeck, SlideReview } from '../answer/types.js'
@@ -66,6 +74,7 @@ function saved(path: string, atlas: Atlas, style: Style): { deck: SavedDeck; not
     version,
     title: renamed(String(deck.title ?? '')),
     ...(subtitle && { subtitle: about ? named(name, about) : renamed(subtitle) }),
+    ...(typeof deck.about === 'string' && { about: deck.about }),
     slides: deck.slides.map((s) => ({ ...s, id: s.id || s.view })),
   }
   const known = Array.isArray(names) ? { name: model ?? '', names: names.map(String) } : undefined
@@ -324,10 +333,12 @@ export async function deck(input: Input): Promise<Result> {
   /** The slides whose own words can have the numbers of last month. */
   const look = changed.filter((s) => s.slide.own || s.review.old).length
   const [first] = left
+  const answer = deckAnswer(made, atlas, style)
   return {
     text: [
       `# ${line(made.title)}`,
       ...(made.subtitle ? [line(made.subtitle)] : []),
+      ...(answer ? [`The answer: ${line(answer)}`] : []),
       ...readAs(source),
       ...(last?.notes ?? []).map((n) => `Look out: ${n}.`),
       ...(old
@@ -349,12 +360,19 @@ export async function deck(input: Input): Promise<Result> {
       'The slides, in their order:',
       ...shown.flatMap((s) => slideLines(s, s.review.state === 'gone' ? 0 : ++at)),
       ...style.notes.map((n) => `Look out: ${n}`),
+      // CapViz chose the level of a new deck for these slides. A deck from a file can have another template.
+      ...(old && kind === 'pptx'
+        ? left.flatMap(
+            ({ slide }) => careOf(atlas, slide, style)?.says.replace(/^/, `Look out: ${slide.id}. `) ?? [],
+          )
+        : []),
       ...done,
       `To change it, add: --headline ${first.slide.id}="YOUR WORDS" (CapViz checks them), --title "COVER", --name "THE ORGANISATION", --slides N, --theme traffic, --template company.pptx.`,
     ].join('\n'),
     data: {
       title: made.title,
       subtitle: made.subtitle,
+      ...(answer && { answer }),
       slides: shown.map(({ slide, review, headline, was, drawn }) => ({
         ...slide,
         state: review.state,

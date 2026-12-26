@@ -5,6 +5,7 @@ import type { Node } from '../model/types.js'
 import { circle, line, n, path, rect } from '../scene/node.js'
 import type { Child, Mark } from '../scene/node.js'
 import { clamp, polar } from '../scene/geometry.js'
+import { worstFailure } from '../model/worst.js'
 import { delayText, followsAll, shareInside, startOf } from './outage-words.js'
 import { panel } from './parts.js'
 import { decimal, count, defineView, list } from './view.js'
@@ -17,6 +18,10 @@ const felt = (data: Data, reach: Reach, until: number) =>
 const reachOf = (data: Data) => {
   const { timed, suppliers, reach } = chainOf(data.atlas)
   const best = data.atlas.memo('widest wave', () => {
+    // The worst failure is the same one as in the picture of an outage and in an answer.
+    const worst = worstFailure(data.atlas)
+    const known = worst && data.atlas.find(worst.id)
+    if (known) return known
     let most = -1,
       node = data.atlas.leaves[0]
     // A link can stand at a group. Then only the full group stops the customers, and not one of its parts.
@@ -216,10 +221,11 @@ export const shockwave = defineView({
   },
   draw(c) {
     followsAll(c)
-    const { timed, suppliers, reach } = chainOf(c.atlas)
+    const { timed, reach } = chainOf(c.atlas)
     const { leaves, domains } = c.atlas
     const found = c.atlas.find(String(c.param('capability')))
-    const one = found && suppliers.has(found) ? found : (found?.leaves[0] ?? leaves[0])
+    // When a reader chooses a group, all of it stops, as in the picture of an outage.
+    const one = found ?? leaves[0]
     const above = found && startOf(c.atlas, found)
     const { start, why } = above?.why ? above : startOf(c.atlas, one)
     // The start can stand above the opened part, so its parts come from the full model.

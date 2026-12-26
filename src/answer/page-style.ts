@@ -34,6 +34,7 @@ h1.own { margin-bottom: 2px; }
 
 /* All headlines on one page. */
 #all { margin-top: 22px; }
+#all .answer { max-width: 60ch; margin: 0 0 20px; padding-left: 14px; border-left: 4px solid var(--accent); font: 600 clamp(22px, 2.3vw, 29px)/1.25 var(--title); text-wrap: pretty; }
 #answers { counter-reset: answer; border-bottom: 1px solid var(--line); }
 #answers a { counter-increment: answer; display: grid; grid-template-columns: 40px minmax(0, 1fr) 148px; align-items: center; gap: 0 20px; min-height: 103px; padding: 7px 0; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
 #answers a::before { content: counter(answer); font: 600 30px/1 var(--title); color: var(--accent); }
@@ -135,6 +136,7 @@ footer p { margin: 0 0 4px; }
 .sheet h2 { font: 700 21pt/1.12 var(--title); margin: 0 0 4mm; }
 .sheet h3 { font: 600 12pt/1.2 var(--title); margin: 4mm 0 1mm; }
 .sheet.cover .sub { font-size: 14pt; color: var(--quiet); }
+.sheet.cover .answer { margin-top: 6mm; font: 600 17pt/1.25 var(--title); }
 .sheet.cover ol { counter-reset: line; margin-top: 8mm; }
 .sheet.cover li { counter-increment: line; display: grid; grid-template-columns: 11mm 1fr; padding: 3.2mm 0; border-top: 1px solid var(--line); font: 600 15pt/1.2 var(--title); break-inside: avoid; }
 .sheet.cover li::before { content: counter(line); color: var(--accent); }

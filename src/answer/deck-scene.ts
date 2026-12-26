@@ -1,6 +1,16 @@
 import type { Atlas } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
-import { faultOf, isLow, pointsOf, readingOf, slideAtlas, slideLevels, slideScene } from '../office/fit.js'
+import {
+  clashesIn,
+  faultOf,
+  isAlone,
+  isLow,
+  pointsOf,
+  readingOf,
+  slideAtlas,
+  slideLevels,
+  slideScene,
+} from '../office/fit.js'
 import type { Place } from '../office/fit.js'
 import { screenSize, slideSize } from '../office/size.js'
 import type { Detail } from '../scene/detail.js'
@@ -32,33 +42,47 @@ export interface Drawn {
   found?: Found
   /** True when a board cannot read the names of this model in this view. */
   hard: boolean
+  /** True when the picture needs all the room of the slide, so no sentence stands beside it. */
+  alone: boolean
+  /** The level that the slide must have, when nobody can read its names on this slide. The picture has a higher one. */
+  from?: number
 }
+/** A person can have own sentences on a slide. They keep their room. */
+type Pictured = Look & { texts?: readonly string[] }
 /** A few small numbers are no problem. Many small or cut names are one. */
 const hardOf = (scene: Scene, place: Place) => {
   const reading = readingOf(scene, pointsOf(scene, place))
-  return isLow(scene.view, place) || faultOf(reading, scene) > Math.max(3, reading.names * 0.15)
+  return (
+    isLow(scene.view, place) ||
+    reading.bare > 0 ||
+    // A name over another one is two names that nobody can read.
+    faultOf(reading, scene) + 2 * clashesIn(scene) > Math.max(3, reading.names * 0.15)
+  )
 }
 
-/** What a person cannot read on a slide with this picture, and the level that is easy to read. */
+/** What a person must know about a slide with this picture: its level, or the names that nobody can read. */
 export interface Care {
   says: string
+  /** The level of the slide, when it is a higher one than that of the picture. */
   level?: number
 }
 /**
- * A person chose the level on the screen, and the slide keeps it. When its names do not fit with 10 points, the person
- * must hear it before the file is there.
+ * A person chose the level on the screen. When its names do not fit with 10 points, the slide shows a higher level, and
+ * the person must hear it before the file is there.
  */
-export function careOf(atlas: Atlas, look: Look, paper: Paper = slideSize): Care | undefined {
-  const { hard, scene } = pictureOf(atlas, look, paper)
-  if (!hard) return undefined
-  const part = partOf(atlas, look)
-  const { level = part.levels.length } = scene.atlas.options
-  const [best] = slideLevels(part, scene.view, placeOf(look, paper), { encode: look.encode })
-  const says =
-    part.levels.length > 1 && !(look.only && look.where)
-      ? `Level ${level} has more names than a slide can show with 10 points or more. The slide keeps level ${level}, and some names are small, cut or missing.`
-      : 'This picture has more names than a slide can show with 10 points or more. Some names are small, cut or missing.'
-  return { says, ...(typeof best === 'number' && best < level && { level: best }) }
+export function careOf(atlas: Atlas, look: Pictured, paper: Paper = slideSize): Care | undefined {
+  const { hard, scene, from } = pictureOf(atlas, look, paper)
+  const { level } = scene.atlas.options
+  if (from !== undefined && level !== undefined)
+    return {
+      says: `Level ${from} has more names than this slide can show with 10 points or more. So the slide shows level ${level}.`,
+      level,
+    }
+  return hard
+    ? {
+        says: 'This picture has more names than this slide can show with 10 points or more. Some names are small, cut or missing.',
+      }
+    : undefined
 }
 
 /** The part of the model that a picture is about, with all its levels. */
@@ -69,8 +93,10 @@ export const partOf = (atlas: Atlas, look: Look) =>
  * A long list needs the side of the slide, so a picture with a filter, or with the rows of an asked fact, is never over
  * the full width.
  */
-const placeOf = ({ where, asked }: Look, { width, height, wide }: Paper): Place =>
-  wide && where === undefined && asked === undefined ? { width, height, wide } : { width, height }
+const placeOf = ({ where, asked, texts }: Pictured, { width, height, wide, whole }: Paper): Place => {
+  if (where !== undefined || asked !== undefined) return { width, height }
+  return { width, height, ...(wide && { wide }), ...(whole && !texts?.length && { whole }) }
+}
 
 /** Can this view show the model at the size of a slide? It does not draw, so it is fast. */
 export function ready(
@@ -143,7 +169,7 @@ const most = 24
  * Draw the picture of a slide. The same slide, model and paper give the same picture again. A fault of one view must
  * not stop a deck, so it becomes a `ModelError` as well: the plan takes another view, and a review tells the reason.
  */
-export function pictureOf(atlas: Atlas, look: Look, paper: Paper = slideSize): Drawn {
+export function pictureOf(atlas: Atlas, look: Pictured, paper: Paper = slideSize): Drawn {
   try {
     return drawnOf(atlas, look, paper)
   } catch (error) {
@@ -224,7 +250,7 @@ function agreeing(list: readonly Headline[], scene: Scene): readonly Headline[] 
   return best ? [best, ...list.filter((h) => h !== best)] : list
 }
 
-function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
+function drawnOf(atlas: Atlas, look: Pictured, paper: Paper): Drawn {
   const { full } = atlas
   const pictures = kept.get(full) ?? new Map<string, Drawn>()
   kept.set(full, pictures)
@@ -275,18 +301,27 @@ function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
         uid,
         over: marked && ((s) => marksOf(marked, part, 10 / pointsOf(s, place))(s)),
       })
-    let scene =
-      found && isOnly(look, found)
-        ? onlyScene(part, found, { theme, params, encode, uid }, draw)
-        : whole(detail)
-    // CapViz chose the level for the picture of an asked fact, and not the person. So the slide can take a higher one.
-    if (hard && asked !== undefined && typeof detail === 'number') {
-      const [best] = slideLevels(part, viewOf(view), place, { encode })
-      if (typeof best === 'number' && best < detail) scene = whole(best)
+    const few = found && isOnly(look, found)
+    let scene = few ? onlyScene(part, found, { theme, params, encode, uid }, draw) : whole(detail)
+    // A box without its name says nothing to a board. So the slide takes the first higher level with names to read.
+    let from: number | undefined
+    if (hard && !few) {
+      const { level: now = part.levels.length } = scene.atlas.options
+      const first = scene
+      for (const next of slideLevels(part, viewOf(view), place, { encode })) {
+        if (typeof next !== 'number' || next >= now) continue
+        scene = whole(next)
+        if (hard) continue
+        from = now
+        break
+      }
+      if (from === undefined) [scene, hard] = [first, true]
     }
     drawn = {
       scene,
       hard,
+      alone: isAlone(scene, place),
+      ...(from !== undefined && { from }),
       headlines: [
         ...(told ? [told] : []),
         ...(fact ? [fact] : []),

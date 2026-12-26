@@ -21,9 +21,9 @@ Atlas is now a place to keep your model, and not only to look at it. There are n
 - **Ask in your own words.** Type a question in [Atlas](docs/atlas.md#questions-and-answers) or give it to [`capviz answer`](docs/cli.md#ask-a-question): "Which domain has the lowest maturity?", "the weak and important ones of Anna", "What stops if payments fail?". You get one sentence with the number, the picture that shows it, and the rows behind it. When the data has no answer, CapViz says so, and says what the data has.
 - **Each view has a headline.** It is true for the level that you see, and its numbers come from the same function as the picture. "See the rows" opens the capabilities behind it, and you can copy them or save them as Excel.
 - **Your own headline.** Write it, and CapViz compares its numbers and names with the data.
-- **One slide with one click.** The title is the answer, all text has 10 points or more, and the shapes and the notes are there to edit. It can use the template of your company.
-- **A deck for one question.** Choose "Where should we invest?" or write your own question. Atlas and [`capviz deck`](docs/cli.md#make-a-deck) choose the pictures, put them in an order and write the headlines. With the data of next month, the same deck shows which headlines changed, with before and now.
-- **A page to send.** One file with the picture, its headline and its rows. It opens without an account and without a network, sends nothing, and has only the columns that it shows.
+- **One slide with one click.** The title is the answer, all text has 10 points or more, and the shapes and the notes are there to edit. When the names of a level have no room, the slide shows a higher level, and CapViz tells you before. When the title has the numbers of another level than the picture, the slide says that too. It can use the template of your company.
+- **A deck for one question.** Choose "Where should we invest?" or write your own question. Atlas and [`capviz deck`](docs/cli.md#make-a-deck) choose the pictures, put them in an order and write the headlines. The deck starts with its answer in one or two sentences, and only one slide tells where to start. With the data of next month, the same deck shows which headlines changed, with before and now.
+- **A page to send.** One file with the picture, its headline and its rows. It opens without an account and without a network, sends nothing, and has only the columns that it shows. For a short list, it can leave out all other capabilities.
 
 **The library**
 
@@ -43,6 +43,8 @@ Atlas is now a place to keep your model, and not only to look at it. There are n
 **When you update**
 
 - CapViz reads a workbook with more care, so the result of the same file can change. `Low`, `Medium` and `High` become 1, 2 and 3, the forms of one name become one owner, and a row with a total is not a capability any more. Give `plan` to keep another reading.
+
+- The worst single point of failure is the one with the most hours down in all, in the pictures, the answers, the decks and `capviz rank`. A failure takes 8 hours there. `rank` of the library keeps its defaults: 24 hours, and the hours multiplied by the importance. It has the new order `by: 'hours'`.
 
 **New views**
 

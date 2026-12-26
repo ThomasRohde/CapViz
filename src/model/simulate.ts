@@ -207,7 +207,7 @@ export interface RankOptions extends Omit<SimulateOptions, 'fail'> {
   /** How long each fault lasts. The default is 24. */
   hours?: number
   /** What makes one failure worse than another one. The default is the loss. */
-  by?: 'loss' | 'others' | 'breaches'
+  by?: 'loss' | 'hours' | 'others' | 'breaches'
 }
 
 /** What happens when one capability or one system stops. */

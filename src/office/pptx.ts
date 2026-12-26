@@ -51,6 +51,12 @@ export interface TextSlide {
   title: string
   /** The small line above the title. */
   label?: string
+  /** One sentence above the others, in larger letters: the answer that the others give reasons for. */
+  lead?: {
+    text: string
+    /** The `id` of the slide that shows it, when one slide does. */
+    to?: string
+  }
   /** 3 to 8 sentences look best. More than 8 go on to a second slide. */
   points: readonly {
     text: string
@@ -161,7 +167,7 @@ const isScene = (s: Scene | Slide): s is Scene => 'marks' in s
 /** A slide has room for some sentences. The others go on to the next slide, with the same title. */
 function onePage(slide: Slide): Slide[] {
   if (!('points' in slide) || slide.points.length <= mostPoints) return [slide]
-  const { id, notes, points, title, ...rest } = slide
+  const { id, notes, points, title, lead, ...rest } = slide
   const pages = Math.ceil(points.length / mostPoints)
   const each = Math.ceil(points.length / pages)
   return Array.from({ length: pages }, (_, i) => ({
@@ -169,6 +175,7 @@ function onePage(slide: Slide): Slide[] {
     title: title + ' (' + (i + 1) + ' of ' + pages + ')',
     points: points.slice(i * each, (i + 1) * each),
     ...(!i && id !== undefined && { id }),
+    ...(!i && lead && { lead }),
     ...(!i && notes !== undefined && { notes }),
   }))
 }
@@ -240,7 +247,8 @@ async function build(input: readonly (Scene | Slide)[], options: PptxOptions): P
     if ('points' in s) {
       options.onProgress?.(i, slides.length, s.title)
       const rels = s.points.map((p) => go(p.to))
-      register(s.section, design.text({ ...s, number, rels }), links, s.notes)
+      const leadRel = go(s.lead?.to)
+      register(s.section, design.text({ ...s, number, rels, ...(leadRel && { leadRel }) }), links, s.notes)
       await breathe()
       continue
     }

@@ -4,6 +4,7 @@ import type { ArchimateOptions } from './office/archimate.js'
 import type { WorkbookOutput } from './office/book.js'
 import type { DeckOptions } from './office/deck.js'
 import { slideScene } from './office/fit.js'
+import { slideSize } from './office/size.js'
 import type { Place } from './office/fit.js'
 import type { OpenOptions, Opened } from './office/open.js'
 import type { TemplateLook } from './office/company.js'
@@ -57,7 +58,7 @@ export type {
   UpdatePlan,
 } from './model/update.js'
 export type { UnitAnswer, UnitWay } from './model/scale.js'
-export { slideSize } from './office/size.js'
+export { slideSize }
 export type { ArchimateOptions } from './office/archimate.js'
 export type { WorkbookOutput } from './office/book.js'
 export type { DeckOptions } from './office/deck.js'
@@ -86,8 +87,10 @@ export function drawSlide(
   view: ViewId | View,
   options: Omit<DrawOptions, 'width' | 'height'> & { place?: Place } = {},
 ): Scene {
-  const { place, ...look } = options
-  return slideScene(atlasOf(model), viewOf(view), place, look)
+  // The slide of a drawing has its findings, so the picture never takes their room.
+  const { place = slideSize, ...look } = options
+  const { whole: _, ...room }: Place = place
+  return slideScene(atlasOf(model), viewOf(view), room, look)
 }
 
 /** Which views can show this model, and which data the others need. */

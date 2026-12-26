@@ -2,8 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { createAtlas, draw, overview, toSvg, viewOf, views } from '../dist/capviz.js'
-import { dateText, deckPage, find, filterOf, headlines } from '../dist/answers.js'
+import { createAtlas, draw, openFile, overview, toSvg, viewOf, views } from '../dist/capviz.js'
+import { dateText, deckPage, find, filterOf, headlines, onlyScene } from '../dist/answers.js'
 import { ageText, phoneForms } from '../dist/answer/reader.js'
 
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'))
@@ -630,4 +630,57 @@ test('the kit of the app has the library of this version, as text', () => {
   const { html } = deckPage(kit, bank, deck(slide('iris')))
   assert.ok(html.includes('"views/iris.js"(exports') && !html.includes('"views/map.js"(exports'))
   assert.ok(!html.includes('"office/pptx.js"(exports'))
+})
+
+test('a page with only a list has no name and no value of the other capabilities', async () => {
+  const { model: november } = await openFile(readFileSync('tests/files/bank-november.xlsx'), {
+    name: 'bank-november.xlsx',
+  })
+  for (const [name, where] of [
+    ['november', 'Maturity<3 and Strategic importance>=3 and capability-owner=Anna Berg'],
+    ['universal-bank', 'maturity<1.6 and domain=Payments'],
+    ['retail-bank', 'maturity<2'],
+    ['insurer', 'maturity<3 and domain=Claims'],
+  ]) {
+    const atlas = createAtlas(name === 'november' ? november : json(`models/${name}.json`))
+    const found = find(filterOf(where, atlas), atlas)
+    assert.ok(found.ids.length > 1 && found.ids.length <= 60, `${name}: ${found.ids.length}`)
+    const list = deck(slide('map', { where }))
+    const page = deckPage(kit, atlas, list, { share: 'only' })
+    const { model, slides } = inside(page)
+    const few = new Set(found.ids)
+    const around = new Set(found.ids.map((id) => atlas.find(id).domain.name))
+    assert.deepEqual(
+      new Set(names(model.roots)),
+      new Set([...found.ids.map((id) => atlas.find(id).name), ...around]),
+      name,
+    )
+    for (const n of atlas.nodes.filter((n) => !few.has(n.id) && !around.has(n.name) && n.name.length > 12))
+      assert.ok(!page.html.includes(`"${n.name}"`), `${name}: ${n.name}`)
+    // The number of all capabilities is no secret, because the headline has it. The rows are those of the list.
+    assert.equal(slides[0].marked.of, found.of)
+    assert.equal(slides[0].marked.rows.length + slides[0].marked.more, found.ids.length)
+    assert.match(
+      page.holds.says,
+      new RegExp(`^This file has only the ${found.ids.length} capabilities of the list`),
+    )
+    // The picture has the same boxes and the same values as the one from all of the model.
+    const small = createAtlas(model, { root: true })
+    const all = onlyScene(atlas, slides[0].marked, { width: 1000, height: 592 })
+    const own = onlyScene(small, slides[0].marked, { width: 1000, height: 592 })
+    const texts = ({ marks }) =>
+      toSvg({ ...own, marks })
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/\s+/g, ' ')
+    assert.equal(texts(own), texts(all), name)
+    // Without this choice, the file has all names, as before.
+    assert.equal(names(inside(deckPage(kit, atlas, list)).model.roots).length, atlas.total, name)
+  }
+  // No other page can promise it.
+  for (const wrong of [
+    deck(slide('iris')),
+    deck(slide('map')),
+    deck(slide('map', { where: 'maturity<2' }), slide('iris')),
+  ])
+    assert.throws(() => deckPage(kit, bank, wrong, { share: 'only' }), /one map of a short list/)
 })

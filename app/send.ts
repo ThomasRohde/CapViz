@@ -1,5 +1,13 @@
 import { embedFonts, templateLook, toPng } from '@trohde/capviz'
-import type { Care, DeckSlide, Page, PageKit, SavedDeck, SlideReview } from '@trohde/capviz/answers'
+import type {
+  Care,
+  DeckSlide,
+  Page,
+  PageKit,
+  PageOptions,
+  SavedDeck,
+  SlideReview,
+} from '@trohde/capviz/answers'
 import { el, get, hush, light, plural, put, save, toast } from './dom.js'
 import { actions, fileScene } from './share.js'
 import type { Shared } from './share.js'
@@ -86,7 +94,9 @@ const template = new TemplateStore()
 /** The place for a picture in the template of the user. Without a template, the plan takes the slides of CapViz. */
 export async function templatePaper() {
   const now = await template.get()
-  return now ? (await templateLook(now.bytes)).picture : undefined
+  if (!now) return undefined
+  const { picture, theme } = await templateLook(now.bytes)
+  return { ...picture, theme }
 }
 
 /** Read the file one time, so that a person hears at once when it does not work. */
@@ -218,7 +228,7 @@ async function screenDeck(stage: Stage) {
   return { ...now, deck }
 }
 
-/** Tell what a person cannot read on the slide, before the file is there. True: make the slide. */
+/** Tell that the slide has another level than the screen, before the file is there. True: make the slide. */
 function accept(stage: Stage, slide: DeckSlide, { says, level }: Care): Promise<boolean> {
   const dialog = get<HTMLDialogElement>('send')
   return new Promise((done) => {
@@ -229,9 +239,9 @@ function accept(stage: Stage, slide: DeckSlide, { says, level }: Care): Promise<
     dialog.addEventListener('close', () => done(make), { once: true })
     fill(
       dialog,
-      'Small names on this slide',
+      `This slide shows level ${level}`,
       el('p', { role: 'status' }, says),
-      el('p', {}, `Level ${level} is easy to read on a slide. It has its own headline.`),
+      el('p', {}, 'The headline is about that level too.'),
       el(
         'div',
         { class: 'send-act' },
@@ -282,6 +292,38 @@ async function slideFile(stage: Stage) {
   toast('The PowerPoint file is ready.' + (care && !care.level ? ' ' + care.says : ''))
 }
 
+const inWords = (list: readonly string[]) => list.join(', ').replace(/, ([^,]+)$/, ' and $1')
+/**
+ * What is different in the file when a template has less room than the slides on the screen. A picture can take a higher
+ * level there, and its title is then another one, so the person must hear it.
+ */
+async function inTemplate({ atlas }: Stage, { slides }: SavedDeck): Promise<string> {
+  const paper = await templatePaper()
+  if (!paper) return ''
+  const { careOf, pictureOf } = await answers()
+  const cares = slides.flatMap((slide) => {
+    try {
+      const care = careOf(atlas, slide, paper)
+      if (!care || care.says === careOf(atlas, slide)?.says) return []
+      return [{ name: pictureOf(atlas, slide, paper).scene.view.title, higher: care.level !== undefined }]
+    } catch {
+      // A slide without a picture is not in the file, and the deck tells it.
+      return []
+    }
+  })
+  const pick = (higher: boolean) => [
+    ...new Set(cares.filter((c) => c.higher === higher).map((c) => c.name)),
+  ]
+  const [higher, small] = [pick(true), pick(false)]
+  return [
+    higher.length &&
+      `. In your template, ${inWords(higher)} ${higher.length > 1 ? 'show' : 'shows'} a higher level with its own title, because all names must fit`,
+    small.length && `. Look at ${inWords(small)}: some names are small, cut or missing`,
+  ]
+    .filter(Boolean)
+    .join('')
+}
+
 let busy = false
 /** The deck as a PowerPoint file. */
 export async function deckFile(stage: Stage, slides: Slides) {
@@ -298,7 +340,8 @@ export async function deckFile(stage: Stage, slides: Slides) {
     const gone = slides.news.filter((r) => r.state === 'gone').length
     toast(
       'The PowerPoint file is ready' +
-        (gone ? `. It has no page for ${plural(gone, 'slide')} without a picture` : ''),
+        (gone ? `. It has no page for ${plural(gone, 'slide')} without a picture` : '') +
+        (await inTemplate(stage, deck)),
     )
   } catch (error) {
     toast(whole(error))
@@ -346,20 +389,27 @@ function pageKit(): Promise<PageKit> {
 const size = (bytes: number) =>
   bytes < 950_000 ? Math.round(bytes / 1000) + ' KB' : (bytes / 1e6).toFixed(1) + ' MB'
 
+/** What is in the file of a page: only a list, only the data of the pictures, or all. */
+type Share = NonNullable<PageOptions['share']>
 /** Make one file that a person can open without Atlas. The dialog tells what is in it before it is saved. */
 export async function sendPage(stage: Stage, deck: SavedDeck | null) {
   const dialog = get<HTMLDialogElement>('send')
   const { atlas } = stage
   const screen = deck ? null : await screenDeck(stage)
   const content: SavedDeck = deck ?? { ...screen!.deck, title: atlas.name }
+  // The picture of a short list can have a file of its own, without the names and the values of all others.
+  const { isOnly, pictureOf } = await answers()
+  const [one, ...more] = content.slides
+  const found = one && !more.length && one.where !== undefined ? pictureOf(atlas, one).found : undefined
+  const listed = found && isOnly(one, found) ? found.ids.length : 0
   const made = new Map<string, Promise<Page>>()
   let reviews: SlideReview[] | undefined
-  let share: 'shown' | 'all' = 'shown'
+  let share: Share = listed ? 'only' : 'shown'
   let turn = 0
 
   const says = el('div', { class: 'send-says', role: 'status' })
   const go = el('button', { type: 'button', class: 'solid', disabled: true }, 'Save the page')
-  const pageOf = (kind: 'shown' | 'all') => {
+  const pageOf = (kind: Share) => {
     let page = made.get(kind)
     if (!page) {
       page = (async () => {
@@ -409,7 +459,7 @@ export async function sendPage(stage: Stage, deck: SavedDeck | null) {
       if (mine === turn) says.replaceChildren(el('p', { class: 'send-care' }, whole(error)))
     }
   }
-  const choice = (kind: 'shown' | 'all', title: string, more: string) =>
+  const choice = (kind: Share, title: string, more: string) =>
     el(
       'label',
       {},
@@ -452,10 +502,19 @@ export async function sendPage(stage: Stage, deck: SavedDeck | null) {
       'fieldset',
       {},
       el('legend', {}, 'What is in the file'),
+      listed > 0 &&
+        choice(
+          'only',
+          listed === 1
+            ? 'Only this capability'
+            : `Only these ${plural(listed, 'capability', 'capabilities')}`,
+          'The names and the values of all others stay with you.',
+        ),
       choice(
         'shown',
-        deck ? 'Only what the slides show' : 'Only what the picture shows',
-        'The other columns stay with you.',
+        // The names of the others are in this file too, so for a list it is not "only".
+        listed ? 'All capabilities' : deck ? 'Only what the slides show' : 'Only what the picture shows',
+        listed ? 'With the columns that the picture shows.' : 'The other columns stay with you.',
       ),
       choice('all', 'All of the model', 'With each column, the links and the earlier version.'),
     ),

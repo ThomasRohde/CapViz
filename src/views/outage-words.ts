@@ -32,13 +32,15 @@ export function startOf(atlas: Atlas, chosen: Node): { start: Node; why?: string
   }
 }
 
-/** The place of a failure among others, the worst one first. Two failures with the same loss have the same place. */
+/** The place of a failure among others, the worst one first. Two with the same hours have the same place. */
 function placeIn(failures: readonly Ranked[], id: string): string | undefined {
   const own = failures.find((r) => r.id === id)
   if (!own || failures.length < 2) return undefined
-  const same = (r: Ranked) => Math.abs(r.loss - own.loss) < 1e-6 && r.others === own.others
+  const same = (r: Ranked) => Math.abs(r.hours - own.hours) < 1e-6 && !r.others === !own.others
   const ties = failures.filter(same).length
   const place = failures.findIndex(same) + 1
+  // When no failure stops another capability, none is the worst.
+  if (place === 1 && !own.others) return undefined
   const of = ' of ' + decimal(failures.length)
   return place > 1
     ? `number ${decimal(place)}${of}`
@@ -46,8 +48,8 @@ function placeIn(failures: readonly Ranked[], id: string): string | undefined {
 }
 
 /**
- * How bad a failure is: "It is number 7 of 405 failures of the same length at level 3, and number 3 of 43 in
- * Technology." The ranking is the one of the full model, at the level of the picture.
+ * How bad a failure is: "By the hours down in all, it is number 7 of 405 failures of the same length at level 3, and
+ * number 3 of 43 in Technology." The ranking is the one of the full model, at the level of the failures.
  */
 export function rankText(atlas: Atlas, all: readonly Ranked[], id: string): string | undefined {
   const place = placeIn(all, id)
@@ -56,7 +58,7 @@ export function rankText(atlas: Atlas, all: readonly Ranked[], id: string): stri
   // The worst one of all is also the worst one of its part.
   const inside = place.startsWith('the worst') ? undefined : placeIn(part, id)
   return (
-    `It is ${place} failures of the same length${levelEnd(atlas)}` +
+    `By the hours down in all, it is ${place} failures of the same length${levelEnd(atlas)}` +
     (inside ? `, and ${inside} in ${atlas.name}.` : '.')
   )
 }

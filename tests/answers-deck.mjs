@@ -18,8 +18,22 @@ mkdirSync(folder, { recursive: true })
 
 /** The capabilities with nothing inside, from the plain file, so that a number here does not come from CapViz. */
 const leaves = (list) => list.flatMap((c) => (c.children?.length ? leaves(c.children) : [c]))
-const bank = leaves(JSON.parse(readFileSync('models/retail-bank.json', 'utf8')).roots)
+const { roots } = JSON.parse(readFileSync('models/retail-bank.json', 'utf8'))
+const bank = leaves(roots)
 const values = (c) => c.values ?? c
+/** The groups at level 2 with a mean maturity below 3, which the slide shows, and their part of the money. */
+const weakGroups = (valuesOf) => {
+  const groups = roots
+    .flatMap((root) => root.children)
+    .map((group) => {
+      const inside = leaves([group]).map(valuesOf)
+      const sum = (key) => inside.reduce((a, v) => a + v[key], 0)
+      return { spend: sum('spend'), maturity: sum('maturity') / inside.length }
+    })
+  const money = (list) => list.reduce((a, g) => a + g.spend, 0)
+  const weak = groups.filter((g) => g.maturity < 3)
+  return { count: weak.length, part: Math.round((100 * money(weak)) / money(groups)) }
+}
 const below = bank.filter((c) => values(c).maturity < values(c).target).length
 
 let b
@@ -94,14 +108,12 @@ try {
   assert.equal(await page.inputValue('.deck-title'), deck.title)
 
   // The words of a person: a false number has a mark, and the correct words are one click away.
-  const spend = bank.reduce((a, c) => a + values(c).spend, 0)
-  const weak = bank.filter((c) => values(c).maturity < 3).reduce((a, c) => a + values(c).spend, 0)
-  const part = Math.round((100 * weak) / spend)
+  const { count, part } = weakGroups(values)
   const relief = deck.slides.findIndex((s) => s.view === 'relief') + 1
   await pick(relief)
   await page.fill(
     '.paper-head',
-    `${part + 20}% of the yearly spend is in capabilities with a maturity below 3`,
+    `${part + 20}% of the yearly spend is in the ${count} capabilities at level 2 with a mean maturity below 3`,
   )
   // A click just after the last letter opens the other slide, and it is not lost.
   await pick(relief === 1 ? 2 : 1)
@@ -170,11 +182,7 @@ try {
   await wait('.deck-news', '^The data changed. One slide with your own headline needs a look.$')
   await wait(`.deck-list li:nth-child(${first.indexOf('orchard') + 1})`, 'Look')
   deck = await saved()
-  const other = bank.map((c, i) => (i < 12 ? { spend: 60, maturity: 5 } : values(c)))
-  const share = Math.round(
-    (100 * other.filter((v) => v.maturity < 3).reduce((a, v) => a + v.spend, 0)) /
-      other.reduce((a, v) => a + v.spend, 0),
-  )
+  const { part: share } = weakGroups((c) => (bank.indexOf(c) < 12 ? { spend: 60, maturity: 5 } : values(c)))
   assert.match(deck.slides[relief - 1].headline, new RegExp(`^${share}%`))
   assert.equal(deck.slides.find((s) => s.view === 'orchard').headline, mine)
 
@@ -191,8 +199,10 @@ try {
   await page.keyboard.press('ArrowRight')
   assert.deepEqual(
     await page.locator('.show-answers b').allTextContents(),
-    deck.slides.map((s) => s.headline),
+    deck.slides.slice(0, -1).map((s) => s.headline),
   )
+  // The last slide tells where to start. Its words are of a person, so they are the answer above the facts.
+  assert.equal(await text('.show-answer'), mine)
   await page.keyboard.press('ArrowRight')
   assert.equal(await text('.show-page h1'), deck.slides[0].headline)
   await page.waitForSelector('.show-view [data-cap]')

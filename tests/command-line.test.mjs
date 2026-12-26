@@ -411,14 +411,30 @@ test('answer gives one true sentence, its rows and two other views, in few lines
   const leaves = createAtlas(JSON.parse(readFileSync('models/retail-bank.json', 'utf8')))
   const said = await text('answer', bank, 'Where do we spend a lot on weak work?')
   assert.ok(said.split('\n').length <= 30, said)
-  assert.match(said, /^Answer: \d+% of the yearly spend is in capabilities with a maturity below 3$/m)
-  // The same number from the plain values.
+  // The answer has the level of its picture. The text also gives the number of the lowest level.
+  assert.match(
+    said,
+    /^Answer: \d+% of the yearly spend is in the \d+ capabilities at level 2 with a mean maturity below 3$/m,
+  )
+  // The same numbers from the plain values.
   const [now, cost] = ['maturity', 'cost'].map((role) =>
     [...leaves.measures.values()].find((m) => m.role === role),
   )
   const sum = (list) => list.reduce((a, l) => a + leaves.number(cost, l), 0)
-  const share = sum(leaves.leaves.filter((l) => leaves.number(now, l) < 3)) / sum(leaves.leaves)
-  assert.match(said, new RegExp(`Answer: ${Math.round(share * 100)}%`))
+  const weak = (list) => list.filter((l) => leaves.number(now, l) < 3)
+  const share = (list) => Math.round((100 * sum(weak(list))) / sum(list))
+  const groups = leaves.nodes.filter((n) => n.depth === 2)
+  assert.match(
+    said,
+    new RegExp(`Answer: ${share(groups)}% .+ the ${weak(groups).length} capabilities at level 2`),
+  )
+  assert.match(
+    said,
+    new RegExp(
+      `^- ${share(leaves.leaves)}% of .+ capabilities at the lowest level with a maturity below 3$`,
+      'm',
+    ),
+  )
   assert.match(said, /^Rows \(.+\):\n- .+\n/m)
   assert.equal(said.split('Other views:')[1].match(/^- /gm).length, 2)
   // A question that chooses capabilities gives the list, and the sum of its money.
@@ -859,7 +875,7 @@ test('simulate and rank agree with the library', async () => {
     const { worst } = await json('rank', 'sample:retail-bank', '--limit', '5', ...more)
     assert.deepEqual(
       worst.map((w) => w.id),
-      rank(bank, { hours: 24, coldStart })
+      rank(bank, { hours: 8, coldStart, by: 'hours' })
         .slice(0, 5)
         .map((w) => w.id),
     )
@@ -867,10 +883,21 @@ test('simulate and rank agree with the library', async () => {
   assert.match(await text('rank', 'sample:retail-bank', '--of', 'systems'), /--fail systems\//)
   // A capability of the large bank without own links does not stop anything, but the links can stand above it.
   assert.match(
-    await text('rank', 'sample:universal-bank'),
+    await text('rank', 'sample:universal-bank', '--level', 'all'),
     /^\d+ of 2,518 stop nothing else\. The links of [\d,]+ more stand above them\.$/m,
   )
   assert.doesNotMatch(await text('rank', 'sample:retail-bank'), /stand above them/)
+  // A large model takes the level of the picture, and the text says which one.
+  assert.match(
+    await text('rank', 'sample:universal-bank'),
+    /^Each of 90 capabilities at level 2 stops for 8 h\./,
+  )
+  assert.match(
+    await text('rank', 'sample:universal-bank', '--level', '1'),
+    /^Each of 12 capabilities at level 1 /,
+  )
+  const { stderr } = await run(['rank', 'sample:retail-bank', '--level', 'low'], { code: 2 })
+  assert.match(stderr, /needs a number or all, and not low/)
   // The airline has delays, and no restart times and no tolerance.
   assert.match(await text('rank', 'sample:airline'), /Doubt: the model has no restart times.+no tolerance/)
   assert.doesNotMatch(await text('rank', 'sample:airline', '--restart', '2', '--tolerance', '8'), /Doubt/)
@@ -1016,10 +1043,18 @@ test('a slide has the answer as its title, from the picture that is on the slide
   assert.equal(titles.length, 2)
   for (const [i, title] of titles.entries()) assert.equal((await slide('said.pptx', i + 1))[0], title)
   const all = (n) => (n.children?.length ? n.children.flatMap(all) : [n])
-  const leaves = JSON.parse(readFileSync('models/universal-bank.json')).roots.flatMap(all)
-  const sum = (list) => list.reduce((total, l) => total + l.spend, 0)
-  const part = Math.round((100 * sum(leaves.filter((l) => l.maturity < 3))) / sum(leaves))
-  assert.match(titles[0], new RegExp(`^${part}% of the yearly spend`))
+  const domains = JSON.parse(readFileSync('models/universal-bank.json')).roots.map((root) => {
+    const leaves = all(root)
+    const sum = (key) => leaves.reduce((total, l) => total + l[key], 0)
+    return { spend: sum('spend'), maturity: sum('maturity') / leaves.length }
+  })
+  const sum = (list) => list.reduce((total, d) => total + d.spend, 0)
+  const weak = domains.filter((d) => d.maturity < 3)
+  const part = Math.round((100 * sum(weak)) / sum(domains))
+  assert.equal(
+    titles[0],
+    `${part}% of the yearly spend is in the ${weak.length} capabilities at level 1 with a mean maturity below 3`,
+  )
   // A setting of one view does not take away the slide of another one.
   assert.match(titles[1], /stops for 4 hours/)
   const [, level] = /Shows \d+ capabilities at level (\d)/.exec(said)

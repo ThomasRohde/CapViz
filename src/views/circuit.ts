@@ -705,7 +705,8 @@ function processorMark(
   const x = b.x + (wide ? 30 : 16),
     right = b.x + b.width - (wide ? 30 : 16)
   const value = start ? light : orange
-  const head = start ? 'Start here' : nodes.length ? 'Improve these first' : 'Nothing to start'
+  // The same words as in the legend. "Start here" would be a second start in a deck about something else.
+  const head = start ? 'Can start now' : nodes.length ? 'Must improve first' : 'Nothing to start'
 
   // The order of the list comes from two values, so a wide list shows both.
   const small = Math.min(13, b.height * 0.075)

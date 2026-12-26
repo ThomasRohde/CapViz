@@ -1,5 +1,5 @@
 import { ask, questionIn, suggest, topicsOf } from '../answer/ask.js'
-import { pictureOf, partOf as partFor } from '../answer/deck-scene.js'
+import { careOf, pictureOf, partOf as partFor } from '../answer/deck-scene.js'
 import type { Drawn } from '../answer/deck-scene.js'
 import { isOnly, onlyScene } from '../answer/only.js'
 import { deckBytes } from '../answer/deck.js'
@@ -344,6 +344,9 @@ export async function answer(input: Input): Promise<Result> {
         ? [
             `Wrote ${file.path} (${sizeOf(file.bytes)}) with ${own !== undefined ? 'your title' : headlines.length ? 'the answer' : 'the question'} as the title. Your own words: --title "HEADLINE"`,
           ]
+        : []),
+      ...(kind === 'pptx'
+        ? [careOf(atlas, slide, style)].flatMap((c) => (c ? [`Look out: ${c.says}`] : []))
         : []),
       ...(file?.holds
         ? [`${file.holds} The page works without a network. Send it only to people who can see the data.`]

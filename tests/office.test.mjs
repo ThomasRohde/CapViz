@@ -602,14 +602,14 @@ test('in Node, a deck has shapes and texts that a person can edit', async () => 
   const bytes = await toDeckBytes(bank, { date: day, onProgress: (...s) => steps.push(s) })
   const { zip, xml } = await parts(bytes)
   const slides = [...zip.keys()].filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n))
-  // The map of the bank shows its groups, so each domain has a slide of its own with all its capabilities.
-  assert.equal(slides.length, views.length + 1 + 8)
+  // One slide shows the names of all 87 capabilities of the bank, so no domain needs a slide of its own.
+  assert.equal(slides.length, views.length + 1)
   assert.ok(![...zip.keys()].some((n) => n.startsWith('ppt/media')))
   assert.deepEqual(wordsOf(xml.get(slides[0])).slice(0, 2), [
     'Retail bank',
     '87 capabilities in 8 domains, seen in ' + views.length + ' ways',
   ])
-  const map = xml.get('ppt/slides/slide6.xml')
+  const map = xml.get('ppt/slides/slide2.xml')
   const names = all(map, 'cNvPr').map((c) => c.attrs.name)
   assert.ok(names.includes('Payment processing'), 'The list of shapes has the names of the capabilities')
   assert.ok(steps.every(([done, total], i) => done <= total && (!i || done >= steps[i - 1][0])))
@@ -652,7 +652,7 @@ test('a poster, a file and a slide say which part and which level they show', as
     />Banking operations: 12 capabilities</,
   )
   const { xml } = await parts(await toPptxBytes(drawSlide(atlas, 'map'), { date: day }))
-  assert.ok(wordsOf(xml.get('ppt/slides/slide1.xml')).includes('Capability map. Level 1 of 5'))
+  assert.ok(wordsOf(xml.get('ppt/slides/slide1.xml')).includes('Capability map. Level 2 of 5'))
 })
 
 test('each slide of a deck can have the words of the user', async () => {

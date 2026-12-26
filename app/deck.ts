@@ -5,7 +5,7 @@ import { el, get, plural, put, toast } from './dom.js'
 import { deckFile, sendPage, sending, templateLine, templatePaper } from './send.js'
 import { show } from './show.js'
 import { promise } from './headline.js'
-import { careText, painted, quiet, slideNow, Slides } from './slides.js'
+import { painted, quiet, slideNow, Slides } from './slides.js'
 import type { Shown } from './slides.js'
 import { answers, answersNow, orders } from './stage.js'
 import type { Stage } from './stage.js'
@@ -105,7 +105,7 @@ export function addButton(stage: Stage, slides: Slides, panel: Panel): HTMLButto
         const { scene } = stage
         slides.add(made.slide, stage.atlas.name)
         if (scene) fly(scene)
-        if (made.care) toast(careText(made.care))
+        if (made.care) toast(made.care.says)
       })
       .catch((error: unknown) => toast(error instanceof Error ? error.message : String(error)))
       .finally(renew)

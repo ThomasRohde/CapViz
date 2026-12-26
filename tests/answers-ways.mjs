@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
-import { readWorkbook } from '../dist/capviz.js'
+import { readWorkbook, viewOf } from '../dist/capviz.js'
 import { readZip } from '../dist/office/zip.js'
 
 // Three complete jobs of a manager in the Atlas app, with an untidy workbook of 3,073 capabilities, and with the clean
@@ -142,9 +142,8 @@ try {
   await page.waitForSelector('#stage-a .cv-over')
   // The marks have their own colour, and it is in the picture of the slide.
   await page.click('#share-open')
-  await page.click('[data-file=slide]')
-  // The complete map has small names on a slide, so CapViz asks first.
-  const ringed = await file(() => page.click('#send >> text=Make the slide'))
+  // All names of this level fit on the slide, so CapViz does not ask first.
+  const ringed = await file(() => page.click('[data-file=slide]'))
   const pictures = [...readZip(ringed).keys()].filter((n) => n.endsWith('.svg'))
   assert.ok((await part(ringed, pictures.at(-1))).includes('#D6006C'))
 
@@ -165,12 +164,15 @@ try {
   await click('#send >> text=Done')
   const deck = await file(() => click('.deck-do >> text=PowerPoint'))
   const all = await Promise.all(before.map((_, i) => slide(deck, i + 2)))
+  all.push(await slide(deck, before.length + 2))
+  // The template has less room, so a picture can take a higher level with its own title. Then Atlas names this picture.
+  await page.waitForSelector('text=The PowerPoint file is ready')
+  const told = await page.textContent('#toast')
   for (const s of before)
-    assert.ok(
-      all.some((t) => t.includes(s.headline)) ||
-        (await slide(deck, before.length + 2)).includes(s.headline),
-      s.headline,
-    )
+    if (!all.some((t) => t.includes(s.headline))) {
+      const { title } = viewOf(s.view)
+      assert.match(told, new RegExp(`In your template, .*${title}.* a higher level with its own title`))
+    }
   assert.ok([...readZip(deck).keys()].some((n) => /slideMaster1\.xml$/.test(n)))
   count('3a. Deck in the template')
   await click('#own-open')

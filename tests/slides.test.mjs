@@ -178,10 +178,19 @@ test('the periodic table has a symbol in each cell, and asks about owners when i
       },
     },
   }
-  // A person chose the lowest level, so the slide has 108 small cells.
-  const scene = slide(createAtlas(input), { view: 'periodic', detail: 'all' })
-  const cells = textsOf(scene).filter((t) => /^\p{Lu}[\p{Ll}\d]+$/u.test(t) && t.length <= 3 && t !== 'Ann')
-  assert.equal(new Set(cells).size, 108)
+  // 108 small cells. The drawing of the lowest level has a symbol in each one.
+  const look = { view: 'periodic', detail: 'all' }
+  const scene = slideScene(createAtlas(input), viewOf('periodic'), slideSize, { detail: 'all' })
+  const symbols = (s) =>
+    new Set(textsOf(s).filter((t) => /^\p{Lu}[\p{Ll}\d]+$/u.test(t) && t.length <= 3 && t !== 'Ann')).size
+  assert.equal(symbols(scene), 108)
+  // A board cannot read 108 names there. So the slide takes the 12 domains, each with its name, and tells it.
+  const drawn = pictureOf(createAtlas(input), look, slideSize)
+  assert.equal(symbols(drawn.scene), 12)
+  assert.equal(drawn.hard, false)
+  assert.equal(drawn.from, 2)
+  const texts = textsOf(drawn.scene).join(' ')
+  for (const d of capabilities) assert.ok(texts.includes(d.name), d.name)
   assert.equal(scene.question, 'Which capabilities belong to each of the capability owners?')
 })
 
@@ -335,13 +344,13 @@ test('a ranking as the title has its rows beside the picture', async () => {
 
 test('each row of an outage has its name on a slide', () => {
   const bank = createAtlas(json('retail-bank'))
-  // Technology platform management stops 29 others, so 30 are down. A row has a name, or the last line counts it.
+  // Technology operations stops 28 others, so 29 are down. A row has a name, or the last line counts it.
   const texts = textsOf(slide(bank, { view: 'outage' }))
   const rows = bank.nodes.filter(
     (n) => !n.children.length && (texts.includes(n.short) || texts.includes(n.name)),
   )
   const more = Number(texts.map((s) => /^(\d+) more stop/.exec(s)?.[1]).find(Boolean) ?? 0)
-  assert.equal(rows.length + more, 30, texts.join(' | '))
+  assert.equal(rows.length + more, 29, texts.join(' | '))
 })
 
 test('a slide takes the level where each square of the board has a name', () => {

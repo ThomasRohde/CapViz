@@ -732,7 +732,7 @@ const regatta: Teller = (t) => {
           text(`the projects bring ${what} from ${now} to ${then}`),
         ),
         boats.filter((b) => b.parts.some((p) => p.legs.length)).map((b) => b.node),
-        `Each row is a capability of the picture, the longest way first. The target is the mean of all targets.${rule}${combined}`,
+        `Each row is a capability of the picture, the longest way first. The mean target is ${goal}.${rule}${combined}`,
         columns,
         boatRows(never),
       ),

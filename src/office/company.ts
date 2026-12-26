@@ -23,9 +23,14 @@ export interface TemplateLook {
   theme: Theme
   /**
    * The size of a drawing that fills its place beside the findings. `wide` is the size over the full width, with the
-   * findings below. A narrow slide has none.
+   * findings below. A narrow slide has none. `whole` is the room of a slide without findings.
    */
-  picture: { width: number; height: number; wide?: { width: number; height: number } }
+  picture: {
+    width: number
+    height: number
+    wide?: { width: number; height: number }
+    whole?: { width: number; height: number }
+  }
   /** The names of the layouts that the slides use. */
   layouts: { cover?: string; view: string; text: string }
   /** What a person should know about this template, in full sentences. */
@@ -223,10 +228,10 @@ function choose(t: Template): Choice {
 // The look of a drawing ---------------------------------------------------------------------------
 
 /** The place of the picture on a slide with sentences. */
-function pictureIn(t: Template, c: Choice, wide = false) {
+function pictureIn(t: Template, c: Choice, wide = false, findings = true) {
   const room = titleOf(t, c.view) ? c.room : belowTitle(c.room, t.scale)
   // Each slide of a deck has a link back to the answer, and it can take a line from the picture.
-  return placesIn(room, t.scale, true, needsLine(t, c.view), 1, wide).picture
+  return placesIn(room, t.scale, findings, needsLine(t, c.view), 1, wide).picture
 }
 
 /** The ground of the picture: the slide itself, or a white card where a drawing does not suit the slide. */
@@ -263,6 +268,7 @@ export async function templateLook(bytes: Uint8Array): Promise<TemplateLook> {
   const c = choose(t)
   const picture = pictureIn(t, c)
   const wide = pictureIn(t, c, true)
+  const whole = pictureIn(t, c, false, false)
   // Letters have the same size in points on a small slide, so its picture has fewer of them, and not smaller ones.
   const size = (v: number, least: number) => Math.max(least, Math.round((v / Math.max(1, t.scale)) * units))
   const { major, minor } = c.view.master.theme
@@ -288,6 +294,7 @@ export async function templateLook(bytes: Uint8Array): Promise<TemplateLook> {
       ...(wide.width > picture.width * 1.15 && {
         wide: { width: size(wide.width, 200), height: size(wide.height, 150) },
       }),
+      whole: { width: size(whole.width, 200), height: size(whole.height, 150) },
     },
     layouts: { ...(c.cover && { cover: c.cover.name }), view: c.view.name, text: c.text.name },
     notes,
@@ -688,12 +695,20 @@ class CompanyDesign implements Design {
     const place = bodyOf(t, layout)
     const w = place && t.writing(layout, place)
     const look = { font: w?.font ?? layout.master.theme.minor, caps: w?.caps ?? false }
-    const strong = p.points.some((q) => q.more)
-    const bold = strong || w?.bold
+    // The answer of a deck is the first sentence of the same text, with larger letters. The others are then its reasons.
+    const { lead } = p
+    const points: (TextPage['points'][number] & { first?: boolean })[] = [
+      ...(lead ? [{ ...lead, first: true }] : []),
+      ...p.points,
+    ]
+    const rels = [...(lead ? [p.leadRel] : []), ...p.rels]
+    const larger = (s: number) => Math.round(s * 1.2 * 2) / 2
+    const strong = !lead && p.points.some((q) => q.more)
+    const boldAt = (i: number) => strong || !!w?.bold || !!points[i].first
     const leading = w?.leading ?? 1.2
     const good = 12 * scale
     // The space before the arrow does not break, so the arrow never stands alone on a line.
-    const after = (i: number) => (p.rels[i] ? '\u00A0→' : '')
+    const after = (i: number) => (rels[i] ? '\u00A0→' : '')
     const smaller = (s: number) => Math.max(least, Math.round(s * 0.7))
 
     /** The size and the space between the sentences in a place. */
@@ -705,20 +720,25 @@ class CompanyDesign implements Design {
       const high = spot.height * 72 - inner.y
       const wide = (spot.width * 72 - inner.x - (w?.margin ?? 0)) * 0.97
       const tall = (s: number) =>
-        p.points.reduce(
+        points.reduce(
           (sum, q, i) =>
             sum +
-            linesOf(q.text + after(i), s, wide, { ...look, bold }) * s * leading +
+            linesOf(q.text + after(i), q.first ? larger(s) : s, wide, { ...look, bold: boldAt(i) }) *
+              (q.first ? larger(s) : s) *
+              leading +
             (q.more ? linesOf(q.more, smaller(s), wide, look) * smaller(s) * leading : 0),
           0,
         )
       // A board must be able to read it, also when the company writes its own texts very small.
       const largest = Math.round(Math.min(24 * scale, Math.max(18 * scale, w?.size ?? 24 * scale)))
-      const gaps = Math.max(1, p.points.length - 1)
+      const gaps = Math.max(1, points.length - 1)
       const fits = (s: number) => tall(s) + gaps * 0.4 * s <= high
       // A sentence on one line reads faster, so a size that is a little smaller can be better.
       const single = (s: number) =>
-        p.points.every((q, i) => linesOf(q.text + after(i), s, wide * 0.95, { ...look, bold }) === 1)
+        points.every(
+          (q, i) =>
+            q.first || linesOf(q.text + after(i), s, wide * 0.95, { ...look, bold: boldAt(i) }) === 1,
+        )
       const sizes = sizesFrom(largest, least)
       const size =
         sizes.find((s) => s >= Math.max(largest * 0.82, 14 * scale) && single(s) && fits(s)) ??
@@ -742,10 +762,10 @@ class CompanyDesign implements Design {
       : `<a:solidFill>${t.inkOn(layout, card ? { color: '#FFFFFF', plain: true, photo: false } : t.groundAt(layout, spot)).xml}</a:solidFill><a:latin typeface="+mn-lt"/>`
     const usual = w?.known ? w.size : undefined
     const head = sized(size, usual)
-    const rich = head + (strong && !w?.bold ? ' b="1"' : '')
-    const text = p.points
+    const text = points
       .map((q, i) => {
-        const rel = p.rels[i]
+        const rel = rels[i]
+        const rich = (q.first ? sized(larger(size), usual) : head) + (boldAt(i) && !w?.bold ? ' b="1"' : '')
         const way = (w?.back ?? true) && latin(q.text) ? ' rtl="0"' : ''
         const space = `<a:spcBef><a:spcPts val="${i ? Math.floor(before * 100) : 0}"/></a:spcBef>`
         const format = place

@@ -167,7 +167,7 @@ mount('#map', {
 })
 ```
 
-- `by` tells what makes one failure worse than another one: `others`, `breaches` or `loss`. The loss is the hours down, multiplied by the importance.
+- `by` tells what makes one failure worse than another one: `hours`, `others`, `breaches` or `loss`. The hours are the hours down of all capabilities together, as in the view `outage`. The loss is these hours, multiplied by the importance.
 - `rank(atlas, { of: 'systems' })` does the same for your systems. The set needs the systems with the capabilities that use them.
 - To see one failure hour by hour, mount the view [`outage`](views.md#outage), or use [`simulate`](library.md#simulate-a-failure).
 
