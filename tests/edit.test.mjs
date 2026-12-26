@@ -86,6 +86,16 @@ test('a new capability gets its own id and its place', () => {
   ])
   assert.equal(next.roots[0].children[1].id, 'pricing')
   assert.equal(next.roots[2].children[1].id, 'pricing-2')
+  // A new id does not take the id that a capability deeper in the same tree already has.
+  const mixed = { name: 'Risk', children: [{ name: 'Risk', children: [{ id: 'risk', name: 'Limits' }] }] }
+  const [risk] = edit({ do: 'add', capability: mixed }).roots.slice(-1)
+  assert.deepEqual(
+    [risk.id, risk.children[0].id, risk.children[0].children[0].id],
+    ['risk-2', 'risk-3', 'risk'],
+  )
+  // Two equal ids of the same tree are still an error.
+  const twins = { name: 'Risk', children: ['A', 'B'].map((name) => ({ id: 'x', name })) }
+  assert.throws(() => edit({ do: 'add', capability: twins }), /Two capabilities have the id x/)
 })
 
 test('a move keeps the id, the links and the owners', () => {

@@ -76,6 +76,14 @@ const single = new Set(['description', 'color', 'collapsed'])
 const exact = (v: number) => Math.round(v * 1e9) / 1e9
 const empty = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)
 const rootsOf = (m: ModelInput) => m.roots ?? m.capabilities ?? (m.tree ? [m.tree] : [])
+/** The ids that a tree has itself. A new id must not take one of them. */
+function givenIds(list: readonly CapabilityInput[], out = new Set<string>()) {
+  for (const n of list) {
+    if (n.id !== undefined && String(n.id).trim()) out.add(String(n.id))
+    givenIds(n.children ?? [], out)
+  }
+  return out
+}
 
 class Editor {
   private readonly byId = new Map<string, Draft>()
@@ -95,12 +103,7 @@ class Editor {
     this.rest = rest
     this.treeChanged = !!(capabilities || tree)
     // An id in the file always wins. A capability without one gets its position, as in an atlas.
-    const taken = new Set<string>()
-    const note = (n: CapabilityInput) => {
-      if (n.id !== undefined && String(n.id).trim()) taken.add(String(n.id))
-      n.children?.forEach(note)
-    }
-    rootsOf(model).forEach(note)
+    const taken = givenIds(rootsOf(model))
     const visit = (input: CapabilityInput, parent: Draft | null, path: string): Draft => {
       const has = input.id !== undefined && String(input.id).trim()
       let id = has ? String(input.id) : path
@@ -207,18 +210,20 @@ class Editor {
       into.filter((p) => !from.includes(p)).forEach((p) => change(p, v))
     }
   }
-  private unique(name: string) {
+  /** A new id from a name. `later` are the ids that the same tree still brings. */
+  private unique(name: string, later: ReadonlySet<string>) {
     const base = slug(name)
     let id = base
-    for (let i = 2; this.byId.has(id); i++) id = base + '-' + i
+    for (let i = 2; this.byId.has(id) || later.has(id); i++) id = base + '-' + i
     return id
   }
 
   private add(input: CapabilityInput, parent: string | null | undefined, at?: number) {
+    const given = givenIds([input])
     const visit = (n: CapabilityInput, above: Draft | null): Draft => {
       const name = typeof n.name === 'string' ? n.name.trim() : ''
       if (!name) throw new ModelError('missing-name', 'A new capability needs a name')
-      const id = n.id !== undefined && String(n.id).trim() ? String(n.id) : this.unique(name)
+      const id = n.id !== undefined && String(n.id).trim() ? String(n.id) : this.unique(name, given)
       if (this.byId.has(id)) throw new ModelError('duplicate-id', 'Two capabilities have the id ' + id, id)
       const d: Draft = { input: { ...n, id, name }, id, parent: above, children: [], changed: true }
       this.byId.set(id, d)
