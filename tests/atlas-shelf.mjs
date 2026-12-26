@@ -63,9 +63,12 @@ try {
     page.waitForFunction(([id, name]) => window.atlasApp.work.atlas.find(id)?.name === name, [id, name])
   /** The same as `waitForFunction`, for a function that needs time. A promise is always true there. */
   const until = async (page, does, arg) => {
-    for (const end = Date.now() + 10_000; !(await page.evaluate(does, arg)); )
+    for (const end = Date.now() + 10_000; ; ) {
+      const answer = await page.evaluate(does, arg)
+      if (answer) return answer
       if (Date.now() > end) throw new Error('This did not become true: ' + does + JSON.stringify(arg))
-      else await page.waitForTimeout(100)
+      await page.waitForTimeout(100)
+    }
   }
   const versions = (page) =>
     page.evaluate(async () => (await window.atlasApp.work.versions()).map((v) => v.name))
@@ -686,6 +689,76 @@ try {
   await click.click('text=Connect the file')
   await stays(click, 'Saved in the file')
   await asks.close()
+
+  // Two models from copies of one file have versions with the same ids. A later copy from another computer still has
+  // the old ids, and it must not take the versions of the first model.
+  {
+    const c = await computer()
+    const p = await open(c, '?theme=light')
+    const list = (id) =>
+      p.evaluate(async (id) => {
+        const { work } = window.atlasApp
+        return (await work.versions(id)).map((v) => v.name).sort()
+      }, id)
+    const take = async (name) => {
+      const before = await p.evaluate(() => window.atlasApp.work.id)
+      await p.evaluate((name) => (window.fileName = name), name)
+      await shelf(p)
+      await p.locator('[data-key="way-file"]').or(p.locator('.sh-head >> text=Open a file')).first().click()
+      await p.waitForFunction((before) => window.atlasApp.work.id !== before, before)
+      await stays(p, 'Saved in the file')
+      return p.evaluate(() => window.atlasApp.work.id)
+    }
+    const first = JSON.parse(text)
+    const count = first.atlas.versions.length
+    assert.ok(count > 1)
+    await put(p, 'a.capviz.json', text)
+    await put(p, 'b.capviz.json', text)
+    const a = await take('a.capviz.json')
+    const b = await take('b.capviz.json')
+    assert.notEqual(a, b)
+    const [ofA, ofB] = [await list(a), await list(b)]
+    assert.deepEqual([ofA.length, ofB], [count, ofA])
+    // The other computer kept one more version, and it knows only the first ids.
+    const more = { ...first.atlas.versions[0], id: 'v-0a0b0c0d0e0f', name: 'From the other computer' }
+    const atlas = {
+      ...first.atlas,
+      trail: [...first.atlas.trail, 'w-0a0b0c0d0e0f'],
+      versions: [...first.atlas.versions, more],
+    }
+    const later = structuredClone(first)
+    const flat = (l) => l.flatMap((x) => [x, ...flat(x.children ?? [])])
+    flat(later.roots).find((x) => x.id === 'pricing').name = 'From the other computer'
+    await put(p, 'b.capviz.json', JSON.stringify({ ...later, atlas }))
+    await look(p)
+    await named(p, 'pricing', 'From the other computer')
+    await until(p, async (n) => (await window.atlasApp.work.versions()).length === n, count + 1)
+    assert.deepEqual(await list(b), [...ofB, more.name].sort())
+    assert.deepEqual(await list(a), ofA, 'the first model keeps its versions')
+    // The file keeps the first ids, so the other computer does not get a version two times.
+    await rename(p, 'pricing', 'One more name')
+    await stays(p, 'Saved in the file')
+    const wrote = JSON.parse(
+      await until(
+        p,
+        async (n) => {
+          const h = await (await navigator.storage.getDirectory()).getFileHandle(n)
+          const text = await (await h.getFile()).text().catch(() => '')
+          return text.includes('One more name') && text
+        },
+        'b.capviz.json',
+      ),
+    )
+    const ids = (l) => l.map((v) => v.id).sort()
+    assert.deepEqual(ids(wrote.atlas.versions), ids(atlas.versions))
+    // The same new version then comes to the first model too, and each model has its own.
+    await put(p, 'a.capviz.json', JSON.stringify({ ...later, atlas }))
+    assert.equal(await take('a.capviz.json'), a)
+    await until(p, async (n) => (await window.atlasApp.work.versions()).length === n, count + 1)
+    assert.deepEqual(await list(a), [...ofA, more.name].sort())
+    assert.deepEqual(await list(b), [...ofB, more.name].sort(), 'the second model keeps its versions')
+    await c.close()
+  }
 
   // 7. A browser that cannot write to files: a download and an open -----------------------------------
   const plain = async () =>

@@ -2102,8 +2102,12 @@ class Planner {
         const more = sameSteps(now.capabilities, it.capabilities, role)
           ? []
           : this.stepsSaid(now.capabilities, it.capabilities ?? [])
+        // In a full state, a value that is not there any more is a change too.
+        const spoken = whole
+          ? [...new Set([...fields, ...Object.keys(last ? factsOf(last) : {})])]
+          : [...fields].filter((f) => !empty(it[f]))
         const other = Object.fromEntries(
-          [...fields].filter((f) => !empty(it[f]) && !sameValue(get(now, f), it[f])).map((f) => [f, it[f]]),
+          spoken.filter((f) => !sameValue(get(now, f), it[f])).map((f) => [f, it[f]]),
         )
         const says = last ? [...said(now, other), ...more] : []
         let name = itemKey(it)

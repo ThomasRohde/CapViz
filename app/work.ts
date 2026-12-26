@@ -9,6 +9,7 @@ import {
   dropVersions,
   isFull,
   late,
+  idInFile,
   newId,
   pack,
   same,
@@ -887,14 +888,15 @@ export class Work {
     if (this.against?.id === v.id) await this.compareWith(null)
     await dropVersions([v.id])
     this.news(v.model)
-    if (this.id === v.model) this.note({ dropped: [...(this.card?.dropped ?? []), v.id] })
+    const gone = idInFile(v.id)
+    if (this.id === v.model) this.note({ dropped: [...(this.card?.dropped ?? []), gone] })
     return async () => {
       await store.put([
         ['versions', v.id, v],
         ['bodies', v.id, body],
       ])
       this.news(v.model)
-      if (this.id === v.model) this.note({ dropped: this.card?.dropped?.filter((x) => x !== v.id) })
+      if (this.id === v.model) this.note({ dropped: this.card?.dropped?.filter((x) => x !== gone) })
       this.tell()
     }
   }

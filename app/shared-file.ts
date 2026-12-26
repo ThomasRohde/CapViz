@@ -17,8 +17,10 @@ import type { Line, Told } from './line.js'
 import {
   cards,
   dropVersions,
+  idInFile,
   isFull,
   newId,
+  ownVersionId,
   pack,
   same,
   store,
@@ -456,14 +458,16 @@ export class SharedFiles {
       list.some(
         (v) =>
           (v.edited ?? 0) > link.at ||
-          (v.why !== 'auto' && v.why !== 'restore' && !link.versions.includes(v.id)),
+          (v.why !== 'auto' && v.why !== 'restore' && !link.versions.includes(idInFile(v.id))),
       ) || !!card?.dropped?.some((d) => link.versions.includes(d))
     )
   }
 
   /** Take the versions of the file that are not here. */
   private async intake(id: string, beside: Beside) {
-    const here = new Map((await versionsOf(id)).map((v) => [v.id, v]))
+    const all = await store.all<Version>('versions')
+    const here = new Map(all.flatMap((v) => (v.model === id ? [[idInFile(v.id), v] as const] : [])))
+    const others = new Set(all.flatMap((v) => (v.model === id ? [] : [v.id])))
     const { card } = this.work
     const gone = new Set([...(card?.id === id ? (card.dropped ?? []) : []), ...(beside.dropped ?? [])])
     let news = false
@@ -472,18 +476,19 @@ export class SharedFiles {
       if (gone.has(v.id)) continue
       if (had) {
         if ((v.edited ?? 0) <= (had.edited ?? 0)) continue
-        await store.put([['versions', v.id, { ...had, name: v.name, why: v.why, edited: v.edited }]])
+        await store.put([['versions', had.id, { ...had, name: v.name, why: v.why, edited: v.edited }]])
       } else {
         const kept = typeof body === 'string' ? await this.checked(body) : body
         if (!kept) continue
+        const own = others.has(v.id) ? ownVersionId(v.id, id) : v.id
         await store.put([
-          ['versions', v.id, { ...v, model: id }],
-          ['bodies', v.id, kept],
+          ['versions', own, { ...v, id: own, model: id }],
+          ['bodies', own, kept],
         ])
       }
       news = true
     }
-    const old = [...(beside.dropped ?? [])].filter((d) => here.has(d))
+    const old = (beside.dropped ?? []).flatMap((d) => here.get(d)?.id ?? [])
     if (old.length) await dropVersions(old)
     if (beside.dropped?.length && card?.id === id)
       card.dropped = [...new Set([...(card.dropped ?? []), ...beside.dropped])]
@@ -521,7 +526,7 @@ export class SharedFiles {
         body = raw instanceof Uint8Array ? toText(raw) : raw
         if (id === this.work.id) this.bodies.set(v.id, body)
       }
-      versions.push({ ...v, body })
+      versions.push({ ...v, id: idInFile(v.id), body })
     }
     const beside: Beside = {
       format,
@@ -745,13 +750,14 @@ export class SharedFiles {
     return true
   }
 
-  /** Keep a model from a file with its versions. A version that another model has here gets a new id. */
+  /** Keep a model from a file with its versions. A version that another model has here gets an id of its own. */
   private async add({ model, beside }: FileModel, id: string, about: Partial<Card>) {
     const here = new Set((await store.all<Version>('versions')).map((v) => v.id))
     const versions: [Version, unknown][] = []
     for (const { body, ...v } of beside.versions) {
       const kept = typeof body === 'string' ? await this.checked(body) : body
-      if (kept) versions.push([{ ...v, id: here.has(v.id) ? newId('v') : v.id, model: id }, kept])
+      if (kept)
+        versions.push([{ ...v, id: here.has(v.id) ? ownVersionId(v.id, id) : v.id, model: id }, kept])
     }
     const now = Date.now()
     const { extra, plan, root, made = now, origin = about.origin } = beside

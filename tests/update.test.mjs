@@ -1779,3 +1779,127 @@ test('one person clears a value, and the other one takes the capability away: a 
   }
   assert.deepEqual(mergeModels(old, old, gone).conflicts, [])
 })
+
+test('a merge gives the same answer from both sides, for each pair of changes', () => {
+  const old = {
+    name: 'Company',
+    measures: { cost: { label: 'Cost', unit: 'EUR' }, risk: { label: 'Risk', max: 5 } },
+    sets: {
+      systems: {
+        role: 'systems',
+        label: 'Systems',
+        items: [
+          { id: 's', name: 'SAP', cost: 10, capabilities: [{ capability: 'a', cost: 3 }, 'b'] },
+          { id: 't', name: 'CRM', capabilities: ['b'] },
+        ],
+      },
+      owners: {
+        role: 'owners',
+        label: 'Owners',
+        items: [
+          { id: 'p', name: 'Ann', color: '#ff0000', capabilities: ['a', 'b'] },
+          { id: 'q', name: 'Bo', capabilities: ['c'] },
+        ],
+      },
+    },
+    links: [
+      { from: 'a', to: 'b', delay: 4 },
+      { from: 'b', to: 'c' },
+    ],
+    roots: [
+      {
+        id: 'g',
+        name: 'Group',
+        cost: 9,
+        children: [
+          { id: 'a', name: 'Alpha', cost: 1, risk: 2 },
+          { id: 'b', name: 'Beta', cost: 2 },
+        ],
+      },
+      { id: 'c', name: 'Gamma', risk: 3 },
+    ],
+  }
+  const alpha = (m) => m.roots[0].children[0]
+  const sap = (m) => m.sets.systems.items[0]
+  const ann = (m) => m.sets.owners.items[0]
+  /** Each change has the thing that it changes, and a removal takes that thing away. */
+  const changes = {
+    'alpha: value': (m) => (alpha(m).cost = 7),
+    'alpha: no value': (m) => delete alpha(m).cost,
+    'alpha: new value': (m) => (alpha(m).note = 'x'),
+    'alpha: name': (m) => (alpha(m).name = 'Alfa'),
+    'alpha: place': (m) => m.roots.push(m.roots[0].children.shift()),
+    'alpha: child': (m) => (alpha(m).children = [{ id: 'n', name: 'New' }]),
+    'alpha: removed': (m) => {
+      m.roots[0].children.shift()
+      m.links.shift()
+      sap(m).capabilities.shift()
+      ann(m).capabilities.shift()
+    },
+    'sap: value': (m) => (sap(m).cost = 11),
+    'sap: no value': (m) => delete sap(m).cost,
+    'sap: new value': (m) => (sap(m).note = 'x'),
+    'sap: name': (m) => (sap(m).name = 'SAP 4'),
+    'sap: step': (m) => (sap(m).capabilities[0].cost = 5),
+    'sap: step without a value': (m) => (sap(m).capabilities[0] = 'a'),
+    'sap: one step less': (m) => sap(m).capabilities.shift(),
+    'sap: one step more': (m) => sap(m).capabilities.push('c'),
+    'sap: removed': (m) => m.sets.systems.items.shift(),
+    'ann: colour': (m) => (ann(m).color = '#00ff00'),
+    'ann: no colour': (m) => delete ann(m).color,
+    'ann: name': (m) => (ann(m).name = 'Anna'),
+    'ann: one less': (m) => ann(m).capabilities.shift(),
+    'ann: one more': (m) => ann(m).capabilities.push('c'),
+    'ann: removed': (m) => m.sets.owners.items.shift(),
+    'link: value': (m) => (m.links[0].delay = 6),
+    'link: no value': (m) => delete m.links[0].delay,
+    'link: removed': (m) => m.links.shift(),
+    'other: link': (m) => m.links.push({ from: 'c', to: 'a' }),
+    'risk: label': (m) => (m.measures.risk.label = 'Danger'),
+    'risk: no limit': (m) => delete m.measures.risk.max,
+    'systems: label': (m) => (m.sets.systems.label = 'Apps'),
+    'other: name': (m) => (m.name = 'Group'),
+    'other: no name': (m) => delete m.name,
+  }
+  const made = Object.entries(changes).map(([name, change]) => {
+    const model = structuredClone(old)
+    change(model)
+    return [name, model]
+  })
+  /** The order of the things, the links and the values does not count here. */
+  const sorted = (m) => {
+    const text = (x) =>
+      JSON.stringify(x, (_, v) =>
+        v && typeof v === 'object' && !Array.isArray(v)
+          ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+          : v,
+      )
+    const list = (l) => l.map(text).sort()
+    const sets = Object.entries(m.sets).map(([k, s]) => [
+      k,
+      s.label,
+      list(s.items.map((i) => ({ ...i, capabilities: list(i.capabilities) }))),
+    ])
+    return text([m.name, m.measures, m.roots, sets, list(m.links)])
+  }
+  for (const [i, [name, a]] of made.entries()) {
+    for (const [mine, theirs] of [
+      [old, a],
+      [a, old],
+    ]) {
+      const { model, conflicts } = mergeModels(old, mine, theirs)
+      assert.deepEqual([sorted(model), conflicts], [sorted(a), []], name)
+    }
+    for (const [other, b] of made.slice(i + 1)) {
+      const pair = name + ' and ' + other
+      const [one, two] = [mergeModels(old, a, b), mergeModels(old, b, a)]
+      const open = one.conflicts.length > 0
+      assert.equal(two.conflicts.length > 0, open, pair)
+      if (!open) assert.equal(sorted(one.model), sorted(two.model), pair)
+      // One side takes the thing away, and the other one changes it: nobody loses that without a question.
+      const [x, y] = [name, other].map((n) => n.split(': '))
+      if (x[0] === y[0] && x[0] !== 'other' && (x[1] === 'removed') !== (y[1] === 'removed'))
+        assert.ok(open, pair)
+    }
+  }
+})
