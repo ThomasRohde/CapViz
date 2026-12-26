@@ -2297,7 +2297,7 @@ class Planner {
     const only = (x: Steps, y: Steps) => (sameSteps(x, y, role) ? undefined : x)
     if (!before) return { next: only(all, mine) }
     // A journey can come twice to one capability. Then only the full list tells who changed it.
-    if (now.size < mine.length || next.size < file.length) {
+    if (now.size < mine.length || next.size < file.length || old.size < before.length) {
       if (sameSteps(mine, before, role)) return { next: only(all, mine) }
       const same = sameSteps(file, this.known(before, it), role)
       return same ? { back: only(all, mine) } : { next: only(all, mine), clash: true }

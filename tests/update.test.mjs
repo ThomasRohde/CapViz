@@ -981,6 +981,31 @@ test('no change of a list, a link or a column goes without a word when two peopl
   assert.equal(merges, 1500)
 })
 
+test('a journey that comes two times to one capability keeps the visit that each person left', () => {
+  const [start, finish] = ['Start', 'Finish'].map((stage) => ({ capability: 'a', stage }))
+  const model = (...capabilities) =>
+    freeze({
+      sets: { j: { role: 'journeys', items: [{ id: 'x', name: 'Buy', capabilities }] } },
+      roots: ['a', 'b', 'c'].map((id) => ({ id, name: 'Part ' + id })),
+    })
+  const base = model(start, finish, 'b')
+  const merge = (mine, theirs) => {
+    const { model: out, conflicts, plan } = mergeModels(base, mine, theirs)
+    return [
+      out.sets.j.items[0].capabilities,
+      conflicts.length,
+      applyPlan(mine, plan, 'all').sets.j.items[0].capabilities,
+    ]
+  }
+  // Each one removes another visit. Nobody can tell what is correct, so the person decides.
+  assert.deepEqual(merge(model(finish, 'b'), model(start, 'b')), [[finish, 'b'], 1, [start, 'b']])
+  assert.deepEqual(merge(model('b'), model(start, 'b')), [['b'], 1, [start, 'b']])
+  // Both remove the same one, or only one person changes something.
+  assert.deepEqual(merge(model(finish, 'b'), model(finish, 'b')).slice(0, 2), [[finish, 'b'], 0])
+  assert.deepEqual(merge(model(finish, 'b'), base).slice(0, 2), [[finish, 'b'], 0])
+  assert.deepEqual(merge(base, model(start, 'b')).slice(0, 2), [[start, 'b'], 0])
+})
+
 test('a column that one person removes and another one fills is one decision, in both directions', () => {
   const base = freeze({
     measures: { risk: { type: 'number' } },
