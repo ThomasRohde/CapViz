@@ -9,7 +9,7 @@ import type {
   SheetUse,
 } from '@trohde/capviz'
 import { ask, checks, swap } from './asks.js'
-import { dateField, today } from './dates.js'
+import { dateField, lastDay, today } from './dates.js'
 import { el, get, light, painted, plural } from './dom.js'
 import { meanings } from './editor-dialogs.js'
 import { optionsFor, sheetUses, valueOf } from './meaning.js'
@@ -295,10 +295,12 @@ export class Own {
     await painted()
     try {
       const { about } = source
-      const { asOf: _, ...model } = source.model
-      const { value: asOf } = this.date.input
+      const { asOf: _, asOfKind: __, ...model } = source.model
+      // The field needs a day, and a sheet can tell only a month.
+      const asOf = this.dated ? this.date.input.value : (source.date ?? today())
+      const kind = !this.dated && !source.date && { asOfKind: 'import' as const }
       await this.act.done(
-        { ...model, name: this.name.value.trim() || source.title, ...(asOf && { asOf }) },
+        { ...model, name: this.name.value.trim() || source.title, ...(asOf && { asOf, ...kind }) },
         about,
       )
       this.dialog.close()
@@ -344,7 +346,8 @@ export class Own {
       return
     }
     if (!this.named) this.name.value = source.title
-    if (!this.dated) this.date.input.value = source.date ?? today()
+    if (!this.dated) this.date.input.value = lastDay(source.date) ?? today()
+    this.date.says(this.dated ? '' : source.dated)
     this.back.hidden = !source.changed
     this.head.replaceChildren(
       el(

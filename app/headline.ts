@@ -1,7 +1,7 @@
 import type { Scene } from '@trohde/capviz'
 import type { Checked, Claim, Headline } from '@trohde/capviz/answers'
 import { el, get } from './dom.js'
-import { foundBy, rows, sourceOf } from './proof.js'
+import { factBy, foundBy, rows, sourceOf } from './proof.js'
 import { answers, answersNow } from './stage.js'
 import type { Stage } from './stage.js'
 
@@ -13,11 +13,20 @@ interface Choice {
 }
 
 let now = { headline: '', own: false }
+/** The sentence of the picture on the screen can still wait for the end of a movement. This writes it now. */
+let settle: (() => void) | undefined
 /** The headline on the screen, and if a person wrote it. */
-export const current = () => now
+export const current = () => {
+  settle?.()
+  return now
+}
 /** The headline that the next picture must have, because a person chose this answer. */
-let promised = ''
-export const promise = (text: string) => void (promised = text)
+let promised: { text: string; own: boolean } | null = null
+export const promise = (text: string, own = false) => void (promised = { text, own })
+
+/** Show the rows of the headline that the picture on the screen has now. */
+let prove: (() => void) | undefined
+export const showRows = () => prove?.()
 
 /** How many other headlines a person can take. */
 const others = 4
@@ -71,6 +80,8 @@ class Heading {
     el('span', { class: 'acts' }, this.mark, this.why, this.change),
   )
   private scene: Scene | null = null
+  /** The rows open with the next headline. */
+  private wanted = false
   private list: readonly Headline[] = []
   private key = ''
   /** The choices of a person in this session, for each model and each picture. */
@@ -95,9 +106,12 @@ class Heading {
       this.choices[stage.work.id] = { ...this.choices[this.model] }
       this.model = stage.work.id
     })
-    this.why.addEventListener('click', () =>
-      this.rows.kind === 'proof' ? this.rows.close() : void answers().then(() => this.prove()),
-    )
+    this.why.addEventListener('click', (e) => {
+      // The second click of a fast double click would close what the first one opened.
+      if (e.detail > 1) return
+      if (this.rows.kind === 'proof') this.rows.close()
+      else void answers().then(() => this.prove())
+    })
     const write = () => void answers().then(() => this.write())
     this.change.addEventListener('click', write)
     this.text.addEventListener('click', () => getSelection()?.isCollapsed !== false && write())
@@ -123,6 +137,12 @@ class Heading {
     })
     void import('@trohde/capviz/headlines').then((light) => {
       this.light = light
+      settle = () => this.settle()
+      prove = () => {
+        this.wanted = true
+        this.settle()
+        if (this.wanted) this.draw()
+      }
       this.show()
       let width = 0
       new ResizeObserver(() => {
@@ -141,6 +161,12 @@ class Heading {
     if (!this.light || this.stage.scene === this.scene) return
     if (this.cost < 12) this.show()
     else this.timer = window.setTimeout(() => this.show(), 90)
+  }
+
+  private settle() {
+    if (!this.light || this.stage.scene === this.scene) return
+    clearTimeout(this.timer)
+    this.show()
   }
 
   private get choice(): Choice {
@@ -167,6 +193,7 @@ class Heading {
           look.focus,
           this.stage.level,
           look.where,
+          look.asked,
           scene.values,
           scene.support.encoding,
         ])
@@ -176,24 +203,32 @@ class Heading {
     this.list = scene ? this.told(scene) : []
     this.cost = performance.now() - start
     if (promised && scene) {
-      const nth = this.list.findIndex((h) => h.text === promised)
+      const { text, own } = promised
+      const nth = this.list.findIndex((h) => h.text === text)
+      if (own) this.choose({ own: text })
       // The own words of a person stay.
-      if (nth >= 0 && this.choice.own === undefined) this.choose(nth ? { nth } : null)
-      promised = ''
+      else if (nth >= 0 && this.choice.own === undefined) this.choose(nth ? { nth } : null)
+      promised = null
     }
     this.draw()
     this.writer?.look()
   }
 
-  /** What this picture tells. With a filter, the best sentence tells what the filter finds. */
+  /**
+   * What this picture tells. With a filter, the best sentence tells what the filter finds. The fact that a person asked
+   * for comes first.
+   */
   private told(scene: Scene) {
     const { headlines } = this.light
-    if (!this.stage.look.where) return headlines(scene)
+    const { asked, where } = this.stage.look
+    if (!where && !asked) return headlines(scene)
     if (!answersNow()) {
       void answers().then(() => this.show())
       return headlines(scene)
     }
     const { foundLine } = this.library
+    const fact = asked && factBy(this.library, this.stage.atlas, asked)
+    if (fact) return [fact, ...headlines(scene)]
     const found = foundBy(this.library, this.stage, true)
     return found ? [foundLine(found, scene.atlas), ...headlines(scene)] : headlines(scene)
   }
@@ -220,13 +255,14 @@ class Heading {
       this.mark.title = words.join(' ').trim()
       this.mark.setAttribute('aria-label', 'Your own headline. ' + this.mark.title)
     }
-    this.why.hidden = !told
+    this.why.hidden = !told?.proof.rows.length
     this.change.hidden = !scene
     this.fit()
-    if (this.rows.kind === 'proof') {
-      if (told) this.prove()
+    if (this.rows.kind === 'proof' || this.wanted) {
+      if (told?.proof.rows.length) this.prove()
       else this.rows.close()
     }
+    this.wanted = false
   }
 
   /** Give the headline the largest letters that fit. The place has one height, so that the picture stays. */

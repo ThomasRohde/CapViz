@@ -1,6 +1,6 @@
 import type { Mounted } from '@trohde/capviz'
 import type { DeckSlide } from '@trohde/capviz/answers'
-import { isWide, live } from './deck.js'
+import { isWide, live, shrink } from './deck.js'
 import { el, toast } from './dom.js'
 import { quiet } from './slides.js'
 import type { Shown, Slides } from './slides.js'
@@ -169,6 +169,7 @@ export function show(stage: Stage, slides: Slides) {
       texts.replaceChildren(...shown.texts.map((t) => el('p', {}, t)))
       page.classList.toggle('alone', !shown.texts.length)
       page.classList.toggle('wide', isWide(shown.scene!) && shown.texts.length > 0)
+      shrink(texts, 1.55, '0px', () => texts.offsetHeight > picture.offsetHeight)
       page.classList.remove('out')
     }
     clearTimeout(rest)

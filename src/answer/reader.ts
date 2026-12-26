@@ -7,6 +7,7 @@ import type { ThemeInput } from '../scene/theme.js'
 import { Data } from '../views/view.js'
 import type { ParamValues } from '../views/view.js'
 import type { marksOf } from './filter.js'
+import type { onlyScene } from './only.js'
 import { many, number } from './say.js'
 
 // The page that other people get, in their browser. `page.ts` writes the page, and this module makes it live. It
@@ -37,6 +38,8 @@ export interface PageSlide {
   proof?: PageProof
   /** The capabilities of a sentence of the picture have the marks, in place of the filter. */
   marks?: readonly string[]
+  /** The picture has only the marked capabilities. */
+  only?: boolean
   marked?: PageProof & { says: string; ids: readonly string[]; of: number }
   /**
    * The words of the sender for a person who cannot see the picture. They are here only when they count data that
@@ -53,7 +56,7 @@ export interface PageData {
   subtitle?: string
   /** Sentences for all pictures. */
   texts?: readonly string[]
-  /** The date of the data, in words. */
+  /** The date of the data in words, such as `Data of 30 November 2026`. */
   date?: string
   /** The same date as the model has it, such as `2026-12-01` or `2026-12`. The page finds the age with it. */
   day?: string
@@ -210,8 +213,8 @@ function table(proof: PageProof, most = Infinity, open?: (id: string) => void): 
 /** A sentence that the headline says already. */
 const repeats = (text: string, { headline }: PageSlide) =>
   text.replace(/\.$/, '') === headline.replace(/\.$/, '')
-const markedText = ({ says, ids, of }: NonNullable<PageSlide['marked']>) =>
-  `Marked in the picture: ${says}. ${number(ids.length)} of ${many(of, 'capability', 'capabilities')}.`
+const markedText = ({ says, ids, of }: NonNullable<PageSlide['marked']>, only?: boolean) =>
+  `${only ? 'In' : 'Marked in'} the picture: ${says}. ${number(ids.length)} of ${many(of, 'capability', 'capabilities')}.`
 
 /** What the file knows about one capability. A value of a group says how it was made. */
 function values(atlas: Atlas, view: View, node: CapabilityNode): [string, string][] {
@@ -263,8 +266,25 @@ export function read(data: PageData, load: Load): void {
     (s.marks ?? s.marked) &&
     (load('answer/filter.js') as { marksOf: typeof marksOf }).marksOf(s.marks ?? s.marked!.ids, whole)
   const over = new Map(slides.map((s) => [s, marks(s)]))
+  /** The picture of a short list has only its capabilities. */
+  const sketch = (s: PageSlide) =>
+    s.only && s.marked
+      ? (_: unknown, __: unknown, options: DrawOptions) =>
+          (load('answer/only.js') as { onlyScene: typeof onlyScene }).onlyScene(
+            s.look.focus ? whole.with({ focus: s.look.focus }) : whole,
+            s.marked!,
+            options,
+          )
+      : undefined
   /** All that makes the picture of the sender. */
-  const lookOf = (s: PageSlide) => ({ view: viewOf(s), ...s.look, over: over.get(s) })
+  const lookOf = (s: PageSlide) => ({
+    view: viewOf(s),
+    ...s.look,
+    over: s.only ? undefined : over.get(s),
+    sketch: sketch(s),
+    path: s.only ? (false as const) : undefined,
+    ...(s.only && { detail: 'all' as const }),
+  })
 
   let now: PageSlide | null = null
   let map: Mounted | null = null
@@ -327,7 +347,8 @@ export function read(data: PageData, load: Load): void {
    * some views are about the selected capability. Then the sentence of the sender is about another picture.
    */
   function compare(scene: Scene | null) {
-    const { params, focus, detail } = now!.look
+    const { params, focus } = now!.look
+    const detail = now!.only ? 'all' : now!.look.detail
     const on =
       (map?.focus ?? focus) !== focus ||
       (scene?.atlas.options.level ?? 'all') !== detail ||
@@ -457,7 +478,7 @@ export function read(data: PageData, load: Load): void {
     }
     get('marked').hidden = get('list').hidden = !marked
     if (marked) {
-      get('marked').textContent = markedText(marked)
+      get('marked').textContent = markedText(marked, s.only)
       get('list-how').textContent = marked.how
       get('list-rows').replaceChildren(...table(marked, Infinity, reveal))
     }
@@ -666,10 +687,12 @@ export function read(data: PageData, load: Load): void {
     }
   }
   const picture = (s: PageSlide, options: DrawOptions) => {
-    const scene = draw(whole, viewOf(s), {
+    const only = sketch(s)
+    const own = only ? (o: DrawOptions) => only(0, 0, o) : (o: DrawOptions) => draw(whole, viewOf(s), o)
+    const scene = own({
       ...base,
       ...s.look,
-      over: over.get(s),
+      over: only ? undefined : over.get(s),
       uid: 'x' + slides.indexOf(s),
       ...options,
     })
@@ -681,7 +704,7 @@ export function read(data: PageData, load: Load): void {
   }
   addEventListener('beforeprint', () => {
     if (paper.childNodes.length) return
-    const facts = [data.date && `Data of ${data.date}`, data.source].filter(Boolean).join(' · ')
+    const facts = [data.date, data.source].filter(Boolean).join(' · ')
     const foot = (i: number) =>
       el(
         'p',
@@ -694,7 +717,7 @@ export function read(data: PageData, load: Load): void {
     const cover = el(
       'section',
       { class: 'sheet cover' },
-      el('p', { class: 'over' }, [name, data.date && `Data of ${data.date}`].filter(Boolean).join(' · ')),
+      el('p', { class: 'over' }, [name, data.date].filter(Boolean).join(' · ')),
       el('h1', {}, data.title ?? whole.name),
       ...(data.subtitle ? [el('p', { class: 'sub' }, data.subtitle)] : []),
       el('ol', {}, ...slides.map((s) => el('li', {}, s.headline))),
@@ -712,7 +735,7 @@ export function read(data: PageData, load: Load): void {
         'section',
         { class: 'sheet' },
         el('h2', {}, s.headline),
-        ...(marked ? [el('p', { class: 'marked' }, markedText(marked))] : []),
+        ...(marked ? [el('p', { class: 'marked' }, markedText(marked, s.only))] : []),
         el(
           'div',
           { class: 'parts' },

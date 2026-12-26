@@ -216,6 +216,8 @@ const tree = new Set(['id', 'name', 'children', 'collapsed'])
 /** Parts of a model that an update does not compare. */
 const apart = new Set([
   'id',
+  // It belongs to the date, and goes with it.
+  'asOfKind',
   '$schema',
   'roots',
   'capabilities',

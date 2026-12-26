@@ -120,16 +120,33 @@ try {
   const names = await page.locator('#rows [data-row] button').allTextContents()
   const deepest = (r) => r.slice(level1, level1 + 5).findLast((c) => c)
   assert.deepEqual([...names].sort(), weakOfAnna.map(deepest).sort())
-  assert.ok(await page.locator('#stage-a .cv-over').count())
+  // The map has only these 11, so a person can read each name. The other way is the complete map with marks.
+  const inMap = () =>
+    page
+      .locator('#stage-a svg')
+      .first()
+      .evaluate((s) => s.textContent.replace(/\s/g, ''))
+  await page.waitForSelector('#only-open[aria-pressed=true]')
+  await page.waitForFunction(
+    () => document.querySelectorAll('#stage-a [data-cap]:not([data-group])').length === 11,
+  )
+  const drawnNames = await inMap()
+  for (const n of names) assert.ok(drawnNames.includes(n.replace(/\s/g, '')), n)
   const book = await readWorkbook(await file(() => click('#rows >> text=Save as Excel')))
   assert.equal(book[0].rows.filter((r) => names.includes(r[0])).length, 11)
   await click('#share-open')
   const marked = await file(() => click('[data-file=slide]'))
   assert.match(await slide(marked), /11 of 2,230 capabilities/)
-  // The marks have their own colour, and it is in the picture of the slide.
-  const pictures = [...readZip(marked).keys()].filter((n) => n.endsWith('.svg'))
-  assert.ok((await part(marked, pictures.at(-1))).includes('#D6006C'))
   count('2. List, marks, Excel, slide')
+  await page.click('#only-open')
+  await page.waitForSelector('#stage-a .cv-over')
+  // The marks have their own colour, and it is in the picture of the slide.
+  await page.click('#share-open')
+  await page.click('[data-file=slide]')
+  // The complete map has small names on a slide, so CapViz asks first.
+  const ringed = await file(() => page.click('#send >> text=Make the slide'))
+  const pictures = [...readZip(ringed).keys()].filter((n) => n.endsWith('.svg'))
+  assert.ok((await part(ringed, pictures.at(-1))).includes('#D6006C'))
 
   // 3. A deck for the board in a template, and the workbook of the next month ------------------------
   await click('#ask')
@@ -159,7 +176,6 @@ try {
   await click('#own-open')
   clicks++
   await page.setInputFiles('#update input[type=file]', december)
-  await click('#update .up-way.first')
   await click('#update #up-take')
   await page.waitForSelector('#update h2 >> text=changes are in the model')
   await click('#update .up-row >> text=Close')

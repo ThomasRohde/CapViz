@@ -43,6 +43,9 @@ export function toast(text: string, stay = false) {
   timer = window.setTimeout(() => t.classList.remove('show'), Math.max(2600, text.length * 60))
 }
 
+/** Take a sentence away that has `stay`. */
+export const hush = () => get('toast').classList.remove('show')
+
 export function save(name: string, content: Blob) {
   const url = URL.createObjectURL(content)
   el('a', { href: url, download: name }).click()

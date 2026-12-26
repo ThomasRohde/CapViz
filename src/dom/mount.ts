@@ -18,7 +18,7 @@ import { Controls } from './controls.js'
 import { toPng } from './files.js'
 import type { PngOptions } from './files.js'
 import { flight, inside, windowOn } from './fly.js'
-import { movement } from './morph.js'
+import { canMove, movement } from './morph.js'
 import type { Movement } from './morph.js'
 import { create, patch } from './patch.js'
 import { Path } from './path.js'
@@ -191,7 +191,14 @@ export class Mounted {
       this.whole = input instanceof Atlas ? input : createAtlas(input)
     }
     if (!this.whole) throw new ModelError('missing-model', 'Give a model to `mount`')
-    const moves = 'focus' in options && (options.focus ?? null) !== this.told
+    // During a movement over the deep map, the host does not know the part yet. Another view ends the movement.
+    const turns = options.view !== undefined && this.find(options.view) !== old
+    const way = turns && (this.land !== null || this.focused !== this.told)
+    if (way) {
+      this.halt(true)
+      clearTimeout(this.frames.rest)
+    }
+    const moves = 'focus' in options && (way || (options.focus ?? null) !== this.told)
     if (moves) this.focused = this.told = options.focus ?? null
     if (this.focused && !this.whole.full.find(this.focused)) this.focused = null
     this.view = this.find(this.options.view ?? 'map')
@@ -214,6 +221,10 @@ export class Mounted {
     if (quiet && !changed && moves && this.view.sheet) this.fly(this.focused)
     else if (quiet && !changed && !moves && !(other && this.view.follows)) this.show()
     else this.render(changed || input || moves ? options.motion : (options.motion ?? 0))
+    if (way && this.focused !== this.told) {
+      this.told = this.focused
+      this.options.onFocus?.(this.told)
+    }
     return this
   }
 
@@ -227,7 +238,10 @@ export class Mounted {
       if (free.includes(key)) return true
       if (key === 'model' || key === 'atlas') return value === this.given
       if (key === 'params')
-        return Object.entries(value ?? {}).every(([k, v]) => v === undefined || v === this.scene?.values[k])
+        // No value takes the old one away.
+        return Object.entries(value ?? {}).every(([k, v]) =>
+          v === undefined ? this.params[k] === undefined : v === this.scene?.values[k],
+        )
       return equal(value, this.options[key as keyof MountOptions])
     })
   }
@@ -479,7 +493,7 @@ export class Mounted {
       const svg = create(mark) as SVGSVGElement
       svg.classList.add('cv-new')
       this.stage.querySelector('.cv-empty')?.remove()
-      if (old && time > 0) {
+      if (old && time > 0 && canMove(old, svg)) {
         old.querySelector('.cv-rings')?.remove()
         old.classList.replace('cv-new', 'cv-old')
         this.stage.append(svg)

@@ -166,7 +166,9 @@ try {
   await pick(relief)
   await wait('.deck-check', 'Before.*Now')
   await page.click('.deck-news .solid')
-  await page.waitForFunction(() => document.querySelector('.deck-news').hidden)
+  // The own headline stays, and the person hears that CapViz has another number for its picture.
+  await wait('.deck-news', '^The data changed. One slide with your own headline needs a look.$')
+  await wait(`.deck-list li:nth-child(${first.indexOf('orchard') + 1})`, 'Look')
   deck = await saved()
   const other = bank.map((c, i) => (i < 12 ? { spend: 60, maturity: 5 } : values(c)))
   const share = Math.round(
@@ -182,8 +184,7 @@ try {
   await wait('#deck-open', '6$')
   assert.deepEqual(await saved(), deck)
 
-  // The show: the title, all headlines, and one live picture for all slides.
-  await page.click('#deck-open')
+  // The show: the title, all headlines, and one live picture for all slides. The deck is open after the reload.
   await page.click('text=Start the show')
   await wait('.show-place', '1 / 8')
   assert.equal(await text('.show-title h1'), deck.title)

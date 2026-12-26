@@ -1,12 +1,13 @@
-import { drawSlide, mount, toSvg, viewOf } from '@trohde/capviz'
+import { mount, slideSize, toSvg, viewOf } from '@trohde/capviz'
 import type { MountOptions, Mounted, Scene, View } from '@trohde/capviz'
 import type { Checked, DeckSlide, PlanProgress, SavedDeck, SlideReview } from '@trohde/capviz/answers'
 import { el, get, plural, put, toast } from './dom.js'
 import { deckFile, sendPage, sending, templateLine, templatePaper } from './send.js'
 import { show } from './show.js'
-import { painted, quiet, slideNow, Slides } from './slides.js'
+import { promise } from './headline.js'
+import { careText, painted, quiet, slideNow, Slides } from './slides.js'
 import type { Shown } from './slides.js'
-import { answers, orders } from './stage.js'
+import { answers, answersNow, orders } from './stage.js'
 import type { Stage } from './stage.js'
 
 const icon = (d: string) => {
@@ -30,6 +31,27 @@ export function decks(stage: Stage) {
   barButton(slides, panel)
   orders.deck = (about) => panel.order(about)
   sending(stage)
+  // A reload in the deck comes back to the same slide.
+  const [model, id] = remembered()
+  if (model === stage.work.id && slides.slides.some((s) => s.id === id)) panel.open(id)
+}
+
+/** The open deck of this tab: its model and its slide. */
+const place = 'capviz-atlas-deck'
+const remembered = (): (string | undefined)[] => {
+  try {
+    return JSON.parse(sessionStorage.getItem(place) ?? '[]') as string[]
+  } catch {
+    return []
+  }
+}
+function remember(model?: string, id?: string | null) {
+  try {
+    if (model && id) sessionStorage.setItem(place, JSON.stringify([model, id]))
+    else sessionStorage.removeItem(place)
+  } catch {
+    // Without the store of the browser, a reload shows the map.
+  }
 }
 
 /** Pictures of the slides as an address, one for each drawing. Only the last ones stay in the memory. */
@@ -70,15 +92,18 @@ export function addButton(stage: Stage, slides: Slides, panel: Panel): HTMLButto
   stage.on(renew)
   slides.on(renew)
   renew()
-  button.addEventListener('click', () => {
+  button.addEventListener('click', (e) => {
+    // The second click of a fast double click is not a wish to go to the deck.
+    if (e.detail > 1) return
     if (at >= 0) return panel.open(slides.slides[at].id)
     button.disabled = true
     void slideNow(stage)
-      .then((slide) => {
-        if (!slide) return
+      .then((made) => {
+        if (!made) return
         const { scene } = stage
-        slides.add(slide, stage.atlas.name)
+        slides.add(made.slide, stage.atlas.name)
         if (scene) fly(scene)
+        if (made.care) toast(careText(made.care))
       })
       .catch((error: unknown) => toast(error instanceof Error ? error.message : String(error)))
       .finally(renew)
@@ -153,16 +178,30 @@ function fit(field: HTMLTextAreaElement) {
   field.style.height = 'auto'
   field.style.height = field.scrollHeight + 'px'
 }
+/**
+ * A long list takes smaller letters. `--u` is a hundredth of the width of the slide, so 1.05 of it are 10 points. On a
+ * small screen, the letters are not smaller than a person can read.
+ */
+export function shrink(e: HTMLElement, normal: number, least: string, isTall: () => boolean) {
+  e.style.fontSize = ''
+  for (let n = normal - 0.07; n >= 1.04 && isTall(); n -= 0.07)
+    e.style.fontSize = `max(${least}, ${n.toFixed(2)} * var(--u))`
+}
 /** Give a field its text, but not while a person writes in it. */
 function fill(field: HTMLInputElement | HTMLTextAreaElement, text: string) {
   if (document.activeElement !== field && field.value !== text) field.value = text
   if (field instanceof HTMLTextAreaElement) fit(field)
+}
+const fitTexts = (field: HTMLTextAreaElement) => {
+  fit(field)
+  shrink(field, 1.4, '10px', () => (fit(field), field.scrollHeight > field.clientHeight + 1))
 }
 const lines = (text: string) => text.split(/\n+/).flatMap((t) => t.trim() || [])
 
 const say: Record<Exclude<SlideReview['state'], 'same'>, string> = {
   changed: 'New headline',
   false: 'Not true',
+  look: 'Look',
   gone: 'No picture',
 }
 
@@ -188,8 +227,11 @@ class Panel {
   ) {
     get('stages').closest('main')!.after(this.box)
     // The slide gets another size with the window, and when a line above it comes or goes.
-    const { headline, texts, notes } = this.parts
-    new ResizeObserver(() => [headline, texts, notes].forEach(fit)).observe(this.parts.sheet)
+    const { headline, texts, notes, title, subtitle } = this.parts
+    new ResizeObserver(() => {
+      ;[headline, notes, title, subtitle].forEach(fit)
+      fitTexts(texts)
+    }).observe(this.parts.sheet)
     slides.on((content) => {
       if (this.shown) this.sync(content)
     })
@@ -231,6 +273,7 @@ class Panel {
     this.planned++
     this.plan = null
     this.box.hidden = true
+    remember()
     document.body.classList.remove('decking')
     this.view?.destroy()
     this.view = null
@@ -265,18 +308,29 @@ class Panel {
 
   // The parts of the page. Each one stays, so a person can write while the data changes.
   private make() {
-    const title = el('input', {
-      class: 'deck-title',
-      'aria-label': 'Title of the deck',
-      placeholder: 'Title of the deck',
-      oninput: () => this.words({ title: title.value }),
-    })
-    const subtitle = el('input', {
-      class: 'deck-sub',
-      'aria-label': 'Line below the title',
-      placeholder: 'A line below the title',
-      oninput: () => this.words({ subtitle: subtitle.value || undefined }),
-    })
+    // A long title takes a second line, and Enter ends it.
+    const line = (kind: string, label: string, placeholder: string, write: (text: string) => void) => {
+      const field: HTMLTextAreaElement = el('textarea', {
+        class: kind,
+        rows: 1,
+        'aria-label': label,
+        placeholder,
+        oninput: () => {
+          fit(field)
+          write(field.value.replace(/\s*\n\s*/g, ' '))
+        },
+        onkeydown: (e: KeyboardEvent) => {
+          if (e.key === 'Enter') (e.preventDefault(), field.blur())
+        },
+      })
+      return field
+    }
+    const title = line('deck-title', 'Title of the deck', 'Title of the deck', (title) =>
+      this.words({ title }),
+    )
+    const subtitle = line('deck-sub', 'Line below the title', 'A line below the title', (text) =>
+      this.words({ subtitle: text || undefined }),
+    )
     const list = el('ol', { class: 'deck-list' })
     const headline = el('textarea', {
       class: 'paper-head',
@@ -351,10 +405,10 @@ class Panel {
     fit(this.parts.headline)
     this.slides.edit(
       this.at!,
-      ({ own: _, ...s }) => ({
+      ({ own, said, ...s }) => ({
         ...s,
         headline: mine || !review?.now ? text : review.now.text,
-        ...(mine && { own: true }),
+        ...(mine && { own: true, said: review?.now?.text ?? (own ? said : s.headline) }),
       }),
       'Change the headline',
       'headline',
@@ -378,6 +432,7 @@ class Panel {
     if (kind !== 'deck') return
     const all = this.slides.slides
     if (!all.some((s) => s.id === this.at)) this.at = all[0].id
+    remember(this.stage.work.id, this.at)
     if (!this.view) content = true
     fill(this.parts.title, this.slides.deck!.title)
     fill(this.parts.subtitle, this.slides.deck!.subtitle ?? '')
@@ -648,7 +703,19 @@ class Panel {
     const slide = this.slides.slides.find((s) => s.id === this.at)
     if (!slide) return
     this.close()
-    const { id: _, headline: _h, own: _o, nth: _n, texts: _t, notes: _s, ...look } = slide
+    const {
+      id: _,
+      headline,
+      own,
+      nth: _n,
+      texts: _t,
+      notes: _s,
+      ...look
+    } = {
+      ...slide,
+      ...this.slides.lookOf(slide),
+    }
+    promise(headline, own)
     this.stage.show(look)
   }
   private take() {
@@ -867,17 +934,27 @@ class Panel {
 
   /** The new headlines, above the slides. The list has a mark at each slide that needs a look. */
   private news() {
-    const fresh = this.slides.news.filter((r) => r.state === 'changed').length
+    const count = (state: SlideReview['state']) => this.slides.news.filter((r) => r.state === state).length
+    const [fresh, looks] = [count('changed'), count('look')]
     const { news } = this.parts
-    news.hidden = !fresh && !this.word
+    news.hidden = !fresh && !looks && !this.word
     put(
       news,
-      fresh > 0 &&
+      fresh + looks > 0 &&
         el(
           'span',
           {},
           el('b', {}, 'The data changed. '),
-          fresh === 1 ? 'One slide has a new headline.' : `${fresh} slides have a new headline.`,
+          [
+            fresh &&
+              (fresh === 1 ? 'One slide has a new headline.' : `${fresh} slides have a new headline.`),
+            looks &&
+              (looks === 1
+                ? 'One slide with your own headline needs a look.'
+                : `${looks} slides with your own headline need a look.`),
+          ]
+            .filter(Boolean)
+            .join(' '),
         ),
       fresh > 0 &&
         el(
@@ -912,7 +989,8 @@ class Panel {
     if (!deck) return
     this.slides.edit(
       review.id,
-      ({ own: _, ...s }) => refreshDeck({ ...deck, slides: [s] }, this.stage.atlas, [review]).slides[0],
+      ({ own: _, said: __, ...s }) =>
+        refreshDeck({ ...deck, slides: [s] }, this.stage.atlas, [review]).slides[0],
       'Take the new headline',
     )
   }
@@ -929,6 +1007,10 @@ class Panel {
       el('button', { type: 'button', class: kind, onclick: f }, text)
     // The review comes some moments after the last letter.
     const old = review && review.state !== 'gone' && review.checked.text !== slide.headline
+    // A click on a button in here takes the focus from the headline, and a new button would lose that click.
+    const known = JSON.stringify([slide, review, old, this.slides.isFresh(slide.id)])
+    if (known === check.dataset.about) return
+    check.dataset.about = known
     if (!review || old || !this.slides.isFresh(slide.id)) {
       check.className = 'deck-check'
       put(check, el('p', { class: 'hush-text' }, 'Atlas compares the headline with the data.'))
@@ -939,7 +1021,7 @@ class Panel {
     const set = (headline: string, own: boolean) =>
       this.slides.edit(
         slide.id,
-        ({ own: _, ...s }) => ({ ...s, headline, ...(own && { own }) }),
+        ({ own: _, said: __, ...s }) => ({ ...s, headline, ...(own && { own, said: now?.text }) }),
         'Change the headline',
       )
     const faults = (c: Checked) => c.claims.filter((q) => q.verdict === 'false')
@@ -968,6 +1050,19 @@ class Panel {
           { class: 'deck-act' },
           act('Take the new one', () => void this.takeNew(review), 'solid'),
           act('Keep the old one', () => set(slide.headline, true)),
+        ),
+      )
+    if (review.state === 'look')
+      return put(
+        check,
+        el('h3', {}, 'Look at your own headline'),
+        el('p', {}, because),
+        checked.verdict === 'true' && el('p', {}, 'The numbers in your words are still true.'),
+        el(
+          'div',
+          { class: 'deck-act' },
+          act('Keep my headline', () => set(slide.headline, true), 'solid'),
+          act('Use the headline of CapViz', () => void this.takeNew(review)),
         ),
       )
     const own = slide.own && checked.verdict === 'false'
@@ -1038,7 +1133,7 @@ class Panel {
       p.empty.textContent = shown.because ?? ''
       p.picture.hidden = !scene
       if (document.activeElement !== p.texts) p.texts.value = shown.texts.join('\n\n')
-      fit(p.texts)
+      fitTexts(p.texts)
       if (!scene) return
       p.label.textContent = scene.view.question
       p.foot.textContent = this.stage.atlas.full.source ?? ''
@@ -1084,17 +1179,14 @@ export function live(
     over,
     width,
     height,
-    sketch: (atlas, _, { params = {}, uid }) =>
+    sketch: (_, __, { params = {} }) =>
       Object.entries(params).every(([k, v]) => values[k] === v)
         ? drawing
-        : drawSlide(atlas, drawing.view, {
-            params,
-            encode: slide.encode,
-            detail,
-            theme: options.theme,
-            over,
-            uid,
-          }),
+        : answersNow()!.pictureOf(
+            stage.atlas,
+            { ...slide, params: { ...slide.params, ...(params as typeof values) }, detail },
+            { ...slideSize, theme: options.theme },
+          ).scene,
     selected: null,
     highlight: null,
   }

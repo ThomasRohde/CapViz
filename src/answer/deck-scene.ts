@@ -1,10 +1,10 @@
 import type { Atlas } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
-import { faultOf, isLow, pointsOf, readingOf, slideAtlas, slideScene } from '../office/fit.js'
+import { faultOf, isLow, pointsOf, readingOf, slideAtlas, slideLevels, slideScene } from '../office/fit.js'
 import type { Place } from '../office/fit.js'
 import { screenSize, slideSize } from '../office/size.js'
 import { drawView, stillGuide } from '../scene/frame.js'
-import type { Scene } from '../scene/frame.js'
+import type { DrawOptions, Scene } from '../scene/frame.js'
 import { random } from '../scene/geometry.js'
 import type { Mark } from '../scene/node.js'
 import type { ThemeInput } from '../scene/theme.js'
@@ -14,6 +14,7 @@ import type { Support, View } from '../views/view.js'
 import { factOf } from './ask.js'
 import { filterOf, find, marksOf } from './filter.js'
 import { headlines } from './headline.js'
+import { isOnly, onlyScene } from './only.js'
 import { many, number } from './say.js'
 import type { Found, Headline, Look } from './types.js'
 
@@ -35,6 +36,28 @@ export interface Drawn {
 const hardOf = (scene: Scene, place: Place) => {
   const reading = readingOf(scene, pointsOf(scene, place))
   return isLow(scene.view, place) || faultOf(reading, scene) > Math.max(3, reading.names * 0.15)
+}
+
+/** What a person cannot read on a slide with this picture, and the level that is easy to read. */
+export interface Care {
+  says: string
+  level?: number
+}
+/**
+ * A person chose the level on the screen, and the slide keeps it. When its names do not fit with 10 points, the person
+ * must hear it before the file is there.
+ */
+export function careOf(atlas: Atlas, look: Look, paper: Paper = slideSize): Care | undefined {
+  const { hard, scene } = pictureOf(atlas, look, paper)
+  if (!hard) return undefined
+  const part = partOf(atlas, look)
+  const { level = part.levels.length } = scene.atlas.options
+  const [best] = slideLevels(part, scene.view, placeOf(look, paper), { encode: look.encode })
+  const says =
+    part.levels.length > 1 && !(look.only && look.where)
+      ? `Level ${level} has more names than a slide can show with 10 points or more. The slide keeps level ${level}, and some names are small, cut or missing.`
+      : 'This picture has more names than a slide can show with 10 points or more. Some names are small, cut or missing.'
+  return { says, ...(typeof best === 'number' && best < level && { level: best }) }
 }
 
 /** The part of the model that a picture is about, with all its levels. */
@@ -201,10 +224,22 @@ function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
   const { full } = atlas
   const pictures = kept.get(full) ?? new Map<string, Drawn>()
   kept.set(full, pictures)
-  const { view, params, encode, focus, detail, where, finding, asked } = look
+  const { view, params, encode, focus, detail, where, finding, only, asked } = look
   const { theme } = paper
   const place = placeOf(look, paper)
-  const key = JSON.stringify([view, params, encode, focus, detail, where, finding, asked, place, theme])
+  const key = JSON.stringify([
+    view,
+    params,
+    encode,
+    focus,
+    detail,
+    where,
+    finding,
+    only,
+    asked,
+    place,
+    theme,
+  ])
   let drawn = pictures.get(key)
   if (!drawn) {
     const part = partOf(full, look)
@@ -218,18 +253,29 @@ function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
     // the numbers of that level.
     const usual = place.width === slideSize.width && place.height === slideSize.height
     const level = usual ? undefined : slideAtlas(part, viewOf(view), slideSize, look).options.level
-    const scene = slideScene(part, viewOf(view), place, {
-      theme,
-      params,
-      encode,
-      detail: detail ?? (usual ? undefined : (level ?? 'all')),
-      // Two slides with one view can be in one page, so each picture has its own names for its parts.
-      uid: 'd' + Math.floor(random(key)() * 2 ** 32).toString(36),
-      over: marked && ((s) => marksOf(marked, part, 10 / pointsOf(s, place))(s)),
-    })
+    // Two slides with one view can be in one page, so each picture has its own names for its parts.
+    const uid = 'd' + Math.floor(random(key)() * 2 ** 32).toString(36)
+    let hard = false
+    /** A slide with fewer capabilities needs fewer names, so this looks at the model that the picture has. */
+    const draw = (atlas: Atlas, of: View, options: DrawOptions) => {
+      const made = slideScene(atlas, of, place, options)
+      hard = hardOf(made, place)
+      return made
+    }
+    const scene =
+      found && isOnly(look, found)
+        ? onlyScene(part, found, { theme, params, encode, uid }, draw)
+        : draw(part, viewOf(view), {
+            theme,
+            params,
+            encode,
+            detail: detail ?? (usual ? undefined : (level ?? 'all')),
+            uid,
+            over: marked && ((s) => marksOf(marked, part, 10 / pointsOf(s, place))(s)),
+          })
     drawn = {
       scene,
-      hard: hardOf(scene, place),
+      hard,
       headlines: [
         ...(told ? [told] : []),
         ...(fact ? [fact] : []),

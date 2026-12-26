@@ -19,6 +19,8 @@ import type {
 } from './types.js'
 
 const reserved = new Set(['id', 'name', 'short', 'description', 'children', 'collapsed'])
+/** `2026-11`, without a day. */
+export const isMonth = (v: string) => /^\d{4}-\d{2}$/.test(v)
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}(-\d{2})?/.test(v)
 
 /** Months since year 0, with days as a fraction. */
@@ -1007,17 +1009,19 @@ export class Atlas {
 
   /**
    * The date of the model in months since year 0. Without `asOf`, it is the option `now`, and without that the latest
-   * date in the data.
+   * date in the data. A date with only a month, such as `Version November 2026`, is the latest date of the data in it.
    */
   today() {
     return this.memo('today', () => {
-      for (const d of [this.input.asOf, this.options.now]) if (isDate(d)) return toMonths(d)
+      const given = [this.input.asOf, this.options.now].find(isDate)
+      if (given && !isMonth(given)) return toMonths(given)
       let last = 0
       for (const m of this.measures.values())
         if (m.type === 'date')
           for (const r of this.raw.values())
-            if (isDate(r.input[m.id])) last = Math.max(last, toMonths(r.input[m.id] as string))
-      return last
+            if (isDate(r.input[m.id]) && (r.input[m.id] as string).startsWith(given ?? ''))
+              last = Math.max(last, toMonths(r.input[m.id] as string))
+      return last || (given ? toMonths(given) : 0)
     })
   }
 

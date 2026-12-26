@@ -12,7 +12,7 @@ import type {
   SheetReading,
   SheetUse,
 } from '@trohde/capviz'
-import { dateIn, isoDay } from './dates.js'
+import { dateIn, dateOf, isoDay } from './dates.js'
 import { plural } from './dom.js'
 import { columnFault, sheetFault, valueOf, withAnswer, withColumn, withSheet } from './meaning.js'
 
@@ -109,7 +109,17 @@ export class Source {
 
   /** From when the values are, if the file or its name tells it. */
   get date(): string | undefined {
-    return isoDay(this.model.asOf) ?? dateIn(this.file)
+    return dateOf(this.model.asOf) ?? dateIn(this.file)
+  }
+  /** Where the date comes from, for the user. */
+  get dated(): string {
+    return isoDay(this.model.asOf)
+      ? this.reading
+        ? 'The sheet has this date'
+        : 'The file has this date'
+      : dateIn(this.file)
+        ? 'The name of the file has this date'
+        : 'No date in the file, so this is today'
   }
 
   /** `check` tells why a reading is not what the user wants. Then all stays as it was. */

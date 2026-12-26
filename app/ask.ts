@@ -2,9 +2,9 @@ import { viewOf } from '@trohde/capviz'
 import type { Atlas, Hit } from '@trohde/capviz'
 import type { Asked, Headline, Look } from '@trohde/capviz/answers'
 import { el, get, plural } from './dom.js'
-import { headline, promise } from './headline.js'
+import { headline, promise, showRows } from './headline.js'
 import { filtering } from './list.js'
-import { rows, sourceOf } from './proof.js'
+import { rows } from './proof.js'
 import { painted } from './slides.js'
 import { answers, orders } from './stage.js'
 import type { Stage } from './stage.js'
@@ -27,14 +27,18 @@ interface Row {
 }
 
 const picture = () => el('span', { class: 'ask-shot' })
-const looks = ({ view, params, encode, focus, detail, where }: Look): Look => ({
+const looks = ({ view, params, encode, focus, detail, where, asked }: Look): Look => ({
   view,
   ...(params && { params }),
   ...(encode && { encode }),
   ...(focus && { focus }),
   ...(detail !== undefined && { detail }),
   ...(where && { where }),
+  ...(asked && { asked }),
 })
+
+/** The part of the model and the view: another one is no answer to the question in the field. */
+const placeOf = ({ view, focus }: Look) => view + ' ' + (focus ?? '')
 
 /** The words that a person sees in the empty field, for a wide, a narrow and a very narrow one. */
 const hints: [least: number, text: string][] = [
@@ -65,6 +69,7 @@ class Asking {
   private answered = ''
   /** A person pressed Enter before the answers were ready. */
   private eager = false
+  private calm = false
   private timer = 0
   private send: ((m: Message) => void) | null = null
   private sent: unknown
@@ -88,7 +93,7 @@ class Asking {
       'aria-controls': 'ask-list',
       'aria-autocomplete': 'list',
       oninput: () => this.typed(),
-      onfocus: () => this.open(),
+      onfocus: () => this.calm || this.open(),
       onclick: () => this.open(),
       onkeydown: (e: KeyboardEvent) => this.key(e),
       // A long question starts with its first word again.
@@ -151,11 +156,7 @@ class Asking {
       this.input.select()
     })
     stage.on(() => {
-      if (this.proven && this.proven !== this.stage.atlas) {
-        this.proven = null
-        if (rows(this.stage).kind === 'fact') rows(this.stage).close(false)
-      }
-      if (this.opened && this.opened !== this.stage.look.view) {
+      if (this.opened && this.opened !== placeOf(this.stage.look)) {
         this.opened = ''
         if (document.activeElement !== this.input) this.input.value = ''
       }
@@ -361,7 +362,8 @@ class Asking {
   }
 
   /** The number that the question asks for, with the first rows behind it. */
-  private number(fact: Headline, look?: Look) {
+  private number(fact: Headline & { look?: Look }, question: string) {
+    const look = looks({ view: 'map', ...fact.look, asked: question })
     const { how, columns, rows, more = 0 } = fact.proof
     const shown = rows.slice(0, 4)
     const left = rows.length - shown.length + more
@@ -488,11 +490,7 @@ class Asking {
     }
     if (deck) this.offer(deck)
     if (named) this.found()
-    if (fact)
-      this.number(
-        fact,
-        answers.find((a) => a.ready),
-      )
+    if (fact) this.number(fact, asked.question)
     // The map shows the marks best. So the line of the list opens it, and it is not an answer of its own.
     const map = list ? answers.findIndex((a) => a.view === 'map') : -1
     if (list) {
@@ -598,7 +596,10 @@ class Asking {
 
   private key(e: KeyboardEvent) {
     if (e.isComposing) return
-    const { rows } = this
+    const { rows, input } = this
+    // The key that goes to this field is not a part of the new question.
+    if (e.key === '/' && input.selectionStart === 0 && input.selectionEnd === input.value.length)
+      return e.preventDefault()
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       if (this.panel.hidden) return this.open()
@@ -640,46 +641,30 @@ class Asking {
       this.input.value = ''
       orders.deck?.(deck)
     }
-    if (fact) document.body.classList.add('with-rows')
-    if (!look) return void (fact && this.prove(fact))
-    this.opened = look.view
+    if (!look) return
+    this.opened = placeOf(look)
     // The answer that a person chose stays the headline, also when the picture has marks.
     const { question } = row.element.dataset
-    if (question) promise(row.element.querySelector('.ask-line')!.textContent!)
+    if (fact) promise(fact.text)
+    else if (question) promise(row.element.querySelector('.ask-line')!.textContent!)
     // The list takes a part of the width, so the picture has its new size from the beginning.
-    if (where) {
+    if (where || fact) {
       document.body.classList.add('with-rows')
-      this.filter.expect()
+      rows(stage).opener(() => {
+        // The answers stay closed until the person asks again.
+        this.calm = true
+        this.input.focus({ preventScroll: true })
+        // The next key begins a new question.
+        this.input.select()
+        this.calm = false
+      })
     }
+    if (where) this.filter.expect()
     stage.show(look)
-    if (fact) return this.prove(fact)
+    if (fact) return showRows()
     // The next Tab goes to the rows behind the answer, and a screen reader says the answer.
     if (!where) document.querySelector<HTMLElement>('.headline')!.focus({ preventScroll: true })
   }
-
-  /** The number of the question and all its rows, at the side of the picture. It is true for the model of now only. */
-  private async prove(fact: Headline) {
-    const { stage } = this
-    const { dateText } = await answers()
-    const { atlas } = stage
-    const source = sourceOf(stage, dateText)
-    this.proven = atlas
-    await rows(stage).show({
-      kind: 'fact',
-      title: fact.text,
-      lead: [
-        fact.proof.how,
-        source
-          .slice(1)
-          .map(([k, v]) => `${k}: ${v}`)
-          .join(' '),
-      ],
-      proof: fact.proof,
-      about: [['Answer', fact.text], ...source],
-      file: atlas.name + ' answer',
-    })
-  }
-  private proven: Atlas | null = null
 }
 
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')

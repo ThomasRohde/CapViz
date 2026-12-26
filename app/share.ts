@@ -1,12 +1,21 @@
 import { draw, embedFonts, toDeck, toPng, toSvg, toWorkbook } from '@trohde/capviz'
-import type { Atlas, DrawOptions, Encoding, ModelInput, Mounted, Scene, View } from '@trohde/capviz'
+import type {
+  Atlas,
+  DrawOptions,
+  Encoding,
+  ModelInput,
+  MountOptions,
+  Mounted,
+  Scene,
+  View,
+} from '@trohde/capviz'
 import { copy, el, get, light, save, toast } from './dom.js'
 
 export interface Shared {
   atlas: Atlas
   model: ModelInput
   handle: Mounted
-  options: DrawOptions
+  options: DrawOptions & Pick<MountOptions, 'sketch'>
   /** The measures that the user picked for a view. */
   encode: (view: View) => Encoding | undefined
   /** The file of the sample, or null for a model of the user. */
@@ -63,8 +72,10 @@ const levelLine = 20
  * The picture on the screen, for a file. It says its level, because nobody sees there the line that is above the view.
  * That line of text takes its own height, so the picture stays the same.
  */
-export function fileScene(atlas: Atlas, scene: Scene | null, options: DrawOptions): Scene | null {
+export function fileScene(atlas: Atlas, scene: Scene | null, options: Shared['options']): Scene | null {
   if (!scene) return null
+  // The map with only the capabilities of a filter has no levels.
+  if (options.sketch) return scene
   const { atlas: shows, view, width, height, values } = scene
   const { level } = shows.options
   // The complete model needs no line. The deep map has all levels, and the file keeps the part that is on the screen.
@@ -91,7 +102,12 @@ async function run(kind: string, shared: Shared) {
   if (kind === 'deck') return present(shared)
   const css = await (fonts ??= embedFonts('../fonts/fonts.css'))
   const scene = kind.startsWith('poster')
-    ? draw(atlas, handle.view, { ...options, frame: 'poster', width: 1440, height: 960 })
+    ? (options.sketch ?? draw)(atlas, handle.view, {
+        ...options,
+        frame: 'poster',
+        width: 1440,
+        height: 960,
+      })
     : fileScene(atlas, handle.scene, options)
   if (!scene) return toast('This view needs more data')
   if (kind.endsWith('svg'))

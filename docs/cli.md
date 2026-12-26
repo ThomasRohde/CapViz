@@ -155,7 +155,7 @@ capviz deck new.xlsx --from deck.json --out board.pptx
 - `--about` takes any question, or one of the usual reasons: `invest`, `save`, `stop`, `target`, `changed`, `first`, `domain` and `what`. `capviz deck` alone tells what each one is about.
 - `--slides 4` makes it shorter, and `--focus Payments` makes it about one part.
 - In a template, the slides get its layouts, colours, fonts and logo. `draw --out deck.pptx` takes `--template` too.
-- With `--from`, the headlines of CapViz are those of the new data. Your own headlines stay, and CapViz tells which ones are not true now.
+- With `--from`, the headlines of CapViz are those of the new data. Your own headlines stay, and CapViz tells which ones are not true now, and which ones need a look because the number of CapViz for their picture is different.
 
 ## Your own headlines
 

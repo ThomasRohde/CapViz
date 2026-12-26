@@ -193,3 +193,13 @@ export function difference(old: string, now: string, atlas: Atlas): string {
   }
   return out.join(' ') || 'The values are the same, in other words or in another order.'
 }
+
+/** What a person must know whose own headline stands above a picture for which CapViz says something else now. */
+export function newsFor(old: string, now: string, atlas: Atlas): string {
+  const [a, b] = [patternOf(old, atlas), patternOf(now, atlas)]
+  const moved = a.slots.flatMap((s, i) => (s === b.slots[i] ? [] : [[s, b.slots[i]]]))
+  const [one] = moved
+  return a.words.join(' ') === b.words.join(' ') && moved.length === 1 && one.every((s) => s && isNumber(s))
+    ? `Look: the number of CapViz for this picture was ${one[0]} and is ${one[1]} now.`
+    : `Look: CapViz said about this picture: ${old}. It says now: ${now}.`
+}

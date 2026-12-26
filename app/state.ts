@@ -42,6 +42,8 @@ export function readAddress(q = inAddress()): State {
     'embed',
     'where',
     'finding',
+    'asked',
+    'only',
   ]
   if (old) reserved.push('level')
   const state: State = {

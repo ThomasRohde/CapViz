@@ -1,4 +1,4 @@
-import type { Found, Proof, ProofRow } from '@trohde/capviz/answers'
+import type { Found, Headline, Proof, ProofRow } from '@trohde/capviz/answers'
 import { copy, el, plural, save, toast } from './dom.js'
 import { answers } from './stage.js'
 import type { Stage } from './stage.js'
@@ -7,11 +7,8 @@ type Library = Awaited<ReturnType<typeof answers>>
 
 /** What stands in the panel with the rows. */
 export interface Sheet {
-  /**
-   * `proof`: where the number of the headline comes from. `list`: what the filter finds. `fact`: the rows of a number
-   * that a question asked for.
-   */
-  kind: 'proof' | 'list' | 'fact'
+  /** `proof`: where the number of the headline comes from. `list`: what the filter finds. */
+  kind: 'proof' | 'list'
   title: string
   /** The sentences above the rows. */
   lead: readonly string[]
@@ -31,6 +28,11 @@ const decimal = (1.5).toLocaleString().includes(',') ? ',' : '.'
 const value = (v: string | number | undefined | null) =>
   typeof v === 'number' ? v.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : (v ?? '')
 
+const activeButton = () => {
+  const e = document.activeElement
+  return e instanceof HTMLElement && e !== document.body ? e : null
+}
+
 /** The rows behind a sentence or a filter, at the right of the picture. On a phone, they are below it. */
 export class Rows {
   private readonly box = el('section', { class: 'rows', id: 'rows', hidden: true })
@@ -43,6 +45,8 @@ export class Rows {
   private after: (() => void)[] = []
   /** The element that had the focus before the panel opened. */
   private from: HTMLElement | null = null
+  private back: (() => void) | null = null
+  private asked = false
 
   constructor(private readonly stage: Stage) {
     document.querySelector('.plate')!.after(this.box)
@@ -65,6 +69,11 @@ export class Rows {
   get kind() {
     return this.sheet?.kind ?? null
   }
+  /** A question opens the next rows. They get the focus, and after them `back` takes it. */
+  opener(back: () => void) {
+    this.back = back
+    this.asked = true
+  }
   /** Hear when the panel closes. */
   closed(f: () => void) {
     this.after.push(f)
@@ -74,7 +83,12 @@ export class Rows {
   async show(sheet: Sheet) {
     const { allRows } = await answers()
     const same = this.sheet?.kind === sheet.kind
-    if (!this.sheet) this.from = document.activeElement as HTMLElement | null
+    if (!this.sheet) {
+      this.from = activeButton()
+      this.height = scrollY
+    }
+    const { asked } = this
+    this.asked = false
     this.sheet = sheet
     this.list = allRows(sheet.proof)
     const top = same ? this.scroll.scrollTop : 0
@@ -86,21 +100,32 @@ export class Rows {
     this.scroll.scrollTop = top
     this.draw()
     // The new parts of the panel take the place of the element that had the focus.
-    if (same && (!inside || this.box.contains(document.activeElement))) return
+    if (same && !asked && (!inside || this.box.contains(document.activeElement))) return
     // On a phone, the panel is below the picture, so the page goes there.
     if (!same && matchMedia('(max-width: 860px)').matches) this.box.scrollIntoView({ block: 'start' })
     this.box.querySelector<HTMLElement>('h2')!.focus({ preventScroll: true })
   }
 
+  /** Where the page was before the panel opened. */
+  private height = 0
   close(focus = true) {
     if (!this.sheet) return
     this.sheet = null
     this.box.hidden = true
     document.body.classList.remove('with-rows')
     for (const f of this.after) f()
+    // The page went down to the panel. Without the panel, the answer is the thing to see.
+    if (matchMedia('(max-width: 860px)').matches) scrollTo(0, this.height)
+    const { from, back: other } = this
+    this.from = this.back = null
     if (!focus) return
-    const back = this.from?.isConnected ? this.from : document.getElementById('list-open')
-    back?.focus({ preventScroll: true })
+    if (other) return other()
+    const back = [
+      from,
+      document.getElementById('list-open'),
+      document.querySelector<HTMLElement>('.headline'),
+    ]
+    back.find((e) => e?.isConnected && e.offsetParent)?.focus({ preventScroll: true })
   }
 
   private fill({ title, lead, proof }: Sheet) {
@@ -257,6 +282,16 @@ export class Rows {
   }
 }
 
+const facts = new WeakMap<Stage['atlas'], Map<string, Headline | null>>()
+/** The fact that a question asks for, with the data of now. */
+export function factBy(library: Library, atlas: Stage['atlas'], question: string): Headline | null {
+  const all = facts.get(atlas) ?? new Map<string, Headline | null>()
+  facts.set(atlas, all)
+  let fact = all.get(question)
+  if (fact === undefined) all.set(question, (fact = library.ask(question, atlas).fact ?? null))
+  return fact
+}
+
 const kept = new WeakMap<Stage['atlas'], Map<string, Found | null>>()
 /**
  * What the filter of the picture finds. The list is always about the complete model, because a click in it can open a
@@ -285,11 +320,12 @@ export function foundBy(library: Library, { atlas, look }: Stage, part = false):
 
 /** Where the data comes from, for a person who asks who said this and when. */
 export function sourceOf({ atlas }: Stage, dateText: (date: string) => string): [string, string][] {
-  const { source, asOf } = atlas.input
+  const { source, asOf, asOfKind } = atlas.input
+  const label = asOfKind === 'import' ? 'Day of the import' : 'Date of the data'
   return [
     ['Model', atlas.name],
     ...(source ? [['Source', source] as [string, string]] : []),
-    ...(asOf ? [['Date of the data', dateText(String(asOf))] as [string, string]] : []),
+    ...(asOf ? [[label, dateText(String(asOf))] as [string, string]] : []),
   ]
 }
 

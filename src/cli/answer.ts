@@ -1,6 +1,7 @@
 import { ask, questionIn, suggest, topicsOf } from '../answer/ask.js'
 import { pictureOf, partOf as partFor } from '../answer/deck-scene.js'
 import type { Drawn } from '../answer/deck-scene.js'
+import { isOnly, onlyScene } from '../answer/only.js'
 import { deckBytes } from '../answer/deck.js'
 import { repeats } from '../answer/deck-same.js'
 import { marksFor } from '../answer/marks.js'
@@ -76,7 +77,10 @@ function poster(
   { input, style }: { input: Input; style: Style },
 ) {
   const part = partFor(atlas, look)
-  return draw(part, look.view, {
+  const few = pictureOf(atlas, look).found
+  const paint = (options: NonNullable<Parameters<typeof draw>[2]>) =>
+    few && isOnly(look, few) ? onlyScene(part, few, options) : draw(part, look.view, options)
+  return paint({
     theme: style.theme,
     fonts: 'atlas',
     frame: 'poster',

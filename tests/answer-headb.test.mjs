@@ -299,7 +299,13 @@ const first = {
     }
     if (ends.length > 1) says(h.text, share(ends.length, items.length, 'system'))
     says(h.text, share(above.size, all.length, word, plural(word)))
-    assert.equal(size(h), above.size)
+    // The sentence counts the systems first, so they are the rows, and each one tells who stands on it.
+    assert.equal(size(h), ends.length > 1 ? ends.length : above.size)
+    if (ends.length > 1 && !h.proof.more) {
+      const named = new Set(h.proof.rows.flatMap((r) => String(r.values.at(-1)).split('; ')))
+      // Capabilities side by side in a domain are a group with the name of the domain.
+      assert.deepEqual([...named].sort(), [...new Set([...above].map((g) => g.name ?? g.up.name))].sort())
+    }
   },
   compass(p, s, h) {
     const id = s.values.capability

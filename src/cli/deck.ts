@@ -89,7 +89,7 @@ function withWords(deck: SavedDeck, input: Input): SavedDeck {
     slides: deck.slides.map((slide) => {
       const headline = headlines.get(slide.id)?.at(-1)
       const own = texts.get(slide.id)
-      const { nth: _, ...rest } = slide
+      const { nth: _, said: __, ...rest } = slide
       return {
         ...(headline === undefined ? slide : { ...rest, headline, own: true }),
         ...(own && { texts: own }),
@@ -139,6 +139,7 @@ function slideLines({ slide, review, headline, was, drawn }: Shown, at: number):
     ...(from
       ? [`   - Proof${from.text === headline ? '' : ` of "${line(from.text)}"`}: ${proofLine(from.proof)}`]
       : []),
+    ...(review.state === 'look' ? [`   - ${line(review.because!)}`] : []),
     ...(slide.own ? truthOf(review.checked, 'your headline') : []).map((l) => '   - ' + l),
     ...(review.texts ?? []).flatMap((c) => truthOf(c, 'your sentence')).map((l) => '   - ' + l),
     ...(slide.notes?.startsWith('Look at this picture with care')
@@ -274,6 +275,11 @@ export async function deck(input: Input): Promise<Result> {
               ...(count('false')
                 ? [
                     `${many(count('false'), 'sentence')} of a person ${count('false') === 1 ? 'is' : 'are'} not true now`,
+                  ]
+                : []),
+              ...(count('look')
+                ? [
+                    `${many(count('look'), 'headline')} of a person ${count('look') === 1 ? 'needs' : 'need'} a look`,
                   ]
                 : []),
               ...(count('gone')

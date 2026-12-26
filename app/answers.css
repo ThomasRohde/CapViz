@@ -587,7 +587,7 @@
   color: var(--hush);
 }
 /* The list beside the picture says the same number. */
-.filter .count.again > :not(.lost, .help) {
+.filter .count.again > :not(.lost, .help, .rings) {
   display: none;
 }
 .filter .count b {
@@ -599,6 +599,18 @@
 }
 .show-list:hover {
   background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.show-list[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.filter .rings i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin: 0 6px -1px 0;
+  border: 2.5px solid #d6248a;
+  border-radius: 3px;
 }
 .condition {
   position: absolute;
@@ -858,7 +870,7 @@ body.with-rows:not(.editing) {
   .bar kbd {
     display: none;
   }
-  .ask-field input {
+  .ask-field input:placeholder-shown {
     padding-right: 13px;
   }
   .answer {
@@ -923,6 +935,9 @@ body.with-rows:not(.editing) {
   .ask-field input {
     height: 44px;
     font-size: 16px;
+  }
+  .ask-field input:not(:placeholder-shown) {
+    padding-right: 46px;
   }
   .ask-field .wipe {
     width: 40px;

@@ -418,7 +418,7 @@ test('the marks of a filter and of a sentence are in the slide, its picture and 
     version: 1,
     title: 'Marks',
     slides: [
-      { id: 'filter', view: 'map', headline: '', where: 'maturity < 2' },
+      { id: 'filter', view: 'map', headline: '', where: 'maturity < 2', only: false },
       { id: 'sentence', view: 'relief', headline: '', finding: 2 },
     ],
   }

@@ -322,6 +322,8 @@ class Editor {
           if (empty(v)) delete this.rest[k]
           else this.rest[k] = v
         }
+        // Somebody told the date now.
+        if ('asOf' in e.values && !('asOfKind' in e.values)) delete this.rest.asOfKind
         return
       default:
         throw new ModelError('unknown-edit', 'CapViz does not know the edit ' + String((e as Edit).do))

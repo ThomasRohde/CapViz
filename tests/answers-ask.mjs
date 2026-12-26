@@ -340,18 +340,30 @@ try {
   assert.ok((await sum.locator('.ask-row:not(.fact)').count()) >= 1)
   await sum.press('#ask', 'Enter')
   await sum.waitForSelector('#rows [data-row]')
-  assert.ok((await text('#rows h2', sum)).includes(total))
+  assert.ok((await text('#headline', sum)).includes(total))
   const amounts = await sum
     .locator('#rows tbody tr')
     .evaluateAll((rows) => rows.map((r) => Number(r.children[1].textContent)))
   assert.equal(amounts.length, new Set(bank.map((n) => n.domain)).size)
   assert.ok(Math.abs(amounts.reduce((a, v) => a + v, 0) - money) < 0.1, String(amounts))
-  // The number is about the model of now, so it goes away after a change.
+  // The number is about the model of now, so the headline and its rows follow a change.
   await sum.evaluate(
     (id) => window.atlasApp.work.edit([{ do: 'set', id, values: { spend: 60 } }], 'Test'),
     bank[0].id,
   )
-  await sum.waitForSelector('#rows', { state: 'hidden' })
+  const later = money - bank[0].spend + 60
+  const laterText = later.toLocaleString('en-GB', { maximumFractionDigits: 2 })
+  await sum.waitForFunction((t) => document.querySelector('#headline').textContent.includes(t), laterText)
+  await sum.waitForFunction(
+    (whole) =>
+      Math.abs(
+        [...document.querySelectorAll('#rows tbody tr')].reduce(
+          (a, r) => a + Number(r.children[1].textContent),
+          0,
+        ) - whole,
+      ) < 0.1,
+    later,
+  )
 
   // The data does not have what the question needs. The person sees that first, and Enter opens nothing.
   await sum.fill('#ask', 'Which partners do we depend on?')

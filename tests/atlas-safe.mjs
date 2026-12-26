@@ -324,8 +324,9 @@ try {
   await p.waitForSelector('#line', { state: 'hidden' })
   await p.goto(base + 'mark.svg')
   await p.goto(base + '#view=map&model=m-not0here')
-  await ready(p)
-  await p.waitForSelector('#toast >> text=The model of this address is not in this browser.')
+  // Another map in its place would be a wrong answer, so the page says it and shows no map.
+  await p.waitForSelector('h1 >> text=This map is not in your browser')
+  assert.equal(await p.locator('svg [data-cap]').count(), 0)
 
   // 7. Back with a text in an open cell, and two quick steps ---------------------------------------------------
   await p.goto(base + '?view=map&model=university')

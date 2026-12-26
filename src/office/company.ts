@@ -600,7 +600,7 @@ class CompanyDesign implements Design {
       placesIn(room, scale, p.findings.length > 0, needsLine(t, layout), p.links.length, wide)
     const wide = p.findings.length > 0 && isWide(p.shape, places(false).picture, places(true).picture)
     const at = places(wide)
-    const sizes = (wide ? [14, 13, 12] : [16, 15, 14, 13, 12]).map((s) =>
+    const sizes = (wide ? [14, 13, 12] : [16, 15, 14, 13, 12, 11, 10]).map((s) =>
       Math.max(9, Math.round(s * scale * 2) / 2),
     )
     const gap = (wide ? 3 : 9) * scale

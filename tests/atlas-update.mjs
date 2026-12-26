@@ -88,6 +88,17 @@ try {
   const file = async (page, f) => {
     await page.click('#own-open')
     await page.setInputFiles('#update input[type=file]', f)
+  }
+  /** A file that a person drops, without a word about what it is. */
+  const dropped = async (page, name, model) => {
+    await page.evaluate(
+      ([name, content]) => {
+        const dataTransfer = new DataTransfer()
+        dataTransfer.items.add(new File([content], name))
+        document.body.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true }))
+      },
+      [name, JSON.stringify(model)],
+    )
     await page.waitForSelector('#update .up-way.first')
   }
 
@@ -105,7 +116,7 @@ try {
   ])
 
   // The file is probably the next version of this model, so that is the first choice.
-  await file(page, json('december.json', december))
+  await dropped(page, 'december.json', december)
   assert.equal(await page.locator('.up-way.first').getAttribute('data-way'), 'file')
   assert.match(
     await text(page, '.up-choose p'),
@@ -222,8 +233,8 @@ try {
   await page.evaluate(() => window.atlasApp.work.flush())
   await page.reload()
   await page.waitForFunction(() => window.atlasApp?.work.card)
+  // With "Open a newer file of this model", there is no second question.
   await file(page, json('december.json', december))
-  await page.click('.up-way.first')
   await review(page)
   assert.equal(await text(page, '.up-lead'), 'Nothing new in december.json')
   assert.equal(await page.locator('#up-take').isDisabled(), true)
@@ -246,7 +257,6 @@ try {
   })
   const other = { ...december, roots: december.roots.filter((r) => r.id !== '5').map(euro) }
   await file(small, json('euro.json', other))
-  await small.click('.up-way.first')
   await review(small)
   const spend = async () =>
     Number((await small.locator('[data-total=spend] td').nth(1).textContent()).replaceAll(',', ''))
@@ -332,7 +342,6 @@ try {
   })
   const update = async (f) => {
     await file(months, f)
-    await months.click('.up-way.first')
     await review(months)
   }
   const counts = () =>
@@ -395,7 +404,7 @@ try {
   await review(months)
   assert.equal(await text(months, '#up-take'), 'Take 2 changes')
   await months.keyboard.press('Escape')
-  await file(months, json('fifth.json', shop({ c00: 4 }, ['c13'])))
+  await dropped(months, 'fifth.json', shop({ c00: 4 }, ['c13']))
   assert.equal(await months.locator('.up-way.first').getAttribute('data-way'), 'file')
   await months.keyboard.press('Escape')
 

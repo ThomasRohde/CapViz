@@ -304,7 +304,7 @@ body.decking {
   flex: 1;
   min-width: 0;
 }
-.deck-names input {
+:is(.deck-title, .deck-sub) {
   display: block;
   width: calc(100% + 16px);
   margin-left: -8px;
@@ -312,12 +312,13 @@ body.decking {
   border: 0;
   border-radius: 6px;
   background: none;
-  text-overflow: ellipsis;
+  resize: none;
+  overflow: hidden;
 }
-:is(.deck-names input, .deck-paper textarea):hover {
+:is(.deck-names textarea, .deck-paper textarea):hover {
   background: var(--soft);
 }
-:is(.deck-names input, .deck-paper textarea, .deck-notes, .deck-own input, .deck-more input):focus {
+:is(.deck-names textarea, .deck-paper textarea, .deck-notes, .deck-own input, .deck-more input):focus {
   outline: 2px solid #3d8fd9;
   outline-offset: 0;
   background: var(--page);
@@ -608,7 +609,7 @@ body.decking {
   color: var(--ink);
   font-weight: 600;
 }
-.deck-check:is(.false, .changed, .gone) h3 {
+.deck-check:is(.false, .changed, .look, .gone) h3 {
   color: var(--care);
 }
 .deck-check dl {

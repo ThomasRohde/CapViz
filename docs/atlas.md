@@ -27,9 +27,13 @@ Above each view is a headline: the first thing that the data says. **See the row
 | _payment proc_                    | The capability with that name, on any level                                                 |
 | _a deck for the board_            | A complete deck that you can change                                                         |
 
+When a filter finds 60 capabilities or fewer, the map has only these, in their domains, and you can read each name. **Only these 11** changes between this map and the complete map with rings. A number in a ring tells how many of the found ones are inside that box.
+
 The rings also go into the picture, the slide, the deck and the link. The same is true for a sentence that you select at the right of the view.
 
-After you [update your model](#a-newer-file-of-your-model), the deck tells which of its headlines are not true any more. One click takes the new ones.
+After you [update your model](#a-newer-file-of-your-model), the deck tells which of its headlines are not true any more. One click takes the new ones. A title in your own words stays. When CapViz now has a different number for its picture, the slide says **Look**, with the number of before and of now.
+
+A slide shows the level that you see. When it has more names than a slide can show with 10 points or more, Atlas tells you before it makes the file.
 
 ## Your data
 
@@ -123,6 +127,7 @@ Choose the sample **Universal bank** to try this. It is invented, and it has 3,0
 - **Go in.** Atlas shows the deepest level with readable names. Double-click a capability to open it, and the view shows what is inside. With the keyboard, press Enter two times.
 - **Go back.** The path above the view shows where you are, such as _Universal bank / Payments / Card payments_. Select a name in it, or press Backspace.
 - **See more or less.** The buttons + and − beside the path show one level more or less.
+- **Use the keyboard.** The views at the left are one stop: go from one to the next with the arrow keys. The two links before them jump to the menu and to the answer.
 - **Find a name.** Press `/`. The field looks at all levels. Select a result, and Atlas opens the part of the model where it is.
 - **See all of it.** The [deep map](views.md#deep-map) holds all levels on one sheet. Turn the wheel to zoom in, and more names come.
 

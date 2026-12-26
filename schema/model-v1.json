@@ -53,6 +53,10 @@
           "description": "The date of the model, for example 2026-12-01. Ages count back from it. Without it, CapViz uses the latest date in the data.",
           "pattern": "^\\d{4}-\\d{2}(-\\d{2})?"
         },
+        "asOfKind": {
+          "description": "With import, asOf is only the day of the import, because nothing told the date of the values.",
+          "enum": ["import"]
+        },
         "roots": {
           "description": "The capabilities at the top level.",
           "type": "array",

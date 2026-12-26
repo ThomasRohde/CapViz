@@ -1,5 +1,15 @@
 import { mergeModels, mount, overview, viewOf, views } from '@trohde/capviz'
-import type { Atlas, Channel, Detail, ModelInput, Mounted, Scene, View } from '@trohde/capviz'
+import type {
+  Atlas,
+  Channel,
+  Detail,
+  DrawOptions,
+  ModelInput,
+  MountOptions,
+  Mounted,
+  Scene,
+  View,
+} from '@trohde/capviz'
 import { questions } from './ask.js'
 import { away } from './away.js'
 import { Check } from './check.js'
@@ -9,6 +19,7 @@ import { Editor } from './editor.js'
 import { Line } from './line.js'
 import { Notes } from './notes.js'
 import { Own } from './own.js'
+import { factBy, foundBy } from './proof.js'
 import type { About } from './own.js'
 import { Rail } from './rail.js'
 import { samples } from './samples.js'
@@ -17,7 +28,7 @@ import type { Handle } from './shared-file.js'
 import { Shelf } from './shelf.js'
 import { Side } from './side.js'
 import { why } from './source.js'
-import { answers, answersNow } from './stage.js'
+import { answers, answersNow, completed } from './stage.js'
 import type { Room, Stage } from './stage.js'
 import { emptyBin, store } from './store.js'
 import type { Card } from './store.js'
@@ -60,10 +71,15 @@ let thumbs = 0
 let where = inAddress().get('where')
 /** The sentence beside the view that a person chose: its number from 1. Its capabilities have the marks then. */
 let finding = Number(inAddress().get('finding')) || null
+/** The question whose fact is the headline, such as `What does Payments cost?` */
+let asked = inAddress().get('asked')
 /** The words of that sentence. In another picture they are different, and then the choice is over. */
 let chosen = ''
 /** The marks on the screen. The files get the same ones. */
-let over: Parameters<Mounted['update']>[0]['over']
+let over: DrawOptions['over']
+/** The map with only the found capabilities. A person can choose the complete map with marks: `false`. */
+let only = inAddress().has('only') ? inAddress().get('only') === '1' : null
+let sketch: MountOptions['sketch']
 const hearers: (() => void)[] = []
 const markers: (() => void)[] = []
 /** An earlier version on the screen, in the place of the model. Nobody can change it. */
@@ -71,7 +87,7 @@ let old: Atlas | null = null
 
 /** The opened part of the model, with all its levels. */
 const part = () => (state.focus ? atlas.with({ focus: state.focus }) : atlas)
-const detail = (): Detail => state.level ?? 'auto'
+const detail = (): Detail => (sketch ? 'all' : (state.level ?? 'auto'))
 const theme = () => (state.dark ? 'dark' : 'light')
 const phone = matchMedia('(max-width: 640px)')
 /** The drawing of each view on a phone: its width, its height for each unit of width, and its smallest name. */
@@ -151,7 +167,10 @@ const notes = new Notes({
   },
   go: (view, id) => {
     state.select = id
+    // This is a new question, so the filter of the last one is over.
+    where = null
     go(view)
+    for (const f of markers) f()
   },
   open: (id) => first.open(id),
   ready: (view) => rail.ready.includes(view),
@@ -246,11 +265,12 @@ const shared = () => ({
   options: {
     theme: theme() as 'light' | 'dark',
     fonts: 'atlas' as const,
-    params: state.params,
+    params: stage.look.params ?? {},
     encode: encodingOf(state, first.view),
     focus: state.focus,
-    detail: detail(),
+    detail: stage.look.detail ?? detail(),
     over,
+    sketch,
     // A file from a phone has the same short names as its screen.
     ...(phone.matches &&
       small[state.view] && { minText: small[state.view][2] ?? 0, names: 'short' as const }),
@@ -321,7 +341,7 @@ function drawn(scene: Scene | null) {
       void mark()
       address()
     } else chosen = says || ''
-    notes.show(atlas, first.atlas, scene, state.select, finding)
+    notes.show(atlas, around(), scene, state.select, finding)
     for (const f of hearers) f()
   })
 }
@@ -331,7 +351,9 @@ function address(push = false) {
   const url =
     writeAddress(state, state.params) +
     (where ? '&where=' + encodeURIComponent(where) : '') +
-    (finding ? '&finding=' + finding : '')
+    (finding ? '&finding=' + finding : '') +
+    (asked ? '&asked=' + encodeURIComponent(asked) : '') +
+    (where && only !== null ? '&only=' + (only ? 1 : 0) : '')
   if (state.model === work.id) work.memo({ last: url.slice(1) })
   if (push) history.pushState(null, '', location.pathname + url)
   else history.replaceState(null, '', location.pathname + url)
@@ -371,10 +393,17 @@ function start() {
 }
 
 /** The user opened a capability, or went back up. The other parts of the page follow. */
+/** The picture before the editor led the view into another part. When the editor closes, it comes back. */
+let led: { focus: string | null; select: string | null; asked: string | null } | null = null
+let leading = false
+
 function opened(id: string | null) {
+  // The person opened this part, so it stays.
+  if (!leading) led = null
   // A zoom over the deep map passes many capabilities. They are not steps for the Back button.
   const step = !first.view.sheet
   state.focus = id
+  forgetFact()
   if (first.focus !== id) first.update({ focus: id })
   if (second && second.focus !== id) second.update({ focus: id })
   table.show(state.select)
@@ -398,31 +427,43 @@ function go(view: string, params: Record<string, string | number> = {}, push = t
   }
   state.view = view
   state.params = params
-  // The sentence belongs to the last picture.
+  // The sentence and the fact belong to the last picture.
   finding = null
+  asked = null
+  if (led) led.asked = null
   over = marks()
   first.update({
     ...look(view, !!second),
+    ...drawing(),
     view,
     params,
     encode: encodingOf(state, viewOf(view)),
     selected: state.select,
     highlight: null,
-    over,
   })
   rail.mark(view)
   address(push)
 }
 
+/** The capabilities around the picture. A picture with only a few of them is not all that a person can go to. */
+const around = () =>
+  sketch ? atlas.with({ level: Math.min(state.level ?? 2, atlas.levels.length) }) : first.atlas
+
 function select(id: string | null, fromView = false) {
+  const was = state.select
   // A capability can be in a part that is not visible now. The page follows on the way to it, so it must know the new one.
   state.select = id
-  if (!fromView && id) first.reveal(id)
-  else if (!fromView) first.select(null)
+  if (!fromView && id) {
+    const before = { focus: state.focus, select: was, asked }
+    leading = table.open
+    first.reveal(id)
+    leading = false
+    if (table.open && state.focus !== before.focus) led ??= before
+  } else if (!fromView) first.select(null)
   // The way to it also takes away the old selection.
   state.select = id
   second?.select(id)
-  notes.show(atlas, first.atlas, first.scene, id, finding)
+  notes.show(atlas, around(), first.scene, id, finding)
   table.show(id)
   address()
 }
@@ -447,7 +488,18 @@ function editor(on: boolean) {
   table.toggle(on, state.select)
   first.update({ motion: on ? pace() : undefined })
   side.refresh()
-  if (was && !on) pictures(100)
+  if (was && !on) {
+    const back = led
+    led = null
+    if (back) {
+      select(back.select)
+      if (state.focus !== back.focus) opened(back.focus)
+      asked = back.asked
+      void mark()
+      address()
+    }
+    pictures(100)
+  }
 }
 
 new Versions(work, side, line, {
@@ -552,7 +604,7 @@ async function create(data: ModelInput, about: About) {
 /** Another model is open. The view starts at its top. */
 function arrived() {
   state = atTop(state)
-  where = finding = null
+  where = finding = asked = only = null
   void mark()
   renew()
 }
@@ -806,6 +858,12 @@ addEventListener('keydown', (e) => {
   e.preventDefault()
 })
 
+// The address holds the picture, so these links only move the focus.
+for (const link of document.querySelectorAll<HTMLAnchorElement>('.skip'))
+  link.addEventListener('click', (e) => {
+    e.preventDefault()
+    document.querySelector<HTMLElement>(link.hash === '#bar' ? '#shelf-open' : '.headline')?.focus()
+  })
 phone.addEventListener('change', () => first?.update({ ...look(state.view, !!second), motion: 0 }))
 addEventListener('popstate', () => {
   let next = readAddress()
@@ -834,6 +892,8 @@ addEventListener('popstate', () => {
     state = next
     where = here ? words.get('where') : null
     finding = (here && Number(words.get('finding'))) || null
+    asked = here ? words.get('asked') : null
+    only = words.has('only') ? words.get('only') === '1' : null
     chosen = ''
     check()
     first.update({
@@ -866,24 +926,52 @@ function check() {
 
 // The question, the headline and the deck -----------------------------------------------------------
 
-/** The marks of the chosen sentence or of the filter. Undefined when the library is not here yet. */
+let sketched: object | null = null
+/** What the filter does with the picture: marks, or only the found capabilities. Then the levels say nothing. */
+const drawing = () => ({ over, sketch, detail: detail(), path: sketch ? false : undefined })
+const marked = () => !!(where || finding || asked)
+/** The fact is about the picture that it came with. */
+function forgetFact() {
+  if (!asked) return
+  asked = null
+  void mark()
+}
+/** The marks of the chosen sentence, of the filter or of the fact. Undefined when the library is not here yet. */
 function marks() {
   const library = answersNow()
-  if (!library || !(where || finding)) return undefined
+  const found = library && where && !old ? foundBy(library, stage, true) : null
+  const alone =
+    !!found &&
+    library!.isOnly({ view: state.view, only: only ?? undefined, ...(finding && { finding }) }, found)
+  if (!alone) sketch = undefined
+  else if (sketched !== found || !sketch) {
+    const whole = part()
+    sketched = found
+    sketch = (_, __, options) => library!.onlyScene(whole, found, options)
+  }
+  if (alone) return undefined
+  if (!library || !marked()) return undefined
   try {
-    return library.marksFor({ where: where ?? undefined, finding: finding ?? undefined }, atlas)
+    if (where || finding)
+      return library.marksFor({ where: where ?? undefined, finding: finding ?? undefined }, atlas)
+    // The opened part is all that the picture has, so a mark on it tells nothing.
+    const nodes = factBy(library, atlas, asked!)?.nodes.filter((id) => id !== state.focus)
+    return nodes?.length ? library.marksOf(nodes, atlas) : undefined
   } catch (error) {
     where = null
     toast(error instanceof Error ? error.message : String(error))
     return undefined
   }
 }
+const forget = (): Record<string, undefined> =>
+  Object.fromEntries(Object.keys(first.scene?.values ?? {}).map((k) => [k, undefined]))
 /** Draw the marks, or take them away. */
 async function mark() {
-  if ((where || finding) && !answersNow()) await answers()
-  const had = over
+  if (marked() && !answersNow()) await answers()
+  const had = over ?? sketch
+  const alone = !!sketch
   over = marks()
-  if (over || had) first?.update({ over, motion: 0 })
+  if (over || sketch || had) first?.update({ ...drawing(), motion: alone === !!sketch ? 0 : undefined })
 }
 
 const stage: Stage = {
@@ -902,18 +990,19 @@ const stage: Stage = {
   },
   get look() {
     const encode = encodingOf(state, viewOf(state.view))
-    // The number of a sentence belongs to the list of one level, so the level on the screen goes with it.
-    const level =
-      state.level ?? (finding ? (first?.scene?.atlas.options.level ?? part().levels.length) : null)
-    return {
+    const chosen = {
       view: state.view,
       ...(Object.keys(state.params).length && { params: { ...state.params } }),
       ...(encode && Object.keys(encode).length && { encode: { ...encode } }),
       ...(state.focus && { focus: state.focus }),
-      ...(level && { detail: level }),
-      ...(where && { where }),
+      ...(state.level && { detail: state.level }),
+      ...(where && { where, ...(state.view === 'map' && !finding && answersNow() && { only: !!sketch }) }),
       ...(finding && { finding }),
+      ...(asked && { asked }),
     }
+    if (!first?.scene) return chosen
+    const { detail: level, ...all } = completed(chosen, first.scene)
+    return sketch ? all : { ...all, detail: level }
   },
   get level() {
     return state.level
@@ -928,22 +1017,27 @@ const stage: Stage = {
       wish.detail === 'all' ? part().levels.length : typeof wish.detail === 'number' ? wish.detail : null
     where = wish.where ?? null
     finding = wish.finding ?? null
+    asked = wish.asked ?? null
+    only = wish.only ?? null
     chosen = ''
     over = marks()
+    const { follows } = viewOf(wish.view)
+    // The capability of the answer is stronger than the one that was selected before.
+    if (follows) state.select = (state.params[follows] as string | undefined) ?? null
     for (const f of markers) f()
     first.update({
       ...look(wish.view, !!second),
       view: wish.view,
-      params: state.params,
+      // The settings of the last picture of this view are not a part of the new one.
+      params: { ...forget(), ...state.params },
       encode: encodingOf(state, viewOf(wish.view)),
       focus: state.focus,
-      detail: detail(),
       selected: state.select,
       highlight: null,
-      over,
+      ...drawing(),
     })
     // Without the library, the marks come a moment later.
-    if ((where || finding) && !answersNow()) void mark()
+    if (marked() && !answersNow()) void mark()
     rail.mark(wish.view)
     levels()
     address(true)
@@ -951,10 +1045,17 @@ const stage: Stage = {
   mark(text) {
     if (text) enter('view')
     where = text
-    finding = null
+    finding = asked = only = null
     for (const f of markers) f()
     void mark()
     address(true)
+  },
+  alone(on) {
+    only = on
+    finding = null
+    if (on && state.view !== 'map') go('map')
+    else void mark()
+    address()
   },
   highlight: (ids) => first.update({ highlight: ids }),
   select(id) {
@@ -979,6 +1080,7 @@ async function open() {
     const last = readAddress(words)
     where = words.get('where')
     finding = Number(words.get('finding')) || null
+    asked = words.get('asked')
     state = { ...last, model: card.id, dark: plain.has('theme') || !card.last ? state.dark : last.dark }
     document.documentElement.dataset.theme = theme()
   }
@@ -1004,7 +1106,7 @@ async function open() {
   }
   check()
   start()
-  if (where || finding) void mark()
+  if (marked()) void mark()
   window.atlasApp = {
     view: () => first,
     go,

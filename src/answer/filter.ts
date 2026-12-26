@@ -17,7 +17,7 @@ import type { Test, Tie } from './filter-read.js'
 import { listed, many, number } from './say.js'
 import type { Filter, Found } from './types.js'
 
-export { hidden, marksOf } from './filter-marks.js'
+export { hidden, marksOf, ringed } from './filter-marks.js'
 export { wordsToFilter } from './filter-words.js'
 
 /** A filter always looks at the last level of the model or of the opened part. */
