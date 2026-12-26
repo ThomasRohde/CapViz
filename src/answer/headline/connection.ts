@@ -8,6 +8,7 @@ import { loopsOf, waitsAt, waitingAt, worksOf } from '../../views/clockwork-net.
 import { firstSplit, splitsOf } from '../../views/division-split.js'
 import { carryOf, depthsOf, supportFor, viewer as viewerOf } from '../../views/iceberg-depth.js'
 import { standsFor } from '../../views/inside.js'
+import { startOf } from '../../views/outage-words.js'
 import { lower } from '../../views/parts.js'
 import { follow, teamsBy, tiesOf } from '../../views/pinball-table.js'
 import type { Run, Team } from '../../views/pinball-table.js'
@@ -380,8 +381,13 @@ const shockwave: Teller = (t) => {
   const domain = topNoun(atlas)
   // A group can supply others as one. Then the group stops, and not only its first part.
   const found = atlas.find(String(t.setting('capability')))
-  const from = found && suppliers.has(found) ? found : (found?.leaves[0] ?? leaves[0])
-  const own = new Set(from.leaves)
+  const single = found && suppliers.has(found) ? found : (found?.leaves[0] ?? leaves[0])
+  // When the links stand at a capability above the chosen one, the picture stops that one.
+  const above = found && startOf(atlas, found)
+  const { start: from, why } = above?.why ? above : startOf(atlas, single)
+  const own = new Set(
+    leaves.filter((l) => atlas.full.path(atlas.full.find(l.id) ?? l).some((n) => n.id === from.id)),
+  )
   if (leaves.length <= own.size) return []
   const name = nameOf(atlas, from)
   const end = timed ? 168 : 6
@@ -408,6 +414,7 @@ const shockwave: Teller = (t) => {
       : '') +
     ` Here, ${name} does not start again. In the view Outage it starts again after some hours, so fewer others stop there.` +
     (open ? ` The way of a link can go through other parts of the model.` : '') +
+    (why ? ' ' + why : '') +
     combinedNote(
       t,
       'One of them feels it when its first part feels it. The columns tell how many of its parts do.',
@@ -559,6 +566,12 @@ const shockwave: Teller = (t) => {
   return out
 }
 
+/** What stops in the picture: the chosen capability, or the one above it when only that one has links. */
+function stoppedOf(t: Telling) {
+  const chosen = t.setting('system') ? undefined : t.atlas.find(String(t.setting('capability')))
+  return chosen && startOf(t.atlas, chosen)
+}
+
 /** The simulation that the picture shows. The atlas keeps it, so it takes no time here. */
 function failureOf(t: Telling): Simulation {
   const o = {
@@ -566,7 +579,8 @@ function failureOf(t: Telling): Simulation {
     restart: t.maybe('restart')?.id ?? 0,
     measure: t.maybe('weight')?.id ?? (false as const),
   }
-  const id = String(t.setting('system') || t.setting('capability'))
+  const chosen = String(t.setting('capability'))
+  const id = String(t.setting('system') || (stoppedOf(t)?.start.id ?? chosen))
   const hours = Number(t.setting('hours'))
   const help = String(t.setting('help') ?? 4)
   const coldStart = help ? Number(help) : undefined
@@ -582,6 +596,7 @@ const outage: Teller = (t) => {
   const [fault] = s.faults
   if (!fault || !s.outages.length) return []
   const system = !!t.setting('system')
+  const why = stoppedOf(t)?.why
   const failed = full.find(fault.id)
   const name = failed ? nameOf(full, failed) : fault.name
   // The simulation counts the last level of the full model, also when the picture shows a higher one.
@@ -612,6 +627,7 @@ const outage: Teller = (t) => {
   const limit = t.maybe('limit')
   const how = (rule: string) =>
     `${rule} CapViz lets ${name} stop for ${time}, and follows the links from hour to hour. A capability stops when its supplier is down for the full delay of the link. It works again when all its suppliers work and its restart time is over.` +
+    (why ? ' ' + why : '') +
     (t.combined
       ? ' The rows are capabilities at the lowest level of the model, and the picture shows a higher one.'
       : '')
