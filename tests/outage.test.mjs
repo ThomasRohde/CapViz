@@ -143,9 +143,14 @@ test('a model of 3,000 capabilities is fast enough for a slider', () => {
 })
 
 test('the first drawing of a very large bank is fast, also with the ranking of all failures in it', () => {
-  const atlas = createAtlas(json('universal-bank')).with({ level: 3 })
-  const start = performance.now()
-  draw(atlas, 'outage', size)
-  const time = performance.now() - start
-  assert.ok(time < 900, 'The first drawing needs ' + time.toFixed(0) + ' ms')
+  // Other tests run beside this one, and one of them can take the time of a single drawing. So the best of three
+  // counts, each with a new model that remembers nothing.
+  const times = [1, 2, 3].map(() => {
+    const atlas = createAtlas(json('universal-bank')).with({ level: 3 })
+    const start = performance.now()
+    draw(atlas, 'outage', size)
+    return performance.now() - start
+  })
+  const time = Math.min(...times)
+  assert.ok(time < 600, 'The first drawing needs ' + times.map((t) => t.toFixed(0)).join(', ') + ' ms')
 })
