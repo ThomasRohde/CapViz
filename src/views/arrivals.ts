@@ -1018,7 +1018,9 @@ function tellInside(
     (partial.size === flying.length
       ? flying.length === 1
         ? 'The arrival is'
-        : `All ${flying.length} arrivals are`
+        : flying.length === 2
+          ? 'Both arrivals are'
+          : `All ${flying.length} arrivals are`
       : `${partial.size} of ${count(flying.length, 'arrival')} ${partial.size === 1 ? 'is' : 'are'}`) +
       ` for a part only. ${At(inside)}, ${decimal(left.length)} of the ${decimal(rows.length)} gaps inside have no programme` +
       (most.length > 1 && most[0].k > most[1].k

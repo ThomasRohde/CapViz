@@ -362,3 +362,10 @@ test('An end before the start gives an issue, and no view draws a negative lengt
     assert.doesNotMatch(svg, /\s(width|height|r|rx|ry|textLength)="(-|NaN)/, view.id)
   }
 })
+
+test('Eyes: a forest without room for each name still shows the eyes', () => {
+  // 14 gaps have no programme. With no place for all names, the picture had no eyes at all.
+  const svg = toSvg(scene(retail, 'eyes', { level: 3, width: 800, height: 900 }))
+  assert.doesNotMatch(svg, />0 shown</)
+  assert.match(svg, />Value proposition|>Value</)
+})

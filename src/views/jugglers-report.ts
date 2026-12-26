@@ -140,7 +140,6 @@ export function report(
     word +
     (money ? ', with an equal part of the ' + thing(m!) : '') +
     '.'
-  const nobody = word === 'owner' ? 'Nobody owns ' : 'No ' + word + ' has '
   if (q.free.length) {
     const groups = groupsOf(q.free)
     const free = q.parts.filter((p) => !p.owners)
@@ -161,9 +160,12 @@ export function report(
               list([...new Set(groups.map((x) => x.group.short))], 4) +
               '.'
           : places(q.free, false)
+    const which =
+      free.length < 4 ? list(free.map((p) => p.node.short)) : shownCount(q.atlas, free.length) + here
     found.push([
-      nobody +
-        (free.length < 4 ? list(free.map((p) => p.node.short)) : shownCount(q.atlas, free.length) + here) +
+      (word === 'owner'
+        ? 'Nobody owns ' + which
+        : which + (free.length === 1 ? ' has' : ' have') + ' no ' + word) +
         (lost ? ', with ' + amount(m!, lost) : '') +
         '.' +
         where,
