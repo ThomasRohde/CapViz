@@ -1,14 +1,14 @@
 import { ask, questionIn, suggest, topicsOf } from '../answer/ask.js'
 import { pictureOf, partOf as partFor } from '../answer/deck-scene.js'
 import type { Drawn } from '../answer/deck-scene.js'
+import { isOnly, onlyScene } from '../answer/only.js'
 import { deckBytes } from '../answer/deck.js'
 import { repeats } from '../answer/deck-same.js'
 import { marksOf } from '../answer/filter.js'
-import { isOnly, onlyScene } from '../answer/only.js'
 import { deckPage } from '../answer/page.js'
 import type { Answer, Asked, DeckSlide, Found, Headline, Look, Proof, SavedDeck } from '../answer/types.js'
 import { draw, toSvg } from '../capviz.js'
-import type { Atlas, DrawOptions } from '../capviz.js'
+import type { Atlas } from '../capviz.js'
 import type { Input } from './args.js'
 import { kindOf, settings } from './draw.js'
 import { open, save, sizeOf } from './files.js'
@@ -63,7 +63,7 @@ function poster(
 ) {
   const part = partFor(atlas, look)
   const few = pictureOf(atlas, look).found
-  const paint = (options: DrawOptions) =>
+  const paint = (options: Parameters<typeof draw>[2]) =>
     few && isOnly(look, few) ? onlyScene(part, few, options) : draw(part, look.view, options)
   return paint({
     theme: style.theme,
