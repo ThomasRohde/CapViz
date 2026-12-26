@@ -479,3 +479,25 @@ test('a word that no answer uses is in the answer of CapViz', () => {
     assert.ok(lacks.includes(word) || unknown.includes(word), `${question} ${lacks} ${unknown}`)
   }
 })
+
+test('a domain with the name of a measure is a place, and the question wants a number of capabilities', () => {
+  const twin = createAtlas({
+    name: 'Twin',
+    measures: { Governance: { label: 'Governance', aggregate: 'mean', domain: [1, 5] } },
+    roots: ['Governance', 'Teaching'].map((name, i) => ({
+      id: 'r' + i,
+      name,
+      children: [1, 2].map((n) => ({ id: `r${i}-${n}`, name: `${name} work ${n}`, Governance: n + i })),
+    })),
+    sets: {
+      units: {
+        label: 'Owners',
+        role: 'units',
+        items: [{ name: 'Central office', capabilities: ['r0-1', 'r1-1'] }],
+      },
+    },
+  })
+  const asked = ask('How many capabilities in Governance are not owned by Central office?', twin)
+  assert.equal(asked.fact, undefined)
+  assert.deepEqual([...find(filterOf(asked.where, twin), twin).ids], ['r0-2'])
+})

@@ -17,6 +17,7 @@ import { chooses, isJudging, leftOver, unusedText, without } from './ask-guard.j
 import { lacksIn } from './ask-lacks.js'
 import { gradeFact } from './ask-grade.js'
 import { heldFact, itemFact } from './ask-item.js'
+import { listFact, listsNotSaid } from './ask-list.js'
 import { ownerFact } from './ask-owner.js'
 import { amongFact, bestFact, partFact, shareFact } from './ask-part.js'
 import { tableFact } from './ask-table.js'
@@ -505,6 +506,7 @@ function factFor(
   // This one knows a few usual sentences only.
   if (!out && !wordsToFilter(plain, atlas) && !strange(words, u, atlas).length)
     readers.push(() => factIn(plain, u.ideas, u.names, u.columns, given))
+  if (!out) readers.push(() => listFact(plain, u.names, atlas, full))
   let left: string[] | undefined
   for (const [i, read] of readers.entries()) {
     const found = read()
@@ -811,7 +813,13 @@ export function notUsed(
     // `Where are we weak?` asks what the view tells, and `weak capabilities` chooses some of them.
     return chooses(w) && !(isJudging(w) && ends(w))
   })
-  if (nameless.length || open.length) return unusedText(question, plain, [...nameless, ...open])
+  // A picture that draws a list is about it, also when its headline has another word for it.
+  const drawn = ['map', 'deep', 'wordmap'].includes(view.id)
+    ? []
+    : Object.values(support(atlas, view, look.encode).encoding).flat()
+  const lists = listsNotSaid(plain, `${text} ${said.proof.columns.join(' ')}`, new Set(drawn), atlas)
+  if (nameless.length || open.length || lists.length)
+    return unusedText(question, plain, [...nameless, ...open, ...lists])
   // The headline of a picture does not count what a question wants to count.
   return /^\W*how many\b/i.test(plain) ? 'how many' : undefined
 }

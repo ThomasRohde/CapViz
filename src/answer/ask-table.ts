@@ -34,6 +34,7 @@ import {
   dateOf,
   dateSaid,
   domainsOf,
+  firstSaid,
   gapOf,
   groupsOf,
   isBad,
@@ -408,7 +409,10 @@ const lackOfCost = (things: Things, a: Amount) =>
 /** The largest or the smallest of a table, with all others behind it. */
 function ranked(question: string, table: Table, way: 1 | -1, wanted: number): Told | undefined {
   const { things, amount: a, place } = table
-  const rows = [...table.rows].sort((x, y) => way * (y.v - x.v) || x.thing.name.localeCompare(y.thing.name))
+  const order = a.first ? -way : way
+  const rows = [...table.rows].sort(
+    (x, y) => order * (y.v - x.v) || x.thing.name.localeCompare(y.thing.name),
+  )
   if (!rows.length) return undefined
   const first = rows.filter((r) => near(r.v, rows[0].v))
   const n = Math.min(wanted, rows.length)
@@ -449,7 +453,7 @@ function ranked(question: string, table: Table, way: 1 | -1, wanted: number): To
     nodes: nodesOfThings(on),
     proof: { ...proof, how: `${proof.how} The rows have all ${counted(rows.length, things)}.` },
     look: lookOf(question, table, on),
-    lacks: lackOfCost(things, a),
+    lacks: a.first ? firstSaid(a.label) : lackOfCost(things, a),
     ...(a.taken && { taken: a.taken }),
   }
 }
@@ -457,11 +461,14 @@ function ranked(question: string, table: Table, way: 1 | -1, wanted: number): To
 /** `The third most expensive domain`, with the ones before it. */
 function atPlace(question: string, table: Table, way: 1 | -1, nth: number): Told | undefined {
   const { things, amount: a, place } = table
-  const rows = [...table.rows].sort((x, y) => way * (y.v - x.v) || x.thing.name.localeCompare(y.thing.name))
+  const order = a.first ? -way : way
+  const rows = [...table.rows].sort(
+    (x, y) => order * (y.v - x.v) || x.thing.name.localeCompare(y.thing.name),
+  )
   const at = rows[nth - 1]
   if (!at || byShare(things, a)) return undefined
   const same = rows.filter((r) => near(r.v, at.v))
-  const before = rows.filter((r) => way * (r.v - at.v) > 0 && !near(r.v, at.v))
+  const before = rows.filter((r) => order * (r.v - at.v) > 0 && !near(r.v, at.v))
   if (!before.length || same.length > 5) return undefined
   const where = place ? ` ${place.node ? 'in' : 'of'} ${place.name}` : ''
   const adjective = a.kind === 'count' ? (way > 0 ? 'most' : 'fewest') : way > 0 ? 'highest' : 'lowest'
@@ -482,7 +489,7 @@ function atPlace(question: string, table: Table, way: 1 | -1, nth: number): Told
     nodes: nodesOfThings(on),
     proof: { ...proof, how: `${proof.how} The rows have all ${counted(rows.length, things)}.` },
     look: lookOf(question, table, on),
-    lacks: lackOfCost(things, a),
+    lacks: a.first ? firstSaid(a.label) : lackOfCost(things, a),
     ...(a.taken && { taken: a.taken }),
   }
 }
@@ -1203,20 +1210,22 @@ function compared(question: string, s: Sentence, given: readonly Match[], atlas:
 }
 
 /** A value in a column of a list, such as the vendor `Litware` of the applications. */
-interface Choice {
+export interface Choice {
   set: ItemSet
   /** `vendor Litware`. */
   says: string
   /** The question without the words of the choice. */
   text: string
   items: ReadonlySet<unknown>
+  /** The chosen words of each column. `Red or amber` is one column with two words. */
+  parts: readonly { one: string; names: readonly string[]; items: readonly unknown[] }[]
 }
 /** `Eliminated` and `elimination` are the value `Eliminate`. `Supports` is not the value `Supported`. */
 const formsOf = (word: string) =>
   word.length > 5 && /[^e]e$/.test(word)
     ? `${word.slice(0, -1)}(?:e|es|ed|ing|ion|ions)`
     : word.replace(/[^\p{L}\p{N} ]/gu, '\\$&')
-function choiceIn(text: string, atlas: Atlas, before?: Choice): Choice | undefined {
+export function choiceIn(text: string, atlas: Atlas, before?: Choice): Choice | undefined {
   for (const set of before ? [before.set] : atlas.sets.values()) {
     const kind = new RegExp(`\\b(?:${wordsOf(set)})\\b`)
     for (const { things } of groupsOf(set, atlas))
@@ -1229,13 +1238,20 @@ function choiceIn(text: string, atlas: Atlas, before?: Choice): Choice | undefin
         // `Applications` is a word for the list itself.
         const usual = own.every((w) => isQuiet(w) || isKnown(stem(w)))
         if (usual && !label.test(text) && (!kind.test(text) || kind.test(t.name.toLowerCase()))) continue
+        const old = before?.parts ?? []
+        const same = old.find((p) => p.one === things.one)
+        const part = {
+          one: things.one,
+          names: [...(same?.names ?? []), t.name.replace(/(?<=\p{Ll})-(?=\p{Ll})/gu, ' ')],
+          items: [...(same?.items ?? []), ...t.items!],
+        }
+        const parts = same ? old.map((p) => (p === same ? part : p)) : [...old, part]
         const choice: Choice = {
           set,
-          says:
-            (before ? before.says + ' and ' : '') +
-            `${things.one} ${t.name.replace(/(?<=\p{Ll})-(?=\p{Ll})/gu, ' ')}`,
+          says: parts.map((p) => `${p.one} ${p.names.join(' or ')}`).join(' and '),
           text: text.replace(words, ' ').replace(label, ' '),
-          items: new Set(t.items!.filter((i) => !before || before.items.has(i))),
+          items: new Set(set.items.filter((i) => parts.every((p) => p.items.includes(i)))),
+          parts,
         }
         return choiceIn(choice.text, atlas, choice) ?? choice
       }

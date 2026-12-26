@@ -205,6 +205,8 @@ const plus = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
 
 /** `The 600 capabilities with strategic importance Low have 349.95 EUR m of run cost 2026, 24% of the total`. */
 export function partFact(question: string, atlas: Atlas): (Fact & { taken: string }) | undefined {
+  // The domain `Governance` can have the name of a measure, and this question wants no mean of it.
+  if (/^\W*how many (?:[\p{L}-]+ ){0,3}capabilit/iu.test(question)) return undefined
   const found = parted(question, atlas)
   if (!found) return undefined
   const { wanted, chosen } = found

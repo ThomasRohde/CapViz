@@ -1,6 +1,7 @@
 import type { Atlas } from '../model/atlas.js'
 import type { Item, ItemSet, Measure, Node } from '../model/types.js'
 import { inside } from './filter-columns.js'
+import { orderOf } from './filter-order.js'
 import { dateText, withUnit } from './filter-read.js'
 import { many, number } from './say.js'
 
@@ -41,6 +42,8 @@ export interface Amount {
   parts?: boolean
   /** The amount comes from the list of the things, and not from their capabilities. */
   own?: boolean
+  /** True for a priority in numbers, where 1 comes before 2. */
+  first?: boolean
   /** The words of the question that a filter took, for a count of some capabilities. */
   taken?: string
   of(thing: Thing): number | undefined
@@ -141,7 +144,10 @@ export function groupsOf(set: ItemSet, atlas: Atlas): { label: string; things: T
         if (typeof v === 'string' && v.trim()) by.set(v.trim(), [...(by.get(v.trim()) ?? []), i])
       }
       // A column where each item has its own words is a note, and not a kind.
-      if (by.size < 2 || by.size > set.items.length * 0.7) return []
+      // The states of four projects, and P1 to P3, are kinds in a short list too.
+      const few = by.size > set.items.length * 0.7
+      const kinds = by.size < set.items.length && (key === 'state' || !!orderOf([...by.keys()]))
+      if (by.size < 2 || (few && !kinds)) return []
       const list = [...by].map(([name, items]) => ({
         name,
         items,
@@ -364,9 +370,16 @@ export function columnsOfItems(set: ItemSet, atlas: Atlas): OwnColumn[] {
     })
   })
 }
+/** A priority in numbers begins with 1. */
+export const isPlace = (label: string) =>
+  /^(?:prio(?:rity|ritet|rität)?|rank(?:ing)?|order)$/i.test(label.trim())
+export const firstSaid = (label: string) =>
+  `CapViz takes the lowest number as the highest ${label}, so 1 comes before 2.`
+
 /** A number of the items themselves. */
 export const ownAmount = ({ key, label, unit }: OwnColumn): Amount => ({
   label: inside(label),
+  ...(isPlace(label) && { first: true }),
   title: key,
   kind: 'sum',
   own: true,

@@ -3,7 +3,16 @@ import type { Item, ItemSet } from '../model/types.js'
 import type { Match } from './ask-names.js'
 import { amountOfWord, count, extras, isClear, nameOf, plain, Sentence, verbs } from './ask-sentence.js'
 import { join, lookOf } from './ask-table.js'
-import { capabilitiesOf, counted, isBad, itemsOf, wordsOf } from './ask-things.js'
+import {
+  capabilitiesOf,
+  counted,
+  firstSaid,
+  groupsOf,
+  isBad,
+  isPlace,
+  itemsOf,
+  wordsOf,
+} from './ask-things.js'
 import type { Thing, Things } from './ask-things.js'
 import { split } from './ask-words.js'
 import { inside } from './filter-columns.js'
@@ -47,6 +56,8 @@ interface Column {
   words: boolean
   /** The lowest step is the bad one. */
   down: boolean
+  /** The words have no order. */
+  loose?: boolean
 }
 const valued = ' with a value'
 const hidden = /^(?:id|name|short|color|description|start|end|url|link|capabilities)$/i
@@ -63,7 +74,10 @@ function columnsOf(set: ItemSet): Column[] {
         {
           key,
           label,
-          rank: (i) => (typeof i.data[key] === 'number' ? i.data[key] : undefined),
+          rank: (i) => {
+            const v = i.data[key]
+            return typeof v === 'number' ? (isPlace(name) ? -v : v) : undefined
+          },
           says: (i) => withUnit(i.data[key] as number, /^[\d–-]+$/.test(unit) ? '' : unit),
           words: false,
           down: false,
@@ -86,9 +100,36 @@ function columnsOf(set: ItemSet): Column[] {
   })
 }
 
+/** Columns with words that have no order, such as a category. The word of most items comes first. */
+const plainOf = (set: ItemSet, atlas: Atlas, but: readonly Column[]): Column[] =>
+  groupsOf(set, atlas).flatMap(({ label, things }) => {
+    if (but.some((c) => c.key === label)) return []
+    const size = new Map(things.list.map((t) => [t.name, t.items!.length]))
+    const says = (i: Item) => String(i.data[label] ?? '').trim()
+    const places = [...size.keys()].sort((a, b) => size.get(a)! - size.get(b)! || b.localeCompare(a))
+    return [
+      {
+        key: label,
+        label: inside(label),
+        rank: (i) => (size.has(says(i)) ? places.indexOf(says(i)) : undefined),
+        says,
+        words: true,
+        down: false,
+        loose: true,
+      },
+    ]
+  })
+
 /** The column that the question names, the sentence without its words, and a word that only the question has. */
-function columnIn(s: Sentence, set: ItemSet, bare: boolean): [column?: Column, taken?: string] {
-  const all = columnsOf(set)
+function columnIn(
+  s: Sentence,
+  set: ItemSet,
+  bare: boolean,
+  steps: boolean,
+  atlas: Atlas,
+): [column?: Column, taken?: string] {
+  const ordered = columnsOf(set)
+  const all = steps ? [...ordered.filter((c) => c.words), ...plainOf(set, atlas, ordered)] : ordered
   for (const c of all) {
     // The heading `Status` has the key `state` in a model.
     const label = c.key === 'state' ? 'stat(?:e|us)' : split(c.label).join(' ')
@@ -134,10 +175,14 @@ export function gradeFact(
     )?.[0]
     const way = s.take(wish)
     // `Show the risks by severity` wants all steps.
-    const steps = !way && s.take(/\b(?:by|per|for each|of each) (?=\p{L})/u)
+    const steps =
+      !way &&
+      s.take(
+        /\b(?:by|per|for each|of each) (?=\p{L})|^(?:which|what) (?:(?:is|are) )?(?=[\p{L} -]+ (?:do|does|have|has|are|is|of) )/u,
+      )
     if (!way && !steps) continue
     const [verb] = s.take(/^(?:show|list|sort|order|rank|count|split|group)(?: me)?\b/) ?? []
-    const [column, taken] = columnIn(s, set, bare)
+    const [column, taken] = columnIn(s, set, bare, !!steps, atlas)
     if (!column || (steps && !column.words)) continue
     // `The worst status` is red, and nobody asks for the highest one.
     const [, up] = way ?? []
@@ -174,7 +219,7 @@ export function gradeFact(
       proof: {
         how:
           `This comes from the column ${column.key} of the list ${set.label}.` +
-          (column.words ? ` The order is ${listed(orderSaid(set, column))}.` : '') +
+          (column.words && !column.loose ? ` The order is ${listed(orderSaid(set, column))}.` : '') +
           (without ? ` ${counted(without, things)} ${without === 1 ? 'has' : 'have'} no value.` : '') +
           ` The rows have all ${counted(rows.length, things)}.`,
         columns: [column.key[0].toUpperCase() + column.key.slice(1), 'Capabilities'],
@@ -191,6 +236,11 @@ export function gradeFact(
         { atlas, things, amount: capabilitiesOf(), ...(node && { place: { name: nameOf(name), node } }) },
         all ? [] : top,
       ),
+      ...(!more &&
+        !column.words &&
+        isPlace(column.label) && {
+          lacks: firstSaid(column.label),
+        }),
       ...(more && {
         lacks: `${top.filter((t) => step(t) === step(last)).length} ${things.more} have the same ${column.label}, so your data does not give a top ${amountOfWord(wanted)}.`,
       }),
@@ -249,6 +299,8 @@ function allSteps(rows: readonly Thing[], things: Things, column: Column, where:
   const by = new Map<string, number>()
   for (const t of rows) by.set(column.says(t.item!), (by.get(column.says(t.item!)) ?? 0) + 1)
   const [[word, n], ...rest] = by
+  if (by.size > 6)
+    return `The ${counted(rows.length, things)}${where} have ${by.size} different words in ${column.label}, and ${n} ${n === 1 ? 'has' : 'have'} ${word}`
   const start = `${n} of the ${counted(rows.length, things)}${where} ${n === 1 ? 'has' : 'have'} ${column.label} ${word}`
   return rest.length ? `${start}, ${listed(rest.map(([w, k]) => `${k} ${w}`))}` : start
 }
