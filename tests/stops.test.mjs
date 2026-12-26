@@ -132,11 +132,12 @@ test('Shock wave gives the full number first at each level, and then the one ins
     const part = findings(bank.with({ focus: '11', level: level - 1 }), 'shockwave', { capability: id })
     const [a, b] = of(id, level, '11'),
       [c, d] = of(id, 0, '11')
-    assert.equal(part[0], `${first} Inside Technology and data, ${a} feel it in 1 hour and ${b} in 1 day.`)
-    assert.ok(
-      part[1].startsWith(`${second} Inside Technology and data, it is ${c} and ${d} of 219.`),
-      part[1],
-    )
+    const own = (text, x, y) =>
+      text
+        .replace(' in 1 hour', ` in 1 hour (${x} in Technology and data)`)
+        .replace(' in 1 day', ` in 1 day (${y} in Technology and data)`)
+    assert.equal(part[0], own(first, a, b))
+    assert.ok(part[1].startsWith(own(second, c, d)), part[1])
   }
 })
 

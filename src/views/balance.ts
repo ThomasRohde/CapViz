@@ -431,7 +431,12 @@ function report(
   right: readonly Weight[],
 ) {
   if (!list.length) {
-    c.find('No capability' + levelEnd(c.atlas) + ' has a value for ' + lower(m.label) + '.')
+    const known = c.atlas.leaves.some((l) => m.of(l) !== undefined)
+    c.find(
+      'No capability' +
+        levelEnd(c.atlas) +
+        (known ? ` has a value above zero for ${lower(m.label)}.` : ` has a value for ${lower(m.label)}.`),
+    )
     return
   }
   const all = totalOf(list)
@@ -500,9 +505,10 @@ function report(
     )
   const hidden = insideLacking(c, 'size')
   if (hidden) c.find(hidden)
+  const zero = m.text(0) + (free.some((l) => m.of(l)! < 0) ? ' or less' : '')
   if (free.length)
     c.find(
-      `The ${lower(m.label)} of ${count(free.length, 'capability')}${levelEnd(c.atlas)} is ${m.text(0)}, so the pans do not have ${free.length === 1 ? 'it' : 'them'}.`,
+      `The ${lower(m.label)} of ${count(free.length, 'capability')}${levelEnd(c.atlas)} is ${zero}, so the pans do not have ${free.length === 1 ? 'it' : 'them'}.`,
       free,
     )
 }

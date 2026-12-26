@@ -88,8 +88,11 @@ export class WallPlan {
     private readonly height: number,
   ) {
     this.domains = roots.map((node) => ({ node, sections: sectionsOf(node) }))
+    // With very many of them, a part has less room, and then the page alone would give names that fill it.
     const page = Math.sqrt(width * height)
-    this.far = { domain: page * 0.0125, group: page * 0.0072 }
+    const groups = sum(this.domains.map((d) => d.sections.length))
+    const domain = page * Math.min(0.0125, 0.11 / Math.sqrt(roots.length))
+    this.far = { domain, group: Math.min(domain * 0.576, (page * 0.16) / Math.sqrt(groups)) }
     this.least = Math.min(widths[10], cards.least(roots.flatMap((d) => d.leaves)))
   }
 
@@ -200,10 +203,12 @@ export class WallPlan {
     const { domain } = this.titles(size)
     const most = Math.ceil((this.width / size + em.gutter) / (this.least + em.gutter)) + 1
     const enough = this.height / Math.min(6, this.domains.length)
-    const tried = widths.filter((w) => w >= this.least)
+    // Many domains on a page make up for fewer widths of each one.
+    const step = Math.ceil(this.domains.length / 60)
+    const tried = widths.filter((w) => w >= this.least).filter((_, i) => i % step === 0)
     const all = this.domains.map((d) => {
       const list: (Option & { lines: number })[] = []
-      for (const column of tried) {
+      const add = (column: number) => {
         const blocks = this.blocks(d, column, size)
         const { heights } = this.stacks(blocks, most, size * em.groups, enough)
         // A domain with nothing inside is only a bar.
@@ -217,6 +222,10 @@ export class WallPlan {
             list.push({ columns: k, column, width, body: heights[k] + size * em.inside, lines })
         }
       }
+      tried.forEach(add)
+      // A title can be much larger than the names below it. Then the columns get as wide as the title needs.
+      for (let column = 26; !list.some((o) => o.lines <= 3) && column * size < this.width; column *= 1.2)
+        add(column)
       return list.sort((a, b) => a.width - b.width || a.body - b.body)
     })
     return [1, 2, 3].map((lines) =>
@@ -227,13 +236,14 @@ export class WallPlan {
     )
   }
 
-  /** The lowest row that has these domains. */
+  /** The lowest row that has these domains. There is none when it is higher than `most`. */
   private band(
     options: Option[][][],
     from: number,
     to: number,
     size: number,
     gap: number,
+    most: number,
   ): Band | undefined {
     const room = this.width - gap * (to - from - 1)
     let best: Band | undefined
@@ -250,7 +260,7 @@ export class WallPlan {
       const bar = this.bar(i + 1, size)
       let low = 0,
         high = best ? best.bar + best.body - bar : 4 * this.height
-      if (high <= 0 || !fits(high)) return
+      if (high <= 0 || !fits(Math.min(high, most - bar)) || !fits(high)) return
       while (high - low > this.height * 0.002) {
         const middle = (low + high) / 2
         if (fits(middle)) high = middle
@@ -261,22 +271,37 @@ export class WallPlan {
     return best
   }
 
-  /** The best rows of domains for one size of the text. */
+  /**
+   * The best rows of domains for one size of the text. A model can have a thousand domains, so most rows go away
+   * before the search for their height: they are too wide, or already higher than the best one.
+   */
   private attempt(size: number) {
     const options = this.options(size)
     const n = this.domains.length
     const gap = (em.gutter - 2 * em.edge) * size
     const best = [-gap],
       way: Band[] = []
+    // The least width of each domain and of all before it, and the least height of each one.
+    const [every] = options.slice(-1)
+    const before = [0]
+    for (const list of every) before.push(before[before.length - 1] + (list[0]?.width ?? Infinity) + gap)
+    const least = every.map((list) => list[list.length - 1]?.body ?? Infinity)
+    const bar = this.bar(1, size)
     for (let j = 1; j <= n; j++) {
       best[j] = Infinity
-      for (let i = j - 1; i >= 0; i--) {
-        if (best[i] === Infinity) continue
-        const row = this.band(options, i, j, size, gap)
-        // More domains do not fit in a row when these do not.
-        if (!row) break
+      let from = j - 1
+      while (from > 0 && before[j] - before[from - 1] - gap <= this.width + 1e-6) from--
+      // The least height of the row from each domain to the last one.
+      const low: number[] = []
+      for (let i = j - 1; i >= from; i--) low[i] = Math.max(least[i], low[i + 1] ?? 0)
+      // The longest rows come first. They are often the best, and then the others are out at once.
+      for (let i = from; i < j; i++) {
+        const room = best[j] - best[i] - gap
+        if (best[i] === Infinity || bar + low[i] > room) continue
+        const row = this.band(options, i, j, size, gap, room)
+        if (!row) continue
         const v = best[i] + gap + row.bar + row.body
-        if (v < best[j]) {
+        if (v <= best[j]) {
           best[j] = v
           way[j] = row
         }

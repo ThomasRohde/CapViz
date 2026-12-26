@@ -141,6 +141,9 @@ export function movement(
       ),
     )
 
+  // First read all places, and then start all movements. After each start, the browser must work out the
+  // styles again before it can give a place.
+  const starts: (() => void)[] = []
   const moving = new Set<Element>()
   for (const s of news) {
     const same = oldById.get(s.id)
@@ -150,8 +153,10 @@ export function movement(
     if (!source) continue
     moving.add(s.el)
     const { rest: home, away } = towards(s.el, s.box, source)
-    add(s.el, [{ transform: away, easing: curve }, { transform: home }], wait(s.id), long)
-    add(s.el, [{ opacity: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 1 }], wait(s.id), long)
+    starts.push(() => {
+      add(s.el, [{ transform: away, easing: curve }, { transform: home }], wait(s.id), long)
+      add(s.el, [{ opacity: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 1 }], wait(s.id), long)
+    })
   }
   const leaving = new Set<Element>()
   for (const s of olds) {
@@ -162,14 +167,17 @@ export function movement(
     if (!goal) continue
     leaving.add(s.el)
     const { rest: home, away } = towards(s.el, s.box, goal)
-    add(s.el, [{ transform: home, easing: curve }, { transform: away }], wait(s.id), long)
-    add(
-      s.el,
-      [{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }],
-      wait(s.id),
-      long,
-    )
+    starts.push(() => {
+      add(s.el, [{ transform: home, easing: curve }, { transform: away }], wait(s.id), long)
+      add(
+        s.el,
+        [{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }],
+        wait(s.id),
+        long,
+      )
+    })
   }
+  for (const start of starts) start()
   for (const el of [...rest(after, moving), ...rest(before, leaving)]) el.classList.add('cv-fade')
   add(after, [{ '--cv-fade': 0 }, { '--cv-fade': 0, offset: 0.5 }, { '--cv-fade': 1 }])
   add(before, [{ '--cv-fade': 1 }, { '--cv-fade': 0, offset: 0.35 }, { '--cv-fade': 0 }])

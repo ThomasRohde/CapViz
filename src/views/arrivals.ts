@@ -1024,7 +1024,7 @@ function tellInside(
           ? 'Both arrivals are'
           : `All ${flying.length} arrivals are`
       : `${partial.size} of ${count(flying.length, 'arrival')} ${partial.size === 1 ? 'is' : 'are'}`) +
-      ` for a part only. ${At(inside)}, ${decimal(left.length)} of the ${decimal(rows.length)} gaps inside have no programme` +
+      ` for a part only. ${At(inside)}, ${decimal(left.length)} of the ${decimal(rows.length)} gaps inside ${left.length === 1 ? 'has' : 'have'} no programme` +
       (most.length > 1 && most[0].k > most[1].k
         ? `. ${most[0].node.short} has the most: ${most[0].k}.`
         : `, such as ${inside.name(left[0].node)}.`),

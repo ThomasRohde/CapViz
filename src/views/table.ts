@@ -16,6 +16,7 @@ import type { Tones } from './table-room.js'
 import { realOf } from './real.js'
 import { count, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
+import { isOver } from './work.js'
 
 /** Someone with a place at the table: a unit, or a domain when the model has no units. */
 interface Party {
@@ -64,21 +65,55 @@ function felt(data: Data, item: Item): Map<Node, Link> {
   return out
 }
 
-const ownersOf = (data: Data) => {
+/**
+ * The owners of a visible capability who have a part in this change. A group can have many owners, but only those of
+ * the parts that the programme changes, or that need such a part, have work with it.
+ */
+type Owners = (node: Node) => Item[]
+const ownersOf = (data: Data, item: Item): Owners => {
+  const { atlas } = data
+  const { full } = atlas
   const units = data.set('units')
-  return (l: Node) => units?.items.filter((i) => i.nodes.includes(l)) ?? []
+  if (!units) return () => []
+  return atlas.memo(
+    ['owners at the table', units.id, data.set('programmes')!.id, item.id].join('\n'),
+    () => {
+      const has = full.memo('owned ' + units.id, () =>
+        full.sets.get(units.id)!.items.map((u) => new Set(u.nodes)),
+      )
+      const touched = new Map<Node, Node[]>()
+      const touch = (node: Node | undefined, parts: readonly Node[]) =>
+        node && touched.set(node, [...(touched.get(node) ?? []), ...parts])
+      for (const part of full.sets.get(data.set('programmes')!.id)!.items[item.index].nodes)
+        touch(atlas.visible(part.id), [part])
+      if (data.has('links')) {
+        const { links, named, home } = realOf(data)
+        const changed = new Set(named(item))
+        const inside = new Set(item.nodes)
+        for (const { from, to } of links)
+          if (changed.has(from) && !inside.has(home(to))) touch(home(to), full.find(to.id)?.leaves ?? [])
+      }
+      return (l: Node) => units.items.filter((u) => touched.get(l)?.some((part) => has[u.index].has(part)))
+    },
+  )
 }
 
-/** The programme to show first: units feel it that have no place in it, and after that the most capabilities. */
+/**
+ * The programme to show first: one that has not ended, then units feel it that have no place in it, and after that
+ * the most capabilities.
+ */
 function widest(data: Data): string {
-  const owners = ownersOf(data)
   const weight = (item: Item) => {
+    const owners = ownersOf(data, item)
     const seated = new Set(item.nodes.flatMap(owners))
     const out = [...felt(data, item).keys()]
     const missing = new Set(out.flatMap(owners).filter((u) => !seated.has(u)))
     return missing.size * 1000 + out.length
   }
-  const items = programmes(data)
+  const all = programmes(data)
+  const set = data.set('programmes')
+  const live = all.filter((i) => !isOver(data.atlas, set!, i))
+  const items = live.length ? live : all
   return items.reduce((a, b) => (weight(b) > weight(a) ? b : a), items[0])?.id ?? ''
 }
 
@@ -109,7 +144,7 @@ function timeOf(c: Context, item: Item) {
 /** The people at the table, with their cards. The most important capabilities are at the top. */
 function whoSits(c: Context, t: Tones, item: Item, weight: (l: Node) => number): Party[] {
   const units = c.set('units')
-  const owners = ownersOf(c)
+  const owners = ownersOf(c, item)
   const cards = [...item.nodes].sort((a, b) => weight(b) - weight(a) || a.index - b.index)
   if (!units)
     return c.atlas.domains
@@ -125,7 +160,7 @@ function whoSits(c: Context, t: Tones, item: Item, weight: (l: Node) => number):
       name: u.name,
       color: c.member(u),
       item: u,
-      cards: cards.filter((l) => u.nodes.includes(l)),
+      cards: cards.filter((l) => owners(l).includes(u)),
     }))
     .filter((p) => p.cards.length)
   // A table with more people has no room for their names. The ones with the fewest cards share a place.
@@ -276,8 +311,8 @@ function dealt(
   mat: number,
   /** The capabilities that somebody outside needs. Their cards must be on the table. */
   needed: ReadonlySet<Node>,
+  owners: Owners,
 ) {
-  const owners = ownersOf(c)
   const least = Math.max(p.small ? 7.2 : 10, c.text.floor)
   const deal = (most: number, from: number, named = true) => {
     const hands = seated.map(({ cards }) => {
@@ -430,8 +465,15 @@ function drawSeat(
 }
 
 /** The cards of one party. A capability with more than one owner has a card at each place. */
-function drawCards(c: Context, t: Tones, party: Party, hand: Hand, d: Dealt, done: Set<Node>) {
-  const owners = ownersOf(c)
+function drawCards(
+  c: Context,
+  t: Tones,
+  party: Party,
+  hand: Hand,
+  d: Dealt,
+  done: Set<Node>,
+  owners: Owners,
+) {
   const paper = (b: Box, fill: string, mark: boolean) => [
     rect(b.x + 1, b.y + 1.6, b.width, b.height, { rx: 2, fill: t.edge }),
     rect(b.x, b.y, b.width, b.height, { rx: 2, fill, 'data-mark': mark ? 1 : null }),
@@ -654,7 +696,7 @@ export const table = defineView({
     const t = tones(c)
     const items = programmes(c)
     const item = items.find((i) => i.id === c.param('programme')) ?? items[0]
-    const owners = ownersOf(c)
+    const owners = ownersOf(c, item)
     const importance = c.maybe('importance')
     const weight = (l: Node) => importance?.of(l) ?? 0
     const seated = whoSits(c, t, item, weight)
@@ -677,7 +719,7 @@ export const table = defineView({
     const inner = R - 31 * p.s,
       mat = inner * 0.3
     const needed = new Set(guests.flatMap((q) => q.feels.map((f) => f.link.from)))
-    const deal = dealt(c, p, key, seated, seats, inner, mat, needed)
+    const deal = dealt(c, p, key, seated, seats, inner, mat, needed, owners)
     // Where a line can end: at a card, or at the card that stands for the others.
     const at = new Map<Node, Box[]>()
     seated.forEach((q, i) => {
@@ -711,7 +753,7 @@ export const table = defineView({
     seated.forEach((q, i) => {
       drawSeat(c, t, p, q, seats[i], labels[i], names[i], R)
       if (sits(q)) c.add(cup(seats[i], deal.blocks, { cx: p.cx, cy: p.cy, r: inner - 6 * p.s, s: p.s, t }))
-      drawCards(c, t, q, deal.hands[i], deal, done)
+      drawCards(c, t, q, deal.hands[i], deal, done, owners)
     })
     const people = peopleOf(seated)
     drawMat(c, t, p, item, mat, people ? count(people, c.has('units') ? 'unit' : c.top) : '')
@@ -757,7 +799,7 @@ const peopleOf = (seated: readonly Party[]) => sum(seated.map((q) => (sits(q) ? 
 
 /** The values for the tooltip: who owns the capability, and what it needs from the programme. */
 function notes(c: Context, item: Item, guests: readonly Guest[]) {
-  const owners = ownersOf(c)
+  const owners = ownersOf(c, item)
   const { links, named, home } = realOf(c)
   const changed = new Set(named(item))
   const some = (names: readonly string[]) =>
@@ -777,22 +819,28 @@ function findings(
   guests: readonly Guest[],
   waits: readonly Late[],
 ) {
-  const owners = ownersOf(c)
+  const owners = ownersOf(c, item)
   const units = c.has('units')
   const people = peopleOf(seated)
+  if (isOver(c.atlas, c.set('programmes')!, item))
+    c.find(item.name + ' has ended. The table shows who had to be in the room.', item.nodes)
   if (people)
     c.find(item.name + ' needs ' + count(people, units ? 'unit' : c.top) + ' at the table.', item.nodes)
   const outside = guests.flatMap((q) => q.feels.map((f) => f.node))
   if (guests.length) {
     const size = Math.max(...guests.map((q) => q.feels.length))
     const most = guests.filter((q) => q.feels.length === size).map((q) => q.group.short)
+    // At the first level, a capability is not in a group. It is the group.
+    const own = guests.every((q) => q.feels.every((f) => f.node === q.group || f.node === q.group.parent))
     c.find(
       (outside.length === 1 ? 'One capability' : outside.length + ' capabilities') +
         levelEnd(c.atlas) +
         ' outside the programme ' +
         (outside.length === 1 ? 'feels' : 'feel') +
-        ' the change, in ' +
-        (guests.length === 1 ? 'the group ' + most[0] : guests.length + ' groups') +
+        ' the change' +
+        (own
+          ? ': ' + list(outside.map((l) => l.short))
+          : ', in ' + (guests.length === 1 ? 'the group ' + most[0] : guests.length + ' groups')) +
         '.' +
         (most.length < Math.min(4, guests.length)
           ? ' ' + list(most) + (most.length === 1 ? ' has' : ' have') + ' the most.'

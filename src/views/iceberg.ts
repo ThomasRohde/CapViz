@@ -689,20 +689,16 @@ function findings(c: Context, r: Reading) {
     const all =
       (above < tip.length ? above + ' of the ' : tip.length > 2 ? 'all ' : 'both ') +
       (above < tip.length || tip.length > 2 ? tip.length + ' ' : '') +
-      'capabilities above the water'
-    const way = ', directly or through others.'
+      `capabilities that ${who} sees.`
     if (same.length === 1) {
       told = node
-      c.find(`${nameOf(node)} is below the water, but ${all} need it${way}`, [home(node)])
+      c.find(`${nameOf(node)} is below the water, and supports ${all}`, [home(node)])
     } else if (same.length < 4)
-      c.find(
-        `${list(same.map(nameOf))} are below the water, but ${all} need each of them${way}`,
-        shown(same),
-      )
+      c.find(`${list(same.map(nameOf))} are below the water, and each one supports ${all}`, shown(same))
     else {
       if (size && worth(node) > worth(same[1])) told = node
       c.find(
-        `${some(same.length)} below the water each support ${all}${way}` +
+        `${some(same.length)} below the water each support ${all}` +
           (told ? ` The largest of these is ${nameOf(node)}: ${size!.text(worth(node))}.` : ''),
         shown(same),
       )

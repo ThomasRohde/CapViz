@@ -42,14 +42,28 @@ There are now 49 views, and all earlier ones are still here. In a large model, t
 - **An owner had the money of the full group.** [Jugglers](docs/views.md#jugglers) adds up the capabilities at the lowest level, and two owners of one capability share its money.
 - **A failure in an opened part counted only that part.** [Outage](docs/views.md#outage) and [Shock wave](docs/views.md#shock-wave) give the numbers of the full model, and how many of them are in the part.
 - **An unknown value counted as a "no".** [Iceberg](docs/views.md#iceberg), [Fog](docs/views.md#fog), [Sea level](docs/views.md#sea-level), `simulate` and 12 more views now say how many values nobody knows.
-- **A project that has ended counted as work.** [Eyes in the dark](docs/views.md#eyes-in-the-dark), [Snakes and ladders](docs/views.md#snakes-and-ladders), [Arrivals](docs/views.md#arrivals) and [Regatta](docs/views.md#regatta) now say that it has ended. A project without an end date is not "on time".
+- **A project that has ended counted as work.** [Eyes in the dark](docs/views.md#eyes-in-the-dark), [Snakes and ladders](docs/views.md#snakes-and-ladders), [Arrivals](docs/views.md#arrivals), [Loom](docs/views.md#loom), [Round table](docs/views.md#round-table) and [Regatta](docs/views.md#regatta) now say that it has ended. A project without an end date is not "on time".
+- **A group had a gap that its parts do not have.** When some parts have no target, [Iris](docs/views.md#iris), [Eyes in the dark](docs/views.md#eyes-in-the-dark), [Ascent](docs/views.md#ascent), [Arrivals](docs/views.md#arrivals), [Orchard](docs/views.md#orchard) and [Stadium](docs/views.md#stadium) compared two means of different parts. Now all views use only the parts with both values, as the map does.
+- **The [round table](docs/views.md#round-table) called too many owners.** For a group, it now has only the owners of the parts that the programme changes.
+- [Transit](docs/views.md#transit-map) says which journeys are not on its map. `rank` says how many capabilities have their links only in the group above them.
 - A part of the model where no project works says so. Before, it asked you to add projects.
 - When two or more capabilities share the first place, a sentence names all of them, or none.
 - A domain has exactly the colour that you give, on light, dark and print.
 - `ended` and `ending` are known states of a system. An unknown word is no longer the same as supported.
 - [Loom](docs/views.md#loom) does not put a programme without a date in each period.
+- [Pulse](docs/views.md#pulse) cut the top of the first line in a model with two or three groups.
 - One rule for each count: "3,073 capabilities on 5 levels, 2,230 at the lowest level", and "36 of the 90 capabilities at level 2".
+- [Pulse](docs/views.md#pulse) uses the names that the model gives to its times: "the busiest time is Dec", not "month 12".
+- On a scale with four steps, such as Low, Medium, High and Very high, the two highest ones are important. Before, it was only the highest one.
+- [Balance](docs/views.md#balance) stopped with an error when no cost was above zero.
+- With your own limits, [Snakes and ladders](docs/views.md#snakes-and-ladders) counts the same red ones as the map.
+- In Atlas, the panel gives all names of a long list. Find keeps the new selection when the old one is not visible now, and after Find the keys of the picture work at once.
+- Shorter sentences in [Shock wave](docs/views.md#shock-wave), [Iceberg](docs/views.md#iceberg), [Jugglers](docs/views.md#jugglers) and [Snakes and ladders](docs/views.md#snakes-and-ladders). The legend of the gap tells which end is far from the target.
 - A PNG from the command line leaves no folder of the browser in the temporary folder of your computer.
+- A list of 500 or more names without levels stopped the page for minutes, or gave an empty picture. The [map](docs/views.md#capability-map), [Territory](docs/views.md#territory-map), [Sea level](docs/views.md#sea-level), [Forecast](docs/views.md#forecast) and [Jigsaw](docs/views.md#jigsaw) now draw 3,000 such names, and [Clockwork](docs/views.md#clockwork) no longer stops with an error.
+- In Atlas, the change from one view to the next one in a model with 2,000 capabilities on the page takes half of the time.
+- With more than 40 domains, the legend does not list them all, and the names in [Territory](docs/views.md#territory-map) no longer stand on top of each other.
+- On the wall map, a domain with nothing inside has the colour of its value.
 
 ## 1.5.0 (2026-12-24)
 

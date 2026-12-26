@@ -1,4 +1,5 @@
 import { nice } from '../model/atlas.js'
+import { bandOf } from '../model/bands.js'
 import type { Node } from '../model/types.js'
 import { range } from '../scene/geometry.js'
 import type { Bound } from './view.js'
@@ -23,13 +24,17 @@ export interface Zone {
 export function tidy(m: Bound): Bound & { round: (v: number) => number } {
   const known = new Map<Node, number | undefined>()
   const digits = m.high - m.low > 20 ? 1 : 10
-  const round = (v: number) => Math.round(v * digits) / digits
+  const near = (v: number, by: number) => Math.round(v * by) / by
+  // A value of 1.96 is below a limit of 2, so it does not become 2.
+  const same = (v: number, w: number) => !m.bands || bandOf(m.bands, v) === bandOf(m.bands, w)
+  const round = (v: number) =>
+    [digits, digits * 10, digits * 100].map((by) => near(v, by)).find((w) => same(v, w)) ?? v
   const of = (node: Node) => {
     if (known.has(node)) return known.get(node)
     const v = m.of(node)
-    const near = v === undefined ? undefined : round(v)
-    known.set(node, near)
-    return near
+    const short = v === undefined ? undefined : round(v)
+    known.set(node, short)
+    return short
   }
   return { ...m, of, round }
 }

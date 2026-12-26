@@ -4,7 +4,7 @@ import { mean } from '../scene/geometry.js'
 import { allLowest, article, canBeRight, complete, isWhole, missing, percent } from './jigsaw-facts.js'
 import type { Fact, Kinds } from './jigsaw-facts.js'
 import { lower } from './parts.js'
-import { count, decimal, list } from './view.js'
+import { count, decimal, highFrom, list } from './view.js'
 import type { Context } from './view.js'
 
 /** The sentences below the puzzle: how large the holes are, where they are, and which one to fill first. */
@@ -12,8 +12,6 @@ import type { Context } from './view.js'
 const capabilities = (n: number) => count(n, 'capability', 'capabilities')
 /** "1 of 4 has", "3 of 4 have". */
 const have = (n: number) => (n === 1 ? 'has' : 'have')
-/** Values of the scale from which a capability is important: three quarters of the way up. */
-const important = 0.75
 
 /** The first names in a sentence. A name that is in the model more than one time is in it only once. */
 function named(nodes: readonly Node[], max = 3) {
@@ -134,7 +132,7 @@ function start(c: Context, facts: readonly Fact[], wanting: readonly Node[]) {
   const full = c.atlas.full
   if (!m) return
   const value = (l: Node) => full.number(m.measure, l) ?? -Infinity
-  const border = m.low + (m.high - m.low) * important
+  const border = highFrom(m)
   const top = allLowest(c).filter((l) => value(l) >= border)
   const open = wanting
     .filter((l) => value(l) >= border)

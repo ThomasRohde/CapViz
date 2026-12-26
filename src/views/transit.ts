@@ -15,6 +15,11 @@ export function lines(data: Data): Item[] {
   const plain = items.filter((i) => i.steps.every((s) => s.start === undefined))
   return (plain.length ? plain : items).slice(0, 12)
 }
+/** The journeys with more than one capability that have no line here. */
+const others = (data: Data) => {
+  const shown = new Set(lines(data))
+  return data.set('journeys')?.items.filter((i) => i.nodes.length > 1 && !shown.has(i)) ?? []
+}
 const stations = (item: Item) => {
   const steps = item.steps.some((s) => s.start !== undefined)
     ? [...item.steps].sort((a, b) => (a.start ?? 0) - (b.start ?? 0))
@@ -294,6 +299,8 @@ export const transit = defineView({
         c.label(12, 16.2, '2', 12, { 'text-anchor': 'middle', 'font-weight': 700, fill: '#102B35' }),
       ],
     })
+    const rest = others(c)
+    const here = rest.length ? ' on this map' : ''
     const hubs = [...uses]
       .filter(([, u]) => u.size > 1)
       .sort((a, b) => b[1].size - a[1].size)
@@ -306,10 +313,10 @@ export const transit = defineView({
           list(most.map((x) => x.short)) +
             (most.length === 1 ? ' is on ' : ' are each on ') +
             (hubs[0].n < items.length
-              ? hubs[0].n + ' of ' + items.length + ' journeys. That is the most.'
+              ? hubs[0].n + ' of ' + items.length + ` journeys${here}. That is the most.`
               : items.length === 2
-                ? 'both journeys.'
-                : `all ${items.length} journeys.`),
+                ? `both journeys${here}.`
+                : `all ${items.length} journeys${here}.`),
           true,
         ),
         most,
@@ -348,6 +355,15 @@ export const transit = defineView({
         `For ${open.length < uses.size ? open.length + ' of ' + count(uses.size, 'station') : 'each station'}, the ${lower(value!.label)} is not known.`,
         open,
       )
+    if (rest.length) {
+      const timed = rest.every((i) => i.steps.some((s) => s.start !== undefined))
+      c.find(
+        `${count(rest.length, 'more journey')} ${rest.length === 1 ? 'is' : 'are'} not on this map: ${list(rest.map((i) => i.name))}.` +
+          (timed
+            ? ` ${rest.length === 1 ? 'It has' : 'They have'} times, and the view Score shows them.`
+            : ''),
+      )
+    }
     const hidden = value && insideLacking(c, 'value')
     if (hidden) c.find(hidden)
     c.description =

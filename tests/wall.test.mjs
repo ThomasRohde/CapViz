@@ -41,6 +41,7 @@ function partsOf(scene) {
         y: number(shape, 'y'),
         width: number(shape, 'width'),
         height: number(shape, 'height'),
+        fill: / fill="([^"]*)"/.exec(shape)?.[1],
         texts,
       }
     })
@@ -143,6 +144,32 @@ test('a smaller page has a level less, and says how large the page for all level
   const small = wall(1587, 1123, { detail: 'all' })
   assert.equal(small.atlas.leaves.length, 2230)
   assert.match(small.findings[1].text, /gives the lowest names 8 pixels\. Here they have only \d\.\d\./)
+})
+
+test('a wall map with very many domains also has each name in full', () => {
+  const names = ['Customer onboarding', 'Payments', 'Regulatory reporting', 'Loan servicing', 'Brand']
+  for (const [domains, inside, size, least] of [
+    [150, 15, { width: 4000, height: 2800 }, 7],
+    [500, 5, { width: 4000, height: 2800 }, 7],
+  ]) {
+    const roots = Array.from({ length: domains }, (_, i) => ({
+      id: 'd' + i,
+      name: names[i % 5] + ' ' + i,
+      maturity: 1 + (i % 5),
+      // One domain in ten has nothing inside.
+      children: Array.from({ length: i % 10 ? inside : 0 }, (_, k) => ({
+        id: 'c' + i + '-' + k,
+        name: names[(i + k) % 5] + ' ' + k,
+        maturity: 1 + ((i + k) % 5),
+      })),
+    }))
+    const measures = { maturity: { role: 'maturity', type: 'number', domain: [1, 5] } }
+    const scene = draw(createAtlas({ measures, roots }), 'map', { ...size, fonts: 'atlas', uid: 'x' })
+    const parts = check(scene, least)
+    // A domain with nothing inside has the colour of its value, like all other capabilities.
+    const fills = new Set(parts.filter((p) => !p.group || p.id === 'd0').map((p) => p.fill))
+    assert.equal(fills.size, 5)
+  }
 })
 
 test('a small model keeps its normal map, also on a large page', () => {

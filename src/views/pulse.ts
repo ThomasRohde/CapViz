@@ -80,8 +80,11 @@ export const pulse = defineView({
     // The mean of a domain is one of many quiet lines. They must stay near to their names.
     const rise = inside === data ? 3.1 : 1.7
     const dots = inside === data ? 0 : 10
-    const pitch = (tall - dots) / (rows.length + rise - 1.2)
-    const top = head + dots + pitch * (rise - 0.7)
+    const pitchOf = (into: number) => (tall - dots) / (rows.length + rise - 0.5 - into)
+    // The highest value of the first line goes into the head. With few lines, that is only 20 pixels, so nothing is cut.
+    const into = Math.min(0.7, 20 / pitchOf(0.7))
+    const pitch = pitchOf(into)
+    const top = head + dots + pitch * (rise - into)
     const amp = (pitch * rise) / (high - low || 1)
     const size = Math.max(8.5, Math.min(14.5, pitch * 0.56))
     labels.forEach((s, i) => {
@@ -172,10 +175,14 @@ export const pulse = defineView({
             : steps === 24
               ? 'hour'
               : 'step'
+    // The model can have a name for each time, such as Jan.
+    const named = labels.length === steps && new Set(labels).size === steps
     const span = ([a, b]: Point) =>
-      a === b
-        ? name[0].toUpperCase() + name.slice(1) + ' ' + (a + 1)
-        : name[0].toUpperCase() + name.slice(1) + 's ' + (a + 1) + ' to ' + (b + 1)
+      named
+        ? labels[a] + (a === b ? '' : ' to ' + labels[b])
+        : a === b
+          ? name[0].toUpperCase() + name.slice(1) + ' ' + (a + 1)
+          : name[0].toUpperCase() + name.slice(1) + 's ' + (a + 1) + ' to ' + (b + 1)
     let right = -Infinity
     for (const q of [...quiet].sort((a, b) => a[0] - b[0])) {
       const xa = X(Math.max(0, q[0] - 0.5)),
@@ -244,21 +251,28 @@ export const pulse = defineView({
       )
     }
     const free = quiet.length === 1 && quiet[0][1] - quiet[0][0] === steps - 1
-    const timeOf = (q: { i: number }) => name + ' ' + (q.i + 1)
+    const timeOf = (q: { i: number }) => (named ? labels[q.i] : name + ' ' + (q.i + 1))
     if (!free && !quiet.length && Number.isFinite(limit)) {
       const same = calm.filter((q) => q.k === least.k)
-      c.find(
-        `No ${name} is good for a large change. ` +
-          (same.length > 1 ? `The best are ${list(same.map(timeOf))}` : `The best is ${timeOf(least)}`) +
-          `, with ${groupCount(deep, least.k)} above the limit.`,
-      )
+      // A time without a group above the limit is not a good one when the time before or after it is busy.
+      const edge = !least.k && list(same.map(timeOf))
+      if (edge)
+        c.find(
+          `No ${name} is good for a large change. In ${edge}, no group is above the limit, but one is just before or after.`,
+        )
+      else
+        c.find(
+          `No ${name} is good for a large change. ` +
+            (same.length > 1 ? `The best are ${list(same.map(timeOf))}` : `The best is ${timeOf(least)}`) +
+            `, with ${groupCount(deep, least.k)} above the limit.`,
+        )
     }
     if (quiet.length && !free) {
       // With more times of the same length than the picture shows, these are not the only best ones.
       const last = quiet[quiet.length - 1]
       const more = runs.filter((q) => q[1] - q[0] === last[1] - last[0]).some((q) => !quiet.includes(q))
       c.find(
-        `${more ? 'Good' : 'The best'} times for a large change: ${list(quiet.map((q) => span(q).toLowerCase()))}.`,
+        `${more ? 'Good' : 'The best'} times for a large change: ${list(quiet.map((q) => (named ? span(q) : span(q).toLowerCase())))}.`,
       )
     }
     const [peak] = over.map((r, i) => ({ i, r })).sort((a, b) => b.r.length - a.r.length)

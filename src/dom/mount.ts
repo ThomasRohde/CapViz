@@ -282,6 +282,8 @@ export class Mounted {
     const node = this.whole.full.find(id)
     if (!node) return this
     const above = this.whole.full.path(node).slice(0, -1)
+    // The new selection comes at the end. The old one must not tell the host in between that nothing is selected.
+    if (this.selected !== id) this.selected = null
     if (this.view.sheet) return this.enter(above.at(-1)?.id ?? null, false).select(id)
     const places = [this.focused, null, ...above.map((n) => n.id)]
     const at = places.findIndex((focus) => this.level(focus).find(id))
@@ -996,7 +998,9 @@ export class Mounted {
       { passive: false },
     )
     on('keydown', (e) => {
-      if (!active()) return
+      // The way up does not wait for the end of a movement, so that two quick steps are two steps.
+      const quick = e.key === 'Backspace' && !e.repeat && !!this.transition && !!this.scene
+      if (!active() && !(quick && this.options.interactive !== false)) return
       const ways: Record<string, [number, number]> = {
         ArrowRight: [1, 0],
         ArrowLeft: [-1, 0],
