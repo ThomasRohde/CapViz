@@ -122,6 +122,20 @@ export const sharedOf = ({ leaves }: Thing, set: ItemSet, atlas: Atlas) => {
   return leaves.filter((l) => times.get(l.id)! > 1)
 }
 
+/**
+ * The capabilities that somebody wrote in the list by name. All others in it have the owner of a group above them.
+ * Without a clear list, nobody knows, and then there is nothing.
+ */
+export function writtenIn(set: ItemSet, atlas: Atlas): ReadonlySet<string> | undefined {
+  const refs = set.items.flatMap((i) => (Array.isArray(i.data.capabilities) ? i.data.capabilities : []))
+  const ids = refs.map((r: unknown) =>
+    typeof r === 'string' ? r : (r as { capability?: unknown })?.capability,
+  )
+  return ids.length && ids.every((id) => typeof id === 'string' && atlas.full.find(id))
+    ? new Set(ids as string[])
+    : undefined
+}
+
 /** An attribute of the capabilities, added up or as a mean. A pool keeps only the capabilities of one part. */
 export function measured(atlas: Atlas, m: Measure, things: Things, pool?: ReadonlySet<string>): Amount {
   const sum = m.aggregate === 'sum'

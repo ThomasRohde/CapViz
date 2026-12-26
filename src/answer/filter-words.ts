@@ -99,6 +99,9 @@ const signsAfter: readonly [string, Sign][] = [
   ],
   ['or less|or lower|or below|or under|or fewer|or worse|and less|and below|and lower|and under', '<='],
 ]
+/** `Below maturity 3` is `maturity below 3`. */
+const limited =
+  /(?:\b(?:is|are|stand|sits?) )?\b(below|under|above|over|less than|more than|lower than|higher than|at least|at most) (?:an? )?([\p{L}-]+)(?: of)? (\d+(?:[.,]\d+)?)(?![\d%])/giu
 const other: Readonly<Record<Sign, Sign | undefined>> = {
   '=': '!=',
   '!=': '=',
@@ -1281,6 +1284,9 @@ export function wordsToFilter(words: string, given: Atlas): Filter | undefined {
   text = text.replace(turned, (_, kind?: string) => `${kind?.trim() ?? ''} capabilities that `)
   text = text.replace(present, ' ')
   for (const order of orders) text = text.replace(order, ' ')
+  text = text.replace(limited, (all, sign: string, word: string, value: string) =>
+    maybeColumn(atlas, word)?.kind === 'number' ? ` with ${word} ${sign} ${value}` : all,
+  )
   const all = tokens(text)
   while (all.length && /^[,;]$|^please$|^and$/.test(all[0].word)) all.shift()
   if (!all.length || all.length > 60 || asks.has(all[0].word)) return undefined
