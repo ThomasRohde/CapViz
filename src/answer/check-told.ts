@@ -65,7 +65,11 @@ function lineOf(text: string, tokens: readonly Token[], settings: ReadonlySet<nu
     if (amount) {
       const before = lows[lows.length - 1]
       const { q } = amount
-      const given = q.sign !== '=' || limits.has(before) || (settings.has(q.digits) && q.kind === 'number')
+      // `27 of the 90 take half` is a result, also when the view has the 27 as a setting.
+      const part = tokens[amount.end]?.low === 'of'
+      // `Sofia has the most: 345 of them`: the colon ends the words before it.
+      const limit = tokens[i - 1]?.low !== ':' && limits.has(before)
+      const given = q.sign !== '=' || limit || (settings.has(q.digits) && q.kind === 'number' && !part)
       amounts.push({ q, noun: '', at: words.length, given })
       words.push('#')
       lows.push('#')
@@ -147,8 +151,15 @@ export function toldOf(scene: Scene): Told {
  * The view rounds its numbers, so a number that is almost the same stays open.
  */
 function same(a: Quantity, b: Quantity): 'yes' | 'no' | 'open' {
+  // `Twice` can be a round way to say 2.2 times, and it is never one for 4 times.
   if (a.kind === 'times' || b.kind === 'times')
-    return a.kind === b.kind && a.value === b.value ? 'yes' : 'open'
+    return a.kind !== b.kind
+      ? 'open'
+      : a.value === b.value
+        ? 'yes'
+        : Math.abs(a.value - b.value) >= 0.25 * b.value
+          ? 'no'
+          : 'open'
   if (
     (a.kind === 'number') !== (b.kind === 'number') ||
     (a.currency && b.currency && a.currency !== b.currency)

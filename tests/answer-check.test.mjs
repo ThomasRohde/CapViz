@@ -384,3 +384,24 @@ test('a file that keeps the opened capability as its top level has the words of 
     }
   }
 })
+
+test('a setting is no answer, and a result after a colon or in a part of the whole is one', () => {
+  const nth = (text) => text.replace(/(\d+)(?= of | others)/, (n) => String(Number(n) + 7))
+  for (const [model, view, start] of [
+    ['retail-bank', 'jugglers', /has the most: \d+ of/],
+    ['retail-bank', 'freight', /needs the most: \d+ others/],
+    ['universal-bank', 'balance', /^\d+ of .* take half/],
+  ]) {
+    const scene = picture(model, view)
+    const text = headlines(scene)
+      .map((h) => h.text)
+      .find((t) => start.test(t))
+    assert.ok(text, view)
+    assert.equal(checkHeadline(text, scene).verdict, 'true', text)
+    assert.equal(checkHeadline(nth(text), scene).verdict, 'false', nth(text))
+  }
+  // Another number of hours is another question, and the picture has no answer for it.
+  const outage = picture('retail-bank', 'outage')
+  const stops = headlines(outage)[0].text
+  assert.equal(checkHeadline(stops.replace(/for \d+ hours/, 'for 13 hours'), outage).verdict, 'unknown')
+})

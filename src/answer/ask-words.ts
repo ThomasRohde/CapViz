@@ -291,6 +291,13 @@ const together: readonly (readonly [RegExp, string])[] = [
   ],
   [/\bflows? between\b|\bgoes between\b/gi, ' dependencies between '],
   [/\bfinish(?:ing)? line\b/gi, ' target date '],
+  [/\brace to (?:the|our)\b/gi, ' plan time '],
+  [/\b(?:data|information) (?:is |looks )?(?:thin|poor|bad|weak|patchy)\b/gi, ' incomplete data '],
+  [/\bplate is (?:the |too )?full(?:est)?\b|\bfull(?:est)? plate\b/gi, ' overloaded owner '],
+  [
+    /\bsends? (?:the most |most |\p{L}+ )?to (?:the )?others?\b|\btrade between\b/giu,
+    ' dependencies between ',
+  ],
   [/\bmissing (?:from|in) (?:the|our|this) (?=assessment|data|model|file|list)/gi, ' incomplete '],
   [/\bmore than (?:they|he|she) can\b/gi, ' overloaded owner '],
   [/\b(?:talk about|discuss|decide|look at|speak about) first\b/gi, ' attention first '],
