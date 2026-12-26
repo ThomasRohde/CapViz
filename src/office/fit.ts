@@ -161,7 +161,7 @@ export function readingOf(scene: Scene, points: number): Reading {
 
 /** How much a person cannot read. Zero is a good slide. */
 export function faultOf(r: Reading, scene: Scene): number {
-  const wanted = Math.min(4, scene.atlas.leaves.length)
+  const wanted = Math.min(4, scene.atlas.leaves.length / 2)
   const free = Math.max(1, Math.floor(r.names * 0.05))
   return r.lack * 2 + Math.max(0, r.cut - free) + (r.names < wanted ? 20 : 0)
 }

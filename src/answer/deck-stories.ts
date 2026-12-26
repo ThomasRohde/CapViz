@@ -19,6 +19,8 @@ export interface Choice {
   tells?: string
   /** The channels of the view that must have data here, also when the view can draw without them. */
   needs?: readonly string[]
+  /** The model must have a set with this role. */
+  role?: string
   /** The headline that fits this story best. When the picture does not have one, its first new headline is used. */
   says?: RegExp
   /** The slide has a use here only with such a headline. */
@@ -50,20 +52,17 @@ const few: Choice = {
 }
 /**
  * Who does the same work is a way to save money when it is a part of the model that a person can see. Five of 405
- * capabilities with two owners are no reason for a slide.
+ * capabilities with two owners, or with two systems, are no reason for a slide.
  */
 const same = (text: string) => {
-  const [, few, all] = /^([\d,]+) of (?:the )?([\d,]+) .* are in two\b/.exec(text) ?? []
+  const [, few, all] =
+    /^([\d,]+) of (?:the )?([\d,]+) .* (?:are in two|have two systems)\b/.exec(text) ?? []
   const [, part] = /\bshare (\d+)% of their\b/.exec(text) ?? []
   const count = (s: string | undefined) => Number(s?.replace(/,/g, ''))
   return (part ? count(part) / 100 : count(few) / count(all)) >= 0.1
 }
 const twice: Choice[] = [
-  {
-    view: 'tenants',
-    tells: 'which systems do the same work',
-    only: (text) => /^\d+ of .* (two|2) systems\b/.test(text),
-  },
+  { view: 'tenants', tells: 'which systems do the same work', only: same },
   { view: 'patchwork', only: same },
   { view: 'spectrum', only: same },
 ]
@@ -82,6 +81,7 @@ const plan: Choice[] = [
 /** One capability in many goals is the first one to talk about. */
 const together: Choice = {
   view: 'spectrum',
+  role: 'goals',
   only: (text) => /\bin the most \w+/.test(text),
   set: (atlas) => {
     const goals = [...atlas.sets.values()].find((s) => s.role === 'goals')

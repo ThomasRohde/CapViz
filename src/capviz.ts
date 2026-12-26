@@ -3,6 +3,8 @@ import type { AtlasInput, ModelInput } from './model/types.js'
 import type { ArchimateOptions } from './office/archimate.js'
 import type { WorkbookOutput } from './office/book.js'
 import type { DeckOptions } from './office/deck.js'
+import { slideScene } from './office/fit.js'
+import type { Place } from './office/fit.js'
 import type { OpenOptions, Opened } from './office/open.js'
 import type { TemplateLook } from './office/company.js'
 import type { PptxOptions, SlideInput, TextSlide } from './office/pptx.js'
@@ -39,6 +41,20 @@ const atlasOf = (model: Atlas | AtlasInput) => (model instanceof Atlas ? model :
 /** Draw one view of a model. It needs no browser, and the same input always gives the same drawing. */
 export function draw(model: Atlas | AtlasInput, view: ViewId | View, options?: DrawOptions): Scene {
   return drawView(atlasOf(model), viewOf(view), options)
+}
+
+/**
+ * Draw one view for a slide: in a smaller space than on a screen, so that the names have 10 points or more. When the
+ * names of a level do not fit, the picture shows a higher level. `place` is the place on the slides of a company, the
+ * `picture` of `templateLook`.
+ */
+export function drawSlide(
+  model: Atlas | AtlasInput,
+  view: ViewId | View,
+  options: Omit<DrawOptions, 'width' | 'height'> & { place?: Place } = {},
+): Scene {
+  const { place, ...look } = options
+  return slideScene(atlasOf(model), viewOf(view), place, look)
 }
 
 /** Which views can show this model, and which data the others need. */
@@ -110,7 +126,7 @@ export async function fromArchimate(
 
 /**
  * Make a PowerPoint file with one slide for each drawing. The title, the findings and the notes are text that a
- * person can change. Draw with `slideSize`, so that the picture fills its place.
+ * person can change. Draw with `drawSlide`, so that the picture fills its place and has names that people can read.
  */
 export async function toPptx(
   slides: Scene | SlideInput | TextSlide | readonly (Scene | SlideInput | TextSlide)[],

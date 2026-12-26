@@ -1,5 +1,6 @@
 import type { Atlas } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
+import { viewOf } from '../views/index.js'
 import { ask } from './ask.js'
 import { repeats } from './deck-same.js'
 import { partOf, pictureOf, ready } from './deck-scene.js'
@@ -15,9 +16,11 @@ export const purposes: readonly Purpose[] = stories
   .filter((s) => !s.quiet)
   .map(({ id, title, about, role }) => ({ id, title, about, ...(role && { role }) }))
 
+const rolesOf = (atlas: Atlas) =>
+  new Set<string | undefined>([...atlas.full.sets.values()].map((s) => s.role))
 /** The reasons that fit this model. A model without goals has no deck about them. */
 export function purposesFor(atlas: Atlas): Purpose[] {
-  const roles = new Set<string | undefined>([...atlas.full.sets.values()].map((s) => s.role))
+  const roles = rolesOf(atlas)
   return purposes.filter((p) => p.role === undefined || roles.has(p.role))
 }
 
@@ -122,6 +125,10 @@ const nothing = new RegExp(
 )
 const empty = (h: Headline) => nothing.test(h.text)
 
+/** The doubts about a picture. A story can choose other data for a view, such as the goals in place of the units. */
+const doubtsOf = (look: Look, ...given: Parameters<typeof doubts>) =>
+  doubts(...given).filter((d) => !look.encode || !/ and its question is about /.test(d))
+
 /** Why a person cannot trust a picture, or cannot have it. An empty list is a good picture. */
 function faults(atlas: Atlas, { look, needs = [] }: Wish): string[] {
   try {
@@ -131,12 +138,7 @@ function faults(atlas: Atlas, { look, needs = [] }: Wish): string[] {
       (c) => needs.includes(c.key) && support.encoding[c.key] === undefined,
     )
     if (without.length) return without.map((c) => c.hint)
-    return (
-      doubts(shows, view, support)
-        // A story can choose other data for a view, such as the goals in place of the units.
-        .filter((d) => !look.encode || !/ and its question is about /.test(d))
-        .map((d) => d.charAt(0).toUpperCase() + d.slice(1) + '.')
-    )
+    return doubtsOf(look, shows, view, support).map((d) => d.charAt(0).toUpperCase() + d.slice(1) + '.')
   } catch (error) {
     if (error instanceof ModelError) return [error.message]
     throw error
@@ -199,21 +201,24 @@ function wanted(model: Atlas, { about, focus }: PlanOptions) {
       title = `What must we know about ${partOf(model, { view: 'map', focus }).name}?`
   }
   const part = partOf(model, { view: 'map', focus })
+  const roles = rolesOf(model)
   for (const step of story?.steps ?? [])
     parts.push({
       rank: step.rank,
       step,
-      wishes: step.views.map((v) =>
-        typeof v === 'string'
-          ? { look: { view: v, focus }, tells: step.tells }
-          : {
-              look: { view: v.view, focus, ...v.set?.(part) },
-              tells: v.tells ?? step.tells,
-              needs: v.needs,
-              says: v.says,
-              only: v.only,
-            },
-      ),
+      wishes: step.views
+        .filter((v) => typeof v === 'string' || v.role === undefined || roles.has(v.role))
+        .map((v) =>
+          typeof v === 'string'
+            ? { look: { view: v, focus }, tells: step.tells }
+            : {
+                look: { view: v.view, focus, ...v.set?.(part) },
+                tells: v.tells ?? step.tells,
+                needs: v.needs,
+                says: v.says,
+                only: v.only,
+              },
+        ),
     })
   return { story, title, part, parts }
 }
@@ -222,7 +227,9 @@ function wanted(model: Atlas, { about, focus }: PlanOptions) {
 function subtitleOf(model: Atlas, { story, part, parts }: ReturnType<typeof wanted>) {
   const name = part.name === model.name ? model.name : `${part.name} in ${model.name}`
   const made = parts.filter((p) => p.slide)
-  if (made.some((p) => p.direct || p.step?.answers)) {
+  // Another set in place of the goals does not answer a question about goals.
+  const lacks = story?.role !== undefined && !rolesOf(model).has(story.role)
+  if (!lacks && made.some((p) => p.direct || p.step?.answers)) {
     const told = [...made].sort((a, b) => a.rank - b.rank).slice(0, 3)
     const cost = [...model.measures.values()].some((m) => m.role === 'cost')
     const tells = made
@@ -231,11 +238,16 @@ function subtitleOf(model: Atlas, { story, part, parts }: ReturnType<typeof want
     return `${name}: ${listed([...new Set(tells)])}`
   }
   // A deck that does not answer its question must say so, and tell what the model needs.
-  const reasons = parts
-    .filter((p) => p.step?.answers)
-    .flatMap((p) => p.wishes.map((w) => faults(model, w)))
-    .filter((f) => f.length)
-    .sort((a, b) => a.length - b.length)[0]
+  const hint = parts
+    .flatMap((p) => (lacks && p.step?.answers ? p.wishes : []))
+    .flatMap((w) => viewOf(w.look.view).channels.filter((c) => c.kind === 'set'))[0]?.hint
+  const reasons = hint
+    ? [hint]
+    : parts
+        .filter((p) => p.step?.answers)
+        .flatMap((p) => p.wishes.map((w) => faults(model, w)))
+        .filter((f) => f.length)
+        .sort((a, b) => a.length - b.length)[0]
   return [`${name}. The model cannot answer this question yet.`, ...(reasons ?? [])].join(' ')
 }
 
@@ -274,6 +286,9 @@ export function* planDeckSteps(atlas: Atlas, options: PlanOptions): Generator<Pl
       const drawn = drawnOr(model, look)
       // A board cannot read the names of this model in this view. So the next view of the step gets its place.
       if (!drawn || (drawn.hard && !next.direct)) continue
+      const { scene } = drawn
+      // The picture can show a higher level than the data that CapViz looked at first.
+      if (!next.direct && doubtsOf(look, scene.atlas, scene.view, scene.support).length) continue
       const fresh = (h: Headline) =>
         (wish.only?.(h.text) ?? true) && !taken.some((t) => repeats(t, h, drawn.scene.atlas))
       const good = (h: Headline) => fresh(h) && !empty(h)
