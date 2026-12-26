@@ -41,8 +41,8 @@ const pathOf = (place: Place) => {
 export class Places {
   /** The highest number of commas in one name. A longer list of commas is not a name. */
   readonly commas: number = 0
-  /** The words before the first comma, of the names and the ids that have one. */
-  private readonly starts = new Set<string>()
+  /** The letters of all names and ids, in order. */
+  private sorted?: string[]
   private readonly ids = new Map<string, Place>()
   private readonly names = new Map<string, Place[]>()
   private readonly words = new Map<string, Place[]>()
@@ -62,16 +62,32 @@ export class Places {
       add(this.words, plain(place.name), place)
       add(this.codes, plain(place.id), place)
       commas = Math.max(commas, place.name.split(',').length - 1)
-      for (const s of [place.name, place.id]) if (s.includes(',')) this.starts.add(plain(s.split(',')[0]))
       n.children?.forEach((c) => visit(c, place))
     }
     roots.forEach((r) => visit(r, undefined))
     this.commas = Math.min(commas, 8)
   }
 
-  /** False when the comma after this text surely stands between two names. Names above and delays can also have one. */
-  goesOn(text: string): boolean {
-    return /[/>›»→\\(]/.test(text) || this.starts.has(plain(text))
+  /**
+   * False when the first comma of these pieces surely stands between two names: no name goes on after the first piece.
+   * A name can have the comma or not, because only its letters count. Names above and delays can also have one.
+   */
+  goesOn(pieces: readonly string[]): boolean {
+    if (
+      pieces[0].includes('(') ||
+      pieces.some((p) => /[/>›»→\\]/.test(p) || /^[^\p{L}\p{N}]*?(\(|$)/u.test(p))
+    )
+      return true
+    const start = plain(pieces[0])
+    const all = (this.sorted ??= [...new Set([...this.words.keys(), ...this.codes.keys()])].sort())
+    // The first one after `start` begins with it, or no other one does.
+    let [low, high] = [0, all.length]
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (all[middle] > start) high = middle
+      else low = middle + 1
+    }
+    return all[low]?.startsWith(start) ?? false
   }
 
   /** All capabilities that a text can mean. */

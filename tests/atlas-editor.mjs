@@ -949,6 +949,57 @@ try {
     await keys('Escape', 'Tab', 'Tab', 'Tab', 'Tab', 'Enter')
     assert.equal(await ui.toast(), 'Needs of 2 capabilities changed. A capability cannot need itself')
     await undo(/^Add Market research to Needs of 2 capabilities$/)
+
+    // A pasted tree with one name two times. Each link goes to the capability of its own line.
+    const paths = () =>
+      page.evaluate(() => {
+        const { full } = window.atlasApp.work.atlas
+        const path = (id) => [full.find(id).parent?.name, full.find(id).name].filter(Boolean).join('/')
+        return window.atlasApp.work.model.links
+          .slice(window.linksBefore)
+          .map((l) => path(l.to) + ' < ' + path(l.from) + (l.delay === undefined ? '' : ' ' + l.delay))
+      })
+    await page.evaluate(() => (window.linksBefore = window.atlasApp.work.model.links.length))
+    await ui.clip(
+      [
+        ...['Domain\tCapability\tNeeds', 'Shop\tOffers\tCare / Slots (4 h)', 'Shop\tSlots\t'],
+        ...['Care\tSlots\tMarket research', 'Desk\tDesk\tShop / Slots; Shop'],
+      ].join('\r\n'),
+    )
+    await cell('Market research').click()
+    await keys('Control+v')
+    const dialog = page.locator('.ed-paste')
+    assert.match(await dialog.locator('tbody').textContent(), /Care \/ Slots \(4 h\)/)
+    await page.getByRole('button', { name: 'Add all as new capabilities' }).click()
+    assert.deepEqual(await paths(), [
+      'Shop/Offers < Care/Slots 4',
+      'Care/Slots < Market insight/Market research',
+      'Desk/Desk < Shop/Slots',
+      'Desk/Desk < Market insight/Shop',
+    ])
+    assert.doesNotMatch(await ui.toast(), /did not fit/)
+    // The next sheet changes them, and one of them needs a capability that is new.
+    await ui.clip(
+      [
+        ...['Domain\tCapability\tNeeds', 'Shop\tOffers\tCare / Slots (2 h); Returns', 'Shop\tSlots\t'],
+        ...['Care\tSlots\t', 'Care\tReturns\tCare / Slots'],
+      ].join('\r\n'),
+    )
+    await keys('Escape', 'Control+v')
+    assert.match(await dialog.locator('.ed-says').textContent(), /1 cell does not fit/)
+    await page.getByRole('checkbox').check()
+    assert.equal(await dialog.locator('.ed-says').textContent(), '1 capability gets new values.')
+    await page.getByRole('button', { name: 'Set the values' }).click()
+    assert.deepEqual((await paths()).sort(), [
+      'Care/Returns < Care/Slots',
+      'Care/Slots < Market insight/Market research',
+      'Desk/Desk < Market insight/Shop',
+      'Desk/Desk < Shop/Slots',
+      'Shop/Offers < Care/Returns',
+      'Shop/Offers < Care/Slots 2',
+    ])
+    await undo(/^Paste Needs for 1 capability, and add 1 capability$/)
+    await undo(/^Paste 7 capabilities$/)
     await ui.close()
 
     // A model without links has the columns when a person wants them, also after a new start.

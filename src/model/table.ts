@@ -1143,7 +1143,8 @@ function suppliers(text: string, to: string, places: Places, comma: boolean): (E
   for (let i = 0; i < pieces.length; ) {
     let next: (Entry & { id?: string }) | undefined
     // The longest name first, so that `Cards, wallets` stays one name. One more comma can be in its delay.
-    let end = places.goesOn(pieces[i]) ? Math.min(pieces.length, i + places.commas + 2) : i + 1
+    let end = Math.min(pieces.length, i + places.commas + 2)
+    if (!places.goesOn(pieces.slice(i, end))) end = i + 1
     for (; end > i; end--) {
       next = look(pieces.slice(i, end).join(',').trim())
       if (next) break

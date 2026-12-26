@@ -44,7 +44,7 @@ import {
 } from './editor-data.js'
 import type { Column, Condition, Filter, Order, Row } from './editor-data.js'
 import { linkForm } from './editor-links.js'
-import type { Links, Way } from './editor-links.js'
+import type { Links, Place, Way } from './editor-links.js'
 import {
   columnDialog,
   conditionPanel,
@@ -57,6 +57,7 @@ import { Later } from './editor-later.js'
 import {
   addLines,
   matchLines,
+  linkText,
   newLines,
   readCells,
   readLines,
@@ -2779,18 +2780,32 @@ export class Editor {
       place: this.node!,
       back: () => this.focus(),
       add: (lines, columns) => this.addPasted({ ...pasted, lines, columns }, parent, at),
-      set: (edits, map, label, note, extra) => {
+      set: (edits, map, label, note, extra, later) => {
         // The new names come with the same change, so one undo takes all of it back.
         const p = { ...pasted, columns: map }
-        const used = new Set(sheet.order.keys())
+        const fresh = this.newcomers()
+        for (const m of matches) if (m.nodes.length === 1) fresh.ids.set(m.line, m.nodes[0].id)
         const added = (extra ? newLines(pasted.lines, matches) : []).map(({ parent: up, lines }) =>
           up
-            ? this.pasted({ ...p, lines }, up.id, up.children.length, used)
-            : this.pasted({ ...p, lines }, parent, at, used),
+            ? this.pasted({ ...p, lines }, up.id, up.children.length, fresh)
+            : this.pasted({ ...p, lines }, parent, at, fresh),
         )
-        const all = [...edits, ...added.flatMap((a) => [...a.adds, ...a.values])]
+        const values = added.map((a) => a.values())
+        // A capability of the model can need a new one.
+        const links = later.map(({ id, line, cell }) => {
+          const net = fresh.net()
+          const way = map[cell]!.id as Way
+          const to = net.read(linkText(p, pasted.lines[line], cell, net, fresh.ids), way, id)
+          return to.ok ? net.edits(way, id, to.value) : null
+        })
+        const all = [
+          ...edits,
+          ...added.flatMap((a) => a.adds),
+          ...values.flatMap((v) => v.edits),
+          ...links.flatMap((l) => l ?? []),
+        ]
         const ids = added.flatMap((a) => a.ids)
-        const wrong = added.reduce((a, x) => a + x.wrong, 0)
+        const wrong = values.reduce((a, v) => a + v.wrong, 0) + links.filter((l) => !l).length
         const more = ids.length ? capabilities(ids.length) : ''
         const whole = label + (more && (label ? ', and add ' : 'Add ') + more)
         this.safe(all.length, whole)
@@ -2834,10 +2849,30 @@ export class Editor {
       columns.flatMap((c) => c ?? []),
     )
   }
-  /** The edits for pasted lines: the new capabilities, and then their values. */
-  private pasted(p: Pasted, parent: string | null, at: number, used?: Set<string>) {
+  /** What one paste adds. A new capability can need another new one, also one in another group. */
+  private newcomers() {
     const sheet = this.sheet!
-    const { edits, ids } = addLines(sheet, p.lines, parent, at, used)
+    const places: Place[] = []
+    let net: Links | undefined
+    return {
+      used: new Set(sheet.order.keys()),
+      /** The capability of each line. */
+      ids: new Map<number, string>(),
+      places,
+      net: () => (net ??= sheet.links.and(places)),
+    }
+  }
+  /** The edits for pasted lines: the new capabilities, and then their values, when all new ones have their ids. */
+  private pasted(p: Pasted, parent: string | null, at: number, fresh = this.newcomers()) {
+    const { edits: adds, ids } = addLines(this.sheet!, p.lines, parent, at, fresh.used)
+    p.lines.forEach((l, i) => {
+      fresh.places.push({ id: ids[i], name: l.name })
+      if (l.at !== undefined) fresh.ids.set(l.at, ids[i])
+    })
+    return { adds, ids, values: () => this.valuesOf(p, ids, fresh) }
+  }
+  private valuesOf(p: Pasted, ids: readonly string[], fresh: ReturnType<Editor['newcomers']>) {
+    const sheet = this.sheet!
     const all = p.lines.flatMap((l) => l.cells)
     const commas = p.columns.map((c, k) =>
       p.point || !c
@@ -2849,35 +2884,35 @@ export class Editor {
             all,
           ),
     )
-    const values: Edit[] = []
+    const edits: Edit[] = []
     let wrong = 0
     let two = ''
     const sure = p.point || usesComma(all) !== undefined
-    let more: Links | undefined
-    const net = () => (more ??= sheet.links.and(p.lines.map((l, i) => ({ id: ids[i], name: l.name }))))
     p.lines.forEach((l, i) =>
       l.cells.forEach((text, k) => {
         const c = p.columns[k]
         if (!c || !text) return
-        // A new capability can need another new one.
         const to =
-          c.kind === 'link' ? net().read(text, c.id as Way, ids[i]) : read(sheet, c, text, commas[k])
+          c.kind === 'link'
+            ? fresh.net().read(linkText(p, l, k, fresh.net(), fresh.ids), c.id as Way, ids[i])
+            : read(sheet, c, text, commas[k])
         if (!to.ok) return void wrong++
-        values.push(
+        edits.push(
           ...(c.kind === 'link'
-            ? net().edits(c.id as Way, ids[i], to.value as string[])
+            ? fresh.net().edits(c.id as Way, ids[i], to.value as string[])
             : put(sheet, c, ids[i], to.value)),
         )
         if (c.type === 'number' && !sure) two ||= twoWays(text, to.value)
       }),
     )
-    return { adds: edits, values, ids, wrong, two }
+    return { edits, wrong, two }
   }
   private addPasted(p: Pasted, parent: string | null, at: number) {
     if (!p.lines.length) return toast('The clipboard has no names')
-    const { adds, values, ids, wrong, two } = this.pasted(p, parent, at)
+    const { adds, ids, values } = this.pasted(p, parent, at)
+    const { edits, wrong, two } = values()
     const roots = adds.flatMap((e) => (e.do === 'add' ? [e.capability] : []))
-    const more = [...this.typesOf(p.columns), ...values]
+    const more = [...this.typesOf(p.columns), ...edits]
     if (!this.addNew(roots, parent, at, 'Paste ' + capabilities(p.lines.length), more)) return
     if (parent) this.opened.add(parent)
     // A short list shows all of it.

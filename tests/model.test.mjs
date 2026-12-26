@@ -419,6 +419,19 @@ test('a comma between two names in Needs gives two links, and a comma in a name 
     ['fraud', 'rules'],
     ['risk-law-cards-wallets', 'rules', 3],
   ])
+  // A name without a comma can have one in the cell, between two other names too.
+  const free = modelOf(
+    [
+      ...['Capability,Needs', 'Cards wallets,', 'Transfers,', '"Law, tax",'],
+      ...['Fraud,"Transfers, Cards, wallets"', 'Audit,"Cards, wallets (2 h), Law tax"'],
+    ].join('\n'),
+  )
+  assert.deepEqual(linksOf(free), [
+    ['transfers', 'fraud'],
+    ['cards-wallets', 'fraud'],
+    ['cards-wallets', 'audit', 2],
+    ['law-tax', 'audit'],
+  ])
   // One name is wrong. The other link stays, and the atlas tells about the wrong one.
   const wrong = createAtlas(modelOf('Capability,Needs\nCards,\nFraud,"Cards, Transfer"'))
   assert.equal(wrong.links.length, 1)
