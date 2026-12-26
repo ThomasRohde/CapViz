@@ -213,8 +213,8 @@ function table(proof: PageProof, most = Infinity, open?: (id: string) => void): 
 /** A sentence that the headline says already. */
 const repeats = (text: string, { headline }: PageSlide) =>
   text.replace(/\.$/, '') === headline.replace(/\.$/, '')
-const markedText = ({ says, ids, of }: NonNullable<PageSlide['marked']>) =>
-  `Marked in the picture: ${says}. ${number(ids.length)} of ${many(of, 'capability', 'capabilities')}.`
+const markedText = ({ says, ids, of }: NonNullable<PageSlide['marked']>, only?: boolean) =>
+  `${only ? 'In' : 'Marked in'} the picture: ${says}. ${number(ids.length)} of ${many(of, 'capability', 'capabilities')}.`
 
 /** What the file knows about one capability. A value of a group says how it was made. */
 function values(atlas: Atlas, view: View, node: CapabilityNode): [string, string][] {
@@ -282,6 +282,8 @@ export function read(data: PageData, load: Load): void {
     ...s.look,
     over: s.only ? undefined : over.get(s),
     sketch: sketch(s),
+    path: s.only ? (false as const) : undefined,
+    ...(s.only && { detail: 'all' as const }),
   })
 
   let now: PageSlide | null = null
@@ -345,7 +347,8 @@ export function read(data: PageData, load: Load): void {
    * some views are about the selected capability. Then the sentence of the sender is about another picture.
    */
   function compare(scene: Scene | null) {
-    const { params, focus, detail } = now!.look
+    const { params, focus } = now!.look
+    const detail = now!.only ? 'all' : now!.look.detail
     const on =
       (map?.focus ?? focus) !== focus ||
       (scene?.atlas.options.level ?? 'all') !== detail ||
@@ -475,7 +478,7 @@ export function read(data: PageData, load: Load): void {
     }
     get('marked').hidden = get('list').hidden = !marked
     if (marked) {
-      get('marked').textContent = markedText(marked)
+      get('marked').textContent = markedText(marked, s.only)
       get('list-how').textContent = marked.how
       get('list-rows').replaceChildren(...table(marked, Infinity, reveal))
     }
@@ -732,7 +735,7 @@ export function read(data: PageData, load: Load): void {
         'section',
         { class: 'sheet' },
         el('h2', {}, s.headline),
-        ...(marked ? [el('p', { class: 'marked' }, markedText(marked))] : []),
+        ...(marked ? [el('p', { class: 'marked' }, markedText(marked, s.only))] : []),
         el(
           'div',
           { class: 'parts' },
