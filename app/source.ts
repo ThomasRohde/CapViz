@@ -29,6 +29,7 @@ const advice: Readonly<Record<string, string>> = {
   'empty-model': 'Put the names of the capabilities in one column, and give it the heading Capability',
   'invalid-model':
     'Choose a model that Atlas or CapViz saved, or a table with the names of the capabilities',
+  'invalid-capability': 'Ask for the file again, or choose a model that Atlas or CapViz saved',
   'invalid-xml': 'Export the model again from the program that made it',
   'not-archimate': 'Export the model as an ArchiMate exchange file, and open it here',
   'unknown-zip': 'Open it in Excel, save it again, and open the new file here',
@@ -42,8 +43,11 @@ export function why(error: unknown): string {
     return 'The browser cannot read this file now. It can have a new place, or it can be a folder. Choose it again.'
   const code = error instanceof ModelError ? error.code : ''
   // The sentence of the library is for a programmer.
-  const said = code === 'invalid-model' ? 'This JSON has no capabilities that CapViz can find' : undefined
-  const text = (said ?? (error instanceof Error ? error.message : String(error))).replace(/\.?$/, '.')
+  const said: Record<string, string> = {
+    'invalid-model': 'This JSON has no capabilities that CapViz can find',
+    'invalid-capability': 'One part of this JSON is not a capability',
+  }
+  const text = (said[code] ?? (error instanceof Error ? error.message : String(error))).replace(/\.?$/, '.')
   const more = Object.hasOwn(advice, code) ? advice[code] : ''
   return more ? text + ' ' + more + '.' : text
 }

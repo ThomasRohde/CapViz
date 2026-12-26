@@ -609,7 +609,11 @@ export class Reader {
       ...(role ? { role } : {}),
       ...(Object.keys(measure).length ? { measure } : {}),
       values,
-      says: sorted.length ? `dates from ${sorted[0]} to ${sorted.at(-1)}` : 'no dates in ' + table.names[x],
+      says: !sorted.length
+        ? 'no dates in ' + table.names[x]
+        : sorted[0] === sorted.at(-1)
+          ? (sorted.length > 1 ? 'always the date ' : 'only one date, ') + sorted[0]
+          : `dates from ${sorted[0]} to ${sorted.at(-1)}`,
     }
   }
 
@@ -725,7 +729,7 @@ export class Reader {
       ...(unit ? { unit } : {}),
       ...(h.scale ? { domain: h.scale } : {}),
     }
-    return this.measured(base, key, values, measure, `number from ${span(final)}`)
+    return this.measured(base, key, values, measure, span(final))
   }
 
   /** Words with an order, such as Low, Medium and High, become numbers. A view can compare numbers. */
@@ -1017,9 +1021,7 @@ export class Reader {
       key,
       values,
       measure,
-      sum
-        ? `amount${unit(' in ')}, total ${number(total(values))}`
-        : `number from ${span(final)}${unit(' ')}`,
+      sum ? `amount${unit(' in ')}, total ${number(total(values))}` : span(final) + unit(' '),
     )
   }
 
@@ -1216,9 +1218,10 @@ export class Reader {
 const adding = (role: string | undefined) => role === 'cost' || role === 'people'
 
 const span = (list: readonly number[]) => {
-  if (!list.length) return 'nothing'
+  if (!list.length) return 'no number'
   const [low, high] = list.reduce(([a, b], v) => [Math.min(a, v), Math.max(b, v)], [Infinity, -Infinity])
-  return number(low) + ' to ' + number(high)
+  if (low < high) return `number from ${number(low)} to ${number(high)}`
+  return (list.length > 1 ? 'always the number ' : 'only one number, ') + number(low)
 }
 
 /** The mean or the sum of a column, for a choice between two columns. */

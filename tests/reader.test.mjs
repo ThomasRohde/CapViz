@@ -1257,7 +1257,7 @@ test('a role in the plan goes to a column on another sheet', async () => {
   const { model, reading, asked } = await read(sheets, { plan })
   assert.deepEqual(uses({ reading }), ['Score'])
   assert.equal(asked['review.role:maturity'].answered, true)
-  assert.equal(flat(model).find((n) => n.name === 'Fares').score, 4)
+  assert.equal(flat(model).find((n) => n.name === 'Fares').Score, 4)
   // The next month is read in the same way.
   assert.deepEqual(uses(await read(sheets, { plan: planOf(reading) })), ['Score'])
   // The heading of this column tells another role.
@@ -1593,4 +1593,26 @@ test('a long list of persons is fast, and gives the same persons', () => {
     nameGroups(['Anna Berg', 'Adam Berg', 'A. Berg', 'Bo Berg', 'B. Berg', 'Berg, Bo'], true),
     [['Anna Berg'], ['Adam Berg'], ['Bo Berg', 'Berg, Bo', 'B. Berg'], ['A. Berg']],
   )
+})
+
+test('a column with one number says so, and JSON without capabilities says what is wrong', async () => {
+  const says = async (values) => {
+    const rows = values.map((v, i) => ['Sales', 'Part ' + i, v])
+    const { reading } = await read(sheet('Map', [['Domain', 'Capability', 'Maturity'], ...rows]))
+    return reading.columns.at(-1).says
+  }
+  assert.equal(await says([3, 3, 3]), 'always the number 3, as maturity')
+  assert.equal(await says([3, null, null]), 'only one number, 3, as maturity')
+  assert.equal(await says([2, 3, 4]), 'number from 2 to 4, as maturity')
+  const date = await read(
+    sheet('Map', [
+      ['Domain', 'Capability', 'Assessed'],
+      ['Sales', 'Fares', '2026-05-07'],
+      ['Ops', 'Crew', '2026-05-07'],
+    ]),
+  )
+  assert.equal(date.reading.columns.at(-1).says, 'always the date 2026-05-07')
+  for (const text of ['[1,2,3]', '["Booking"]', '{"roots":[1]}', '[[1,2]]'])
+    await assert.rejects(openFile(text), { code: 'invalid-model', message: /no capability is in it/ })
+  assert.equal((await openFile('[{"name":"Booking"}]')).model.roots.length, 1)
 })
