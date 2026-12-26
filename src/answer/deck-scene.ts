@@ -9,7 +9,7 @@ import { random } from '../scene/geometry.js'
 import type { Mark } from '../scene/node.js'
 import type { ThemeInput } from '../scene/theme.js'
 import { viewOf } from '../views/index.js'
-import { support } from '../views/view.js'
+import { Data, support } from '../views/view.js'
 import type { Support, View } from '../views/view.js'
 import { filterOf, find, marksOf } from './filter.js'
 import { headlines } from './headline.js'
@@ -136,21 +136,30 @@ export function pictureOf(atlas: Atlas, look: Look, paper: Paper = slideSize): D
 export function sentenceOf(scene: Scene, finding: number): Headline | undefined {
   const { text, nodes } = scene.findings[finding - 1] ?? { text: '', nodes: [] }
   if (!nodes.length) return undefined
-  const notes = nodes.map((id) => new Map(scene.notes.get(id)))
-  const columns = [...new Set(notes.flatMap((n) => [...n.keys()]))].slice(0, 4)
-  const { atlas, view } = scene
+  const { atlas, view, notes, support } = scene
+  const data = new Data(atlas, view, support.encoding, scene.bands)
+  // Some views tell a value for each capability, such as an hour. For the others, it is the data of the picture.
+  const told = nodes.map((id) => new Map(notes.get(id)))
+  const labels = [...new Set(told.flatMap((n) => [...n.keys()]))].slice(0, 4)
+  const measures = view.channels.flatMap((c) => (c.kind === 'measure' ? (data.maybe(c.key) ?? []) : []))
+  const bound = labels.length ? [] : measures.slice(0, 4)
+  const columns = labels.length ? labels : bound.map((m) => (m.unit ? `${m.label}, ${m.unit}` : m.label))
+  const valuesOf = (id: string, i: number) => {
+    const node = atlas.find(id)
+    return labels.length ? labels.map((c) => told[i].get(c)) : bound.map((m) => node && m.of(node))
+  }
   return {
     text: stillGuide(text)
       .split(/(?<=[.!?])\s+(?=\p{Lu})/u)[0]
       .replace(/\.$/, ''),
     nodes: [...nodes],
     proof: {
-      how: `The picture ${view.title} tells it. ${nodes.length > 1 ? 'The rows are its capabilities' : 'The row is its capability'}, with the values in the picture.`,
+      how: `The picture ${view.title} tells it. ${nodes.length > 1 ? 'The rows are its capabilities' : 'The row is its capability'}${columns.length ? ', with the values of the picture' : ''}.`,
       columns,
       rows: nodes.map((id, i) => ({
         id,
         name: atlas.full.find(id)?.name ?? id,
-        values: columns.map((c) => notes[i].get(c)),
+        values: valuesOf(id, i),
       })),
     },
   }

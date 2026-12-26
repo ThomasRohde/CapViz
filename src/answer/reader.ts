@@ -712,7 +712,8 @@ export function read(data: PageData, load: Load): void {
       image.innerHTML = toSvg(scene)
       const all = s.texts?.length ? s.texts : scene.findings.map((f) => f.text)
       const texts = all.filter((t) => !repeats(t, s))
-      const { proof, marked } = s
+      const { marked } = s
+      const proof = s.proof ?? marked
       return el(
         'section',
         { class: 'sheet' },
@@ -750,7 +751,7 @@ export function read(data: PageData, load: Load): void {
     paper.className = 'measure'
     sheets.forEach((sheet, i) => {
       const rows = [...sheet.querySelectorAll('tbody tr')]
-      const { proof } = slides[i]
+      const proof = slides[i].proof ?? slides[i].marked
       while (rows.length > 1 && sheet.offsetHeight > sheet.parentElement!.offsetWidth * pageRatio) {
         rows.pop()!.remove()
         const rest = (proof!.more ?? 0) + proof!.rows.length - rows.length

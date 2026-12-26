@@ -10,7 +10,7 @@ import type { ThemeInput } from '../scene/theme.js'
 import { viewOf } from '../views/index.js'
 import type { ViewId } from '../views/index.js'
 import type { Encoding, View } from '../views/view.js'
-import { sentenceOf } from './deck-scene.js'
+import { foundLine, sentenceOf } from './deck-scene.js'
 import { doubts } from './doubts.js'
 import { measureOf } from './filter-columns.js'
 import { filterOf, find } from './filter.js'
@@ -253,9 +253,11 @@ export function compose(
     const at = said[i].findIndex((h) => bare(h.text) === bare(s.headline))
     const mine = lines[at] as Headline | undefined
     const told = s.look.finding === undefined ? undefined : sentenceOf(first[i], s.look.finding)
-    const best = mine ?? told ?? lines[0]
-    const beyond = first[i].findings.find((f) => leaves.test(f.text))?.text
     const found = s.look.where === undefined ? undefined : marks(given, used, s.look.where, focus[i])
+    // The headline can count what the filter finds. Then the list of the marked capabilities is its proof.
+    const counts = found?.of && bare(foundLine(found, first[i].atlas).text) === bare(s.headline)
+    const best = counts ? undefined : (mine ?? told ?? lines[0])
+    const beyond = first[i].findings.find((f) => leaves.test(f.text))?.text
     return {
       id: s.id,
       view: view.id,
@@ -265,7 +267,7 @@ export function compose(
       headline: s.headline,
       ...(s.texts?.length && { texts: s.texts }),
       doubts: doubts(scene.atlas, view, scene.support),
-      nodes: (mine ?? told)?.nodes ?? [],
+      nodes: (mine ?? told)?.nodes ?? (counts ? found.ids : []),
       ...(first[i].description !== scene.description && { about: first[i].description }),
       ...(beyond && !scene.findings.some((f) => leaves.test(f.text)) && { beyond }),
       look: { ...look, focus: look.focus ?? null },

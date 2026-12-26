@@ -523,6 +523,32 @@ test('each view has a form for a phone', () => {
   )
 })
 
+test('a clicked sentence and a filter have their marks and their rows in the page', () => {
+  const relief = draw(bank, 'relief', { width: 1000, height: 592 })
+  const [, sentence] = relief.findings
+  const page = deckPage(
+    kit,
+    bank,
+    deck(
+      slide('relief', { headline: sentence.text.replace(/\.$/, ''), finding: 2 }),
+      slide('map', { headline: '3 of 87 capabilities fit: maturity below 2', where: 'maturity < 2' }),
+    ),
+  )
+  const [clicked, filtered] = inside(page).slides
+  assert.deepEqual(clicked.marks, sentence.nodes)
+  assert.deepEqual(clicked.nodes, sentence.nodes)
+  // The rows are the capabilities of the sentence, with the money and the maturity that it names.
+  assert.deepEqual(
+    clicked.proof.rows.map((r) => r.id),
+    sentence.nodes,
+  )
+  for (const r of clicked.proof.rows) assert.ok(sentence.text.includes(`${r.values[0]} million euro`))
+  // The headline counts the marked ones, so their list is the proof, and no other sentence stands beside it.
+  assert.equal(filtered.proof, undefined)
+  assert.equal(filtered.marked.ids.length, 3)
+  assert.deepEqual(filtered.nodes, filtered.marked.ids)
+})
+
 test('the date is in words', () => {
   assert.equal(dateText('2026-12-01'), '1 December 2026')
   assert.equal(dateText('2026-02'), 'February 2026')
