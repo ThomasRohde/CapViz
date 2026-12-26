@@ -106,7 +106,8 @@ const parts = (word: string): [number | undefined, string] => {
   return rest ? [Number(before), rest] : [undefined, word]
 }
 
-function orderOf(words: readonly string[]): Order | undefined {
+/** The order of some words, such as Low, Medium and High, when CapViz knows one. */
+export function orderOf(words: readonly string[]): Order | undefined {
   if (!words.length) return undefined
   const make = (rank: Order['rank'], low: number, high: number): Order | undefined => {
     const known = words.filter((w) => rank(w) !== undefined)

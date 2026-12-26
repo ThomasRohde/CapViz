@@ -219,7 +219,7 @@ export async function answer(input: Input): Promise<Result> {
       )
     const { text, data, next } = questions(
       source,
-      `CapViz found no view for "${line(question)}". Use other words, or ask one of these:`,
+      `${asked.lacks ? asked.lacks + ' ' : ''}CapViz found no view for "${line(question)}". Use other words, or ask one of these:`,
     )
     return { text, data: { question, ...data }, next, exit: exits.no }
   }
@@ -267,6 +267,7 @@ export async function answer(input: Input): Promise<Result> {
   return {
     text: [
       `# ${line(question)}`,
+      ...(asked.lacks ? [`${asked.lacks} What follows is only near to it.`] : []),
       ...readAs(source),
       ...(asked.unknown
         ? [
@@ -280,7 +281,7 @@ export async function answer(input: Input): Promise<Result> {
       ...(part ? [`This is about ${line(part.name)} alone, because the question names it.`] : []),
       ...(about.length ? [`In the question: ${about.map((x) => line(x.text)).join('; ')}.`] : []),
       headlines.length
-        ? `Answer: ${line(first.text)}`
+        ? `${asked.lacks ? 'Near to the question' : 'Answer'}: ${line(first.text)}`
         : 'Answer: no clear one. This data has nothing that stands out in this picture.',
       ...(how ? [`Where it comes from: ${line(how)}`] : []),
       ...rowLines(proof, most),
@@ -318,6 +319,7 @@ export async function answer(input: Input): Promise<Result> {
       also,
       doubts: best.doubts,
       ...(asked.about.length && { about: asked.about }),
+      ...(asked.lacks && { lacks: asked.lacks }),
       ...(asked.unknown && { unknown: asked.unknown }),
       ...(found && { count: found.ids.length, of: found.of }),
       settings: settings(scene),

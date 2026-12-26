@@ -181,8 +181,38 @@ const around: Readonly<Record<string, readonly [string, string, string, string]>
 const isDay = (s: string) => /^\d{4}(-\d\d){0,2}$/.test(s)
 const near9 = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b))
 
-function testOf(atlas: Atlas, { word, sign, value }: Piece): Test {
+/** A number that the file writes as a word: 3 is `High`. A person knows the words, and not the numbers. */
+export const wordsFor = ({ kind, measure }: Column): { at: number; word: string }[] =>
+  kind === 'number' && measure
+    ? measure.categories
+        .map((c) => ({ at: Number(c.value), word: c.label }))
+        .filter((c) => Number.isFinite(c.at) && c.word)
+        .sort((a, b) => a.at - b.at)
+    : []
+const stepOf = (column: Column, v: number) => wordsFor(column).find((c) => near9(c.at, v))?.word
+/** The value of a capability as the file writes it. */
+export const asWritten = (column: Column, v: unknown): unknown =>
+  typeof v === 'number' ? (stepOf(column, v) ?? v) : v
+
+/** `importance>=High` is `importance>=3`, when the file has `High` for 3. */
+function inNumbers(column: Column, value: string): string {
+  const steps = wordsFor(column)
+  if (!steps.length) return value
+  const one = (s: string) => {
+    const found = steps.find((c) => key(c.word) === key(unquoted(s.trim())))
+    return found ? String(found.at) : s
+  }
+  return one(value) === value
+    ? value
+        .split(/\s+or\s+/i)
+        .map(one)
+        .join(' or ')
+    : one(value)
+}
+
+function testOf(atlas: Atlas, { word, sign, value: written }: Piece): Test {
   const column = columnOf(atlas, word)
+  const value = sign === '~' ? written : inNumbers(column, written)
   const { one, unit, kind } = column
   const names = kind === 'number' || kind === 'date' ? undefined : namesOf(atlas, column)
   const wish = unquoted(value).trim() === '(none)' ? '' : value
@@ -255,7 +285,7 @@ function testOf(atlas: Atlas, { word, sign, value }: Piece): Test {
     const shown = some(
       wishes.map((s, i) =>
         numbers[i] !== undefined
-          ? withUnit(numbers[i], unit)
+          ? (stepOf(column, numbers[i]) ?? withUnit(numbers[i], unit))
           : kind === 'date' && isDay(s)
             ? (s.length < 10 && !i ? 'in ' : '') + dateText(s)
             : s,
@@ -338,10 +368,14 @@ function testOf(atlas: Atlas, { word, sign, value }: Piece): Test {
   }
   // A column with words such as High and Low would give no capability, and that is not the answer.
   if (!has(date ? 'string' : 'number') || (date && kind === 'set')) throw no(date ? 'dates' : 'numbers')
+  // All words of the file that fit: `High or Very high` says more than `3 or more`.
+  const fitting = wordsFor(column).filter((c) => compare(c.at, wished!))
   if (!date)
     return make(
       wished!,
-      `${one} ${before}${withUnit(wished!, unit)}${after}`,
+      fitting.length
+        ? `${one} ${some(fitting.map((c) => c.word))}`
+        : `${one} ${before}${withUnit(wished!, unit)}${after}`,
       (n) => {
         const v = column.of(n)
         return typeof v === 'number' && compare(v, wished!)

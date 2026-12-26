@@ -4,7 +4,16 @@ import { maybeColumn } from './filter-columns.js'
 import type { Column } from './filter-columns.js'
 import { marksOf } from './filter-marks.js'
 import { sizeIn } from './filter-order.js'
-import { choose, dateText, filterFrom, testsIn, testsOf, withUnit, ranking } from './filter-read.js'
+import {
+  asWritten,
+  choose,
+  dateText,
+  filterFrom,
+  testsIn,
+  testsOf,
+  withUnit,
+  ranking,
+} from './filter-read.js'
 import type { Test, Tie } from './filter-read.js'
 import { listed, many, number } from './say.js'
 import type { Mark } from '../scene/node.js'
@@ -185,7 +194,11 @@ export function find(filter: Filter, given: Atlas): Found {
     proof: {
       how,
       columns: list.map((c) => c.title),
-      rows: rows.map((n) => ({ id: n.id, name: n.name, values: list.map((c) => shown(c.of(n))) })),
+      rows: rows.map((n) => ({
+        id: n.id,
+        name: n.name,
+        values: list.map((c) => shown(asWritten(c, c.of(n)))),
+      })),
     },
     ids: rows.map((n) => n.id),
     of: leaves.length,

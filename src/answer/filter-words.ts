@@ -4,8 +4,8 @@ import type { ItemSet, Measure } from '../model/types.js'
 import { columnOf, maybeColumn, month, namesOf, roleWord, setOf } from './filter-columns.js'
 import type { Column } from './filter-columns.js'
 import { key, plain } from './filter-near.js'
-import { orderIn, sizeIn } from './filter-order.js'
-import { filterFrom, numberIn, safe, testsOf } from './filter-read.js'
+import { orderIn, orderOf, sizeIn } from './filter-order.js'
+import { filterFrom, numberIn, safe, testsOf, wordsFor } from './filter-read.js'
 import type { Sign } from './filter-read.js'
 import type { Filter } from './types.js'
 
@@ -75,6 +75,8 @@ const orders: readonly RegExp[] = [
 /** `Which capabilities does Anna own` asks for the same list as `capabilities that Anna own`. */
 const turned =
   /^\s*(?:which|what)(?: (?:of (?:the|our|my) )?(?:capabilit(?:y|ies)|ones|things?))? (?:does|do|did) /i
+/** `What does Home loan need?` asks for a picture of its way, and not for a list. */
+const needed = /^\s*what (?:does|do|did) .*\b(?:need|use|require|depend on|rely on)s?\W*$/i
 const counts: Readonly<Record<string, number>> = Object.fromEntries(
   'one two three four five six seven eight nine ten eleven twelve fifteen twenty thirty forty fifty hundred'
     .split(' ')
@@ -232,6 +234,19 @@ function limit(atlas: Atlas, column: Column, way: 'low' | 'high', very = false):
     if (!fits.length) return undefined
     const edge = very === (way === 'high') ? fits.at(-1)! : fits[0]
     return part(way === 'high' ? '>=' : '<=', safe(very || way === 'high' ? edge : fits.at(-1)!))
+  }
+  // The file has the words, and the model has 1 to 4 for them. Then `low` is Low, and not the half below 2.5.
+  const steps = wordsFor(column)
+  const own = orderOf(steps.map((s) => s.word))
+  if (own) {
+    const fits = steps.filter(({ word }) => {
+      const rank = own.rank(word)
+      return rank !== undefined && (way === 'high' ? rank >= own.high : rank <= own.low)
+    })
+    if (fits.length)
+      return way === 'high'
+        ? part('>=', fits.at(very ? -1 : 0)!.at)
+        : part('<=', fits.at(very ? 0 : -1)!.at)
   }
   if (m.type !== 'number' && m.type !== 'series') return undefined
   if (m.type === 'series') {
@@ -561,11 +576,12 @@ class Phrase {
     if (bare && bare.value !== 'average') return this.after(from + bare.size, i, column, bare.value)
     // `maturity is low` and `importance High or higher`
     const word = this.nameOf(this.skip(from, 'of|at|='), column)
+    const ordered = orderIn(this.atlas, column) !== undefined || wordsFor(column).length > 0
     if (word) {
       const end = this.skip(from, 'of|at|=') + word.size
       for (const [phrases, sign] of signsAfter) {
         const size = this.is(end, phrases)
-        if (size && orderIn(this.atlas, column)) return done(end + size, part(sign, safe(word.value)))
+        if (size && ordered) return done(end + size, part(sign, safe(word.value)))
       }
       const values = [word.value]
       let last = end
@@ -575,7 +591,7 @@ class Phrase {
         values.push(next.value)
         last += 1 + next.size
       }
-      if (values.length > 1 || !orderIn(this.atlas, column) || !this.is(from, 'low|high'))
+      if (values.length > 1 || !ordered || !this.is(from, 'low|high'))
         return done(last, part('=', values.map(safe).join(' or ')))
     }
     const very = this.is(from, 'very|extremely|too')
@@ -605,8 +621,9 @@ class Phrase {
   }
   /** A value of a category that is here, such as `Use theirs`. */
   private nameOf(i: number, column: Column): { size: number; value: string } | undefined {
-    if (column.kind !== 'words' || column.measure?.type !== 'category') return undefined
-    const all = [...namesOf(this.atlas, column).values()]
+    const steps = wordsFor(column).map((s) => s.word)
+    if (!steps.length && (column.kind !== 'words' || column.measure?.type !== 'category')) return undefined
+    const all = (steps.length ? steps : [...namesOf(this.atlas, column).values()])
       .map((value) => ({ value, words: wordsOf(value) }))
       .filter(({ words }) => words.length && words.every((w, k) => this.words[i + k] === w))
       .sort((a, b) => b.words.length - a.words.length)
@@ -954,7 +971,9 @@ class Phrase {
     if (middle) {
       const m = this.measure(i + middle)
       const order = m && orderIn(this.atlas, m.column)
-      const word = order?.words.find((w) => order.rank(w)! > order.low && order.rank(w)! < order.high)
+      const word =
+        order?.words.find((w) => order.rank(w)! > order.low && order.rank(w)! < order.high) ??
+        (m && wordsFor(m.column).find((s) => /^(medium|middle|moderate)$/i.test(s.word))?.word)
       return word
         ? { size: middle + m!.size, parts: [{ column: m!.column.key, sign: '=', value: safe(word) }] }
         : undefined
@@ -1225,6 +1244,7 @@ export function wordsToFilter(words: string, given: Atlas): Filter | undefined {
   if (/(^|[\s<>=])[-−–]\s*\d/.test(words)) return undefined
   if (/\b(ones|capabilities)\s*,?\s+and\s+(the\s+)?\S+\s+(ones|capabilities)\b/i.test(words))
     return undefined
+  if (needed.test(words)) return undefined
   let text = words.normalize('NFC').replace(/[.!?](\s|$)/g, ' , ')
   for (const order of orders) text = text.replace(order, ' ')
   text = text.replace(turned, 'capabilities that ')

@@ -437,3 +437,44 @@ test('the marks are in the picture, and they stay shapes in PowerPoint', async (
   )
   assert.equal(count(slide), ids.length)
 })
+
+test('a number that the file writes as a word has this word in the filter and in the list', () => {
+  const words = ['Low', 'Medium', 'High', 'Very high']
+  const roots = Array.from({ length: 24 }, (_, i) => ({
+    id: `c${i}`,
+    name: `Capability ${i}`,
+    maturity: 1 + (i % 5),
+    importance: 1 + (i % 4),
+  }))
+  const measures = {
+    importance: {
+      label: 'Importance',
+      domain: [1, 4],
+      categories: Object.fromEntries(words.map((w, i) => [i + 1, w])),
+    },
+  }
+  const own = new Atlas({ measures, roots })
+  const count = (fits) => roots.filter((r) => fits(r)).length
+  for (const [text, says, fits] of [
+    ['the important ones', 'importance High or Very high', (v) => v.importance >= 3],
+    ['very important capabilities', 'importance Very high', (v) => v.importance === 4],
+    ['capabilities with low importance', 'importance Low', (v) => v.importance === 1],
+    ['medium importance', 'importance Medium', (v) => v.importance === 2],
+    ['importance High or higher', 'importance High or Very high', (v) => v.importance >= 3],
+  ]) {
+    const filter = wordsToFilter(text, own)
+    assert.equal(filter?.says, says, text)
+    const { ids, proof } = find(filterOf(filter.text, own), own)
+    assert.equal(ids.length, count(fits), text)
+    const at = proof.columns.indexOf('Importance')
+    assert.ok(
+      proof.rows.every((r) => words.includes(r.values[at])),
+      text,
+    )
+  }
+  // The words of the file work in a filter too, and give the same text as the numbers.
+  assert.equal(filterOf('importance>=High', own).text, filterOf('importance>=3', own).text)
+  assert.equal(filterOf('importance=High or Medium', own).says, 'importance High or Medium')
+  assert.equal(filterOf('importance!=Low', own).says, 'importance not Low')
+  assert.throws(() => filterOf('importance=Enormous', own), /Enormous/)
+})

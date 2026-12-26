@@ -101,6 +101,12 @@ export function named(
     const s = words[i]?.stem
     return !!s && !isNeutral(s) && !ideasOf(s).length
   }
+  /** `The capital of France` is not `Capital management`, because no name in the model has `France`. */
+  const elsewhere = (last: number) => {
+    if (!/^(?:of|in|for|from)$/.test(words[last + 1]?.text ?? '')) return false
+    const next = words.findIndex((w, i) => i > last + 1 && w.stem !== '')
+    return next > 0 && /^\p{Lu}/u.test(words[next].raw) && other(next) && !by.has(words[next].stem)
+  }
   /** `The Risk team` and `what does Risk own` are about an owner, also when a domain has this name. */
   const owner = (at: readonly number[]) =>
     /^(?:teams?|units?|departments?|owns?)$/.test(words[at[at.length - 1] + 1]?.text ?? '') ||
@@ -115,12 +121,14 @@ export function named(
     const [first, last] = [at[0], at[at.length - 1]]
     if (entry.is.kind === 'item' && entry.is.set.role === 'units' && owner(at)) return true
     if (full) {
+      if (/^\p{Ll}/u.test(words[first].raw) && words[last + 1]?.text === 'of' && elsewhere(last))
+        return false
       if (!usual(at)) return true
       // `Capacity planning` can be a capability, and it is also a usual expression.
       if (at.length > 1) return subject || !isPhrase(entry.name)
       return subject && !structural(words[first].stem) && !other(first - 1) && !other(last + 1)
     }
-    if (other(first - 1)) return false
+    if (other(first - 1) || elsewhere(last)) return false
     if (!usual(at)) return true
     const free = (s: string) => !structural(s) && !isNeutral(s)
     return subject && at.every((i) => free(words[i].stem)) && !other(last + 1)

@@ -222,13 +222,15 @@ const signs: Readonly<Record<string, string>> = {
     'goal time 6, goal plan 5, project goal 1, late 2, late improve 3, time far 3, plan 2, finish 2, finish time 4, project finish 3',
   table: 'meet 2, project meet 4, project who 4',
   ascent: 'order improve 5, order goal 3, order 1.5, goal plan 4, plan 1.5',
-  tenants: 'system 2, system same 5, system busy 6, system nobody 5, system made 2, system need 1, system most 1',
+  tenants:
+    'system 2, system same 5, system busy 6, system nobody 5, system made 2, system need 1, system most 1',
   jugglers: 'who busy 6, who most 3, who nobody 5, who weak 3, who 1.5, busy 1',
   stadium: 'focus 6, weak matter 3, weak most 2, weak 1, order 1.5, order improve 2',
   jigsaw: 'holes 6, holes old 2, weak nobody 1',
   chains: 'goal trouble 6, goal weak 4, goal need 5, goal fail 4, goal 1.5',
   freight: 'need 3, need everything 3, need show 2, need who 3, need split 2',
-  regatta: 'goal plan 6, goal time 4, goal project 4, goal order 3, goal change 4, plan 1.5, project time 1',
+  regatta:
+    'goal plan 6, goal time 4, goal project 4, goal order 3, goal change 4, plan 1.5, project time 1',
 }
 
 /** Words that say nothing about the view. A question that has only these and unknown words gets no answer. */

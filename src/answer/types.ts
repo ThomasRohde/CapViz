@@ -90,6 +90,12 @@ export interface Asked {
    * about them, so tell it to the person.
    */
   unknown?: readonly string[]
+  /**
+   * What the question asks for and the data does not have, such as `Your data says nothing about partners or risks, so
+   * it does not answer this question.` Show it first. The answers are then only near to the question, so give them a heading
+   * such as `Near to your question`, and do not show the headline of the first one as the answer.
+   */
+  lacks?: string
   /** The best one first. A view without its data comes last. */
   answers: readonly Answer[]
   /** The views that answer together, when no single view shows all parts of the question. */

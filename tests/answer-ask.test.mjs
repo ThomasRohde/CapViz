@@ -79,14 +79,56 @@ test('for a question with more than one part, a view that shows all parts comes 
 })
 
 test('when no view shows all parts, it gives the views that do it together', () => {
-  const { together, answers } = ask('Which important capabilities are weak and expensive?', bank)
-  assert.ok(together.length > 1)
+  const { together, answers } = ask('Which systems carry the most expensive capabilities?', bank)
+  assert.ok(together?.length > 1)
   assert.deepEqual(
     answers.slice(0, together.length).map((a) => a.view),
     together,
   )
   const shown = new Set(together.flatMap((view) => [...roles(bank, { view })]))
-  for (const p of ['importance', 'maturity', 'cost']) assert.ok(shown.has(p), p)
+  for (const p of ['systems', 'cost']) assert.ok(shown.has(p), p)
+  // One view shows importance, maturity and cost.
+  assert.equal(ask('Which important capabilities are weak and expensive?', bank).together, undefined)
+})
+
+test('a question about data that is not there gets that sentence first', () => {
+  const lacks = (question, atlas = bank) => ask(question, atlas).lacks
+  assert.match(lacks('Which partner is our largest risk?'), /nothing about partners or risks,/)
+  assert.ok(ask('Which partner is our largest risk?', bank).answers.length)
+  for (const [question, what] of [
+    ['Which owner has the largest risk?', 'risks'],
+    ['What is our revenue by product?', 'revenue'],
+    ['Which country has the highest cost?', 'countries'],
+    ['Which vendor costs the most?', 'vendors'],
+  ])
+    assert.match(lacks(question), new RegExp(`nothing about ${what},`), question)
+  // The word is a name, another meaning, or in the data.
+  for (const question of [
+    'Is Risk and compliance weak?',
+    'Which goal is at risk?',
+    'What is the risk if Payment processing stops?',
+    'Which systems are at the end of support?',
+    'Who owns the most?',
+    'Where does the money go?',
+  ])
+    assert.equal(lacks(question), undefined, question)
+  // With the data, the same question has an answer.
+  const nodes = ['a', 'b', 'c'].map((name, i) => ({ id: name, name, Risk: i + 1, Cost: i }))
+  const own = createAtlas({
+    roots: nodes,
+    sets: { Vendors: { items: [{ name: 'V', capabilities: ['a'] }] } },
+  })
+  assert.equal(lacks('Which vendor is the largest risk?', own), undefined)
+  assert.match(
+    lacks('Which partner has the most projects?', createAtlas({ roots: nodes })),
+    /partners or projects/,
+  )
+})
+
+test('a word of another place is not the name of a capability', () => {
+  assert.deepEqual(ask('What is the capital of France?', bank).answers, [])
+  assert.deepEqual(ask('What is the capital of France?', bank).unknown, ['capital', 'France'])
+  assert.equal(ask('What does Capital management need?', bank).about[0].text, 'Capital management')
 })
 
 const first = (question, atlas = bank) => ask(question, atlas).answers[0]
