@@ -23,6 +23,15 @@ export function isOver(atlas: Atlas, set: ItemSet, item: Item): boolean {
   return month ? item.end + 1 <= today + eps : item.end < today - eps
 }
 
+/**
+ * True when there is a day on which all of them run. Programmes in one quarter are often not at the same time: one can
+ * end before another one starts.
+ */
+export function runAtOnce(items: readonly Item[]): boolean {
+  const last = (i: Item) => i.end! + (/^\d{4}-\d{2}$/.test(String(i.data.end)) ? 1 - eps : 0)
+  return Math.max(...items.map((i) => i.start!)) <= Math.min(...items.map(last)) + eps
+}
+
 /** The programmes that change something in the picture: those that still work or start later, and those that ended. */
 export function splitOf(atlas: Atlas, set: ItemSet | undefined): { live: Item[]; over: Item[] } {
   const live: Item[] = [],

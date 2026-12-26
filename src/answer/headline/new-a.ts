@@ -321,7 +321,9 @@ const jugglers: Teller = (t) => {
     if (!worst || worst.weak.length < 2 || worst.part <= usual.part * 1.15) return undefined
     if (next && Math.abs(next.part - worst.part) < 1e-9) return undefined
     const is = rule.one === rule.many ? 'a ' + rule.text : 'a ' + rule.one
-    const own = `${percentText(worst.part)} of the capabilities of ${plain(worst.l.item.name)} have ${is}${rule.one === rule.many ? '' : ' to the target'}`
+    // Those without a value are not in the part, so the sentence names the others.
+    const lost = worst.known.length < partsOf(worst.l).length ? ' with known values' : ''
+    const own = `${percentText(worst.part)} of the capabilities of ${plain(worst.l.item.name)}${lost} have ${is}${rule.one === rule.many ? '' : ' to the target'}`
     return {
       text: [
         () => s.before(`${own}, and ${percentText(usual.part)} of all capabilities`),
@@ -515,14 +517,16 @@ const stadium: Teller = (t) => {
               (name) =>
                 `start with ${name.list(lead.map((x) => x.node))}: the ${q.best} ${q.noun} ${s.among(q.known.length).replace(/ with a value$/, '')}${known}`,
               (name) =>
-                s.before(`start with ${name.list(lead.map((x) => x.node))}: the ${q.best} ${q.noun}`),
+                s.before(
+                  `start with ${name.list(lead.map((x) => x.node))}: the ${q.best} ${known ? 'known ' : ''}${q.noun}`,
+                ),
               (name) => s.before(`start with ${name.list(lead.map((x) => x.node))}`),
               (name) => `start with ${name.list(lead.map((x) => x.node))}`,
             ],
       brief: (name) =>
         s.before(
           lead.length < 2
-            ? `start with ${name(lead[0].node)}: the ${q.best} ${q.noun}`
+            ? `start with ${name(lead[0].node)}: the ${q.best} ${known ? 'known ' : ''}${q.noun}`
             : `start with ${name(lead[0].node)} and ${whole(lead.length - 1)} more`,
         ),
       nodes: lead.map((x) => x.node),
@@ -535,7 +539,8 @@ const stadium: Teller = (t) => {
         text: [
           () =>
             `${s.part(equal.length, q.known.length, known).text} share the first place: the ${q.best} ${q.noun}, ${q.text(equal[0].need!)}`,
-          () => `${s.count(equal.length)} share the first place: the ${q.best} ${q.noun}`,
+          () =>
+            `${s.count(equal.length)} share the first place: the ${q.best} ${known ? 'known ' : ''}${q.noun}`,
         ],
         nodes: equal.map((x) => x.node),
         how,

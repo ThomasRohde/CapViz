@@ -158,7 +158,7 @@ function alone(c: Context, season: Season, gaps: readonly Part[]) {
   const own = gaps.filter((p) => !p.legs.length && !p.over.length)
   const after = gaps.some((p) => !p.legs.length && p.over.length)
   const nodes = holders(season, own)
-  const unknown = season.parts.some((p) => p.gap === undefined)
+  const unknown = season.parts.some((p) => p.now === undefined || p.goal === undefined)
   if (!own.length && after) return
   if (!own.length)
     c.find(`Each capability with a ${unknown ? 'known ' : ''}gap has a project that moves it.`)
@@ -176,8 +176,8 @@ function alone(c: Context, season: Season, gaps: readonly Part[]) {
     const level = levelOf(season) ? 'At the lowest level, ' : ''
     const all =
       own.length === gaps.length
-        ? `${level ? 'none' : 'None'} of the ${decimal(gaps.length)} capabilities with a gap has a project.`
-        : `${decimal(own.length)} of the ${decimal(gaps.length)} capabilities with a gap have no project.`
+        ? `${level ? 'none' : 'None'} of the ${decimal(gaps.length)} capabilities with ${unknown ? 'a known' : 'a'} gap has a project.`
+        : `${decimal(own.length)} of the ${decimal(gaps.length)} capabilities with ${unknown ? 'a known' : 'a'} gap ${own.length === 1 ? 'has' : 'have'} no project.`
     c.find(`${level}${all} Look first at ${names(top)}.`, nodes)
   }
 }

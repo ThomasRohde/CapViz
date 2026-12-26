@@ -140,13 +140,15 @@ function lowest(t: Telling, s: Stock, m: Bound): Draft | undefined {
   const have = nodes.length === 1 ? 'has' : 'have'
   const of = nodes.length === 1 ? ' ' + s.among(list.length) : ''
   const p = s.part(low.length, list.length)
+  // Without all values, another one can be lower.
+  const sure = list.length < s.leaves.length ? 'known ' : ''
   return {
     text: all
       ? () => `${p.text} have the same ${label}, ${value}`
       : low.length < 4
         ? [
-            (name) => `${name.list(nodes)} ${have} the ${end} ${label}${of}: ${value}`,
-            (name) => s.before(`${name.list(nodes)} ${have} the ${end} ${label}: ${value}`),
+            (name) => `${name.list(nodes)} ${have} the ${end} ${of ? '' : sure}${label}${of}: ${value}`,
+            (name) => s.before(`${name.list(nodes)} ${have} the ${end} ${sure}${label}: ${value}`),
             () => `${p.text} ${p.have} the ${end} ${label}: ${value}`,
           ]
         : () => `${p.text} ${p.have} the ${end} ${label}, ${value}`,

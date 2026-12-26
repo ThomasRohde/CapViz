@@ -181,3 +181,87 @@ test('An owner that comes from the group is not an owner that somebody gave', ()
   const full = owners(unit('ann', 'Ann', 'c', 'd', 'e', 'f'), unit('bob', 'Bob', 'a', 'b'))
   assert.doesNotMatch(all(tell(full, 'jugglers')) + all(tell(full, 'patchwork')), /group/)
 })
+
+/** Four domains with five capabilities, and 40% of the values are missing. */
+const holes = () => {
+  const _ = undefined
+  // Domain, maturity, target, importance, cost.
+  const rows = [
+    ...[
+      [1, _, 4, _, 10],
+      [2, 2, _, 2, _],
+      [3, 3, 4, _, _],
+      [4, _, 4, 4, 40],
+      [1, 1, _, 5, 50],
+    ],
+    ...[
+      [2, _, 4, _, 60],
+      [3, 3, _, 2, _],
+      [4, 4, 4, _, _],
+      [1, _, 4, 4, 90],
+      [2, 2, _, 5, 100],
+    ],
+    ...[
+      [3, _, 4, _, 110],
+      [4, 4, _, 2, _],
+      [1, 1, 4, _, _],
+      [2, _, 4, 4, 140],
+      [3, 3, _, 5, 150],
+    ],
+    ...[
+      [4, _, 4, _, 160],
+      [1, 1, _, 2, _],
+      [2, 2, 4, _, _],
+      [3, _, 4, 4, 190],
+      [4, 4, _, 5, 200],
+    ],
+  ]
+  const roots = [1, 2, 3, 4].map((d) => ({ id: `d${d}`, name: `D${d}`, children: [] }))
+  rows.forEach(([d, mat, tgt, imp, cost], i) =>
+    roots[d - 1].children.push({ id: `c${i + 1}`, name: `Cap ${i + 1}`, mat, tgt, imp, cost }),
+  )
+  return JSON.parse(JSON.stringify({ measures, roots }))
+}
+
+test('A missing amount is not zero, and a missing value is not a no', () => {
+  // The importance of 2, 7, 12 and 17 is the lowest, and none of them has a cost.
+  const autumn = tell(holes(), 'autumn')
+  assert.equal(
+    autumn.heads[0],
+    'The 4 capabilities that matter least have no cost, so nobody knows what they cost',
+  )
+  assert.doesNotMatch(all(autumn) + toSvg(autumn.scene), /(^|\D)0( EUR m)?( or 0)?% ?of/)
+  // Cap 13 and Cap 18 are 3 and 2 points below the target, and their importance is not known.
+  assert.doesNotMatch(all(tell(holes(), 'wordmap')), /no important/i)
+  const spread = tell(holes(), 'spread')
+  assert.equal(spread.heads[0], 'No domain is known to have differences in maturity inside')
+  assert.ok(
+    tell(holes(), 'sealevel').heads.includes(
+      'In 3 of 4 domains, no capability is known to have a maturity above 3',
+    ),
+  )
+  assert.match(all(tell(holes(), 'map')), /The lowest known maturity is 1: Cap 5, Cap 13 and Cap 17\./)
+  // Nobody knows the value of these gaps, so they all give as much as they ask for.
+  assert.doesNotMatch(all(tell(holes(), 'orchard')), /% of the value/)
+})
+
+test('Programmes in one quarter are at the same time only when one day has all of them', () => {
+  const model = past()
+  const item = (id, start, end) => ({ id, name: id, start, end, capabilities: ['a', 'd'] })
+  const loom = (...items) => all(tell({ ...model, sets: { p: { role: 'programmes', items } } }, 'loom'))
+  // One ends on 10 November, and another one starts on 20 November. The fourth makes the plan longer.
+  const rest = [item('Two', '2027-10-01', '2027-12-31'), { ...item('Long', '2027-01-01', '2027-02-01') }]
+  const apart = loom(
+    item('One', '2027-10-01', '2027-11-10'),
+    item('Three', '2027-11-20', '2027-12-31'),
+    ...rest,
+  )
+  assert.match(apart, /3 programmes change \w+ and \w+ in one quarter|in the same quarter/)
+  assert.doesNotMatch(apart, /at the same time/)
+  const same = loom(
+    item('One', '2027-10-01', '2027-11-25'),
+    item('Three', '2027-11-20', '2027-12-31'),
+    ...rest,
+  )
+  assert.match(same, /at the same time, in Q4 2027/)
+})

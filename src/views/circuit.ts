@@ -876,7 +876,8 @@ function tell(
         : most.d.short +
             ' cannot start now: none of its ' +
             most.off.length +
-            ' capabilities where AI can do much is ready.',
+            ' capabilities where AI can do much is ' +
+            (most.off.some((l) => level.of(l) === undefined) ? 'known to be ready.' : 'ready.'),
       most.off,
     )
 }

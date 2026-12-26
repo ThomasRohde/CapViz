@@ -221,23 +221,30 @@ const spread: Teller = (t) => {
       s.notes(t, m)
     const [x] = groups
     const p = partOf(far.length, all, noun)
+    // Values that are missing can make a difference, also in a group with one value.
+    const lost = leaves.length < s.leaves.length
     const lead: Draft = {
-      text: far.length
-        ? all === 1
-          ? (name) =>
-              `the ${label} in ${name(x.group)} goes from ${amount(m, x.low.value)} to ${amount(m, x.high.value)}`
-          : [
-              () =>
-                `the mean ${lower(m.label)} hides large differences in ${p}, up to ${step(m, most.value)}`,
-              () => `the mean ${lower(m.label)} hides large differences in ${p}`,
-            ]
-        : most.value
-          ? [
-              () =>
-                `no ${one} has large differences inside: the ${label} differs by ${step(m, most.value)} at most`,
-              () => `no ${one} has large differences inside: ${step(m, most.value)} at most`,
-            ]
-          : () => `in each ${one}, all ${s.many} have the same ${label}`,
+      text:
+        !far.length && lost
+          ? most.value
+            ? () => `no ${one} is known to have large differences inside: ${step(m, most.value)} at most`
+            : () => `no ${one} is known to have differences in ${label} inside`
+          : far.length
+            ? all === 1
+              ? (name) =>
+                  `the ${label} in ${name(x.group)} goes from ${amount(m, x.low.value)} to ${amount(m, x.high.value)}`
+              : [
+                  () =>
+                    `the mean ${lower(m.label)} hides large differences in ${p}, up to ${step(m, most.value)}`,
+                  () => `the mean ${lower(m.label)} hides large differences in ${p}`,
+                ]
+            : most.value
+              ? [
+                  () =>
+                    `no ${one} has large differences inside: the ${label} differs by ${step(m, most.value)} at most`,
+                  () => `no ${one} has large differences inside: ${step(m, most.value)} at most`,
+                ]
+              : () => `in each ${one}, all ${s.many} have the same ${label}`,
       nodes: far.map((x) => x.group),
       how,
       columns: ['Lowest', 'Highest', 'Difference'],
@@ -573,9 +580,13 @@ const ladders: Teller = (t) => {
       low.length > 1 && {
         text: () => {
           const end = deep.level && ' ' + deep.level
+          const blank = deep.leaves.some(
+            (l) => deep.measure('level').of(l) === undefined || target!.of(l) === undefined,
+          )
+          const kind = `capabilities ${blank ? 'known to be ' : ''}below target${end}`
           return busy.length === low.length
-            ? `a programme works on each of the ${whole(low.length)} capabilities below target${end}`
-            : `a programme works on ${busy.length ? whole(busy.length) : 'none'} of the ${whole(low.length)} capabilities below target${end}`
+            ? `a programme works on each of the ${whole(low.length)} ${kind}`
+            : `a programme works on ${busy.length ? whole(busy.length) : 'none'} of the ${whole(low.length)} ${kind}`
         },
         nodes: busy.map((x) => x.node),
         how:

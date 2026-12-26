@@ -227,6 +227,8 @@ const relief: Teller = (t) => {
   const label = now.s.label(tone)
   const most = weak.length > 1 ? top(weak, (x) => x.value) : undefined
   // The view takes the highest blocks of all, also those without a colour.
+  // One without a maturity can have more. Nobody knows it.
+  const sure = now.s.leaves.some((l) => m.of(l) === undefined || tone.of(l) === undefined) ? 'known ' : ''
   const costed = now.s.known(m).sort((x, y) => y.value - x.value)
   const three = costed.slice(0, 3)
   const height = sum(costed.map((x) => x.value))
@@ -238,11 +240,11 @@ const relief: Teller = (t) => {
       !divided(now.s, m) && {
         text: (name) =>
           now.s.before(
-            `${name(most.all[0].node)} has the most ${lower(m.label)} below ${a(label)} of ${limit(tone, line)}: ${amount(m, most.value)}`,
+            `${name(most.all[0].node)} has the most ${sure}${lower(m.label)} below ${a(label)} of ${limit(tone, line)}: ${amount(m, most.value)}`,
           ),
         brief: (name) =>
           now.s.before(
-            `${name(most.all[0].node)} has the most ${lower(m.label)} below ${a(label)} of ${limit(tone, line)}`,
+            `${name(most.all[0].node)} has the most ${sure}${lower(m.label)} below ${a(label)} of ${limit(tone, line)}`,
           ),
         nodes: [most.all[0].node],
         how:
@@ -423,6 +425,8 @@ const sealevel: Teller = (t) => {
     })
     .filter((x) => x.all)
   const lost = domains.filter((x) => !x.dry)
+  // One without a value can be above the market too.
+  const blank = lost.some((x) => x.all < x.d.leaves.length)
   const [, parts] = tops(t)
   const p = s.part(high.all.length, all.length)
   const names = high.all.map((x) => x.node)
@@ -451,8 +455,13 @@ const sealevel: Teller = (t) => {
       !flat(t) &&
       lost.length > 0 &&
       lost.length < domains.length && {
-        text:
-          lost.length === 1
+        text: blank
+          ? lost.length === 1
+            ? (name) =>
+                `no ${s.one} in ${name(lost[0].d)} is known to have ${a(s.label(m))} above ${market}`
+            : () =>
+                `in ${whole(lost.length)} of ${whole(domains.length)} ${parts}, no ${s.one} is known to have ${a(s.label(m))} above ${market}`
+          : lost.length === 1
             ? (name) => `no ${s.one} in ${name(lost[0].d)} has ${a(s.label(m))} above ${market}`
             : () =>
                 `${whole(lost.length)} of ${whole(domains.length)} ${parts} have no ${s.one} with ${a(s.label(m))} above ${market}`,
@@ -733,8 +742,16 @@ function fruits(t: Telling, s: Stock) {
     have += order[few.length].value
     few.push(order[few.length])
   }
+  const guess = (m: Bound | undefined, by: string) => {
+    const n = m ? all.filter((x) => m.of(x.node) === undefined).length : 0
+    return n
+      ? ` ${whole(n)} of them ${n === 1 ? 'has' : 'have'} no ${lower(m!.label)}, and CapViz takes ${by}.`
+      : ''
+  }
   const how =
     `CapViz estimates both, and neither is an amount of money. The value of an improvement is its gap to the target${weight ? ` times its ${lower(weight.label)}` : ''}, and the effort is the gap${cost ? ` times its ${lower(cost.label)}` : ''}. Each part is a part of the sum for all ${whole(all.length)} improvements.` +
+    guess(cost, 'the mean of the others') +
+    guess(weight, 'the middle of the scale') +
     s.notes(t)
   const columns = [
     'Gap',
@@ -917,11 +934,17 @@ const autumn: Teller = (t) => {
   const lost = t.atlas.domains
     .map((d) => ({ d, on: fallen.filter((l) => l.domain === d) }))
     .map((x) => ({ ...x, own: cost(x.d.leaves) }))
-    .filter((x) => x.own > 0)
+    .filter((x) => x.own > 0 && !(x.on.length && x.on.every((l) => m.of(l) === undefined)))
     .map((x) => ({ ...x, part: cost(x.on) / x.own }))
     .sort((x, y) => y.part - x.part)
   const most = lost.length > 2 && !flat(t) ? top(lost, (x) => x.part) : undefined
-  const total = ` Together they have ${amount(m, cost(fallen))} of ${amount(m, all.total)}.`
+  // An amount that is missing is not zero. When no one has it, nobody knows what they take together.
+  const blank = fallen.filter((l) => m.of(l) === undefined).length
+  const dark = blank === fallen.length
+  const total = dark
+    ? ` ${fallen.length === 1 ? 'It has' : 'They have'} no ${lower(m.label)} in the data, so nobody knows what they take of ${amount(m, all.total)}.`
+    : ` Together they have ${amount(m, cost(fallen))} of ${amount(m, all.total)}.` +
+      (blank ? ` ${whole(blank)} of them ${blank === 1 ? 'has' : 'have'} no ${lower(m.label)}.` : '')
   const known =
     hold.size === s.leaves.length
       ? ''
@@ -929,8 +952,12 @@ const autumn: Teller = (t) => {
   return drafts(t, [
     fallen.length > 0 &&
       fallen.length < s.leaves.length && {
-        text:
-          fallen.length === 1
+        text: dark
+          ? fallen.length === 1
+            ? (name) => `${name(fallen[0])} matters the least, and its ${lower(m.label)} is not known`
+            : () =>
+                `the ${whole(fallen.length)} ${s.many} that matter least have no ${lower(m.label)}, so nobody knows ${m.measure.role === 'cost' ? 'what they cost' : 'how much that is'}`
+          : fallen.length === 1
             ? [
                 ...(m.unit
                   ? [

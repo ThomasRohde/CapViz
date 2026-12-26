@@ -1005,7 +1005,8 @@ function report(c: Context, fruits: readonly Fruit[], picks: readonly Fruit[]) {
   }
   const { given, taken } = shares(picks, fruits)
   // When the reader can take all of them, a part of the value says nothing.
-  const some = given < 100 || taken < 100
+  // The same is true when they ask for as much as they give.
+  const some = given > taken
   const names = list(picks.map((f) => f.node.short))
   c.find(
     atLevel(

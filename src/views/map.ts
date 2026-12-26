@@ -138,6 +138,8 @@ export const map = defineView({
         c.find(
           'The ' +
             (high ? 'highest ' : 'lowest ') +
+            // Another one can be lower when some have no value.
+            (known.length < leaves.length ? 'known ' : '') +
             m.label.toLowerCase() +
             ' is ' +
             m.text(end) +

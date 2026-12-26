@@ -9,7 +9,7 @@ import type { Plan } from '../../views/ascent-plan.js'
 import { readForecast, stormsIn } from '../../views/forecast-air.js'
 import type { Known } from '../../views/forecast-air.js'
 import { lower, month } from '../../views/parts.js'
-import { splitOf } from '../../views/work.js'
+import { runAtOnce, splitOf } from '../../views/work.js'
 import { count, Data, decimal } from '../../views/view.js'
 import type { Bound } from '../../views/view.js'
 import { say } from '../tell.js'
@@ -628,11 +628,7 @@ const loom: Teller = (t) => {
   if (top.most > 1 && top.all.length === 1) {
     const [x] = top.all
     // A programme can end before another one starts in the same quarter, and then they are not at the same time.
-    const together = x.at.filter((p) =>
-      Array.from({ length: long }, (_, k) => p.a + k).some(
-        (m) => x.at[0].own.length === p.own.filter((i) => runs(i, m, m + 1)).length,
-      ),
-    )
+    const together = x.at.filter((p) => runAtOnce(p.own))
     const same = together.length ? together : x.at
     const when = same.length < 3 ? ` in ${itemNames(same)}` : ''
     const name = nameOf(atlas, x.c)
@@ -1397,7 +1393,7 @@ const eyes: Teller = (t) => {
         fit(
           text(
             dark.length
-              ? `${things(done.length)} at or above target ${one(done.length, 'has', 'have')} a ${word}, and ${decimal(dark.length)} below it ${one(dark.length, 'has', 'have')} none`
+              ? `${things(done.length)} at or above target ${one(done.length, 'has', 'have')} a ${word}, and ${decimal(dark.length)} ${g.missing ? 'known to be ' : ''}below it ${one(dark.length, 'has', 'have')} none`
               : `${things(done.length)} at or above target ${one(done.length, 'has', 'have')} a ${word}, and so has each one ${g.missing ? 'known to be ' : ''}below it`,
             true,
           ),
