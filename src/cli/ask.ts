@@ -370,7 +370,16 @@ export async function rank(input: Input): Promise<Result> {
   const by = (input.text('by') ?? 'loss') as RankOptions['by']
   const all = rankAll(atlas, { ...setup(input), hours, by, ...(set && { of: set.id }) })
   const shown = all.slice(0, input.number('limit') ?? 10)
-  const harmless = all.filter((r) => !r.others).length
+  const alone = all.filter((r) => !r.others)
+  /** Those whose links stand at a capability above them. Nobody knows what such a part does alone. */
+  const parts = set
+    ? 0
+    : alone.filter((r) => {
+        const node = atlas.find(r.id)
+        const supplier = node && atlas.supplier(node)
+        return supplier && supplier !== node
+      }).length
+  const harmless = alone.length - parts
   // A group with links of its own fails as one too.
   const above = set ? 0 : all.length - atlas.leaves.length
   const what = set
@@ -414,13 +423,14 @@ export async function rank(input: Input): Promise<Result> {
           ...(stuck ? [r.deadlock ? 'yes' : ''] : []),
         ].join(' | '),
       ),
-      `${number(harmless)} of ${number(all.length)} stop nothing else.`,
+      `${number(harmless)} of ${number(all.length)} stop nothing else.` +
+        (parts ? ` The links of ${number(parts)} more stand above them.` : ''),
       ...(again ? [again] : []),
       ...(loops
         ? [
             cold === undefined
               ? 'Nobody helps a loop here (capabilities that need each other), so it cannot start again.'
-              : `Capabilities that need each other are a loop. People start it by hand after ${h(cold)}: --cold-start HOURS, or never.`,
+              : `People start a loop by hand after ${h(cold)}: --cold-start HOURS, or never.`,
           ]
         : []),
       ...(worst.length ? ['The first one in words:', ...worst.map((f) => '- ' + line(f.text))] : []),

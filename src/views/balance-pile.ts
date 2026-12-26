@@ -124,6 +124,7 @@ export function arrange(
   taste: Taste,
   keep: (key: string, make: () => Weight[][]) => Weight[][],
 ): [Weight[][], Weight[][]] {
+  if (!list.length) return [[], []]
   const starts = (rows: readonly Weight[][]) => new Set(rows.map((r) => r[0].node))
   if (single < list.length) {
     // Shared weights are few, but each step changes their size. So the rows start again, near the old ones.

@@ -49,10 +49,12 @@ const cardsOf = (c: Context, paint: (node: Node) => Paint, marks: Marks) =>
 
 /**
  * True when there are too many capabilities for boxes in boxes, or too many levels. Then a map of lists has
- * larger names, and it uses all of the page.
+ * larger names, and it uses all of the page. Capabilities that all stand on one level have no lists: for them, equal
+ * boxes are better.
  */
 export function isWall(c: Context) {
-  const { leaves, nodes } = c.atlas
+  const { leaves, nodes, domains } = c.atlas
+  if (domains.filter((d) => !d.children.length).length * 2 > leaves.length) return false
   const many = leaves.length > 200 || (leaves.length > 100 && nodes.some((n) => n.depth > 3))
   return many && !c.has('list') && (c.width * c.height) / leaves.length < 9000
 }
@@ -112,13 +114,17 @@ function piece(c: Context, wall: Wall, p: Piece, paint: (node: Node) => Paint, m
     )
   }
   if (p.kind === 'domain') {
-    const bar = c.bar(node)
+    // A domain with nothing inside is itself a capability, so its box has the colour of its value.
+    const bar = node.children.length ? c.bar(node) : paint(node).fill
     const r = size * 0.5
     return c.cap(
       node,
       box,
       { 'data-group': 1 },
-      rect(x, y, w, h, { rx: r, fill: panel, stroke: c.rim(hue), 'stroke-width': size * 0.1 }),
+      rect(x, y, w, h, {
+        ...{ rx: r, fill: node.children.length ? panel : bar },
+        ...{ stroke: c.rim(hue), 'stroke-width': size * 0.1 },
+      }),
       path(
         'M' +
           [x, y + p.head].map(f).join(' ') +
@@ -180,8 +186,11 @@ function piece(c: Context, wall: Wall, p: Piece, paint: (node: Node) => Paint, m
 }
 const f = (v: number) => String(Math.round(v * 100) / 100)
 
-/** What a larger page can show, in one sentence. It is empty when each name is here and large enough. */
-export function wallFact(c: Context, size: number): string {
+/**
+ * What a larger page can show, in one sentence. It is empty when each name is here and large enough. The map with
+ * boxes gives no size, because it has its own smallest names.
+ */
+export function wallFact(c: Context, size = Infinity): string {
   const { nodes, total, trail } = c.atlas
   const wider = (v: number) =>
     'A page that is ' +

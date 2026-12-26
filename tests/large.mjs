@@ -178,9 +178,30 @@ try {
   assert.equal(pinch.after, 'none')
   assert.ok(pinch.zoom < pinch.all / 3, JSON.stringify(pinch))
 
+  // A list of names without levels, which a person copies from a sheet.
+  const list = await open('?theme=light')
+  await list.click('#own-open')
+  const names = Array.from({ length: 1000 }, (_, i) => 'Capability number ' + i + '\t' + (1 + (i % 90)))
+  await list.locator('#own textarea').evaluate(
+    (area, rows) => {
+      area.value = rows
+      area.dispatchEvent(new Event('input', { bubbles: true }))
+    },
+    ['Capability\tCost', ...names].join('\n'),
+  )
+  await list.click('text=Show my map')
+  await list.waitForFunction(() => window.atlasApp.view().scene?.places.size === 1000)
+  assert.equal(await list.evaluate(() => window.atlasApp.view().view.id), 'map')
+  for (const id of ['territory', 'balance', 'map']) {
+    await list.click('#rail [data-open="' + id + '"]')
+    await list.waitForFunction((id) => window.atlasApp.view().view.id === id, id)
+    await list.waitForFunction(() => window.atlasApp.view().scene.places.size > 0)
+  }
+  await list.close()
+
   assert.deepEqual(errors, [])
   console.log(
-    'Atlas shows a model with 3,000 capabilities: levels, path, search, zoom, table and phone pass',
+    'Atlas shows a model with 3,000 capabilities: levels, path, search, zoom, table, phone and a list without levels pass',
   )
 } finally {
   await b?.close()

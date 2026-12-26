@@ -752,7 +752,14 @@ function domainNames(c: Context, crown: Crown, tree: Tree, soil: number, busy: r
     .filter((j) => j.level === 0)
     .flatMap((j) => range(12).map((i) => along(j.curve, i / 11)))
   const [fx, fy] = crown.fork
-  return tree.sectors.flatMap(({ domain, from, to }) => {
+  // Of very many domains, only the largest ones get a name. One with nothing inside is a leaf, with its own name.
+  const large = c.crowded
+    ? [...tree.sectors]
+        .filter((q) => q.domain.children.length)
+        .sort((a, b) => b.domain.leaves.length - a.domain.leaves.length)
+        .slice(0, 40)
+    : tree.sectors
+  return large.flatMap(({ domain, from, to }) => {
     const name = domain.short
     const w = c.text.width(name, s, 700) + 4,
       h = s * 1.15

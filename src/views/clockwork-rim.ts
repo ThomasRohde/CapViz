@@ -192,8 +192,11 @@ function domains(
   const first = 7.5
   const line = edgeOf(f, bezel + first)
   const size = textOf(c)
-  const own = c.atlas.domains
-    .map((domain) => ({ domain, list: nodes.filter((l) => l.domain === domain) }))
+  // The rim has no room for very many domains, so their jewels stand in one line without names.
+  const parts = c.crowded
+    ? [{ domain: c.atlas.domains[0], list: nodes }]
+    : c.atlas.domains.map((domain) => ({ domain, list: nodes.filter((l) => l.domain === domain) }))
+  const own = parts
     .filter((d) => d.list.length)
     .map((d) => {
       const [wait, all] = share(d.domain)
@@ -210,7 +213,8 @@ function domains(
   const wide = (text: string) => c.text.width(text, size, 700) + 6
   // All domains have their number, or no domain has one.
   const free = line.all - own.length * gap
-  const level = [0, 1].find((k) => sum(own.map((d) => wide(d.texts[k]))) < free * 0.94) ?? 2
+  const fits = [0, 1].find((k) => sum(own.map((d) => wide(d.texts[k]))) < free * 0.94)
+  const level = c.crowded ? 2 : (fits ?? 2)
   const least = own.map((d) => (level < 2 ? wide(d.texts[level]) : 6))
   /** The length for each jewel, when a domain has at least the length of its name. */
   let each = free / nodes.length
