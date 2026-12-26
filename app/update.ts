@@ -8,10 +8,12 @@ import type {
   PlanQuestion,
   Question,
   ReadingPlan,
+  SheetUse,
   UpdatePlan,
 } from '@trohde/capviz'
 import { ask, checks, swap } from './asks.js'
 import { copy, el, get, painted, plural, toast } from './dom.js'
+import { optionsFor, sheetUses, valueOf } from './meaning.js'
 import { samples } from './samples.js'
 import { Source, pasted, topQuestion, why } from './source.js'
 import type { Work } from './work.js'
@@ -468,6 +470,7 @@ export class Update {
       pairs: answers,
       columns,
       units,
+      unread: unread(this.session!.origin.source),
       ...(this.session!.origin.base && { exact: true, whole: true }),
     })
     const start = this.plan.changes.filter((c) => touched.get(c.key) ?? c.take).map((c) => c.key)
@@ -1179,6 +1182,22 @@ export class Update {
           (empty === 1 ? 'is' : 'are') +
           ' empty where the model has a value. Those values stay.',
       )
+    const gone = plan.changes.filter((c) => c.kind === 'removed' && c.hold === 'unread').length
+    if (gone) {
+      const n = unread(this.session!.origin.source)
+      lines.push(
+        plural(n, 'row') +
+          ' of the file ' +
+          (n === 1 ? 'has' : 'have') +
+          ' no name, and Atlas did not read ' +
+          (n === 1 ? 'it' : 'them') +
+          '. ' +
+          (gone === 1
+            ? 'One capability of the model is not in the file, and it can be in such a row. So it stays. Tick Gone to remove it.'
+            : number(gone) +
+              ' capabilities of the model are not in the file, and they can be in such rows. So they stay. Tick Gone to remove them.'),
+      )
+    }
     lines.push(...plan.notes.map((s) => s + '.'))
     return lines
   }
@@ -1222,7 +1241,7 @@ export class Update {
         ),
       )
     const { source } = origin
-    const choose = (q: Question, choice: string) => void this.reread(q, choice)
+    const choose = (q: Question, choice: string) => void this.reread((s) => s.answer(q, choice))
     // The user already decided if the capability at the top is a domain.
     const asks = source?.asks.filter((q) => q.id !== topQuestion) ?? []
     if (source && asks.length)
@@ -1255,16 +1274,81 @@ export class Update {
           notes.length > 0 && el('ul', {}, ...notes.map((n) => el('li', {}, n.replace(/\.?$/, '.')))),
         ),
       )
+    if (source?.reading?.columns.length) parts.push(this.reading(source))
     return parts
   }
 
+  /** What each sheet and column of the file is. A wrong one makes many changes that are not true. */
+  private reading(source: Source) {
+    const { sheets, columns } = source.reading!
+    const select = (
+      name: string,
+      now: string,
+      options: (HTMLOptionElement | HTMLOptGroupElement)[],
+      does: (value: string) => Promise<void>,
+    ) => {
+      const pick = el(
+        'select',
+        { 'data-key': name, onchange: () => void this.reread(() => does(pick.value)) },
+        ...options,
+      )
+      pick.value = now
+      return pick
+    }
+    const option = ([value, label]: readonly [string, string]) => el('option', { value }, label)
+    const box = el(
+      'details',
+      { class: 'up-reading up-sheets', open: this.opened.has('reading') },
+      el('summary', {}, 'How Atlas reads the ' + (sheets.length > 1 ? 'sheets and columns' : 'columns')),
+      el('p', {}, 'Is something wrong? Choose what it really is. Atlas reads the file and compares again.'),
+      ...sheets.map((s) =>
+        el(
+          'div',
+          { class: 'up-columns' },
+          s.name &&
+            el(
+              'label',
+              { class: 'up-sheet' },
+              el('b', {}, s.name),
+              ' ',
+              select('sheet ' + s.name, s.use, sheetUses.map(option), (v) =>
+                source.sheet(s.name, v as SheetUse),
+              ),
+            ),
+          ...columns
+            .filter((c) => c.sheet === s.name)
+            .map((c) =>
+              el(
+                'label',
+                {},
+                el('span', {}, c.name || 'Column without a heading'),
+                ' ',
+                select(
+                  'column ' + c.sheet + ' ' + c.name,
+                  valueOf(source.reading!, c),
+                  optionsFor(source.reading!, c).flatMap(({ group, options }) =>
+                    group
+                      ? [el('optgroup', { label: group }, ...options.map(option))]
+                      : options.map(option),
+                  ),
+                  (v) => source.column(c, v),
+                ),
+              ),
+            ),
+        ),
+      ),
+    )
+    box.addEventListener('toggle', () => this.opened[box.open ? 'add' : 'delete']('reading'))
+    return box
+  }
+
   /** Read the file again with another answer, and compare again. The ticks and the decisions of the user stay. */
-  private async reread(q: Question, choice: string) {
+  private async reread(does: (source: Source) => Promise<void>) {
     const { session } = this
     this.list.setAttribute('aria-busy', 'true')
     await painted()
     try {
-      await session!.origin.source!.answer(q, choice)
+      await does(session!.origin.source!)
     } catch (error) {
       toast('Atlas cannot read the file in this way. ' + why(error))
     }
@@ -1854,6 +1938,12 @@ export class Update {
   }
 }
 
+/** The rows with a capability that CapViz did not read, because they have no name. */
+const unread = (source?: Source) =>
+  (source?.reading?.questions ?? [])
+    .filter((q) => /(^|\.)rows:nameless$/.test(q.id))
+    .filter((q) => source!.reading!.sheets.find((s) => s.name === q.sheet)?.use !== 'items')
+    .reduce((n, q) => n + q.count, 0)
 const sizeOf = (nodes: NonNullable<ModelInput['roots']>): number =>
   nodes.reduce((n, x) => n + 1 + sizeOf(x.children ?? []), 0)
 /** 1,000 and 1,000,000 are units. 137 is not, and gives nothing. */

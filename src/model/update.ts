@@ -51,6 +51,8 @@ export type HoldReason =
   | 'outside'
   /** Without the last file, CapViz cannot tell who changed it. */
   | 'unknown'
+  /** The reader left out some rows of the file, so what is gone can be in one of them. */
+  | 'unread'
 
 /** One change that brings a file into a model. It is plain data. */
 export interface PlannedChange {
@@ -181,6 +183,8 @@ export interface UpdateOptions {
    * unit of the model.
    */
   units?: Readonly<Record<string, number>>
+  /** The number of rows that the reader left out, for example those without a name. Then nothing goes by itself. */
+  unread?: number
 }
 
 /** `all`, the changes that CapViz proposes, or the keys of some changes. */
@@ -892,7 +896,7 @@ class Planner {
             needs: m.children.map((c) => key(to.has(c) ? 'moved' : 'removed', c.id)),
             by: old ? (base ? (says.length ? 'both' : 'file') : 'you') : 'file',
           },
-          this.outside.has(m) ? 'outside' : undefined,
+          this.outside.has(m) ? 'outside' : this.options.unread ? 'unread' : undefined,
         )
       }
     }
@@ -1113,6 +1117,8 @@ class Planner {
         } as Record<string, unknown>
         if (facts.label !== undefined && plain(String(facts.label)) === plain(label)) delete facts.label
         if (unit) delete facts.unit
+        // The heading of a file with one domain is not the name of the column for all the others.
+        if (!all) delete facts.label
         if (this.divided(k) && /[€$£%]|\b[A-Z]{3}\b/.test(String(facts.label ?? ''))) delete facts.label
         for (const part of this.split(key('attribute', col), fact(own), facts, last && fact(last)))
           if (part.any)
@@ -1617,7 +1623,7 @@ class Planner {
           edits: [{ do: 'item', set: id, item: itemKey(o), values: null }],
           by: !this.old ? 'file' : !last ? 'you' : other ? 'both' : 'file',
         },
-        this.scope.kind === 'all' ? undefined : 'outside',
+        this.scope.kind !== 'all' ? 'outside' : this.options.unread ? 'unread' : undefined,
       )
     }
   }
@@ -2200,7 +2206,7 @@ export function nextBase(
   const open = new Set<string>()
   for (const q of plan.questions) if (q.kind === 'pair') open.add(q.mine.id)
   for (const c of plan.changes)
-    if ((c.hold === 'conflict' || c.hold === 'question') && !choices.has(c.key))
+    if (['conflict', 'question', 'unread'].includes(c.hold!) && !choices.has(c.key))
       open.add(c.kind === 'added' || c.kind === 'removed' ? c.id : c.key)
   const waits = (c: PlannedChange) => open.has(c.id) || open.has(c.key) || open.has(key(c.key, 'both'))
   const next = planUpdate(base, plan.file, { exact: true })

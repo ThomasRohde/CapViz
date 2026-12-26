@@ -214,6 +214,22 @@
   border: 1px solid var(--page-rule);
   border-radius: 6px;
 }
+.up-sheets > summary {
+  cursor: pointer;
+}
+.up-sheets label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 10px;
+}
+.up-sheets label > span {
+  overflow-wrap: anywhere;
+}
+.up-sheets select {
+  width: 100%;
+  margin: 0;
+}
 .up-columns option {
   background: var(--page);
 }

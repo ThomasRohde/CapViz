@@ -1058,3 +1058,21 @@ test('the values and the unit of a column come together, or they stay together',
   )
   assert.equal(facts(applyPlan(million, dollar)), '15.5 USD m')
 })
+
+test('nothing goes by itself when the reader left out rows of the file', () => {
+  const base = freeze(read('retail-bank.json'))
+  const [gone] = all(base).filter(({ n }) => !n.children?.length)
+  const file = freeze(applyEdits(base, [{ do: 'remove', id: gone.n.id }]))
+  const plan = planUpdate(base, file, { base, unread: 3 })
+  assert.deepEqual(
+    plan.changes.filter((c) => c.kind === 'removed').map((c) => [c.id, c.take, c.hold]),
+    [[gone.n.id, false, 'unread']],
+  )
+  assert.ok(find(applyPlan(base, plan), gone.n.id))
+  // The next file asks again, until the person decides.
+  const again = (choices) => planUpdate(base, file, { base: nextBase(base, plan, choices), unread: 3 })
+  assert.equal(again().changes.find((c) => c.kind === 'removed').hold, 'unread')
+  const kept = new Map([['removed\n' + gone.n.id, false]])
+  assert.equal(again(kept).changes.find((c) => c.kind === 'removed').hold, 'yours')
+  assert.ok(!find(applyPlan(base, plan, ['removed\n' + gone.n.id]), gone.n.id))
+})
