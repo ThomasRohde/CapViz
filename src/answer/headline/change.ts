@@ -10,8 +10,8 @@ import type { Plan } from '../../views/ascent-plan.js'
 import { readForecast, stormsIn } from '../../views/forecast-air.js'
 import type { Known } from '../../views/forecast-air.js'
 import { lower, month } from '../../views/parts.js'
-import { count, decimal } from '../../views/view.js'
-import type { Bound, Data } from '../../views/view.js'
+import { count, Data, decimal } from '../../views/view.js'
+import type { Bound } from '../../views/view.js'
 import { say } from '../tell.js'
 import type { Teller, Telling } from '../tell.js'
 import type { Headline, ProofRow } from '../types.js'
@@ -41,6 +41,7 @@ import {
   join,
   leafNoun,
   listed,
+  lowestNoun,
   nameOf,
   namesOf,
   none,
@@ -88,7 +89,8 @@ const pulse: Teller = (t) => {
   const inside = all.length > data.length ? all : data
   if (!inside.length) return []
   const steps = Math.max(2, ...inside.map((r) => r.v.length))
-  const groups = groupNoun(inside === data ? atlas : atlas.with({ level: undefined }))
+  const shown = inside === data ? atlas : atlas.with({ level: undefined })
+  const groups = groupNoun(shown)
   const [noun, nouns] = groups
   const things = counting(groups)
   const unit =
@@ -115,10 +117,19 @@ const pulse: Teller = (t) => {
           6,
         )
   const text = (words: string, named = false) => told(t, words, named)
-  const without = atlas.groups.length - data.length
-  const note = without
-    ? ` ${counting(groupNoun(atlas))(without)} ${one(without, 'has', 'have')} no ${lower(load.label)} in the model.`
-    : ''
+  // Nobody knows when a capability without a value is busy, so the others are not "all", and a time is not surely calm.
+  const without = shown.groups.length - inside.length
+  const { leaves } = atlas.with({ level: undefined })
+  const dark = leaves.filter((l) => !Array.isArray(atlas.full.value(m, l))).length
+  const sure = dark ? ` with a known ${lower(load.label)}` : ''
+  const share = (n: number) => (without ? things(n) : part(n, inside.length, groups))
+  const note =
+    (without
+      ? ` ${things(without)} ${one(without, 'has', 'have')} no ${lower(load.label)} in the model.`
+      : '') +
+    (dark
+      ? ` ${counting(lowestNoun(atlas))(dark)} ${one(dark, 'has', 'have')} no ${lower(load.label)}, so nobody knows when ${one(dark, 'it is', 'they are')} busy.`
+      : '')
   const number = (v: number | undefined) => (v === undefined ? undefined : Math.round(v * 10) / 10)
   const nodes = (list: readonly { group: Node }[]) =>
     seenAs(
@@ -165,7 +176,7 @@ const pulse: Teller = (t) => {
   if (!ever)
     return [
       say(
-        text(`no ${noun} has more work than its limit at any time`),
+        text(`no ${noun}${sure} has more work than its limit at any time`),
         [],
         `Each row is a ${noun} with its highest value.${rule}`,
         [`Highest ${lower(withUnit(load))}`],
@@ -179,7 +190,7 @@ const pulse: Teller = (t) => {
     (r) => r.k,
   )
   const when = peak.all.map((r) => r.i)
-  const who = part(peak.most, inside.length, groups)
+  const who = share(peak.most)
   const over = (n: number) => `${one(n, 'has', 'have')} more work than ${one(n, 'its', 'their')} limit`
   const busy = above[when[0]]
   if (inside.length > 1)
@@ -200,9 +211,11 @@ const pulse: Teller = (t) => {
                 text(`in ${times(when)}, ${who} ${over(peak.most)}`),
               )
             : text(
-                peak.most === inside.length
-                  ? `${who} have more work than their limit at the same time, in ${part(when.length, steps, [unit, unit + 's'])}`
-                  : `never more than ${who} ${over(peak.most)} at the same time`,
+                without
+                  ? `${peak.most === 1 ? `one ${noun} at a time ${over(1)}` : `${who} ${over(peak.most)} at the same time`}, in ${part(when.length, steps, [unit, unit + 's'])}`
+                  : peak.most === inside.length
+                    ? `${who} have more work than their limit at the same time, in ${part(when.length, steps, [unit, unit + 's'])}`
+                    : `never more than ${who} ${over(peak.most)} at the same time`,
               ),
         nodes(busy),
         when.length === 1
@@ -231,9 +244,9 @@ const pulse: Teller = (t) => {
       say(
         fit(
           text(
-            `no ${noun} has more work than its limit in ${time(a, b)}, ${best.length === 1 ? 'the best time' : 'a good time'} for a large change`,
+            `no ${noun}${sure} has more work than its limit in ${time(a, b)}, ${best.length === 1 ? 'the best time' : 'a good time'} for a large change`,
           ),
-          text(`no ${noun} has more work than its limit in ${time(a, b)}`),
+          text(`no ${noun}${sure} has more work than its limit in ${time(a, b)}`),
         ),
         [],
         `Each row is one ${unit}, with the highest value of all ${nouns} in it. ${
@@ -277,19 +290,21 @@ const pulse: Teller = (t) => {
     }
   }
   const worst = tops(often, (r) => r.k)
-  const share =
+  const span =
     worst.most === steps ? every(steps, [unit, unit + 's']) : `${worst.most} of ${steps} ${unit}s`
+  // One without a value can be busy more often.
+  const most = dark ? ['', ''] : [`, more than any other ${noun}`, ', the most of all']
   if (worst.all.length < 4 && often.length > 1)
     out.push(
       say(
         worst.all.length === 1
           ? fit(
               text(
-                `${nameOf(atlas, worst.all[0].group)} has more work than its limit in ${share}, more than any other ${noun}`,
+                `${nameOf(atlas, worst.all[0].group)} has more work than its limit in ${span}${most[0]}`,
                 true,
               ),
               text(
-                `${nameOf(atlas, worst.all[0].group)} has more work than its limit in ${share}, the most of all`,
+                `${nameOf(atlas, worst.all[0].group)} has more work than its limit in ${span}${most[1]}`,
                 true,
               ),
             )
@@ -300,11 +315,11 @@ const pulse: Teller = (t) => {
                     atlas,
                     worst.all.map((r) => r.group),
                   ),
-                )} each have more work than their limit in ${share}, the most of all`,
+                )} each have more work than their limit in ${span}${most[1]}`,
                 true,
               ),
               text(
-                `${things(worst.all.length)} each have more work than their limit in ${share}, the most of all`,
+                `${things(worst.all.length)} each have more work than their limit in ${span}${most[1]}`,
                 true,
               ),
             ),
@@ -317,10 +332,10 @@ const pulse: Teller = (t) => {
   out.push(
     say(
       text(
-        ever < inside.length
-          ? `${part(ever, inside.length, groups)} ${over(ever)} in one ${unit} or more`
+        without || ever < inside.length
+          ? `${share(ever)} ${over(ever)} in one ${unit} or more`
           : inside.length === 1
-            ? `${nameOf(atlas, inside[0].group)} has more work than its limit in ${share}`
+            ? `${nameOf(atlas, inside[0].group)} has more work than its limit in ${span}`
             : `${every(ever, groups)} have more work than their limit in one ${unit} or more`,
         inside.length === 1,
       ),
@@ -958,18 +973,20 @@ const zipper: Teller = (t) => {
       v: say ? verdict(d.atlas.value(say, group)) : 'open',
     }))
   }
-  // A line of the picture can hide different decisions. Then the picture counts the capabilities that have them.
-  const choices = decision && (inside(t, 'decision')?.data ?? t)
-  const single = choices ? read(choices, choices.atlas.leaves) : []
+  // A line of the picture can hide more than one decision. Then the picture counts them where people made them.
+  const lowest = t.atlas.with({ level: undefined })
+  const made = decision && t.atlas.with({ level: lowest.deepest({ measure: decision.id }) })
+  const single = made ? read(new Data(made, t.view, t.encoding), made.leaves) : []
   const kindsIn = new Map<Node, Set<Verdict>>()
   for (const r of single) {
     const { group } = t.atlas.visible(r.group.id) ?? r.group
     kindsIn.set(group, (kindsIn.get(group) ?? new Set()).add(r.v))
   }
-  const deep = [...kindsIn.values()].some((x) => x.size > 1) && choices
-  const atlas = deep ? deep.atlas : t.atlas
-  const rows = deep ? single : read(t, atlas.groups).filter((r) => r.a !== undefined && r.b !== undefined)
-  if (!rows.length) return []
+  const mixed = [...kindsIn.values()].some((x) => x.size > 1)
+  const deep = made && (mixed || single.length !== t.atlas.groups.length)
+  const atlas = deep ? made : t.atlas
+  const rows = deep ? single : read(t, atlas.groups)
+  if (!decision && !rows.some((r) => r.a !== undefined && r.b !== undefined)) return []
   const groups = deep ? leafNoun(atlas) : groupNoun(atlas)
   const [noun, nouns] = groups
   const text = (words: string, named = false) => told(t, words, named)
@@ -1420,7 +1437,10 @@ const forecast: Teller = (t) => {
       : '') +
     ` CapViz adds the load in percent of the ${limit === undefined ? 'highest load' : 'limit'}${causes.length ? ', ' : ''}${causes.join(', and ')}. A sum above 100 is too much, and the picture shows a storm.` +
     valueNote(t, t.measure('load'), maturity)
-  const share = (n: number) => part(n, known.length, place)
+  // Nobody knows the load of the others, so the ones on the map are not "all".
+  const absent = stations.length - known.length
+  const sure = absent ? ` with a known ${lower(t.measure('load').label)}` : ''
+  const share = (n: number) => (absent && n ? things(n) : part(n, known.length, place))
   const nodes = (list: readonly Known[]) => list.map((s) => s.node)
   const columns = [
     limit === undefined ? 'Load (% of the highest)' : 'Load (% of the limit)',
@@ -1511,10 +1531,11 @@ const forecast: Teller = (t) => {
   } else
     out.push(
       say(
-        text(
-          periods.length === 1
-            ? `no ${noun} has ${tooMuch}`
-            : `no ${noun} has ${tooMuch} in any of the ${counting(units)(periods.length)}`,
+        fit(
+          ...(periods.length === 1
+            ? ['']
+            : [` in any of the ${counting(units)(periods.length)}`, ` in any ${unit}`]
+          ).map((when) => text(`no ${noun}${sure} has ${tooMuch}${when}`)),
         ),
         [],
         `Each row is a ${noun} in its worst ${unit}.${rule}`,
@@ -1537,7 +1558,8 @@ const forecast: Teller = (t) => {
     if (top.all.length === 1) {
       const [{ s, p, air }] = top.all
       const n = air.programmes.length
-      const base = `${nameOf(atlas, s.node)} ${periods[p].when} has the most load${set ? ' and change' : ''} of all`
+      // The sum also has the points for a low maturity, so another one can have a higher load.
+      const base = `${nameOf(atlas, s.node)} ${absent ? 'has the highest known strain' : 'is under the most strain'} ${periods[p].when}`
       const load = `${Math.round(air.load)}% of the ${limit === undefined ? 'highest load' : 'limit'}`
       out.push(
         say(
@@ -1574,8 +1596,7 @@ const forecast: Teller = (t) => {
   // It says nothing new when the same places have a storm all the time.
   const same = worst.all.length === periods.length && worst.most === always.length
   if (always.length && periods.length > 1 && !same) {
-    const near = (n: number) =>
-      `${one(n, 'is', 'are')} near ${one(n, 'its', 'their')} limit or above it in ${every(periods.length, units)}`
+    const near = (n: number) => `${have(n)} much or ${tooMuch} in ${every(periods.length, units)}`
     out.push(
       say(
         fit(

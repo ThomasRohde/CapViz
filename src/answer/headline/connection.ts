@@ -1674,17 +1674,16 @@ const division: Teller = (t) => {
     )
   }
   const lent = s.copies.filter((x) => !x.leaves).map((x) => x.node)
-  if (size?.unit && worth(s.own) > 0 && worth(lent) > worth(s.own))
+  const open = (nodes: readonly Node[]) => nodes.some((l) => size?.of(l) === undefined)
+  // The part can take more with it when one of its own amounts is not known.
+  if (size?.unit && worth(s.own) > 0 && !open(s.own) && worth(lent) > worth(s.own)) {
+    const stays = `${open(lent) ? 'at least ' : ''}${size.text(worth(lent))} that stays`
     out.push(
       say(
         fit(
-          text(
-            `${name} takes ${size.text(worth(s.own))} with it, but also needs work of ${size.text(worth(lent))} that stays`,
-          ),
-          text(
-            `${name} takes ${size.text(worth(s.own))} with it, but needs ${size.text(worth(lent))} that stays`,
-          ),
-          text(`${name} takes ${size.text(worth(s.own))}, but needs ${size.text(worth(lent))} that stays`),
+          text(`${name} takes ${size.text(worth(s.own))} with it, but also needs work of ${stays}`),
+          text(`${name} takes ${size.text(worth(s.own))} with it, but needs ${stays}`),
+          text(`${name} takes ${size.text(worth(s.own))}, but needs ${stays}`),
         ),
         seenAs(t, [...s.own, ...lent]),
         `The numbers are sums of ${lower(size.label)}. ${capabilities(s.own.length)} ${one(s.own.length, 'leaves', 'leave')}, and ${lent.length} ${one(lent.length, 'stays', 'stay')} but ${one(lent.length, 'needs', 'need')} a copy.${realOf(t).hidden ? hiddenNote(t) : valueNote(t, size)}`,
@@ -1699,6 +1698,7 @@ const division: Teller = (t) => {
         ],
       ),
     )
+  }
   const strong = tops(s.copies, (x) => x.ends.length)
   if (strong.most > 1 && strong.all.length < 3) {
     const names = namesOf(

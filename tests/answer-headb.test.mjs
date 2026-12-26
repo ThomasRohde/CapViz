@@ -521,23 +521,19 @@ const first = {
   zipper(p, s, h) {
     const [ours, theirs, choice] = ['maturity', 'partner', 'decision'].map((r) => p.measure(r)?.key)
     if (!choice) return
-    // A line can hide different decisions. Then the sentence counts the capabilities that have them.
-    const hides = p.leaves.some((l) => l.below.length)
-    const named = [...p.all.values()].filter((n) => filled(n.raw[choice])).map((n) => n.id)
-    const level = hides ? p.depthOf(named) : undefined
-    const below = new Plain(p.model, { focus: p.focus?.id, level })
+    // A line can hide more than one decision. Then the sentence counts the capabilities that have them.
+    const named = [...p.all.values()].filter((n) => filled(n.raw[choice]) && (!p.focus || p.isInside(n)))
+    const made = new Plain(p.model, { focus: p.focus?.id, level: top([1, ...named.map((n) => n.depth)]) })
     const kinds = new Map()
-    for (const l of below.leaves) {
+    for (const l of made.leaves) {
       const g = p.group(p.seen(l) ?? p.all.get(l.id)).id
-      kinds.set(g, (kinds.get(g) ?? new Set()).add(below.value(l, choice)))
+      kinds.set(g, (kinds.get(g) ?? new Set()).add(made.value(l, choice)))
     }
     const mixed = [...kinds.values()].some((k) => k.size > 1)
-    const rows = mixed
-      ? below.leaves.map((l) => ({ v: below.value(l, choice) }))
-      : p
-          .groups()
-          .filter((g) => p.mean(g, ours) !== undefined && p.mean(g, theirs) !== undefined)
-          .map((g) => ({ v: p.mean(g, choice) }))
+    const rows =
+      mixed || made.leaves.length !== p.groups().length
+        ? made.leaves.map((l) => ({ v: made.value(l, choice) }))
+        : p.groups().map((g) => ({ v: p.mean(g, choice) }))
     for (const [word, start] of [
       ['ours', /keep ours in (all |both |the only )?(\d*)/],
       ['theirs', /use .*? in (all |both |the only )?(\d*)/],
