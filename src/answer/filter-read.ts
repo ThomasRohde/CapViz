@@ -1,7 +1,7 @@
 import type { Atlas } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
 import type { Node } from '../model/types.js'
-import { columnOf, maybeColumn, namesOf, valuesOf } from './filter-columns.js'
+import { columnOf, maybeColumn, namesOf, valuesOf, wordsFor } from './filter-columns.js'
 import type { Column } from './filter-columns.js'
 import { key, meant, near } from './filter-near.js'
 import { orderIn, sizeIn } from './filter-order.js'
@@ -26,6 +26,8 @@ export interface Test {
   rank?: Rank
   /** Help for a value that is not in the data, such as `Did you mean Anna Berg?` */
   help?: string
+  /** True when the words of this column can never fit, such as `importance>=4` for Low, Medium and High. */
+  never?: boolean
 }
 
 const signs = /<=|>=|!=|<>|==|=>|=<|=|<|>|~|≤|≥|≠/
@@ -181,14 +183,7 @@ const around: Readonly<Record<string, readonly [string, string, string, string]>
 const isDay = (s: string) => /^\d{4}(-\d\d){0,2}$/.test(s)
 const near9 = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b))
 
-/** A number that the file writes as a word: 3 is `High`. A person knows the words, and not the numbers. */
-export const wordsFor = ({ kind, measure }: Column): { at: number; word: string }[] =>
-  kind === 'number' && measure
-    ? measure.categories
-        .map((c) => ({ at: Number(c.value), word: c.label }))
-        .filter((c) => Number.isFinite(c.at) && c.word)
-        .sort((a, b) => a.at - b.at)
-    : []
+export { wordsFor } from './filter-columns.js'
 const stepOf = (column: Column, v: number) => wordsFor(column).find((c) => near9(c.at, v))?.word
 /** The value of a capability as the file writes it. */
 export const asWritten = (column: Column, v: unknown): unknown =>
@@ -265,7 +260,8 @@ function testOf(atlas: Atlas, { word, sign, value: written }: Piece): Test {
               (n) => typeof column.of(n) === 'string' && key(String(column.of(n))) === key(s),
             ),
         )
-    if (odd !== undefined && sign !== '~')
+    // A word such as `Medium` can be gone next month too.
+    if (odd !== undefined && sign !== '~' && !wordsFor(column).length)
       throw new ModelError(
         'wrong-value',
         `${column.title} has ${kind === 'date' ? 'dates' : 'numbers'}, and "${odd}" is not one. ` +
@@ -276,7 +272,7 @@ function testOf(atlas: Atlas, { word, sign, value: written }: Piece): Test {
       typeof v === 'number' && numbers.some((x) => x !== undefined)
         ? numbers.some((x) => x !== undefined && near9(x, v))
         : sign === '~'
-          ? keys.some((k) => key(String(v)).includes(k))
+          ? keys.some((k) => key(String(asWritten(column, v))).includes(k))
           : // `2025-06` is each day of that month.
             keys.includes(key(String(v))) ||
             (kind === 'date' && wishes.some((w) => isDay(w) && String(v).startsWith(w + '-')))
@@ -369,7 +365,10 @@ function testOf(atlas: Atlas, { word, sign, value: written }: Piece): Test {
   // A column with words such as High and Low would give no capability, and that is not the answer.
   if (!has(date ? 'string' : 'number') || (date && kind === 'set')) throw no(date ? 'dates' : 'numbers')
   // All words of the file that fit: `High or Very high` says more than `3 or more`.
-  const fitting = wordsFor(column).filter((c) => compare(c.at, wished!))
+  const steps = wordsFor(column)
+  const fitting = steps.filter((c) => compare(c.at, wished!))
+  const never = steps.length > 0 && !fitting.length
+  const known = listed(steps.map((c) => `${c.word} is ${c.at}`))
   if (!date)
     return make(
       wished!,
@@ -380,7 +379,13 @@ function testOf(atlas: Atlas, { word, sign, value: written }: Piece): Test {
         const v = column.of(n)
         return typeof v === 'number' && compare(v, wished!)
       },
-      { unknown: (n) => typeof column.of(n) !== 'number' },
+      {
+        unknown: (n) => typeof column.of(n) !== 'number',
+        ...(never && {
+          never,
+          help: `${column.title} has words, and CapViz reads them as numbers: ${known}. No word is ${sign} ${text}.`,
+        }),
+      },
     )
   const day = (v: unknown) =>
     typeof v === 'string' && isDay(v.slice(0, 10)) ? v.slice(0, text.length) : undefined

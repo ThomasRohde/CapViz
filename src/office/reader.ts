@@ -27,8 +27,8 @@ export interface ReadOptions extends TableOptions, TableNotes {
   hidden?: readonly string[]
 }
 
-/** The name of the sheet that looks most like a list of capabilities. */
-export function findSheet(sheets: readonly Sheet[]): string | undefined {
+/** The sheet that looks most like a list of capabilities. */
+export function bestSheet(sheets: readonly Sheet[]): { name: string; score: number } | undefined {
   let best: { name: string; score: number } | undefined
   for (const s of sheets) {
     const header = findHeader(s)
@@ -44,8 +44,10 @@ export function findSheet(sheets: readonly Sheet[]): string | undefined {
     const score = header.score + word - (other ? 6 : 0) + Math.min(4, Math.log2(lines + 1) / 2)
     if (!best || score > best.score) best = { name: s.name, score }
   }
-  return best?.name
+  return best
 }
+/** The name of this sheet. */
+export const findSheet = (sheets: readonly Sheet[]) => bestSheet(sheets)?.name
 
 /** Two sheets with the same columns. */
 const sameColumns = (a: Table, b: Table) => {
@@ -61,11 +63,42 @@ const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T
  * Read all sheets of a workbook, or one table of text, as a model. It also tells what CapViz understood, and it asks
  * where a guess can be wrong.
  */
-export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) {
-  const { sheet: wish, plan = {}, hidden = [], note, columns: hear, placed: _, ...rest } = options
-  const { name, ...given } = rest
+export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
+  const { sheet: wish, plan = {}, note, columns: hear, placed: _, ...rest } = options
+  let [sheets, hidden] = [given, options.hidden ?? []]
+  const { name, ...tableOptions } = rest
   const ask = new Questions(plan.answers)
   const useOf = (s: string): SheetUse | undefined => own(plan.sheets, s)
+  // Without the hidden list, the map is made of applications or projects. So this question comes first.
+  const veiled = sheets.find((s) => s.concealed && s.name !== wish && useOf(s.name) === undefined)
+  if (veiled) {
+    const others = sheets.filter((s) => s !== veiled)
+    const next = findSheet(others)
+    const list = cut(veiled.name)
+    const chosen = ask.add(
+      {
+        id: 'sheets:hidden',
+        sheet: veiled.name,
+        weight: 'ask',
+        text:
+          `Excel hides the sheet ${list}, and it looks like the list of capabilities` +
+          (next === undefined ? '' : `. The best visible sheet is ${cut(next)}`),
+        examples: [{ from: veiled.name }],
+        count: 1,
+        choices: [
+          { id: 'hidden', label: 'Read the hidden sheet ' + list },
+          ...(next === undefined
+            ? []
+            : [{ id: 'visible', label: `Read ${cut(next)}, and leave out the hidden sheet` }]),
+        ],
+      },
+      'hidden',
+    )
+    if (chosen === 'visible') {
+      sheets = others
+      hidden = [veiled.name, ...hidden]
+    }
+  }
   if (wish !== undefined && !sheets.some((s) => s.name === wish))
     throw new ModelError('unknown-sheet', 'The workbook has no visible sheet with the name ' + wish)
   const open = sheets.filter((s) => useOf(s.name) === undefined || useOf(s.name) === 'capabilities')
@@ -177,11 +210,15 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
         ' no result in the file. Open the workbook in Excel and save it again',
     })
   if (!table.named && !ask.list.some((q) => q.id === 'rows:heading'))
-    say('The first row looks like data, so the columns have the names Column 1, Column 2 and so on')
+    say(
+      table.names.length === 1
+        ? 'The list has no heading, so CapViz reads the first row as a capability'
+        : 'The first row looks like data, so the columns have the names Column 1, Column 2 and so on',
+    )
 
   const wishes = own(plan.columns, main.name)
   const rowCount = table.lines.length
-  const { tree, totals } = treeOf({ table, ask, given, plan: wishes })
+  const { tree, totals } = treeOf({ table, ask, given: tableOptions, plan: wishes })
   const outline = new Outline(tree)
   const sum = (values: Numbers) => outline.sum(values)()
   const test = testOf(totals, table, outline)
@@ -301,10 +338,14 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
   for (const s of joined.sheets) readingsOfSheets.set(s.name, s)
   readings.push(...joined.columns)
 
-  const places: Reading['rows'] = { ...joined.rows }
+  // A sheet can have any name, also `constructor`, so an object is not safe before all names are known.
+  const places = joined.rows
   table.lines.forEach((l, i) => {
     const id = tree.ids[i]
-    if (id !== undefined && id !== '__proto__') (places[l.sheet.name] ??= {})[id] ??= l.row + 1
+    if (id === undefined) return
+    const own = places.get(l.sheet.name) ?? new Map<string, number>()
+    places.set(l.sheet.name, own)
+    if (!own.has(id)) own.set(id, l.row + 1)
   })
   const reading: Reading = {
     sheets: [
@@ -321,7 +362,7 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
     ],
     columns: readings,
     questions: ask.sorted(),
-    rows: places,
+    rows: Object.fromEntries([...places].map(([name, own]) => [name, Object.fromEntries(own)])),
   }
   // A program that does not ask the person still tells what CapViz chose.
   for (const q of reading.questions)

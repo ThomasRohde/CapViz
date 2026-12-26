@@ -43,16 +43,20 @@ export function optionsFor(r: Reading, c: ColumnReading): Options[] {
     all.map((x): [string, string] => [use + ':' + x, prefix + (meanings[x] ?? x)])
   const out: Options[] = []
   if (sheet === 'capabilities') {
-    const levels = r.columns.filter((o) => o.sheet === c.sheet && o.use === 'level').length
-    const most = Math.min(9, Math.max(3, levels + (c.use === 'level' ? 0 : 1)))
+    // One column has the names, or more columns are the levels. A new level can stand below the last one, but not
+    // deeper, and then the names are on the levels.
+    const isName = (o: ColumnReading) => o.use === 'level' || o.use === 'name'
+    const names = r.columns.filter((o) => o.sheet === c.sheet && isName(o))
+    const most = names.length + (isName(c) ? 0 : 1)
+    const levels = Array.from({ length: Math.min(9, most) }, (_, i): [string, string] => [
+      'level:' + (i + 1),
+      'Level ' + (i + 1),
+    ])
     out.push({
       group: 'Place in the tree',
       options: [
-        ...Array.from({ length: most }, (_, i): [string, string] => [
-          'level:' + (i + 1),
-          'Level ' + (i + 1),
-        ]),
-        ['name', 'Name of the capability'],
+        ...(most > 1 ? levels : []),
+        ...(names.length < 2 ? [['name', 'Name of the capability'] satisfies [string, string]] : []),
         ['id', 'ID of the capability'],
         ['parent', 'The capability above it'],
         ['outline', 'The number of the level'],
@@ -139,9 +143,41 @@ function label(c: ColumnReading) {
   return word ? word + (kind ? ', as ' + kind : '') : c.says
 }
 
+/** Why CapViz did not do what the user chose for a column, or nothing when it did. */
+export function columnFault(r: Reading, c: ColumnReading, value: string): string | undefined {
+  const now = r.columns.find((o) => o.sheet === c.sheet && o.name === c.name)
+  if (now && valueOf(r, now) === value) return undefined
+  const name = c.name || 'This column'
+  if (!now)
+    return c.use === 'capability'
+      ? `Without ${name}, CapViz does not know which capabilities the sheet ${c.sheet} is about`
+      : `Without ${name}, CapViz cannot read the sheet ${c.sheet}`
+  const { use } = wishOf(value)
+  const what = { number: 'numbers', date: 'dates' }[use as string]
+  if (what && !c.examples.length) return `${name} has no values`
+  if (what && now.use !== use) return `${name} has no ${what}. It has values such as "${c.examples[0]}"`
+  return `CapViz cannot read ${name} in this way. ${name} is ${now.says}`
+}
+/** The same for a sheet. */
+export function sheetFault(r: Reading, name: string, use: SheetUse): string | undefined {
+  const now = r.sheets.find((s) => s.name === name)
+  if (!now || now.use === use) return undefined
+  if (now.use === 'capabilities')
+    return `The map needs a sheet with the capabilities, and this is the only one`
+  return now.says.charAt(0).toUpperCase() + now.says.slice(1)
+}
+
+/** A sheet or a column can have any name, also `constructor`, so these objects have no names of their own. */
+const bare = <T>(o: Readonly<Record<string, T>> = {}): Record<string, T> =>
+  Object.assign(Object.create(null) as Record<string, T>, o)
 const copy = (plan: ReadingPlan) => {
-  const { sheets = {}, columns = {}, answers = {} } = structuredClone(plan)
-  return { sheets, columns, answers }
+  const { sheets, columns, answers } = structuredClone(plan)
+  const each = Object.entries(columns ?? {}).map(([n, c]) => [n, bare(c)])
+  return {
+    sheets: bare(sheets),
+    columns: bare<Record<string, Wish>>(Object.fromEntries(each)),
+    answers: bare(answers),
+  }
 }
 
 export function withSheet(plan: ReadingPlan, r: Reading, name: string, use: SheetUse): ReadingPlan {
@@ -156,7 +192,7 @@ export function withSheet(plan: ReadingPlan, r: Reading, name: string, use: Shee
 
 export function withColumn(plan: ReadingPlan, r: Reading, c: ColumnReading, value: string): ReadingPlan {
   const next = copy(plan)
-  const mine = (next.columns[c.sheet] ??= {})
+  const mine = (next.columns[c.sheet] ??= bare())
   const wish = wishOf(value)
   const sheet = useOf(r, c.sheet)
   const others = beside(r, c)
@@ -184,6 +220,11 @@ export function withColumn(plan: ReadingPlan, r: Reading, c: ColumnReading, valu
     if (wish.use !== 'level' && wish.use !== 'name') mine[c.name] = wish
     return next
   }
+  // Another use of one column does not change what the sheet is for.
+  if (sheet !== 'capabilities') next.sheets[c.sheet] ??= sheet
+  // One column connects the sheet with the map.
+  if (wish.use === 'capability')
+    for (const o of others) if (o.use === 'capability') mine[o.name] = { use: 'text' }
   // There is one name, one ID, and one column for each side of a link. The two columns change places.
   const same = others.find((o) => o.use === wish.use)
   if (same && ['id', 'name', 'from', 'to'].includes(wish.use)) {

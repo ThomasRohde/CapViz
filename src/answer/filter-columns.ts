@@ -28,6 +28,8 @@ export function measureOf(atlas: Atlas, word: string): Measure | undefined {
   return (
     atlas.measures.get(word) ??
     all.find((m) => plain(m.id) === p || plain(m.label) === p) ??
+    // The column `Cost EUR` has the name `Cost` and the unit `EUR` now. Its name in the file still finds it.
+    all.find((m) => m.unit && [m.id, m.label].some((n) => plain(n + m.unit) === plain(word))) ??
     all.find((m) => m.role && m.role === roleWord(word))
   )
 }
@@ -275,13 +277,27 @@ const line = (v: unknown) => {
   return s.length > 100 ? s.slice(0, 99) + '…' : s
 }
 
+/** A number that the file writes as a word: 3 is `High`. A person knows the words, and not the numbers. */
+export const wordsFor = ({
+  kind,
+  measure,
+}: Partial<Pick<Column, 'kind' | 'measure'>>): { at: number; word: string }[] =>
+  kind === 'number' && measure
+    ? measure.categories
+        .map((c) => ({ at: Number(c.value), word: c.label }))
+        .filter((c) => Number.isFinite(c.at) && c.word)
+        .sort((a, b) => a.at - b.at)
+    : []
+
 /** The values of a column in some words, for a person who asked for a value that is not there. */
 export function valuesOf(
   atlas: Atlas,
-  column: Pick<Column, 'of'>,
+  column: Pick<Column, 'of'> & Partial<Pick<Column, 'kind' | 'measure'>>,
   nodes: readonly Node[] = atlas.leaves,
 ): string {
   const all = nodes.flatMap((n) => [column.of(n)].flat()).filter((v) => v !== undefined)
+  const steps = wordsFor(column).filter((c) => all.includes(c.at))
+  if (steps.length) return listed(steps.map((c) => c.word))
   const numbers = all.filter((v) => typeof v === 'number')
   if (!all.length) return 'no values'
   if (numbers.length === all.length) {

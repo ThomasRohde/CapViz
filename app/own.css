@@ -184,37 +184,34 @@
   padding-left: 10px;
   border-left: 1px solid var(--page-rule);
 }
-.own-tree li:not(:has(> details)) {
-  padding: 3px 4px 3px 17px;
-}
-.own-tree summary {
+.own-item {
   display: flex;
   gap: 8px;
   align-items: baseline;
-  padding: 3px 4px 3px 0;
+  padding: 3px 4px 3px 17px;
   border-radius: 4px;
-  cursor: pointer;
-  list-style: none;
 }
-.own-tree summary:hover {
+.own-item[aria-expanded] {
+  padding-left: 0;
+}
+.own-item:is([aria-expanded], .own-more) {
+  cursor: pointer;
+}
+.own-item:is([aria-expanded], .own-more):hover {
   background: var(--quiet);
 }
-.own-tree summary span {
+.own-item span {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.own-tree small {
+.own-item small {
   color: var(--page-hush);
   font-size: 13.5px;
   font-variant-numeric: tabular-nums;
 }
-.own-tree ul button:not(.solid, .close) {
-  min-height: 24px;
-  padding: 0;
-  background: none;
+.own-more {
   color: var(--page-hush);
-  font: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -223,7 +220,7 @@
 .own summary::-webkit-details-marker {
   display: none;
 }
-.own :is(summary, .own-fold)::before {
+.own :is(summary, .own-fold, :where(.own-item[aria-expanded]))::before {
   content: '';
   flex: none;
   align-self: center;
@@ -472,6 +469,13 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+/* Why a choice was not possible */
+.own .own-no {
+  grid-column: 1 / -1;
+  margin: 3px 0 6px;
+  padding: 7px 12px;
+  font-size: 14.5px;
+}
 /* What the user changed */
 .own-column.new {
   box-shadow:
@@ -527,7 +531,7 @@
   font-size: 14.5px;
 }
 .own-name input {
-  width: 300px;
+  width: 270px;
   height: 36px;
   padding: 0 10px;
   border: 1px solid var(--page-rule);
@@ -615,7 +619,10 @@
     grid-area: 1 / 2;
   }
   .own-name {
-    grid-area: 2 / 1;
+    grid-area: 2 / 1 / auto / -1;
+  }
+  .own-foot .as-of {
+    grid-area: 3 / 1;
   }
   .own-name span {
     display: none;

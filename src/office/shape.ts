@@ -1,12 +1,12 @@
-import { setRole } from '../model/table.js'
+import { comment, ident, personal, setRole } from '../model/table.js'
 import type { ColumnUse, SheetUse } from '../model/reading.js'
 import { plain } from '../model/words.js'
 import { amountOf, isEmpty } from './amounts.js'
-import { comment, feeds, ident, needed, personal } from './columns.js'
+import { feeds, needed } from './columns.js'
 import type { Wish } from './columns.js'
 import { cellOf } from './grid.js'
 import type { Line, Table } from './grid.js'
-import { momentOf } from './moments.js'
+import { momentOf } from '../model/moments.js'
 import { isAbove } from './outline.js'
 import type { Outline, Place } from './outline.js'
 
@@ -286,8 +286,15 @@ export class Side {
     const single = groups.length === 1 && groups[0].every((x) => fits.get(x)?.single)
     const unique = new Set(keys).size >= keys.length * 0.95
     const about = name >= 0 ? table.headings[name].base : ''
-    if (!free.length) return { ...none, capability: groups }
+    // A person can say what all other columns are.
+    const told = all.some(
+      (x) => this.wish(x) && !['capability', 'from', 'to', 'skip'].includes(this.wish(x)!.use),
+    )
+    if (!free.length && !told) return { ...none, capability: groups }
     if (name < 0) return values
+    // `No | Name | Budget`: the number of a row is no item. The row is about the capability.
+    const counted = name === id && this.texts(id).all.every((t) => /^\d+$/.test(t))
+    if (single && !role && (counted || (unique && name === id))) return values
     if (single && unique && !role && (first < name || personal.test(about) || comment.test(about)))
       return values
     if (single && !role && first < name && !setRole(about) && !usual.test(about)) return values

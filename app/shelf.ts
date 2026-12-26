@@ -51,6 +51,8 @@ export class Shelf {
   private mine: Card[] = []
   private links: Awaited<ReturnType<SharedFiles['links']>> = new Map()
   private words = ''
+  /** A model with a new name stays in the list until the next search. */
+  private stays = ''
   private turn = 0
   private page: 'models' | 'start' = 'models'
   /** The drawings on the page, as addresses. */
@@ -80,7 +82,7 @@ export class Shelf {
   async show() {
     await this.work.flush()
     this.page = 'models'
-    this.words = ''
+    this.words = this.stays = ''
     this.said.replaceChildren()
     await this.read()
     this.draw()
@@ -113,13 +115,10 @@ export class Shelf {
 
   private async read() {
     try {
-      ;[this.mine, this.links] = await Promise.all([cards(), this.files.links()])
+      ;[this.mine, this.links] = await Promise.all([this.work.list(), this.files.links()])
     } catch {
       this.mine = []
     }
-    // A sample that just became a model can be only on the screen.
-    const { card } = this.work
-    if (card && !card.gone && !this.mine.some((c) => c.id === card.id)) this.mine.unshift(card)
   }
   private async refresh() {
     const at = (document.activeElement as HTMLElement | null)?.dataset.key
@@ -151,6 +150,7 @@ export class Shelf {
         value: this.words,
         oninput: (e: Event) => {
           this.words = (e.target as HTMLInputElement).value
+          this.stays = ''
           this.fill()
         },
       })
@@ -198,7 +198,8 @@ export class Shelf {
     const box = this.dialog.querySelector('.sh-mine')
     if (!box) return
     const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
-    const list = this.mine.filter((c) => plain(c.name).includes(plain(this.words.trim())))
+    const words = plain(this.words.trim())
+    const list = this.mine.filter((c) => c.id === this.stays || plain(c.name).includes(words))
     box.replaceChildren(
       el('h3', {}, 'Your models'),
       list.length
@@ -227,8 +228,7 @@ export class Shelf {
   }
 
   private card(c: Card) {
-    const size =
-      plural(c.count, 'capability', 'capabilities') + (c.levels ? ' on ' + plural(c.levels, 'level') : '')
+    const { size } = c
     const changed = (c.id === this.work.id ? 'Open now. ' : '') + 'Changed ' + when(c.changed)
     const from = this.from(c)
     return el(
@@ -376,10 +376,14 @@ export class Shelf {
       title.hidden = false
       if (keep && name && name !== c.name) {
         const old = c.name
-        await this.work.rename(c.id, name)
-        this.say('The new name is ' + name + '.', async () => {
-          await this.work.rename(c.id, old)
-          await this.refresh()
+        // The model stays in the list, also when the new name does not have the words of the search.
+        this.stays = c.id
+        await this.run(async () => {
+          await this.work.rename(c.id, name)
+          this.say('The new name is ' + name + '.', async () => {
+            await this.run(() => this.work.rename(c.id, old))
+            await this.refresh()
+          })
         })
       }
       await this.refresh()
@@ -410,25 +414,33 @@ export class Shelf {
     this.dialog.querySelector<HTMLElement>('.sh-open[data-model="' + CSS.escape(id) + '"]')?.focus()
   }
 
-  private async copy(c: Card) {
+  /** Do it, or say why it is not possible. */
+  private async run(does: () => Promise<unknown>) {
     try {
+      await does()
+      return true
+    } catch (error) {
+      this.say((error instanceof Error ? error.message : String(error)) + '.')
+      return false
+    }
+  }
+  private copy(c: Card) {
+    return this.run(async () => {
       const made = await this.work.copy(c.id)
       await this.refresh()
       this.say('The copy has the name ' + made.name + '.')
       this.focus(made.id)
-    } catch (error) {
-      this.say(error instanceof Error ? error.message + '.' : String(error))
-    }
+    })
   }
 
   private async drop(c: Card) {
     const open = c.id === this.work.id
     const at = this.mine.findIndex((x) => x.id === c.id)
-    await this.work.bin(c.id, true)
+    if (!(await this.run(() => this.work.bin(c.id, true)))) return this.focus(c.id)
     if (open) await this.act.open((await this.work.latest())?.id ?? samples[0].id)
     await this.refresh()
     this.say(c.name + ' is in the bin. It stays there for ' + binDays + ' days.', async () => {
-      await this.work.bin(c.id, false)
+      if (!(await this.run(() => this.work.bin(c.id, false)))) return
       if (open) await this.act.open(c.id)
       await this.refresh()
       this.focus(c.id)
@@ -472,7 +484,15 @@ export class Shelf {
       'section',
       { class: 'sh-first' },
       el('h3', {}, 'Make the map of your company'),
-      el('p', {}, 'There are three ways to start. The data stays in this browser.'),
+      el(
+        'p',
+        {},
+        'There are three ways to start. ' +
+          (store.lasting
+            ? 'The data stays in this browser.'
+            : store.refused +
+              ' Your model goes away with this page, so save it as a file before you close it.'),
+      ),
       el(
         'div',
         { class: 'sh-ways' },
@@ -598,18 +618,14 @@ export class Shelf {
             const usual = () =>
               row.replaceChildren(
                 el('b', {}, c.name),
-                el(
-                  'span',
-                  {},
-                  plural(c.count, 'capability', 'capabilities') + ', goes away in ' + plural(left, 'day'),
-                ),
+                el('span', {}, c.size + '. It goes away in ' + plural(left, 'day') + '.'),
                 el(
                   'button',
                   {
                     type: 'button',
                     'data-key': c.id + '-back',
                     onclick: async () => {
-                      await this.work.bin(c.id, false)
+                      if (!(await this.run(() => this.work.bin(c.id, false)))) return
                       await this.refresh()
                       this.say(c.name + ' is back.')
                       this.focus(c.id)
@@ -689,7 +705,7 @@ export class Shelf {
         const model =
           id === this.work.id
             ? this.work.model
-            : ((await store.get<ModelInput>('models', id)) ?? (await loadSample(id)))
+            : ((await this.work.stored(id))[1] ?? (await loadSample(id)))
         const root = this.mine.find((c) => c.id === id)?.root
         const scene = draw(createAtlas(model, { root }), 'map', {
           width: 640,

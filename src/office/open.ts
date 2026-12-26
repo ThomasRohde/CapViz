@@ -49,6 +49,13 @@ async function openText(text: string, options: OpenOptions): Promise<Opened> {
       throw new ModelError('invalid-json', 'This starts as JSON, but it is not complete: ' + why)
     }
     const { name } = options
+    const list: unknown = Array.isArray(data) ? data : (data.roots ?? data.capabilities)
+    const isObject = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v)
+    if (Array.isArray(list) && list.length && !list.some(isObject))
+      throw new ModelError(
+        'invalid-model',
+        'This JSON has a list, but no capability is in it. A capability has a name, such as {"name": "Booking"}',
+      )
     const model = Array.isArray(data)
       ? { roots: data as unknown as NonNullable<ModelInput['roots']> }
       : data

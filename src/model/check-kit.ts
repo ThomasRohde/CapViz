@@ -62,6 +62,33 @@ export const change = (
   steps: [...steps],
 })
 
+/**
+ * Two cases can have a capability in common. Then the first one makes it a part of another one, and the edits after
+ * it are about this other one.
+ */
+function followed(edits: readonly Edit[]): Edit[] {
+  const into = new Map<string, string>()
+  const gone = new Set<string>()
+  const now = (id: string) => {
+    for (let next = into.get(id); next !== undefined; next = into.get(id)) id = next
+    return id
+  }
+  return edits.flatMap((e): Edit[] => {
+    if (e.do === 'merge') {
+      const [a, b] = [now(e.id), now(e.into)]
+      if (a === b || gone.has(a) || gone.has(b)) return []
+      into.set(a, b)
+      return [{ ...e, id: a, into: b }]
+    }
+    if (e.do === 'remove' || e.do === 'set' || e.do === 'list' || e.do === 'move') {
+      if (into.has(e.id) || gone.has(e.id)) return []
+      if (e.do === 'remove') gone.add(e.id)
+      if (e.do === 'move' && e.parent) return [{ ...e, parent: now(e.parent) }]
+    }
+    return [e]
+  })
+}
+
 /** One fix for two or more cases: the fixes of the cases, one after the other. */
 export function together(
   label: string,
@@ -73,7 +100,7 @@ export function together(
   const steps = own.flatMap((f) => f.steps ?? [])
   return {
     label,
-    edits: own.flatMap((f) => f.edits),
+    edits: followed(own.flatMap((f) => f.edits)),
     cases: own.length,
     ...(steps.length && { steps }),
   }

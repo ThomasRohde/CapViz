@@ -122,6 +122,55 @@ test('a merge gives one capability with all that both had', () => {
   assert.throws(() => edit({ do: 'merge', id: 'a', into: 'a21' }), /cannot merge/)
 })
 
+const cost = (m, id) => {
+  const atlas = createAtlas(m)
+  return id ? atlas.value('cost', atlas.find(id)) : atlas.overall('cost')
+}
+
+test('a merge into a capability with parts keeps the total, and leaves the values of the parts on the screen', () => {
+  // Sales has 3 in its parts, and nothing of its own.
+  const next = edit({ do: 'merge', id: 'b1', into: 'a', add: ['cost'] })
+  assert.equal(cost(small()), 7)
+  assert.equal(cost(next), 7)
+  assert.equal(next.roots[0].cost, 7)
+  const other = edit({ do: 'merge', id: 'a1', into: 'a2', add: ['cost'] })
+  assert.equal(cost(other, 'a2'), 3)
+  // The parts of Sales have a maturity, so Sales does not get one that hides them.
+  const model = small()
+  model.roots[1].children[0].maturity = 5
+  assert.equal(applyEdits(model, [{ do: 'merge', id: 'b1', into: 'a' }]).roots[0].maturity, undefined)
+  // All that is in the group goes to the group that stays, so no own value is necessary.
+  const groups = edit({ do: 'merge', id: 'b', into: 'a', add: ['cost'] })
+  assert.equal(groups.roots[0].cost, undefined)
+  assert.equal(cost(groups), 7)
+  // A part becomes one with the capability above it. Its cost stays there.
+  const up = edit({ do: 'merge', id: 'b1', into: 'b', add: ['cost'] })
+  assert.deepEqual([up.roots[1].cost, cost(up)], [4, 7])
+})
+
+test('a move changes the own amounts above it, so that the total stays', () => {
+  const into = edit({ do: 'move', id: 'b1', parent: 'a1', add: ['cost'] })
+  assert.deepEqual([cost(into, 'a1'), cost(into)], [6, 7])
+  // Without the amounts, only the place changes.
+  assert.equal(cost(edit({ do: 'move', id: 'b1', parent: 'a1' })), 3)
+  // Totals as in a sheet: each group has the sum of its parts as its own value.
+  const model = small()
+  model.roots[0].cost = 3
+  model.roots[1].cost = 4
+  const next = applyEdits(model, [
+    { do: 'move', id: 'a1', parent: 'b', add: ['cost'] },
+    { do: 'move', id: 'a2', parent: 'b1', add: ['cost'] },
+  ])
+  assert.deepEqual(
+    ['a', 'b', 'b1'].map((id) => cost(next, id)),
+    [0, 7, 5],
+  )
+  assert.equal(cost(next), 7)
+  // An own value that is smaller than the part that leaves it is not a sum. It stays.
+  model.roots[0].cost = 1
+  assert.equal(cost(applyEdits(model, [{ do: 'move', id: 'a1', parent: 'b', add: ['cost'] }]), 'a'), 1)
+})
+
 test('links and owners', () => {
   assert.equal(edit({ do: 'link', from: 'a1', to: 'b1', values: { delay: 8 } }).links[0].delay, 8)
   assert.equal(edit({ do: 'link', from: 'a21', to: 'a1' }).links.length, 4)
@@ -208,4 +257,64 @@ test('a thousand edits of 3,000 capabilities take less than a second', () => {
   const atlas = createAtlas(next)
   assert.equal(atlas.total, createAtlas(model).total - 200)
   assert.equal(atlas.issues.length, 0)
+})
+
+test('one edit for each of 20,000 capabilities takes no longer than a moment', () => {
+  const ids = Array.from({ length: 20000 }, (_, i) => 'c' + i)
+  const model = {
+    roots: ids.map((id, i) => ({ id, name: 'Capability ' + i })),
+    links: ids.slice(1).map((id, i) => ({ from: ids[i], to: id })),
+    sets: { owner: { label: 'Owner', items: [{ id: 'anna', name: 'Anna', capabilities: ids }] } },
+  }
+  const time = (edits) => {
+    const start = performance.now()
+    const next = applyEdits(model, edits)
+    const ms = performance.now() - start
+    assert.ok(ms < 3000, edits[0].do + ' ' + Math.round(ms) + ' ms')
+    return next
+  }
+  const half = ids.filter((_, i) => i % 2)
+  const gone = time(half.map((id) => ({ do: 'remove', id })))
+  assert.deepEqual([gone.roots.length, gone.links.length], [10000, 0])
+  assert.equal(gone.sets.owner.items[0].capabilities.length, 10000)
+  const lists = time(half.map((id, i) => ({ do: 'list', set: 'owner', id, names: ['Team ' + (i % 300)] })))
+  assert.deepEqual(
+    [lists.sets.owner.items.length, lists.sets.owner.items[1].capabilities.length],
+    [301, 34],
+  )
+  assert.equal(time(half.map((id) => ({ do: 'unlink', from: 'c0', to: id }))).links.length, 19998)
+  const linked = time(half.map((to) => ({ do: 'link', from: 'c0', to, values: { delay: 4 } })))
+  assert.deepEqual([linked.links.length, linked.links[0].delay], [29998, 4])
+})
+
+test('links and lists stay in their order, and what is the same stays the same object', () => {
+  const model = {
+    roots: ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id.toUpperCase() })),
+    links: [
+      { from: 'a', to: 'b', delay: 1 },
+      { from: 'c', to: 'd', delay: 2 },
+      { from: 'b', to: 'd', delay: 3 },
+      { from: 'b', to: 'c', delay: 4 },
+    ],
+    sets: {
+      way: {
+        items: [
+          { id: 'one', name: 'One', capabilities: ['a', { capability: 'b', start: 1 }, 'c', 'b'] },
+          { id: 'two', name: 'Two', capabilities: ['d'] },
+        ],
+      },
+    },
+  }
+  const merged = applyEdits(model, [{ do: 'merge', id: 'b', into: 'c' }])
+  assert.deepEqual(merged.links, [
+    { from: 'a', to: 'c', delay: 1 },
+    { from: 'c', to: 'd', delay: 2 },
+  ])
+  assert.deepEqual(merged.sets.way.items[0].capabilities, ['a', 'c'])
+  assert.equal(merged.sets.way.items[1], model.sets.way.items[1])
+  const other = applyEdits(model, [{ do: 'merge', id: 'b', into: 'd' }])
+  assert.deepEqual(other.sets.way.items[0].capabilities, ['a', { capability: 'd', start: 1 }, 'c', 'd'])
+  // A link that is not there is no change.
+  assert.equal(applyEdits(model, [{ do: 'unlink', from: 'd', to: 'a' }]).links, model.links)
+  assert.equal(applyEdits(model, [{ do: 'set', id: 'a', values: { cost: 1 } }]).sets, model.sets)
 })

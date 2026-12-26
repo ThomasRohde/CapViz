@@ -1,4 +1,17 @@
-import { asked, earned, graded, level, listLabel, needs, setRole, slug } from '../model/table.js'
+import {
+  asked,
+  comment,
+  earned,
+  graded,
+  ident,
+  level,
+  listLabel,
+  needs,
+  personal,
+  roleWord,
+  setRole,
+  slug,
+} from '../model/table.js'
 import type { ListColumn } from '../model/table.js'
 import { guessRole } from '../model/roles.js'
 import type { ColumnUse, Question } from '../model/reading.js'
@@ -8,8 +21,8 @@ import { amountOf, isEmpty, markOfTexts, median, splitOf } from './amounts.js'
 import type { Amount, Cell, Mark } from './amounts.js'
 import { cellOf } from './grid.js'
 import type { Table } from './grid.js'
-import { momentOf } from './moments.js'
-import type { Moment, Order } from './moments.js'
+import { momentOf } from '../model/moments.js'
+import type { Moment, Order } from '../model/moments.js'
 import { arePeople, formsOf, namesIn, nobody } from './persons.js'
 import { cut, listed, many, number, topic } from './questions.js'
 import type { Questions } from './questions.js'
@@ -77,10 +90,6 @@ export interface Upper {
   examples: Question['examples']
 }
 
-export const ident =
-  /(^|[^\p{L}])(cent(?:re|er)|kostenstelle|omkostningssted|account|konto|phone|telefon|zip|postcode|post code|code|nummer|nr|no|id)\.?$/iu
-export const comment =
-  /(comments?|remarks?|notes?|kommentar(?:er|e)?|bemærkning(?:er)?|bemerkung(?:en)?|notiz(?:en)?|rationale|reason|explanation|evidence|begrundelse|begründung|url|link|e-?mail|source|kilde|quelle)$/i
 const apart =
   /(^|[^\p{L}])(gap|delta|diff|difference|variance|trend|weight|rank|savings?|reduction|afvigelse|abweichung|lücke)([^\p{L}]|$)|\bper\s/iu
 const about = [
@@ -115,24 +124,14 @@ export const needed = [
   'benötigt',
   'abhängigvon',
 ]
-/** Words for one person in the name of a column, also when a role stands before it: `Risk owner`. */
-export const personal =
-  /(^|[\s_-])(owners?|leads?|managers?|responsible|sponsors?|stewards?|contacts?|heads?|smes?|ejere?|leder|ansvarlige?|verantwortlicher?|leiter|eigentümer|inhaber|accountable)$|^owned by$/i
 const dated =
   /date|dato|datum|review|start|end\b|ends|until|since|assessed|updated|frist|deadline|go-?live|expir|retire|stand\b|slut|beginn|ende\b/i
-/** Words for a role that the list of roles does not have. */
-const more: readonly [RegExp, string][] = [
-  [/bedeutung|relevanz|kritikalit|betydning|væsentlighed|strategic value|business impact/i, 'importance'],
-  [/risiko/i, 'risk'],
-  [/mitarbeiter|ansatte|^vzä$/i, 'people'],
-]
-
 /** What a heading means to a view: `maturity`, `cost` and so on. */
 export function roleOf(h: Heading): { role?: string; label?: string } {
   if (ident.test(h.base) || comment.test(h.base) || personal.test(h.base) || apart.test(h.base)) return {}
   const [, question, label] = asked.find(([words]) => words.test(h.base)) ?? []
   if (question) return { role: question, label }
-  const role = guessRole(h.base, undefined) ?? more.find(([words]) => words.test(h.base))?.[1]
+  const role = roleWord(h.base)
   if (role === 'maturity' && h.when === 'target') return { role: 'target' }
   if (role === undefined && h.when === 'target' && /reifegrad|modenhed|mognad/i.test(h.base))
     return { role: 'target' }
@@ -610,7 +609,11 @@ export class Reader {
       ...(role ? { role } : {}),
       ...(Object.keys(measure).length ? { measure } : {}),
       values,
-      says: sorted.length ? `dates from ${sorted[0]} to ${sorted.at(-1)}` : 'no dates in ' + table.names[x],
+      says: !sorted.length
+        ? 'no dates in ' + table.names[x]
+        : sorted[0] === sorted.at(-1)
+          ? (sorted.length > 1 ? 'always the date ' : 'only one date, ') + sorted[0]
+          : `dates from ${sorted[0]} to ${sorted.at(-1)}`,
     }
   }
 
@@ -726,7 +729,7 @@ export class Reader {
       ...(unit ? { unit } : {}),
       ...(h.scale ? { domain: h.scale } : {}),
     }
-    return this.measured(base, key, values, measure, `number from ${span(final)}`)
+    return this.measured(base, key, values, measure, span(final))
   }
 
   /** Words with an order, such as Low, Medium and High, become numbers. A view can compare numbers. */
@@ -749,7 +752,6 @@ export class Reader {
     // The list of the choices has all steps, also one that nobody uses this month.
     const listedToo = [...choices()].flatMap((w) => rankOf(w) ?? [])
     const all = new Set([...own, ...(listedToo.some((v) => own.has(v)) ? listedToo : [])])
-    if (all.size < 3) return undefined
     const lowest = all.has(-1) ? -1 : 0
     const value = (rank: number) => rank - lowest + 1
     const names = new Map<number, string>()
@@ -764,10 +766,13 @@ export class Reader {
         id: this.id(key, 'order'),
         ...this.about(x),
         weight: 'tell',
-        text: `${cut(key)} has words with an order: ${listed(
-          steps.map(([, w]) => w),
-          6,
-        )}`,
+        text:
+          steps.length === 1
+            ? `${cut(key)} has one word, ${steps[0][1]}, and CapViz reads it as a step in an order`
+            : `${cut(key)} has words with an order: ${listed(
+                steps.map(([, w]) => w),
+                6,
+              )}`,
         examples: steps.map(([v, w]) => ({ from: w, to: String(v) })),
         count: known.length,
         choices: [
@@ -986,7 +991,7 @@ export class Reader {
       if (chosen === 'hundred') values = hundred
     }
 
-    values = this.sizes(x, key, cells, read, values, { size, sum, money, unit: unit(' ') })
+    values = this.sizes(x, key, cells, read, values, { size, sum, unit: unit(' ') })
     if (sum) values = this.levels(x, key, values, unit(' '))
     this.lost(x, cells, read, 'number')
     values = values.map((v) => (v === undefined ? undefined : round(v)))
@@ -1016,9 +1021,7 @@ export class Reader {
       key,
       values,
       measure,
-      sum
-        ? `amount${unit(' in ')}, total ${number(total(values))}`
-        : `number from ${span(final)}${unit(' ')}`,
+      sum ? `amount${unit(' in ')}, total ${number(total(values))}` : span(final) + unit(' '),
     )
   }
 
@@ -1029,7 +1032,7 @@ export class Reader {
     cells: readonly Cell[],
     read: readonly (Amount | undefined)[],
     values: Numbers,
-    { size, sum, money, unit }: { size: number | undefined; sum: boolean; money: boolean; unit: string },
+    { size, sum, unit }: { size: number | undefined; sum: boolean; unit: string },
   ): (number | undefined)[] {
     const { ask, who, total, agree } = this.scope
     const places = values.flatMap((v, i) => (v !== undefined && !read[i]!.size ? [i] : []))
@@ -1049,14 +1052,16 @@ export class Reader {
       const rows = many(all, 'row', 'rows') + ' with a total'
       const test = !all
         ? ''
-        : good === all
-          ? `. ${all === 1 ? 'The row with a total agrees' : 'All ' + rows + ' agree'}`
+        : good === all || all === 1
+          ? `. ${all > 1 ? 'All ' + rows + ' agree' : 'The row with a total ' + (good ? 'agrees' : 'does not agree')}`
           : `. ${good} of ${rows} ${verb(good, 'agrees', 'agree')}`
       return { gives: 'Total ' + number(total(list)) + unit + test }
     }
     // In a column in millions, no capability costs ten billion. Then the heading is wrong for all of the values.
-    const middle = places.length && !sized.length ? median(places.map((i) => Math.abs(values[i]!))) : 0
-    if (!found && sum && size !== undefined && size > 1 && middle * size >= 1e10) {
+    const usual = (list: readonly number[]) => median(list.map((i) => Math.abs(values[i]!)))
+    const impossible = (list: readonly number[]) =>
+      sum && size !== undefined && size > 1 && list.length > 0 && usual(list) * size >= 1e10
+    if (size && !sized.length && impossible(found ? found.small.map((k) => places[k]) : places)) {
       const [i] = places
       const less = values.map((v) => (v === undefined ? undefined : round(v / size)))
       const chosen = ask.add(
@@ -1106,13 +1111,10 @@ export class Reader {
     }
     const { factor } = found
     const [large, small] = [found.large.map((k) => places[k]), found.small.map((k) => places[k])]
-    // The heading tells which part is wrong. Without it, the smaller part is.
-    const down =
-      size !== undefined && size > 1
-        ? true
-        : size === 1
-          ? false
-          : large.length <= small.length + sized.length
+    // The most values are correct, also when the heading names another unit: one typing mistake must not change all the
+    // others. Only amounts of ten billion each show that the heading is not about them.
+    const absurd = impossible(large)
+    const down = absurd || large.length <= small.length + sized.length
     const wrong = down ? large : small
     if (!wrong.length) return [...values]
     const set = new Set(wrong)
@@ -1120,20 +1122,27 @@ export class Reader {
       .map((v, i) => (set.has(i) ? v! * (down ? 1 / factor : factor) : v))
       .map((v) => v && round(v))
     const empty = values.map((v, i) => (set.has(i) ? undefined : v))
-    // The way that the cells are written, the heading and the totals of the file show that it is another unit.
-    const grouped = (list: readonly number[]) =>
-      list.filter((i) => read[i]!.grouped || cells[i].typed).length
+    // Without a proof, a number stays as the file has it. A proof is a total in the file, a unit in the heading or in
+    // the cells that is exactly this step away, or another way to write the numbers.
+    const [changed, kept] = [same, values].map((list) => (sum ? agree(x, list).good : 0))
+    const step = down ? (size ?? 1) / factor : (size ?? 1) * factor
+    const units = (down && size === factor) || sized.some((i) => read[i]!.size === step)
+    const few = absurd || wrong.length < places.length - wrong.length + sized.length
+    const share = (list: readonly number[], test: (i: number) => boolean) =>
+      list.filter(test).length / Math.max(1, list.length)
+    const others = down ? small : large
+    const asText = (i: number) => !!read[i]!.grouped || cells[i].typed
+    const decimals = (i: number) => values[i]! % 1 !== 0
     const written =
-      grouped(wrong) >= wrong.length * 0.8 && grouped(down ? small : large) <= places.length * 0.2
-    const tests = [same, values, empty].map((list) => agree(x, list))
-    const proof = sum && tests[0].all > 0
-    const probable =
-      size === factor ||
-      written ||
-      sized.length > 0 ||
-      (money && wrong.length > 4 && factor === 1e6) ||
-      (sum && wrong.length > 4)
-    const guess = proof ? (tests[0].good >= tests[1].good ? 'same' : 'as-is') : probable ? 'same' : 'as-is'
+      (share(wrong, asText) >= 0.8 && share(others, asText) <= 0.2) ||
+      // `0.28` and `280000`: no currency has both.
+      (sum &&
+        factor === 1e6 &&
+        wrong.length > 4 &&
+        share(large, decimals) === 0 &&
+        share(small, decimals) >= 0.8)
+    const proof = changed === kept ? few && (units || written) : changed > kept
+    const guess = proof ? 'same' : 'as-is'
     const [i] = wrong
     const times = factor === 1e3 ? 'a thousand' : 'a million'
     const chosen = ask.add(
@@ -1144,7 +1153,7 @@ export class Reader {
         text:
           `${many(wrong.length, 'value')} in ${cut(key)} ${verb(wrong.length, 'is', 'are')} about ${times} times ${down ? 'larger' : 'smaller'} than the others, such as ${cells[i].text}` +
           (sized.length
-            ? `. ${number(sized.length)} more ${verb(sized.length, 'has', 'have')} a unit of their own, such as ${cells[sized[0]].text}`
+            ? `. ${number(sized.length)} more ${verb(sized.length, 'has a unit of its own', 'have a unit of their own')}, such as ${cells[sized[0]].text}`
             : ''),
         examples: [
           ...wrong.slice(0, 4).map((k) => example(k, same[k]!)),
@@ -1209,9 +1218,10 @@ export class Reader {
 const adding = (role: string | undefined) => role === 'cost' || role === 'people'
 
 const span = (list: readonly number[]) => {
-  if (!list.length) return 'nothing'
+  if (!list.length) return 'no number'
   const [low, high] = list.reduce(([a, b], v) => [Math.min(a, v), Math.max(b, v)], [Infinity, -Infinity])
-  return number(low) + ' to ' + number(high)
+  if (low < high) return `number from ${number(low)} to ${number(high)}`
+  return (list.length > 1 ? 'always the number ' : 'only one number, ') + number(low)
 }
 
 /** The mean or the sum of a column, for a choice between two columns. */

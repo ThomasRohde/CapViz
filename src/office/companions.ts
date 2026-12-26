@@ -11,8 +11,9 @@ import type {
   SetInput,
   StepInput,
 } from '../model/types.js'
-import { heads, sheetNames } from './book.js'
+import { heads, labelOf, sheetNames } from './book.js'
 import { tableOf } from './grid.js'
+import { plain } from '../model/words.js'
 import { Questions, many } from './questions.js'
 import { strayGroups } from './stray.js'
 import { describe } from './tell.js'
@@ -65,7 +66,7 @@ export function readMeaning(sheets: readonly Sheet[]): Meaning | undefined {
     }
     const [low, high] = [number(r('Lowest')), number(r('Highest'))]
     const names = parts(r('Names'))
-    const label = column.replace(/\s*\([^()]*\)$/, '')
+    const label = r('Label') || labelOf(column)
     out.keys.set(column, key)
     out.measures[key] = filled({
       label,
@@ -120,6 +121,28 @@ function readLinks(sheets: readonly Sheet[], main: string, places: Places) {
   return links
 }
 
+/** What the items say in columns that a person or another file gave a name: the vendor or the budget. */
+function othersOf(sheet: Sheet | undefined): Record<string, unknown>[] {
+  const own = heads.items.map((h) => h.toLowerCase())
+  const [head = [], ...rows] = sheet?.rows ?? []
+  const free = head.flatMap((name, x) =>
+    name && safe(name) && !own.includes(name.toLowerCase()) ? [x] : [],
+  )
+  return rows.flatMap((r, y) =>
+    r.some(Boolean)
+      ? [
+          Object.fromEntries(
+            free.flatMap((x) => {
+              if (!r[x]) return []
+              const text = sheet!.texts?.[y + 1]?.includes(x)
+              return [[head[x], text ? r[x] : (number(r[x]) ?? r[x])]]
+            }),
+          ),
+        ]
+      : [],
+  )
+}
+
 const moment = (s: string) => number(s) ?? (s || undefined)
 
 /** Add what the other sheets say: the links, the details of the lists, and the facts about the model. */
@@ -149,11 +172,9 @@ function withCompanions(
   ) => {
     const about = meaning.lists.get(list)
     if (!about || !name) return
-    const set = (sets[about.id] ??= {
-      label: about.label,
-      ...(about.role ? { role: about.role } : {}),
-      items: [],
-    })
+    if (!Object.hasOwn(sets, about.id))
+      sets[about.id] = { label: about.label, ...(about.role ? { role: about.role } : {}), items: [] }
+    const set = sets[about.id]
     const at = set.items.findIndex((i) => i.name === name)
     const next = edit(set.items[at])
     if (!next) return
@@ -162,9 +183,9 @@ function withCompanions(
     sets[about.id] = { ...set, items }
   }
   const order = new Map<string, number>()
-  for (const [i, r] of (
-    rowsOf(sheetOf(sheets, sheetNames.items), heads.items.slice(0, 3)) ?? []
-  ).entries()) {
+  const items = sheetOf(sheets, sheetNames.items)
+  const more = othersOf(items)
+  for (const [i, r] of (rowsOf(items, heads.items.slice(0, 3)) ?? []).entries()) {
     order.set(r('List') + '\n' + r('Item'), i)
     change(r('List'), r('Item'), (item) => ({
       capabilities: [],
@@ -178,6 +199,7 @@ function withCompanions(
         end: moment(r('End')),
         color: r('Colour'),
       }),
+      ...more[i],
     }))
   }
   const steps = new Map<string, { list: string; item: string; steps: StepInput[] }>()
@@ -200,8 +222,8 @@ function withCompanions(
       return { ...item, capabilities: [...kept, ...[...members].filter((c) => !known.has(c))] }
     })
   for (const [list, { id }] of meaning.lists) {
+    if (!Object.hasOwn(sets, id)) continue
     const set = sets[id]
-    if (!set) continue
     const at = (i: ItemInput) => order.get(list + '\n' + i.name) ?? Infinity
     const items = [...set.items]
       .sort((a, b) => at(a) - at(b) || 0)
@@ -293,14 +315,32 @@ export function readOwn(
   const levels = found.names.flatMap((n, x) => (/^L\d$/.test(n) ? [x] : []))
   const id = found.names.indexOf('ID')
   if (id >= 0 && levels.length > 1) strayGroups(found, levels, id, ask, main.name)
+  // The names of a list are texts, also names such as `1.0`.
   const typeOf = (name: string) =>
-    Object.hasOwn(meaning.measures, name) ? meaning.measures[name].type : undefined
+    Object.hasOwn(meaning.measures, name)
+      ? meaning.measures[name].type
+      : meaning.lists.has(name)
+        ? 'text'
+        : undefined
+  /** The number for a word such as `High`. */
+  const numberOf = (x: number) => {
+    const key = meaning.keys.get(found.names[x])
+    const measure = key === undefined ? undefined : meaning.measures[key]
+    const words = new Map(
+      Object.entries((measure?.type === 'number' && measure.categories) || {}).map(([v, c]) => [
+        plain(typeof c === 'string' ? c : (c.label ?? v)),
+        v,
+      ]),
+    )
+    return (text: string) => words.get(plain(text)) ?? text
+  }
+  const read = new Map(used.map((x) => [x, numberOf(x)]))
   const cells = [
     used.map((x) => meaning.keys.get(found.names[x]) ?? found.names[x]),
-    ...found.lines.map((l) => used.map((x) => l.cells[x])),
+    ...found.lines.map((l) => used.map((x) => read.get(x)!(l.cells[x]))),
   ]
   let coded = false
-  const rows: Record<string, number> = {}
+  const rows = new Map<string, number>()
   const list = fromTable(
     toRows(cells, { typeOf, note: say }),
     {
@@ -312,7 +352,7 @@ export function readOwn(
       },
       placed: (ids) =>
         ids.forEach((id, y) => {
-          if (id !== undefined && id !== '__proto__') rows[id] ??= found.lines[y].row + 1
+          if (id !== undefined && !rows.has(id)) rows.set(id, found.lines[y].row + 1)
         }),
       name: table.name ?? found.title,
     },
@@ -327,7 +367,7 @@ export function readOwn(
       sheets: sheets.map((s) => {
         const [use, says] =
           s === main
-            ? (['capabilities', many(Object.keys(rows).length, 'capability', 'capabilities')] as const)
+            ? (['capabilities', many(rows.size, 'capability', 'capabilities')] as const)
             : Object.hasOwn(own, s.name)
               ? own[s.name]
               : (['skip', 'not a sheet of CapViz'] as const)
@@ -340,7 +380,7 @@ export function readOwn(
       }),
       columns,
       questions: ask.sorted(),
-      rows: { [main.name]: rows },
+      rows: { [main.name]: Object.fromEntries(rows) },
     },
   }
 }

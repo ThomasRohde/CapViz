@@ -7,8 +7,10 @@ export class Later {
   private timer = 0
   private frame = 0
   private key = 0
-  /** The pause of the user in milliseconds. 0 starts the work after the next paint. */
-  pause = 0
+  /** How long each job took the last time, in milliseconds. */
+  private readonly took = new Map<string, number>()
+  /** The pause of the user before a job that did not run yet. 0 starts the work after the next paint. */
+  first = 0
 
   constructor(box: HTMLElement) {
     for (const type of ['keydown', 'pointerdown', 'wheel', 'scroll'])
@@ -24,6 +26,16 @@ export class Later {
     // A page in the background has no frames, so the timer also starts the work.
     this.timer = window.setTimeout(() => this.wait(), 500)
   }
+  /** A slow job waits for a pause as long as itself. The last time counts, because the first drawing is always slow. */
+  get pause() {
+    return Math.max(
+      0,
+      ...[...this.jobs.keys()].map((name) => {
+        const time = this.took.get(name)
+        return time === undefined ? this.first : time > 40 ? Math.min(1000, time) : 0
+      }),
+    )
+  }
   private stop() {
     cancelAnimationFrame(this.frame)
     clearTimeout(this.timer)
@@ -36,12 +48,13 @@ export class Later {
   /** Do all of it now, in its order. */
   now() {
     this.stop()
-    const all = [...this.jobs.values()]
+    const all = [...this.jobs]
     this.jobs.clear()
-    const start = performance.now()
-    for (const job of all) job()
-    const time = performance.now() - start
-    if (time > 40) this.pause = Math.min(1500, Math.max(this.pause, time * 3))
+    for (const [name, job] of all) {
+      const start = performance.now()
+      job()
+      this.took.set(name, performance.now() - start)
+    }
   }
   get waits() {
     return this.jobs.size > 0

@@ -14,14 +14,15 @@ import type { Node } from './types.js'
 const number = (v: number) => v.toLocaleString('en-GB')
 const some = (v: number, one: string) => `${number(v)} ${v === 1 ? one : one.replace(/y$/, 'ie') + 's'}`
 
-/** The levels above the top of the picture: those of the opened capability, and those that a part of a model lost. */
-function above(atlas: Atlas): number {
-  const given = atlas.input.levelsAbove
-  const lost = typeof given === 'number' ? given : 0
-  // `levelsAbove` counts the opened capability, because its children are the top of the picture. When a file keeps this
-  // capability as its top level, it is there, and not lost.
-  const kept = lost > 0 && atlas.options.root && atlas.input.roots?.length === 1 ? 1 : 0
-  return atlas.trail.length + lost - kept
+/**
+ * The levels above the top of the picture: those of the opened capability, and those that a part of a model lost. A
+ * file with a part of a model has the number of levels above its own top names in `levelsAbove`.
+ */
+export function levelsAbove(atlas: Atlas): number {
+  const lost = atlas.input.levelsAbove
+  if (typeof lost !== 'number') return atlas.trail.length
+  // The only name at the top is not in the picture, but here it is a part of a larger model and not the company.
+  return atlas.trail.length + lost + (atlas.root ? 1 : 0)
 }
 
 /**
@@ -30,7 +31,7 @@ function above(atlas: Atlas): number {
  */
 export function isDeep(atlas: Atlas): boolean {
   const { full } = atlas
-  return above(full) + full.levels.length > 3
+  return levelsAbove(full) + full.levels.length > 3
 }
 
 /** The same part of the model with all its levels. */
@@ -41,7 +42,7 @@ const isHigher = (atlas: Atlas) => (atlas.options.level ?? Infinity) < atlas.lev
 
 /** The first and the last level of the picture, and the last one that is there. The top of the model is level 1. */
 export function levelsOf(atlas: Atlas): { first: number; shown: number; last: number } {
-  const over = above(atlas)
+  const over = levelsAbove(atlas)
   const { length } = atlas.levels
   return {
     first: over + 1,
@@ -150,7 +151,7 @@ function groupLevel(atlas: Atlas): string {
   if (!isDeep(atlas)) return ''
   const levels = new Set(atlas.groups.map((g) => (g.implicit ? 0 : g.depth)))
   const [level] = levels
-  return levels.size === 1 && level ? ` at level ${above(atlas) + level}` : ''
+  return levels.size === 1 && level ? ` at level ${levelsAbove(atlas) + level}` : ''
 }
 
 /** What the atlas has as groups: "24 groups", "90 groups at level 2", "12 domains" or "21 domains and groups". */

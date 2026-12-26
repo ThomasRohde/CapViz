@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { createAtlas, fromWorkbook, openFile, planOf, toWorkbookBytes } from '../dist/capviz.js'
+import { nameGroups } from '../dist/model/alike.js'
+import { readZip, writeZip } from '../dist/office/zip.js'
 
 const file = async (name) => new Uint8Array(await readFile(new URL('./files/' + name, import.meta.url)))
 const truth = JSON.parse(await readFile(new URL('./files/bank-truth.json', import.meta.url), 'utf8'))
@@ -185,7 +187,8 @@ test('a person can change what a sheet, a column and a question mean', async () 
   const { model, reading } = await read(november.sheets, { plan })
   assert.equal(model.sets.projects, undefined)
   assert.ok(sum(leaves(model), 'Run cost 2026') > 1e8)
-  assert.equal(Object.values(model.sets).find((s) => s.role === 'units').items.length, 48)
+  // Forms that differ only in capitals are always one name.
+  assert.equal(Object.values(model.sets).find((s) => s.role === 'units').items.length, 36)
   assert.ok(leaves(model).some((n) => n['Strategic importance'] === 'Very high'))
   assert.ok(flat(model).every((n) => n.Comments === undefined))
   assert.equal(createAtlas(model).measures.get('Maturity (to-be)').role, '')
@@ -1088,7 +1091,7 @@ test('`Total Plan` on the first level is a total, and `Total rewards` with capab
 test('a column with several names in a cell is a list, also when CapViz does not know its name', async () => {
   const { model, reading } = await read(
     sheet('Map', [
-      ['Domain', 'Capability', 'Pain points', 'Comments', 'Policy'],
+      ['Domain', 'Capability', 'Pain points', 'Comments', 'Zone'],
       ['Sales', 'Pricing', 'Late data; High cost', 'This is fine; but look again', 'P1'],
       ['Sales', 'Discounts', 'High cost', 'A second look', 'P1'],
       ['Sales', 'Quotes', 'Late data', '', 'P2'],
@@ -1097,7 +1100,7 @@ test('a column with several names in a cell is a list, also when CapViz does not
     ]),
   )
   const use = Object.fromEntries(reading.columns.map((c) => [c.name, c.use]))
-  assert.deepEqual([use['Pain points'], use.Comments, use.Policy], ['items', 'text', 'category'])
+  assert.deepEqual([use['Pain points'], use.Comments, use.Zone], ['items', 'text', 'category'])
   assert.deepEqual(
     model.sets['pain-points'].items.map((i) => i.name),
     ['Late data', 'High cost', 'Manual work'],
@@ -1120,4 +1123,497 @@ test('a person can read words with an order as a number that no view knows', asy
     [1, 3, 2],
   )
   assert.ok(!createAtlas(model).measures.get('Importance').role)
+})
+
+test('one typing mistake in a cost does not change the other costs, and a wide range is no mistake', async () => {
+  const table = (heading, values) =>
+    `ID,Capability,Parent ID,${heading}\na,Sales,,\n` +
+    values.map((v, i) => `a${i},Cap ${i}x,a,${v}`).join('\n')
+  const wide = [1200, 3500000, 8000, 4100000, 2500, 3900000, 1500, 3300000, 4000, 2900000, 900, 5000000]
+  const typo = [100000, 200000, 250000000, 300000, 150000, 170000]
+  for (const [heading, values] of [
+    ...['Cost EUR', 'Cost', 'Cost (EUR)', 'Budget'].flatMap((h) => [
+      [h, typo],
+      [h, wide],
+    ]),
+    ['Cost (kEUR)', wide],
+    // The heading names euro, and only one of the values can be in euro.
+    ['Cost EUR', [0.28, 0.3, 0.4, 280000, 0.2, 0.5, 0.6]],
+  ]) {
+    const { model, reading } = await openFile(table(heading, values))
+    const key = heading === 'Budget' ? heading : 'Cost'
+    assert.deepEqual(
+      leaves(model).map((n) => n[key]),
+      values,
+      heading,
+    )
+    const [size] = reading.questions.filter((q) => q.id.endsWith(':size'))
+    assert.equal(size.weight + ' ' + size.chosen, 'ask as-is')
+    assert.match(size.text, /larger than the others, such as/)
+  }
+  // The unit in the heading proves that one value is in euro. The five other values stay.
+  const { model } = await openFile(table('Cost (EUR m)', [0.28, 0.3, 0.4, 280000, 0.2, 0.5, 0.6]))
+  assert.deepEqual(
+    leaves(model).map((n) => n.Cost),
+    [0.28, 0.3, 0.4, 0.28, 0.2, 0.5, 0.6],
+  )
+  // A total in the file proves it too.
+  const total = await openFile(table('Cost EUR', typo) + '\n,Total,,1170000')
+  assert.equal(sum(leaves(total.model), 'Cost'), 1170000)
+})
+
+/** A map with five levels, where only some branches go down to the last one. `stairs` leaves out the names above. */
+const fiveLevels = (last, stairs, more = []) => {
+  const rows = [['Domain', 'Group', 'Capability', 'Sub-capability', last, ...more.map(([n]) => n)]]
+  let y = 0
+  const add = (path) => {
+    const cells = Array.from({ length: 5 }, (_, i) =>
+      i >= path.length || (stairs && i < path.length - 1) ? '' : path[i],
+    )
+    const lowest = path.length > 3
+    rows.push([...cells, ...more.map(([, values]) => (lowest ? values[y % values.length] : ''))])
+    y++
+  }
+  for (const d of ['Sales', 'Risk']) {
+    add([d])
+    for (const g of ['Plan', 'Run', 'Learn']) {
+      add([d, `${d} ${g}`])
+      for (const c of ['Alpha', 'Beta']) {
+        const name = `${c} ${g} ${d}`
+        add([d, `${d} ${g}`, name])
+        for (const s of ['North', 'South']) {
+          add([d, `${d} ${g}`, name, `${s} ${name}`])
+          if (g === 'Run')
+            for (const e of ['one', 'two']) add([d, `${d} ${g}`, name, `${s} ${name}`, `${e} ${s} ${name}`])
+        }
+      }
+    }
+  }
+  return rows
+}
+
+test('the last level can have any heading, and a date, a number or a person is never a level', async () => {
+  const more = [
+    ['Accountable', ['Bo Lund', 'Ann Berg', 'Kim Voss']],
+    ['Assessment date', ['2026-01-10', '2026-03-02', '2026-05-07', '2026-02-11', '2026-02-12']],
+    ['Region of use', ['North', 'South', 'East']],
+    ['Maturity', [1, 2, 3, 4]],
+  ]
+  for (const stairs of [false, true])
+    for (const last of ['Detail', 'Sub-sub-capability', 'Level 5', 'Activity'])
+      for (const extra of [[], more, [...more].reverse(), more.slice(1, 2)]) {
+        const what = [last, stairs, extra.length].join(' ')
+        const { model, reading } = await read(sheet('Map', fiveLevels(last, stairs, extra)))
+        const all = flat(model)
+        assert.equal(all.length, 2 + 6 + 12 + 24 + 16, what)
+        assert.equal(Math.max(...all.map((n) => n.depth)), 5, what)
+        const levels = reading.columns.filter((c) => c.use === 'level').map((c) => c.name)
+        assert.deepEqual(levels, ['Domain', 'Group', 'Capability', 'Sub-capability', last], what)
+        assert.deepEqual(asks(reading), [], what)
+      }
+  // The user can see how CapViz read an unknown heading, and change it.
+  const rows = sheet('Map', fiveLevels('Detail', false))
+  const { asked } = await read(rows)
+  assert.equal(
+    asked['level:which'].text,
+    'CapViz does not know the heading Detail. CapViz reads it as level 5',
+  )
+  const [five, four] = asked['level:which'].choices
+  assert.deepEqual([five.gives, four.gives], ['60 capabilities on 5 levels', '44 capabilities on 4 levels'])
+  const other = await read(rows, { plan: { answers: { 'level:which': four.id } } })
+  assert.equal(flat(other.model).length, 44)
+  // Without `Detail`, the dates are the only column that makes the rows different. They are still no level.
+  const without = fiveLevels('Detail', false, more.slice(1, 2)).map((r) => r.filter((_, x) => x !== 4))
+  assert.equal(flat((await read(sheet('Map', without))).model).length, 44)
+  // Words that come back below other capabilities are a level only when the user says so.
+  const places = [
+    ['Domain', 'Capability', 'Regio'],
+    ...['Fares', 'Pricing', 'Rosters', 'Training'].flatMap((n, i) =>
+      ['North', 'South'].map((place) => [i < 2 ? 'Sales' : 'Ops', n, place]),
+    ),
+  ]
+  const maybe = await read(sheet('Map', places))
+  assert.equal(maybe.asked['level:next'].chosen, 'value')
+  assert.equal(flat(maybe.model).length, 6)
+  const deeper = await read(sheet('Map', places), { plan: { answers: { 'level:next': 'level' } } })
+  assert.equal(flat(deeper.model).length, 14)
+})
+
+test('a role in the plan goes to a column on another sheet', async () => {
+  const sheets = [
+    sheet('Map', [
+      ['Domain', 'Capability', 'Maturity'],
+      ['Sales', 'Fares', 1],
+      ['Ops', 'Crew', 2],
+    ]),
+    sheet('Review', [
+      ['Capability', 'Score'],
+      ['Fares', 4],
+      ['Crew', 3],
+    ]),
+  ]
+  const uses = ({ reading }) => reading.columns.filter((c) => c.role === 'maturity').map((c) => c.name)
+  assert.deepEqual(uses(await read(sheets)), ['Maturity'])
+  const plan = { columns: { Review: { Score: { use: 'number', role: 'maturity' } } } }
+  const { model, reading, asked } = await read(sheets, { plan })
+  assert.deepEqual(uses({ reading }), ['Score'])
+  assert.equal(asked['review.role:maturity'].answered, true)
+  assert.equal(flat(model).find((n) => n.name === 'Fares').Score, 4)
+  // The next month is read in the same way.
+  assert.deepEqual(uses(await read(sheets, { plan: planOf(reading) })), ['Score'])
+  // The heading of this column tells another role.
+  const rows = sheet('Map', [
+    ['Domain', 'Capability', 'Maturity (as-is)', 'Maturity (to-be)'],
+    ['Sales', 'Fares', 1, 3],
+    ['Ops', 'Crew', 2, 4],
+  ])
+  const wish = { columns: { Map: { 'Maturity (to-be)': { use: 'number', role: 'maturity' } } } }
+  const chosen = await read(rows, { plan: wish })
+  assert.deepEqual(uses(chosen), ['Maturity (to-be)'])
+  assert.deepEqual(uses(await read(rows, { plan: planOf(chosen.reading) })), ['Maturity (to-be)'])
+})
+
+test('persons are no level, also below headings that CapViz does not know', async () => {
+  const rows = [
+    ['Alfa', 'Pris', 3, 120, 'Eva'],
+    ['Alfa', 'Tilbud', 2, 80, 'Ib'],
+    ['Alfa', 'Ordre', 2, 80, 'Eva'],
+    ['Beta', 'Plan', 4, 200, 'Eva'],
+    ['Beta', 'Lager', 4, 100, 'Ib'],
+    ['Beta', 'Fragt', 1, 20, 'Eva'],
+  ]
+  const known = {
+    swedish: ['Domän', 'Förmåga', 'Mognad', 'Kostnad', 'Ansvarig'],
+    norwegian: ['Domene', 'Kapabilitet', 'Modenhet', 'Kostnad', 'Eier'],
+    dutch: ['Domein', 'Capaciteit', 'Volwassenheid', 'Kosten', 'Eigenaar'],
+    french: ['Domaine', 'Capacité', 'Maturité', 'Coût', 'Responsable'],
+    spanish: ['Dominio', 'Capacidad', 'Madurez', 'Costo', 'Responsable'],
+  }
+  const unknown = {
+    finnish: ['Alue', 'Kyvykkyys', 'Kypsyys', 'Kustannus', 'Omistaja'],
+    polish: ['Obszar', 'Zdolność', 'Dojrzałość', 'Koszt', 'Właściciel'],
+    chinese: ['领域', '能力', '成熟度', '成本', '负责人'],
+    letters: ['D', 'C', 'M', 'K', 'O'],
+  }
+  const places = ['Alfa', 'Alfa / Pris', 'Alfa / Tilbud', 'Alfa / Ordre']
+  for (const [name, heads] of Object.entries({ ...known, ...unknown })) {
+    const { model, reading } = await read(sheet('Map', [heads, ...rows]))
+    assert.deepEqual(paths(model).slice(0, 4), places, name)
+    assert.equal(flat(model).length, 8, name)
+    const roles = reading.columns.map((c) => c.role).filter(Boolean)
+    assert.deepEqual(roles, name in known ? ['maturity', 'cost', 'units'] : [], name)
+    // With unknown headings, a person must tell if this is correct.
+    assert.deepEqual(asks(reading), name in known ? [] : ['level:which'], name)
+  }
+  // The persons can also stand at the left side, and the first row is not the only sign.
+  const left = await read(
+    sheet(
+      'Map',
+      [unknown.finnish, ...rows].map((r) => [r[4], ...r.slice(0, 4)]),
+    ),
+  )
+  assert.deepEqual(paths(left.model).slice(0, 4), places)
+  // `Theme` is not a usual heading, and it stands at the left of `Capability`.
+  const theme = await read(sheet('Map', [['Theme', 'Capability', 'Maturity', 'Cost', 'Owner'], ...rows]))
+  assert.deepEqual(paths(theme.model).slice(0, 4), places)
+  assert.deepEqual(asks(theme.reading), ['level:which'])
+})
+
+test('a pasted outline keeps all names, also names such as Risk, Cost and People', async () => {
+  const of = async (text) => {
+    const { model, reading } = await openFile(text)
+    return { names: flat(model).map((n) => n.depth + n.name), reading }
+  }
+  const outline =
+    'Sales\n  Pricing\n  Quotes\nFinance\n  Accounting\n  Risk\nOperations\n  Planning\n  Delivery'
+  const want = ['1Sales', '2Pricing', '2Quotes', '1Finance', '2Accounting', '2Risk', '1Operations']
+  assert.deepEqual((await of(outline)).names, [...want, '2Planning', '2Delivery'])
+  assert.deepEqual((await of(outline.replaceAll('  ', '\t'))).names, [...want, '2Planning', '2Delivery'])
+  for (const word of ['Risk', 'Cost', 'People', 'Systems', 'Budget', 'Goals', 'Maturity']) {
+    // At the start, in the middle and at the end, with and without levels.
+    for (const lines of [
+      [word, '  Hiring', '  Payroll', 'Finance', '  Tax'],
+      ['Finance', '  Tax', word, '  Hiring'],
+      ['Finance', '  Tax', 'Sales', `  ${word}`],
+      ['Finance', `  ${word}`, '    Tax', '    Audit', 'Sales', '  Quotes'],
+    ])
+      assert.deepEqual(
+        (await of(lines.join('\n'))).names.map((n) => n.slice(1)),
+        lines.map((l) => l.trim()),
+        lines.join('|'),
+      )
+    const flatList = await of(['Pricing', 'Quotes', word, 'Planning', 'Delivery'].join('\n'))
+    assert.equal(flatList.names.length, 5, word)
+    // Two columns without headings, and the first word of the list comes again.
+    const two = await of(`${word}\tTax\n${word}\tAudit\nSales\tPricing\nSales\tQuotes`)
+    assert.deepEqual(two.names, ['1' + word, '2Tax', '2Audit', '1Sales', '2Pricing', '2Quotes'], word)
+  }
+  // It can also be headings. Then a person must tell.
+  const unclear = await of('Risk\tCost\nSales\tPricing\nFinance\tTax')
+  assert.ok(asks(unclear.reading).includes('rows:heading'))
+})
+
+test('a title above the headings is no part of the list, and all other rows above them are told', async () => {
+  const list = [
+    ['Domain', 'Capability', 'Cost'],
+    ['Sales', 'Pricing', 3],
+    ['Sales', 'Quotes', 4],
+  ]
+  const titled = await read(sheet('Map', [['Our map'], ['Version 3'], [], ...list]))
+  assert.equal(titled.model.name, 'Our map')
+  assert.deepEqual(titled.reading.questions, [])
+  const single = await read(sheet('Map', [['Our map'], [], ['Capability'], ['Pricing'], ['Quotes']]))
+  assert.deepEqual(paths(single.model), ['Pricing', 'Quotes'])
+  const more = await read(sheet('Map', [['Finance', 'Tax', 5], ['Finance', 'Audit', 6], ...list]))
+  assert.equal(more.asked['rows:notes'].count, 2)
+  assert.match(more.asked['rows:notes'].text, /^2 rows are above or below the list/)
+  assert.equal(more.asked['rows:notes'].examples[0].from, 'Finance, Tax, 5')
+})
+
+test('a model that goes to Excel and back is the same model', async () => {
+  /** The attributes as a view gets them, and all the rest as it is in the model. */
+  const facts = (model) => {
+    const { roots, capabilities, tree, issues, $schema, baseline, measures, sets = {}, ...rest } = model
+    const all = createAtlas(model).measures
+    // A capability without an ID has its place as the ID, and the workbook writes it.
+    const placed = (list, above) =>
+      list.map((n, i) => {
+        const id = n.id ?? above + (i + 1)
+        return { ...n, id, ...(n.children ? { children: placed(n.children, id + '.') } : {}) }
+      })
+    return {
+      ...rest,
+      roots: placed(roots ?? capabilities ?? [tree], ''),
+      measures: [...all.values()].map(({ coverage, declared, ...m }) => m),
+      links: (rest.links ?? []).map((l) => JSON.stringify(Object.entries(l).sort())).sort(),
+      sets: Object.fromEntries(
+        Object.entries(sets).map(([id, s]) => [
+          id,
+          {
+            label: id,
+            ...s,
+            items: s.items
+              // A sheet has no place for the stages of a journey, and the program says so.
+              .map(({ stages, mood, ...i }) => ({
+                ...i,
+                capabilities: s.role === 'journeys' ? i.capabilities : [...(i.capabilities ?? [])].sort(),
+              }))
+              .sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1)),
+          },
+        ]),
+      ),
+    }
+  }
+  const folder = new URL('../models/', import.meta.url)
+  const samples = (await readdir(folder)).filter((f) => f.endsWith('.json'))
+  assert.ok(samples.length > 8)
+  const models = [
+    ...(await Promise.all(
+      samples.map(async (f) => [f, JSON.parse(await readFile(new URL(f, folder), 'utf8'))]),
+    )),
+    ['November', november.model],
+    ['December', december.model],
+    ['harbour', (await openFile(await file('harbour.xlsx'))).model],
+  ]
+  for (const [name, model] of models) {
+    const before = createAtlas(model).input
+    const back = await openFile(await toWorkbookBytes(model))
+    assert.deepEqual(facts(back.model), facts(before), name)
+    assert.deepEqual(back.reading.questions, [], name)
+  }
+  // The two maturities keep their names, and an application keeps its vendor and its cost.
+  const back = (await openFile(await toWorkbookBytes(november.model))).model
+  assert.deepEqual(
+    Object.values(back.measures)
+      .map((m) => m.label)
+      .filter((l) => l.startsWith('Maturity')),
+    ['Maturity', 'Maturity (to-be)'],
+  )
+  const [app] = back.sets.applications.items
+  assert.equal(typeof app.Vendor + ' ' + typeof app['Yearly cost (EUR m)'], 'string number')
+})
+
+test('a sheet, a column, an ID or a name can be a word of the programming language', async () => {
+  const before = [Object, Object.prototype, Function.prototype].map((o) => Object.getOwnPropertyNames(o))
+  for (const word of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
+    const list = [
+      ['ID', 'Domain', 'Capability', 'Maturity', word],
+      [word, 'Sales', 'Pricing', 3, 'Ann; Bo'],
+      ['a2', 'Sales', 'Quotes', 2, 'Ann'],
+      ['a3', word, 'Contracts', 4, 'Bo; Cy'],
+      ['a4', word, 'Claims', 4, 'Cy; Ann'],
+    ]
+    const { model, reading } = await read([
+      sheet(word, list),
+      sheet('Applications', [
+        ['Application', 'Capability ID', word],
+        ['SAP', 'a2', 5],
+        ['CRM', word, 7],
+      ]),
+      sheet('constructor' === word ? 'valueOf' : 'constructor', [
+        ['Capability ID', 'Risk score'],
+        ['a2', 1],
+        ['a3', 2],
+        ['a4', 2],
+      ]),
+    ])
+    assert.equal(Object.entries(reading.rows).find(([n]) => n === word)?.[1].a4, 5, word)
+    assert.equal(Object.entries(reading.rows).find(([n]) => n === word)?.[1][word], 2, word)
+    assert.deepEqual(
+      leaves(model).map((n) => n.name),
+      ['Pricing', 'Quotes', 'Contracts', 'Claims'],
+      word,
+    )
+    assert.deepEqual(model.issues ?? [], [], word)
+    if (word !== '__proto__') {
+      const people = Object.values(model.sets).find((s) => s.items.some((i) => i.name === 'Ann'))
+      assert.equal(people.items.length, 3, word)
+      assert.equal(Object.getOwnPropertyDescriptor(model.sets.applications.items[0], word).value, 5, word)
+    }
+    const again = await openFile(await toWorkbookBytes(model))
+    assert.deepEqual(paths(again.model), paths(model), word)
+  }
+  const after = [Object, Object.prototype, Function.prototype].map((o) => Object.getOwnPropertyNames(o))
+  assert.deepEqual(after, before)
+})
+
+test('the number of a row on a second sheet is no item', async () => {
+  const main = [
+    ['Domain', 'Capability', 'Maturity'],
+    ['Sales', 'Pricing', 3],
+    ['Sales', 'Quotes', 2],
+    ['Legal', 'Contracts', 4],
+    ['Legal', 'Claims', 1],
+  ]
+  const budget = [
+    ['No', 'Name', 'Budget'],
+    [1, 'Pricing', 100],
+    [2, 'Quotes', 50],
+    [3, 'Contracts', 20],
+    [4, 'Claims', 10],
+  ]
+  for (const rows of [budget, budget.map(([n, ...r]) => [n === 'No' ? 'Code' : 'HR' + n, ...r])]) {
+    const { model, reading } = await read([sheet('Capabilities', main), sheet('Data', rows)])
+    assert.equal(reading.sheets[1].use, 'values')
+    assert.equal(model.sets, undefined)
+    assert.deepEqual(
+      leaves(model).map((n) => n.Budget),
+      [100, 50, 20, 10],
+    )
+  }
+  // The name of the sheet tells that these are applications.
+  const apps = await read([
+    sheet('Capabilities', main),
+    sheet('Applications', [
+      ['App ID', 'Capability'],
+      ['A1', 'Pricing'],
+      ['A2', 'Quotes'],
+    ]),
+  ])
+  assert.equal(apps.reading.sheets[1].use, 'items')
+})
+
+test('a hidden sheet with the capabilities is the first question', async () => {
+  const names = ['Sales', 'Legal', 'Finance', 'People']
+  const list = [
+    ['ID', 'Domain', 'Capability', 'Owner', 'Cost'],
+    ...Array.from({ length: 24 }, (_, i) => [
+      'C' + i,
+      names[(i >> 3) & 3],
+      `Do ${i}`,
+      ['Ann', 'Bo', 'Cy'][i % 3],
+      100 + i,
+    ]),
+  ]
+  const projects = [
+    ['Project', 'Start', 'End', 'Capability ID'],
+    ...Array.from({ length: 9 }, (_, i) => [
+      'Plan ' + i,
+      `2026-0${i + 1}-01`,
+      `2027-0${i + 1}-15`,
+      'C' + i,
+    ]),
+  ]
+  const sheets = [sheet('Projects', projects), sheet('Our model', list, { concealed: true })]
+  const { model, reading } = await read(sheets)
+  assert.equal(leaves(model).length, 24)
+  assert.equal(reading.questions[0].id, 'sheets:hidden')
+  assert.match(reading.questions[0].text, /^Excel hides the sheet Our model/)
+  assert.equal(model.sets.projects.items.length, 9)
+  // The next month reads it too, and a person can say no. Then a date is still no level.
+  const next = await read(sheets, { plan: planOf(reading) })
+  assert.equal(leaves(next.model).length, 24)
+  const no = await read(sheets, { plan: { answers: { 'sheets:hidden': 'visible' } } })
+  assert.deepEqual(paths(no.model).slice(0, 2), ['Plan 0', 'Plan 1'])
+  assert.equal(flat(no.model).length, 9)
+  assert.deepEqual(
+    no.reading.sheets.map((s) => [s.name, !!s.hidden]),
+    [
+      ['Projects', false],
+      ['Our model', true],
+    ],
+  )
+  // The same in a file of Excel.
+  const zip = readZip(await file('bank-november.xlsx'))
+  const parts = await Promise.all(
+    [...zip].map(async ([name, part]) => ({
+      name,
+      data:
+        name === 'xl/workbook.xml'
+          ? new TextDecoder()
+              .decode(await part.read())
+              .replace(/<sheet [^>]*name="Capability model"[^>]*>/, (tag) =>
+                tag.replace(/ state="\w*"/, '').replace('<sheet', '<sheet state="hidden"'),
+              )
+          : await part.read(),
+    })),
+  )
+  const book = await openFile(await writeZip(parts))
+  assert.equal(book.reading.questions[0].id, 'sheets:hidden')
+  assert.equal(flat(book.model).length, 3073)
+})
+
+test('a long list of persons is fast, and gives the same persons', () => {
+  const first = ['Anna', 'Bo', 'Cy', 'Dina']
+  const last = ['Berg', 'Lund', 'Dam']
+  const names = Array.from({ length: 20000 }, (_, i) => `${first[i % 4]}${i % 1601} ${last[i % 3]}`)
+  const start = performance.now()
+  const groups = nameGroups([...names, 'berg, anna4', 'BO1  Lund'], true)
+  // To compare each name with each other name took 18 s.
+  assert.ok(performance.now() - start < 3000, 'took ' + Math.round(performance.now() - start) + ' ms')
+  assert.equal(groups.length, new Set(names).size)
+  assert.deepEqual(
+    groups.filter((g) => g.length > 1).map((g) => g.sort()),
+    [
+      ['BO1  Lund', 'Bo1 Lund'],
+      ['Anna4 Berg', 'berg, anna4'],
+    ],
+  )
+  // A name that fits two persons stays alone.
+  assert.deepEqual(
+    nameGroups(['Anna Berg', 'Adam Berg', 'A. Berg', 'Bo Berg', 'B. Berg', 'Berg, Bo'], true),
+    [['Anna Berg'], ['Adam Berg'], ['Bo Berg', 'Berg, Bo', 'B. Berg'], ['A. Berg']],
+  )
+})
+
+test('a column with one number says so, and JSON without capabilities says what is wrong', async () => {
+  const says = async (values) => {
+    const rows = values.map((v, i) => ['Sales', 'Part ' + i, v])
+    const { reading } = await read(sheet('Map', [['Domain', 'Capability', 'Maturity'], ...rows]))
+    return reading.columns.at(-1).says
+  }
+  assert.equal(await says([3, 3, 3]), 'always the number 3, as maturity')
+  assert.equal(await says([3, null, null]), 'only one number, 3, as maturity')
+  assert.equal(await says([2, 3, 4]), 'number from 2 to 4, as maturity')
+  const date = await read(
+    sheet('Map', [
+      ['Domain', 'Capability', 'Assessed'],
+      ['Sales', 'Fares', '2026-05-07'],
+      ['Ops', 'Crew', '2026-05-07'],
+    ]),
+  )
+  assert.equal(date.reading.columns.at(-1).says, 'always the date 2026-05-07')
+  for (const text of ['[1,2,3]', '["Booking"]', '{"roots":[1]}', '[[1,2]]'])
+    await assert.rejects(openFile(text), { code: 'invalid-model', message: /no capability is in it/ })
+  assert.equal((await openFile('[{"name":"Booking"}]')).model.roots.length, 1)
 })

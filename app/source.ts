@@ -12,8 +12,9 @@ import type {
   SheetReading,
   SheetUse,
 } from '@trohde/capviz'
+import { dateIn, isoDay } from './dates.js'
 import { plural } from './dom.js'
-import { valueOf, withAnswer, withColumn, withSheet } from './meaning.js'
+import { columnFault, sheetFault, valueOf, withAnswer, withColumn, withSheet } from './meaning.js'
 
 export const pasted = 'Pasted rows'
 
@@ -29,6 +30,7 @@ const advice: Readonly<Record<string, string>> = {
   'empty-model': 'Put the names of the capabilities in one column, and give it the heading Capability',
   'invalid-model':
     'Choose a model that Atlas or CapViz saved, or a table with the names of the capabilities',
+  'invalid-capability': 'Ask for the file again, or choose a model that Atlas or CapViz saved',
   'invalid-xml': 'Export the model again from the program that made it',
   'not-archimate': 'Export the model as an ArchiMate exchange file, and open it here',
   'unknown-zip': 'Open it in Excel, save it again, and open the new file here',
@@ -42,8 +44,11 @@ export function why(error: unknown): string {
     return 'The browser cannot read this file now. It can have a new place, or it can be a folder. Choose it again.'
   const code = error instanceof ModelError ? error.code : ''
   // The sentence of the library is for a programmer.
-  const said = code === 'invalid-model' ? 'This JSON has no capabilities that CapViz can find' : undefined
-  const text = (said ?? (error instanceof Error ? error.message : String(error))).replace(/\.?$/, '.')
+  const said: Record<string, string> = {
+    'invalid-model': 'This JSON has no capabilities that CapViz can find',
+    'invalid-capability': 'One part of this JSON is not a capability',
+  }
+  const text = (said[code] ?? (error instanceof Error ? error.message : String(error))).replace(/\.?$/, '.')
   const more = Object.hasOwn(advice, code) ? advice[code] : ''
   return more ? text + ' ' + more + '.' : text
 }
@@ -102,7 +107,13 @@ export class Source {
     )
   }
 
-  private async read(plan: ReadingPlan) {
+  /** From when the values are, if the file or its name tells it. */
+  get date(): string | undefined {
+    return isoDay(this.model.asOf) ?? dateIn(this.file)
+  }
+
+  /** `check` tells why a reading is not what the user wants. Then all stays as it was. */
+  private async read(plan: ReadingPlan, check?: (reading: Reading) => string | undefined) {
     const notes: string[] = []
     const note = (message: string) => void notes.push(message)
     const wants = ({ name }: SheetReading) => {
@@ -117,6 +128,8 @@ export class Source {
       const opened = await openFile(this.bytes ?? (this.data as string), { plan, note })
       ;({ model, reading, sheets, kind } = opened)
     } else model = await fromWorkbook(sheets, { plan, note, reading: (r) => (reading = r) })
+    const no = reading && check?.(reading)
+    if (no) throw new Error(no)
     // A model that Atlas cannot draw stops here, with a reason.
     const atlas = createAtlas(model, { root: this.root(model, reading) })
     if (reading) {
@@ -173,8 +186,8 @@ export class Source {
   // Decisions ---------------------------------------------------------------------------------------
 
   /** One change after the other. When CapViz cannot read the file in the new way, all stays as it was. */
-  private change(next: () => ReadingPlan): Promise<void> {
-    const done = this.running.then(() => this.read(next()))
+  private change(next: () => ReadingPlan, check?: (reading: Reading) => string | undefined): Promise<void> {
+    const done = this.running.then(() => this.read(next(), check))
     this.running = done.catch(() => {})
     return done
   }
@@ -186,14 +199,21 @@ export class Source {
     })
   }
   sheet(name: string, use: SheetUse) {
-    return this.change(() => withSheet(this.plan, this.reading!, name, use))
+    return this.change(
+      () => withSheet(this.plan, this.reading!, name, use),
+      (r) => sheetFault(r, name, use),
+    )
   }
   column({ sheet, name }: ColumnReading, value: string) {
-    return this.change(() => {
-      const r = this.reading!
-      const now = r.columns.find((c) => c.sheet === sheet && c.name === name)!
-      return withColumn(this.plan, r, now, value)
-    })
+    let now: ColumnReading
+    return this.change(
+      () => {
+        const r = this.reading!
+        now = r.columns.find((c) => c.sheet === sheet && c.name === name)!
+        return withColumn(this.plan, r, now, value)
+      },
+      (r) => columnFault(r, now, value),
+    )
   }
   undo() {
     return this.change(() => {

@@ -2,7 +2,7 @@
 /** The words that people use for each view, with | between them, and what the view does not show. */
 export const words: Readonly<Record<string, { find: string; not?: string }>> = {
   map: {
-    find: 'heat map|heatmap|capability map|business capability model|BCM|overview of the company|show the board what the company does|structure of the company|all capabilities in one picture|red amber green|RAG status|risk heat map|maturity heat map|level 1, level 2 and level 3|what do we do|weak capabilities|strong capabilities|reference model',
+    find: 'heat map|heatmap|capability map|business capability model|BCM|overview of the company|show the board what the company does|structure of the company|all capabilities in one picture|red amber green|RAG status|risk heat map|maturity heat map|level 1, level 2 and level 3|pain points on the map|problems and issues on the map|risks and policies on the map|projects on the map|strategic objectives on the map|what do we do|weak capabilities|strong capabilities|reference model',
     not: 'The dependencies. Two boxes side by side do not always work together.',
   },
   wordmap: {

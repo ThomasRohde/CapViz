@@ -20,13 +20,15 @@ import { why } from './source.js'
 import { answers, answersNow } from './stage.js'
 import type { Room, Stage } from './stage.js'
 import { emptyBin, store } from './store.js'
+import type { Card } from './store.js'
 import { Code, files } from './share.js'
 import { encodingOf, inAddress, knownColumns, readAddress, writeAddress } from './state.js'
+import type { State } from './state.js'
 import { Tour } from './tour.js'
 import { Update } from './update.js'
 import { Versions, inText } from './versions.js'
 import type { Looking } from './versions.js'
-import { Work, safeMerge } from './work.js'
+import { Missing, Work, safeMerge } from './work.js'
 import type { Change } from './work.js'
 
 const embed = inAddress().get('embed') === '1'
@@ -187,25 +189,31 @@ const update = new Update(work, {
   show: () => go('redline'),
 })
 
+/** The number of files until now. */
+let came = 0
 /**
  * The one way for each file: a drop, "Choose a file" and the list of models. A file of Atlas opens itself. With a model
  * of the user, another file is probably the next version of it. All others make a new model.
  */
-async function take(file: File, handle: Handle | null = null) {
+async function take(file: File, handle: Handle | null | Promise<Handle | null> = null) {
+  const turn = ++came
   const place = () => (work.card && !own.open ? update : own)
   try {
-    if (await live.take(file, handle)) {
+    if (await live.take(file, await handle)) {
       // The model of the file is open now, and no dialog must hide it.
       own.close()
       update.close()
       return
     }
   } catch (error) {
+    if (turn !== came) return
     // The sentence stands where the user is.
     if (shelf.shown) shelf.say(why(error))
     else place().fail(file.name, error)
     return
   }
+  // Another file came while Atlas looked at this one.
+  if (turn !== came) return
   shelf.close()
   await place().take(file)
 }
@@ -217,7 +225,7 @@ for (const type of ['dragover', 'drop'] as const)
     const file = data.files[0]
     if (type === 'dragover' || !file) return
     if (data.files.length > 1) toast('Atlas opens one file at a time. This is ' + file.name)
-    void live.wayTo(data.items[0], file.name).then((handle) => take(file, handle))
+    void take(file, live.wayTo(data.items[0], file.name))
   })
 
 const tour = new Tour({
@@ -407,10 +415,10 @@ function go(view: string, params: Record<string, string | number> = {}, push = t
 }
 
 function select(id: string | null, fromView = false) {
-  state.select = id
-  // A capability can be at a level or in a part that is not visible now.
+  // A capability can be at a level or in a part that is not visible now. On the way to it, the old selection goes.
   if (!fromView && id) first.reveal(id)
   else if (!fromView) first.select(null)
+  state.select = id
   second?.select(id)
   notes.show(atlas, first.atlas, first.scene, id, finding)
   table.show(id)
@@ -469,6 +477,7 @@ work.on(({ reason, before }: Change) => {
   // The change of another person waits until the user is back from the earlier version.
   if (old && reason === 'update') return
   if (old) line.tell('look', null)
+  if (reason === 'open') line.tell('bin', null)
   old = null
   model = work.model
   atlas = work.atlas
@@ -503,7 +512,7 @@ work.watch(() => {
   if (state.model !== work.id && work.adopted) {
     state.model = work.id
     address()
-    toast('This is now your own copy of the sample. Atlas keeps your changes')
+    toast('This is now your own copy of the sample' + (store.lasting ? '. Atlas keeps your changes' : ''))
   }
   // Another model is only half open now. Its bar comes with its view.
   if (state.model !== work.id) return
@@ -515,7 +524,7 @@ work.watch(() => {
 
 async function change(id: string) {
   try {
-    await work.open(id)
+    if (!(await work.open(id))) return
   } catch (error) {
     toast(error instanceof Error ? error.message : String(error))
     return
@@ -540,10 +549,50 @@ async function create(data: ModelInput, about: About) {
 
 /** Another model is open. The view starts at its top. */
 function arrived() {
-  state = { ...state, model: work.id, select: null, focus: null, level: null, params: {}, encode: {} }
+  state = atTop(state)
   where = finding = null
   void mark()
   renew()
+}
+const atTop = (s: State): State => ({
+  ...s,
+  model: work.id,
+  select: null,
+  focus: null,
+  level: null,
+  params: {},
+  encode: {},
+})
+
+/** An address can name a model that is not here. Say where it is, and what is on the screen in its place. */
+function missing(wanted: string, card: Card | null) {
+  if (embed) return
+  if (!card) {
+    toast(
+      (/^(own|m-.*)$/.test(wanted)
+        ? 'The model of this address is not in this browser. When a person sent you the link, ask for the model file too, and open it here.'
+        : 'There is no model with the name ' + wanted + '.') +
+        ' You see ' +
+        work.name +
+        '.',
+    )
+    return
+  }
+  const back = async () => {
+    try {
+      await work.bin(card.id, false)
+      await change(card.id)
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error))
+    }
+  }
+  line.tell('bin', {
+    text: card.name + ' is in the bin. You see ' + work.name + '.',
+    does: [
+      ['Take it back', () => void back()],
+      ['Close', () => line.tell('bin', null)],
+    ],
+  })
 }
 
 /** Show a new model in all parts of the page. */
@@ -757,18 +806,33 @@ addEventListener('keydown', (e) => {
 
 phone.addEventListener('change', () => first?.update({ ...look(state.view, !!second), motion: 0 }))
 addEventListener('popstate', () => {
-  const before = state.model
-  state = readAddress()
-  where = new URLSearchParams(location.search).get('where')
-  finding = Number(new URLSearchParams(location.search).get('finding')) || null
-  chosen = ''
+  let next = readAddress()
+  const words = new URLSearchParams(location.search)
+  if (table.open) {
+    // The text of the open cell belongs to the model of the page before. Its change writes the address of that page.
+    const [was, url] = [work.id, location.href]
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    history.replaceState(null, '', url)
+    // It can be the first change of a sample, and then the model has a new id.
+    if (next.model === was) next.model = work.id
+  }
   void (async () => {
-    if (state.model !== before) {
-      const id = await work.find(state.model)
-      // The user removed this model. The start of the page tells that.
-      if (!id) return location.reload()
-      await work.open(id)
-    }
+    let here = true
+    if (next.model === work.id) work.stay()
+    else
+      try {
+        if (!(await work.open(next.model))) return
+      } catch (error) {
+        // The model on the screen stays there.
+        if (error instanceof Missing) missing(next.model, error.card)
+        else toast(error instanceof Error ? error.message : String(error))
+        next = atTop(next)
+        here = false
+      }
+    state = next
+    where = here ? words.get('where') : null
+    finding = (here && Number(words.get('finding'))) || null
+    chosen = ''
     check()
     first.update({
       ...look(state.view, !!second),
@@ -786,6 +850,7 @@ addEventListener('popstate', () => {
     table.show(state.select)
     bar()
     void mark()
+    address()
   })()
 })
 
@@ -913,20 +978,24 @@ async function open() {
     document.documentElement.dataset.theme = theme()
   }
   const wanted = state.model
-  const found = await work.find(wanted)
-  // A link can come from a person whose data is only in their own browser.
-  if (!found && /^(own|m-.*)$/.test(wanted)) return away(embed)
+  let lost: Missing | null = null
   try {
-    await work.open(found ?? samples[0].id)
+    await work.open((await work.find(wanted)) ?? wanted).catch(async (error) => {
+      if (!(error instanceof Missing)) throw error
+      lost = error
+      // A link can come from a person whose data is only in their own browser. Then no other map may take its place.
+      if (/^(own|m-.*)$/.test(wanted) && (embed || !error.card)) return away(embed)
+      await work.open((error.card && (await work.latest())?.id) || samples[0].id)
+    })
   } catch (error) {
     toast(error instanceof Error ? error.message : String(error))
     return
   }
+  if (!work.model) return
   state.model = work.id
-  if (!found) {
-    state = { ...state, select: null, focus: null, level: null, params: {}, encode: {} }
-    if (!embed)
-      toast(`There is no model with the name ${wanted}. This is the ${samples[0].name.toLowerCase()}.`)
+  if (lost) {
+    state = atTop(state)
+    missing(wanted, (lost as Missing).card)
   }
   check()
   start()

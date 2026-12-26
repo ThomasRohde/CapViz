@@ -83,7 +83,7 @@ export function connect(given: Joining) {
   const columns: ColumnReading[] = []
   const links: LinkInput[] = [...(model.links ?? [])]
   const measures: Record<string, MeasureInput> = { ...model.measures }
-  const rows: Record<string, Record<string, number>> = {}
+  const rows = new Map<string, Map<string, number>>()
   const nodes = new Map<string, Values>()
   const collect = (list: ModelInput['roots']) => {
     for (const n of list ?? []) {
@@ -258,10 +258,9 @@ export function connect(given: Joining) {
       }
       known.push(...found)
       tellEmpty(ask, empty, sheet, prefix)
-      ids.forEach(
-        (id, y) =>
-          id !== undefined && id !== '__proto__' && ((rows[sheet] ??= {})[id] ??= table.lines[y].row + 1),
-      )
+      const own = new Map<string, number>()
+      ids.forEach((id, y) => id !== undefined && !own.has(id) && own.set(id, table.lines[y].row + 1))
+      if (own.size) rows.set(sheet, own)
       return done(
         `${many(found.filter((c) => c.use !== 'skip').length, 'more column')} for ${many(new Set(ids.filter(Boolean)).size, 'capability', 'capabilities')}`,
       )
@@ -459,7 +458,8 @@ export function connect(given: Joining) {
         for (const p of parts)
           if (p.values[y] !== undefined) {
             if (pair.includes(p)) own[p.key] = p.values[y]
-            else made.item[p.key] ??= p.values[y]
+            else if (!Object.hasOwn(made.item, p.key) || made.item[p.key] === undefined)
+              made.item[p.key] = p.values[y]
           }
         for (const p of placed[y]) made.on.set(p.id, own)
         if (shape.heads)
@@ -896,7 +896,7 @@ export function rowsOfOne(
 
 /** A sheet and the main sheet can both have the maturity. A view uses one of them. */
 function mainRole(
-  { ask, main }: Joining,
+  { ask, main, plan }: Joining,
   prefix: string,
   sheet: string,
   c: Column,
@@ -905,6 +905,9 @@ function mainRole(
   const same = c.role && (c.use === 'number' || c.use === 'date') && others.find((o) => o.role === c.role)
   if (!same) return undefined
   const count = (o: Column) => o.values.filter((v) => v !== undefined).length
+  // The plan gives the role to one of them.
+  const gives = (on: string, name: string) => own(own(plan.columns, on), name)?.role === c.role
+  const told = gives(sheet, c.name) && !gives(main, same.name)
   const chosen = ask.add(
     {
       id: prefix + 'role:' + c.role,
@@ -926,7 +929,8 @@ function mainRole(
         { id: 'other', label: `The views use ${cut(c.name)} on ${sheet}`, gives: many(count(c), 'value') },
       ],
     },
-    'main',
+    told ? 'other' : 'main',
+    told,
   )
   const lose = chosen === 'main' ? c : same
   without(lose)

@@ -1,11 +1,24 @@
 // What the editor shows and what its actions change, without the page. Node can run all of this in a test.
-import type { Atlas, CapabilityNode, Edit, Measure, ModelInput, SetInput } from '@trohde/capviz'
+import type {
+  Atlas,
+  CapabilityNode,
+  Edit,
+  Measure,
+  MeasureInput,
+  ModelInput,
+  SetInput,
+} from '@trohde/capviz'
+import { Links, bare } from './editor-links.js'
+import type { Way } from './editor-links.js'
 
 export type ColumnType = 'name' | 'number' | 'category' | 'date' | 'text' | 'series' | 'names'
-/** One column of the grid: the name, an attribute, a set such as the owners, or a text such as the description. */
+/**
+ * One column of the grid: the name, an attribute, a set such as the owners, the links to other capabilities, or a text
+ * such as the description.
+ */
 export interface Column {
   key: string
-  kind: 'name' | 'measure' | 'set' | 'field'
+  kind: 'name' | 'measure' | 'set' | 'link' | 'field'
   /** The id in the model. */
   id: string
   label: string
@@ -59,6 +72,11 @@ export function columnsOf(atlas: Atlas): Column[] {
   for (const s of atlas.sets.values())
     list.push({ key: 's:' + s.id, kind: 'set', id: s.id, label: s.label, unit: '', type: 'names' })
   for (const [id, label] of [
+    ['needs', 'Needs'],
+    ['feeds', 'Supplies'],
+  ])
+    list.push({ key: 'l:' + id, kind: 'link', id, label, unit: '', type: 'names' })
+  for (const [id, label] of [
     ['short', 'Short name'],
     ['description', 'Description'],
   ])
@@ -83,7 +101,7 @@ export function isBlank(model: ModelInput) {
 
 /** The names of a set for each capability, as the model gives them. Most edits keep the same set. */
 const lists = new WeakMap<object, Map<string, string[]>>()
-function namesIn(set: SetInput) {
+export function namesIn(set: SetInput) {
   let map = lists.get(set)
   if (!map) {
     lists.set(set, (map = new Map<string, string[]>()))
@@ -154,6 +172,31 @@ export class Sheet {
     return n.children.length ? this.atlas.size(n) : 0
   }
 
+  /** The links of the model, by the names of the capabilities. */
+  get links() {
+    return (this.net ??= new Links(this.atlas.nodes, this.atlas.input.links))
+  }
+  private net?: Links
+  /** What a capability needs with those above it, and what those below it need from others. */
+  private linked(way: Way, n: CapabilityNode) {
+    const above = new Set<string>()
+    for (let p = n.parent; p; p = p.parent) for (const e of this.links.of(way, p.id)) above.add(e.id)
+    const below = new Set<string>()
+    const walk = (c: CapabilityNode) => {
+      for (const e of this.links.of(way, c.id)) below.add(e.id)
+      c.children.forEach(walk)
+    }
+    n.children.forEach(walk)
+    const own = new Set(this.links.of(way, n.id).map((e) => e.id))
+    const other = new Set([n.id])
+    return {
+      list: [...above, ...below]
+        .filter((id, i, all) => !own.has(id) && all.indexOf(id) === i && !within(this, id, other))
+        .map((id) => this.links.name(id)),
+      from: below.size ? ('below' as const) : ('above' as const),
+    }
+  }
+
   names(set: string, id: string): readonly string[] {
     const s = this.atlas.input.sets?.[set]
     return (s && namesIn(s).get(id)) ?? []
@@ -191,11 +234,29 @@ export class Sheet {
   }
   private readonly rounds = new Map<string, boolean>()
 
+  /** A usual value of a column with numbers: the one in the middle, or the middle of its scale. */
+  usual(c: Column): number | undefined {
+    const all = this.nodes
+      .map((n) => Math.abs(Number(n.data[c.id])))
+      .filter((v) => v > 0)
+      .sort((a, b) => a - b)
+    const limits = limitsOf(c, this.atlas.input)
+    return all.length
+      ? all[all.length >> 1]
+      : limits && Number.isFinite(limits[1])
+        ? (limits[0] + limits[1]) / 2 || undefined
+        : undefined
+  }
+
   /** The own value of a capability, or nothing. */
   own(c: Column, n: CapabilityNode): unknown {
     if (c.kind === 'name') return n.name
     if (c.kind === 'set') {
       const list = this.names(c.id, n.id)
+      return list.length ? list : undefined
+    }
+    if (c.kind === 'link') {
+      const list = this.links.texts(c.id as Way, n.id)
       return list.length ? list : undefined
     }
     const v = n.data[c.id]
@@ -204,8 +265,8 @@ export class Sheet {
 
   shown(c: Column, n: CapabilityNode): Shown {
     const own = this.own(c, n)
-    if (c.kind === 'set') {
-      const { list, from } = this.others(c.id, n)
+    if (c.kind === 'set' || c.kind === 'link') {
+      const { list, from } = c.kind === 'set' ? this.others(c.id, n) : this.linked(c.id as Way, n)
       const mine = own as string[] | undefined
       return {
         text: mine ? mine.join('; ') : list.join('; '),
@@ -234,6 +295,14 @@ export class Sheet {
         ? s.text
         : s.text + '. This is its own value. Those below give ' + below
     }
+    if (c.kind === 'link')
+      return (
+        s.text +
+        (s.from === 'below' ? '. The capabilities below it ' : '. A capability above it ') +
+        (c.id === 'needs' ? 'need' : s.from === 'below' ? 'supply' : 'supplie') +
+        (s.from === 'below' ? '' : 's') +
+        ' these'
+      )
     if (s.from === 'below') {
       const how =
         c.type === 'number'
@@ -283,6 +352,10 @@ export class Sheet {
   known(c: Column): string[] {
     if (c.type === 'category') return c.measure!.categories.map((x) => x.label)
     if (c.type !== 'names') return []
+    if (c.kind === 'link') {
+      const { leaves } = this.atlas
+      return [...leaves, ...this.nodes.filter((n) => n.children.length)].map((n) => this.links.name(n.id))
+    }
     const items = this.atlas.input.sets?.[c.id]?.items ?? []
     return [...items]
       .sort((a, b) => (b.capabilities?.length ?? 0) - (a.capabilities?.length ?? 0))
@@ -372,32 +445,97 @@ export function written(c: Column, v: unknown, calculated = false, round = false
 
 // Read what a person typed ---------------------------------------------------------------------------
 
+/** What a text can be as a number. A text such as `1,250` can be 1250 and 1.25. */
+function numberIn(text: string): { sign?: string; decimal?: number; thousands?: number } | null {
+  let t = text
+    .trim()
+    .replace(/[\u00a0\u202f]/g, ' ')
+    .replace(/[−–]/g, '-')
+    .replace(/^([-+]?)\s*[€$£]\s*/, '$1')
+    .replace(/\s*[€$£%]$/, '')
+  // A space or an apostrophe stands only between groups of three digits.
+  if (/[ '’]/.test(t) && /^[-+]?\d{1,3}([ '’]\d{3})+([.,]\d*)?$/.test(t)) {
+    t = t.replace(/[ '’]/g, '')
+    return { decimal: Number(t.replace(',', '.')) }
+  }
+  if (/^[-+]?(\d+[.,]?\d*|[.,]\d+)e[-+]?\d+$/i.test(t)) return { decimal: Number(t.replace(',', '.')) }
+  const m = /^([-+]?)([\d.,]*\d[\d.,]*)$/.exec(t)
+  if (!m) return null
+  const minus = m[1] === '-' ? -1 : 1
+  const last = m[2].search(/[.,]\d*$/)
+  if (last < 0) return { decimal: minus * Number(m[2]) }
+  const sign = m[2][last]
+  const [whole, part] = [m[2].slice(0, last), m[2].slice(last + 1)]
+  const groups = (s: string) => /^[1-9]\d{0,2}([.,])\d{3}(\1\d{3})*$/.test(s)
+  if (/[.,]/.test(whole)) {
+    // Two times the same sign: only thousands. Two signs: the last one is before the decimals.
+    if (whole.includes(sign))
+      return groups(m[2]) ? { thousands: minus * Number(m[2].replace(/\D/g, '')) } : null
+    return groups(whole) ? { sign, decimal: minus * Number(whole.replace(/\D/g, '') + '.' + part) } : null
+  }
+  // A zero before the sign, more than three digits before it, or not three after it: these are decimals.
+  return {
+    sign,
+    decimal: minus * Number((whole || '0') + '.' + part),
+    ...(groups(m[2]) && { thousands: minus * Number(whole + part) }),
+  }
+}
+/** The same text as another number, when it can be two. */
+export function otherNumber(text: string, value: unknown): number | undefined {
+  const n = numberIn(text)
+  if (n?.decimal === undefined || n.thousands === undefined) return undefined
+  return value === n.decimal ? n.thousands : n.decimal
+}
+/** One sentence about a number that a person could read in two ways. */
+export function twoWays(text: string, value: unknown): string {
+  const other = otherNumber(text, value)
+  if (other === undefined) return ''
+  // Four digits after the point cannot be thousands.
+  const way = String(other) + (/\.\d{3}$/.test(String(other)) ? '0' : '')
+  return (
+    'Atlas reads “' +
+    text.trim() +
+    '” as ' +
+    String(value) +
+    '. If it is ' +
+    String(other) +
+    ', write ' +
+    way
+  )
+}
+
 /**
  * A number as people write it: `1,234.5`, `3,5`, `€ 12` or `45%`. `comma` says that the comma is before the decimals.
- * Null means that this is not a number.
+ * Without it, a comma between a digit and three digits is a sign for thousands. Null means that this is not a number.
  */
 export function readNumber(text: string, comma?: boolean): number | null {
-  let t = text
-    .replace(/[\s'’]/g, '')
-    .replace(/[−–]/g, '-')
-    .replace(/^(-?)[€$£]/, '$1')
-    .replace(/[€$£%]$/, '')
-  const dot = t.lastIndexOf('.'),
-    com = t.lastIndexOf(',')
-  const thousands = /^[-+]?\d{1,3}([.,]\d{3})+$/.test(t)
-  if (dot >= 0 && com >= 0) t = dot > com ? t.replace(/,/g, '') : t.replace(/\./g, '').replace(',', '.')
-  else if (com >= 0)
-    t = t.indexOf(',') !== com || (thousands && comma !== true) ? t.replace(/,/g, '') : t.replace(',', '.')
-  else if (dot >= 0 && (t.indexOf('.') !== dot || (thousands && comma === true))) t = t.replace(/\./g, '')
-  return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t) ? Number(t) : null
+  const n = numberIn(text)
+  if (!n) return null
+  if (n.decimal === undefined || n.thousands === undefined) return n.decimal ?? n.thousands ?? null
+  return (n.sign === ',') === (comma ?? false) ? n.decimal : n.thousands
 }
-/** True when the numbers of a pasted block have a comma before their decimals. */
-export function usesComma(cells: readonly string[]): boolean | undefined {
-  const number = cells.map((c) => c.trim()).filter((c) => /^[-+€$£\s]*[\d.,\s]+[%€$£\s]*$/.test(c))
-  if (number.some((c) => /\.\d+$/.test(c) && !/^\D*\d{1,3}(\.\d{3})+$/.test(c))) return false
-  if (number.some((c) => /,\d+$/.test(c) && !/^\D*\d{1,3}(,\d{3})+$/.test(c))) return true
-  return undefined
+/**
+ * True when some numbers have a comma before their decimals. One clear number tells it for the others. Without one,
+ * `near`, a usual value of the column, tells it: `1,250` between costs of 2 and 3 is 1.25.
+ */
+export function usesComma(cells: readonly string[], near?: number): boolean | undefined {
+  const all = cells.flatMap((c) => numberIn(c) ?? [])
+  const clear = new Set(all.flatMap((n) => (n.sign && n.thousands === undefined ? [n.sign === ','] : [])))
+  if (clear.size) return clear.size === 1 ? [...clear][0] : undefined
+  if (!near) return undefined
+  const far = (v: number) => Math.abs(Math.log10(Math.abs(v) / near))
+  let lead = 0
+  for (const n of all)
+    if (n.decimal && n.thousands) {
+      // The editor itself writes a point before the decimals, so a point needs a better reason to be another sign.
+      const by = far(n.thousands) - far(n.decimal)
+      lead += n.sign === ',' ? by : -(by + 1)
+    }
+  return lead ? lead > 0 : undefined
 }
+/** How to read the numbers for a column: from all that comes with them, and then from the values that it has. */
+export const commaIn = (sheet: Sheet, c: Column, own: readonly string[], all: readonly string[] = own) =>
+  c.type === 'number' ? (usesComma(all) ?? usesComma(own, sheet.usual(c))) : undefined
 
 const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 const two = (v: string | number) => String(v).padStart(2, '0')
@@ -446,16 +584,23 @@ export function limitsOf(c: Column, model: ModelInput): [number, number] | null 
   return null
 }
 
-/** Read a text for one cell. An empty text removes the value. */
-export function read(sheet: Sheet, c: Column, text: string, comma?: boolean): Parsed {
+/** Read a text for one cell. An empty text removes the value. `row` is the capability, when there is only one. */
+export function read(sheet: Sheet, c: Column, text: string, comma?: boolean, row?: string): Parsed {
   const t = text.trim()
   if (c.type === 'series')
     return { ok: false, why: c.label + ' is a row of values. The grid cannot change it' }
   if (!t)
     return c.kind === 'name' ? { ok: false, why: 'A capability needs a name' } : { ok: true, value: null }
+  if (c.kind === 'link') return sheet.links.read(t, c.id as Way, row)
   if (c.type === 'names') return { ok: true, value: readNames(t, sheet.known(c)) }
+  if (mixed(sheet, c)) {
+    // One text such as `TBD` makes a text of all numbers. A new number stays a number, and with the last text gone,
+    // the column has numbers again.
+    const v = readNumber(t, comma ?? usesComma([t], sheet.usual(c)))
+    if (v !== null) return { ok: true, value: v }
+  }
   if (c.type === 'number') {
-    const v = readNumber(t, comma)
+    const v = readNumber(t, comma ?? commaIn(sheet, c, [t]))
     if (v === null) return { ok: false, why: '“' + short(t, 24) + '” is not a number' }
     const limits = limitsOf(c, sheet.atlas.input)
     if (limits && (v < limits[0] || v > limits[1]))
@@ -493,18 +638,69 @@ export function shows(sheet: Sheet, c: Column, n: CapabilityNode, text: string, 
   return c.type === 'number' && !now.own && now.value !== undefined && cents(now.value) === cents(value)
 }
 /** The edits that give one cell a new value. */
-export function put(c: Column, id: string, value: unknown): Edit {
-  return c.kind === 'set'
-    ? { do: 'list', set: c.id, id, names: (value as string[] | null) ?? [] }
-    : { do: 'set', id, values: { [c.id]: value } }
+export function put(sheet: Sheet, c: Column, id: string, value: unknown): Edit[] {
+  const names = (value as string[] | null) ?? []
+  if (c.kind === 'link') return sheet.links.edits(c.id as Way, id, names)
+  return [
+    c.kind === 'set' ? { do: 'list', set: c.id, id, names } : { do: 'set', id, values: { [c.id]: value } },
+  ]
 }
+/** The names of a cell with some more, or with some less. */
+export function namesWith(sheet: Sheet, c: Column, own: readonly string[], names: string[], more: boolean) {
+  if (c.kind === 'link') return sheet.links.change(own, names, more)
+  const has = (list: readonly string[], x: string) => list.some((y) => y.toLowerCase() === x.toLowerCase())
+  return more ? [...own, ...names.filter((x) => !has(own, x))] : own.filter((x) => !has(names, x))
+}
+/** A column without a declared type that has numbers and also some other text. */
+export const mixed = (sheet: Sheet, c: Column) =>
+  c.kind === 'measure' &&
+  c.type === 'text' &&
+  !sheet.atlas.input.measures?.[c.id]?.type &&
+  sheet.nodes.some((n) => typeof n.data[c.id] === 'number')
+
+/** The types that a user can choose for a column with one value for each capability. */
+export const typeNames = { number: 'Number', category: 'Category', date: 'Date', text: 'Text' } as const
+/**
+ * The edits that give a column another type, with its values in the new form. When some values do not fit, it is the
+ * number of these.
+ */
+export function retype(sheet: Sheet, c: Column, type: keyof typeof typeNames): Edit[] | number {
+  const all = sheet.nodes.filter((n) => given(n.data[c.id]))
+  const texts = all.map((n) => String(n.data[c.id]))
+  const comma = usesComma(
+    texts.filter((_, i) => typeof all[i].data[c.id] !== 'number'),
+    sheet.usual(c),
+  )
+  const edits: Edit[] = []
+  let wrong = 0
+  all.forEach((n, i) => {
+    const old = n.data[c.id]
+    const next =
+      type === 'number'
+        ? typeof old === 'number'
+          ? old
+          : readNumber(texts[i], comma)
+        : type === 'date'
+          ? readDate(texts[i])
+          : texts[i]
+    if (next === null) wrong++
+    else if (next !== old) edits.push({ do: 'set', id: n.id, values: { [c.id]: next } })
+  })
+  if (wrong) return wrong
+  const values = { type, ...(c.type === 'number' && { domain: null, bands: null, high: null, unit: null }) }
+  return [{ do: 'measure', id: c.id, values: values as MeasureInput }, ...edits]
+}
+
 /**
  * A column that nobody declared gets its type from its values. The edit keeps the type, so that one new value
  * cannot make a text of all numbers.
  */
 export function keepType(sheet: Sheet, columns: Iterable<Column>): Edit[] {
   return [...new Set(columns)].flatMap((c): Edit[] =>
-    c.kind !== 'measure' || sheet.atlas.input.measures?.[c.id]?.type || c.type === 'number'
+    c.kind !== 'measure' ||
+    sheet.atlas.input.measures?.[c.id]?.type ||
+    c.type === 'number' ||
+    mixed(sheet, c)
       ? []
       : [{ do: 'measure', id: c.id, values: { type: c.type } }],
   )
@@ -582,6 +778,7 @@ function passes(sheet: Sheet, c: Column, { test, value = '' }: Condition, n: Cap
           : have > wish
   }
   const list = c.type === 'names' ? [...(v as string[]), ...(s?.more ? [s.more] : [])] : [written(c, v)]
+  if (c.kind === 'link') list.push(...list.map(bare))
   const wish = letters(value.trim())
   if (test === 'has') return list.some((x) => letters(x).includes(wish))
   const is = list.some((x) => letters(x) === wish)
@@ -725,6 +922,60 @@ export function within(sheet: Sheet, id: string | null, ids: ReadonlySet<string>
   return false
 }
 
+/** The amounts of the model, such as the cost. A group shows the sum of its parts. */
+const amountsOf = (sheet: Sheet) =>
+  [...sheet.atlas.measures.values()].filter(
+    (m) => m.type === 'number' && m.aggregate === 'sum' && m.coverage,
+  )
+/** The edit that moves one capability. The own amounts of the groups change with it, so that the total stays. */
+const place = (sheet: Sheet, id: string, parent: string | null, at: number): Edit => {
+  const add = amountsOf(sheet).map((m) => m.id)
+  return { do: 'move', id, parent, at, ...(add.length && { add }) }
+}
+/**
+ * What a move or a merge did to the amounts of the capabilities that stay, with the total. It is empty when no value
+ * is another one.
+ */
+export function amounts(before: Sheet, now: Sheet): string {
+  return amountsOf(before)
+    .flatMap((m) => {
+      const say = (v: unknown) => (typeof v === 'number' ? numbers(0, 6).format(v) : 'no value')
+      const unit = m.unit ? ' ' + m.unit : ''
+      const other = now.nodes.filter((n) => {
+        const o = before.node(n.id)
+        return o && o.data[m.id] !== n.data[m.id]
+      })
+      const [was, is] = [before.atlas.overall(m), now.atlas.overall(m)]
+      const [n] = other
+      const own =
+        other.length === 1
+          ? m.label +
+            ' of ' +
+            short(n.name) +
+            ' goes from ' +
+            say(before.atlas.value(m, before.node(n.id)!)) +
+            ' to ' +
+            say(now.atlas.value(m, n)) +
+            unit
+          : other.length
+            ? m.label + ' of ' + capabilities(other.length) + ' changes'
+            : ''
+      if (say(was) !== say(is))
+        return [
+          (own && own + '. ') +
+            'The total of ' +
+            m.label +
+            ' goes from ' +
+            say(was) +
+            ' to ' +
+            say(is) +
+            unit,
+        ]
+      return own ? [own + ', and the total stays ' + say(is) + (other.length === 1 ? '' : unit)] : []
+    })
+    .join('. ')
+}
+
 /** Move some capabilities into a parent, before one of its children or at the end. Those already there do not move. */
 export function moveTo(
   sheet: Sheet,
@@ -746,7 +997,7 @@ export function moveTo(
     if (old >= 0) list.splice(old, 1)
     const at = stay ? list.indexOf(stay) : list.length
     list.splice(at, 0, id)
-    edits.push({ do: 'move', id, parent, at })
+    edits.push(place(sheet, id, parent, at))
   }
   return list.length === now.length && list.every((id, i) => id === now[i]) ? [] : edits
 }
@@ -770,7 +1021,7 @@ export function indent(
     into = all[at]
     const next = ends.get(into.id) ?? into.children.length
     ends.set(into.id, next + 1)
-    edits.push({ do: 'move', id: n.id, parent: into.id, at: next })
+    edits.push(place(sheet, n.id, into.id, next))
   }
   return { edits, into }
 }
@@ -783,7 +1034,7 @@ export function outdent(sheet: Sheet, ids: Iterable<string>): Edit[] {
   // From the end, so that the places in front do not change.
   for (const [p, list] of [...groups].reverse()) {
     const at = sheet.kids(p.parent?.id ?? null).indexOf(p)
-    list.forEach((id, i) => edits.push({ do: 'move', id, parent: p.parent?.id ?? null, at: at + 1 + i }))
+    list.forEach((id, i) => edits.push(place(sheet, id, p.parent?.id ?? null, at + 1 + i)))
   }
   return edits
 }
@@ -810,9 +1061,7 @@ export function shift(sheet: Sheet, ids: Iterable<string>, step: 1 | -1): Edit[]
 
 /** Make one capability of some. The amounts become the sum. */
 export function mergeInto(sheet: Sheet, ids: Iterable<string>, into: string): Edit[] {
-  const add = [...sheet.atlas.measures.values()]
-    .filter((m) => m.type === 'number' && m.aggregate === 'sum')
-    .map((m) => m.id)
+  const add = amountsOf(sheet).map((m) => m.id)
   return [...new Set(ids)]
     .filter((id) => id !== into && sheet.node(id))
     .sort((a, b) => sheet.order.get(b)! - sheet.order.get(a)!)
@@ -846,7 +1095,7 @@ export function targets(sheet: Sheet, ids: ReadonlySet<string>, c: Column): Capa
   const groups = groupsOf(sheet, ids)
   return [...ids]
     .flatMap((id) => sheet.node(id) ?? [])
-    .filter((n) => !groups.has(n.id) || (c.kind !== 'set' && sheet.own(c, n) !== undefined))
+    .filter((n) => !groups.has(n.id) || (c.type !== 'names' && sheet.own(c, n) !== undefined))
     .sort((a, b) => sheet.order.get(a.id)! - sheet.order.get(b.id)!)
 }
 export const keepCalculated = (n: number) =>
@@ -888,6 +1137,16 @@ export function changed(before: Sheet, now: Sheet): string[] {
   const sets = Object.keys(now.atlas.input.sets ?? {}).filter(
     (s) => before.atlas.input.sets?.[s] !== now.atlas.input.sets?.[s],
   )
+  // A new link changes two capabilities. The side with fewer of them is where the user worked.
+  const linked = (() => {
+    if (before.atlas.input.links === now.atlas.input.links) return new Set<string>()
+    const sides = (['needs', 'feeds'] as const).map((way) =>
+      now.nodes
+        .filter((n) => String(before.links.texts(way, n.id)) !== String(now.links.texts(way, n.id)))
+        .map((n) => n.id),
+    )
+    return new Set(sides[1].length < sides[0].length ? sides[1] : sides[0])
+  })()
   const parent = (n: CapabilityNode) => n.parent?.id ?? null
   const same = (a: CapabilityNode, b: CapabilityNode) =>
     a.data === b.data ||
@@ -898,6 +1157,7 @@ export function changed(before: Sheet, now: Sheet): string[] {
       !o ||
       parent(o) !== parent(n) ||
       !same(o, n) ||
+      linked.has(n.id) ||
       sets.some((s) => before.names(s, n.id).join('\n') !== now.names(s, n.id).join('\n'))
     )
   })

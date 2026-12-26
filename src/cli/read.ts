@@ -232,6 +232,15 @@ function valueOf(atlas: Atlas, m: Measure, node: CapabilityNode): unknown {
   if (m.type === 'category') return m.categories.find((c) => c.value === String(v))?.label ?? String(v)
   return v
 }
+/** The word that the file has for a number, such as `High` for 3. */
+function wordOf(m: Measure, v: unknown): unknown {
+  return (
+    (typeof v === 'number' &&
+      m.type === 'number' &&
+      m.categories.find((c) => c.value === String(v))?.label) ||
+    v
+  )
+}
 const cell = (v: unknown) =>
   v === undefined
     ? ''
@@ -362,7 +371,7 @@ export async function show(input: Input): Promise<Result> {
     const v = valueOf(atlas, m, node)
     return v === undefined
       ? []
-      : [{ id: m.id, label: m.label, role: m.role || undefined, value: v, unit: m.unit }]
+      : [{ id: m.id, label: m.label, role: m.role || undefined, value: wordOf(m, v), unit: m.unit }]
   })
   const partners = atlas.partners(node)
   const ends = (side: 'needs' | 'neededBy') => [...partners[side]].map(([node, hours]) => ({ node, hours }))
@@ -443,6 +452,8 @@ interface Field {
   /** `sum` and `mean` give a line below the rows, and a value for each group. */
   add?: Pick<Measure, 'label' | 'aggregate'>
   of: (node: CapabilityNode) => unknown
+  /** The value as the file has it, when a number stands for a word. */
+  said?: (v: unknown) => unknown
 }
 
 /** An error of the filter, with the commands that help. */
@@ -472,6 +483,8 @@ function fieldOf({ atlas, words }: Source, word: string): Field {
         key,
         title,
         ...(measure.type === 'number' && { add: measure }),
+        ...(measure.type === 'number' &&
+          measure.categories.length && { said: (v: unknown) => wordOf(measure, v) }),
         of: (n) => valueOf(atlas, measure, n),
       }
     if (key !== 'gap') return { key, title: set ? title : key, of }
@@ -508,6 +521,8 @@ export async function query(input: Input): Promise<Result> {
   } catch (error) {
     throw failed(error, words)
   }
+  const never = tests.find((t) => t.never)
+  if (never) throw new Fail('wrong-value', never.help!, [run('help', 'query')], exits.data)
   const wish = input.list('where').every((w) => sign.test(w)) ? undefined : filterFrom(tests)
   const { nodes: found, ties } = choose(atlas, tests, urgent(atlas, tests))
   // A list that is a little longer than the limit is complete, so that nobody asks for the last rows.
@@ -538,8 +553,8 @@ export async function query(input: Input): Promise<Result> {
     const group = fieldOf(source, by)
     const groups = new Map<string, CapabilityNode[]>()
     for (const n of found)
-      for (const v of [group.of(n) ?? '(none)'].flat())
-        groups.set(cell(v), [...(groups.get(cell(v)) ?? []), n])
+      for (const v of [group.of(n) ?? '(none)'].flat().map((v) => cell(group.said?.(v) ?? v)))
+        groups.set(v, [...(groups.get(v) ?? []), n])
     shared = found.filter((n) => [group.of(n)].flat().length > 1).length
     const add = fields.filter((f) => f.add)
     heads = [
@@ -576,7 +591,11 @@ export async function query(input: Input): Promise<Result> {
     }
   })
   rows.sort((x, y) => orders.reduce((found, order) => found || order(x, y), 0))
-  const shown = rows.slice(0, usualLimit(rows.length))
+  // The sort needs the numbers, and a person reads the words.
+  const worded = fields.filter((f) => f.said && !by)
+  const shown = rows
+    .slice(0, usualLimit(rows.length))
+    .map((r) => ({ ...r, ...Object.fromEntries(worded.map((f) => [f.key, f.said!(r[f.key])])) }))
   const sums = fields.flatMap((f) => {
     if (!f.add) return []
     const [own, all] = [mean(f, found), mean(f, atlas.leaves)]

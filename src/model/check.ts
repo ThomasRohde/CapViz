@@ -48,6 +48,7 @@ export type CheckCode =
   | 'number-in-name'
   | 'capitals'
   | 'spaces'
+  | 'circle'
   | 'long-name'
   | 'file-notes'
 

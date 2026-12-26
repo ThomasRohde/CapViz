@@ -66,7 +66,14 @@ try {
   await page.locator('#stage-a .cv-path button', { hasText: 'Payments' }).first().click()
   await focus('5')
   await still()
+  // A key does not wait for the end of a movement.
   await page.focus('#stage-a .cv-stage')
+  await page.mouse.dblclick(...(await spot('5.3')))
+  await focus('5.3')
+  assert.ok(await page.evaluate(() => window.atlasApp.view().transition), 'the picture does not move')
+  await page.keyboard.press('Backspace')
+  await focus('5')
+  await still()
   await page.keyboard.press('Backspace')
   await focus(null)
   await still()
@@ -75,6 +82,8 @@ try {
   await focus('5')
   await page.goBack()
   await focus('5.3')
+  // A search with another capability selected: the address has the one that it found.
+  await page.evaluate(() => window.atlasApp.view().options.onSelect('5.3.1'))
 
   // The search finds a capability of the last level and shows it.
   await page.keyboard.press('/')
@@ -88,6 +97,13 @@ try {
   const found = await page.evaluate(() => window.atlasApp.view().selected)
   assert.ok(await page.locator('#stage-a .cv-rings [vector-effect]').count(), 'no ring for ' + found)
   assert.match(await page.locator('#notes h2.name').innerText(), /Retail card settlement/)
+  assert.equal(await at('select'), found)
+  // The panel and the path count the same thing for one group.
+  await page.evaluate(() => window.atlasApp.view().options.onSelect('5.3'))
+  assert.match(
+    await page.locator('#notes .capability').innerText(),
+    /\d+ capabilities, 34 at the lowest level\. Values are combined\./,
+  )
 
   // Each view that can show the model draws it at once.
   for (const id of await page.evaluate(() => window.atlasApp.views)) {

@@ -1,11 +1,13 @@
 import { compare, compareValues, createAtlas } from '@trohde/capviz'
 import type { Atlas, ModelInput } from '@trohde/capviz'
+import { inFull, isoDay } from './dates.js'
 import { el, plural, toast } from './dom.js'
 import type { Line } from './line.js'
 import type { Side } from './side.js'
 import { same, store } from './store.js'
 import type { Version } from './store.js'
 import { clock, dayName, stamp, when } from './time.js'
+import { sizeOf } from './work.js'
 import type { Work } from './work.js'
 
 /** What is different between two states of a model. */
@@ -120,6 +122,8 @@ export const changes = (before: ModelInput, after: ModelInput) =>
 /** The difference as a short text: `12 values, 3 moved`. */
 export function inWords(before: ModelInput, after: ModelInput, { parts } = changes(before, after)) {
   if (parts.length) return parts.join(', ')
+  if (after.asOf && before.asOf !== after.asOf)
+    return 'Values of ' + inFull(isoDay(after.asOf) ?? after.asOf)
   return same(bare(before), bare(after)) ? 'No changes' : 'Small changes, such as the order or a text'
 }
 
@@ -386,6 +390,7 @@ export class Versions {
             act(auto ? 'Give it a name' : 'Rename', 'r', () => this.rename(v)),
             act('Remove', 'x', () => void this.drop(v)),
           ),
+          v.asOf && el('p', {}, 'Values of ' + inFull(v.asOf)),
           el('div', { class: 'vs-lines', 'data-lines': v.id }, el('p', {}, 'Atlas compares it with now')),
         ),
     )
@@ -484,7 +489,7 @@ export class Versions {
         if (turn !== this.turn) return
         const [old, now] = [since && (await read(since.id)), since && (await read(v.id))]
         const words = !since
-          ? plural(v.count, 'capability', 'capabilities')
+          ? await this.size(v)
           : old && now
             ? inWords(old.input, now.input, difference(old, now))
             : 'Atlas cannot read this version'
@@ -497,6 +502,12 @@ export class Versions {
     } catch {
       // A model that cannot be compared has no text. The version itself still works.
     }
+  }
+
+  /** The size of the oldest version, in the words of all texts. */
+  private async size(v: Version) {
+    const body = await this.work.body(v.id)
+    return body ? sizeOf(body, this.work.card?.root).words : 'Atlas cannot read this version'
   }
 
   private async details(version: Atlas | null, id: string, turn: number) {

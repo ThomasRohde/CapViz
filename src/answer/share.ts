@@ -1,5 +1,6 @@
 import { Atlas, createAtlas, toMonths } from '../model/atlas.js'
 import { compareValues } from '../model/compare.js'
+import { levelsAbove } from '../model/count.js'
 import type { CapabilityInput, ItemInput, ModelInput, Node, StepInput } from '../model/types.js'
 import { plain } from '../model/words.js'
 import type { Scene } from '../scene/frame.js'
@@ -262,9 +263,9 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
   const { id, name, source, asOf } = model
   const day = asOf ?? (used && today(full, used))
   // A part keeps the numbers of its levels, so `at level 3` stays true.
-  const lost = typeof model.levelsAbove === 'number' ? model.levelsAbove : 0
+  const lost = model.levelsAbove
   // The part itself is the top of the file, so only the levels above it are lost.
-  const levelsAbove = lost + (top ? atlas.full.with({ focus: part }).trail.length - 1 : 0)
+  const over = top ? levelsAbove(atlas.full.with({ focus: part })) - 1 : 0
   return {
     // The notes of an import name cells of the file of the sender, so no page has them.
     ...(used
@@ -273,11 +274,11 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
           ...(name && { name }),
           ...(source && { source }),
           ...(day && { asOf: day }),
-          ...(lost && { levelsAbove: lost }),
+          ...(typeof lost === 'number' && { levelsAbove: lost }),
         }
       : Object.fromEntries(Object.entries(model).filter(([key]) => !parts.has(key)))),
     ...(columns.length && { measures: Object.fromEntries(columns) }),
-    ...(top && levelsAbove && { levelsAbove }),
+    ...(top && { levelsAbove: over }),
     roots: root ? [{ ...inherited, ...root }] : roots,
     ...(links.length && { links }),
     ...(sets.length && { sets: Object.fromEntries(sets) }),

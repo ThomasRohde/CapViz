@@ -1,24 +1,32 @@
 import { applyEdits, createAtlas, light as lightTheme, overview, viewOf, views } from '@trohde/capviz'
 import type { CapabilityNode, Edit, Measure, MeasureInput, ModelInput } from '@trohde/capviz'
-import { el, light, plural, toast } from './dom.js'
+import { el, light, plural } from './dom.js'
 import {
   capabilities,
+  commaIn,
   given,
   groupsOf,
   isBlank,
   keepCalculated,
+  limitsOf,
+  mixed,
   nameKey,
   put,
   read,
   readNumber,
+  retype,
+  twoWays,
+  typeNames,
+  usesComma,
   short,
   shows,
   small,
   tests,
   testsOf,
-  usesComma,
 } from './editor-data.js'
 import type { Column, Condition, Sheet } from './editor-data.js'
+import { linkForm } from './editor-links.js'
+import { newLines } from './editor-paste.js'
 import type { Line, Match, Pasted } from './editor-paste.js'
 import { Suggest } from './editor-parts.js'
 
@@ -381,6 +389,19 @@ function settings(o: ColumnDialog, c: Column) {
     paint()
   })
   paint()
+  // Another type is possible when all values fit. The others say why not.
+  const holds = el('select', {})
+  if (c.kind === 'measure' && c.type !== 'series')
+    for (const [type, label] of Object.entries(typeNames)) {
+      const to = type === c.type ? [] : retype(o.sheet, c, type as keyof typeof typeNames)
+      const option = new Option(
+        typeof to === 'number' ? label + ', but ' + plural(to, 'value') + ' cannot be this' : label,
+        type,
+      )
+      option.disabled = typeof to === 'number'
+      holds.append(option)
+    }
+  holds.value = c.type
   const says = el('p', { class: 'ed-says', role: 'status' })
   const filled =
     c.kind === 'set'
@@ -389,7 +410,9 @@ function settings(o: ColumnDialog, c: Column) {
   const pair = (a: HTMLInputElement, b: HTMLInputElement): [number, number] | null | undefined => {
     const [x, y] = [a.value.trim(), b.value.trim()]
     if (!x && !y) return null
-    const [p, q] = [readNumber(x), readNumber(y)]
+    // The fields write a point before the decimals. A comma can be both.
+    const read = (t: string) => readNumber(t, t.includes(',') ? commaIn(o.sheet, c, [t]) : undefined)
+    const [p, q] = [read(x), read(y)]
     return p === null || q === null || p >= q ? undefined : [p, q]
   }
   const save = () => {
@@ -409,6 +432,17 @@ function settings(o: ColumnDialog, c: Column) {
       if (scale === undefined) return stop('The scale needs two numbers, the lower one first.', from)
       const limits = pair(amber, top)
       if (limits === undefined) return stop('The two limits need two numbers, the lower one first.', amber)
+      const range = scale ?? (was.domain ? null : limitsOf(c, model))
+      const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+      // Limits that a file brought stay when the user changes only the name.
+      if (limits && range && !(same(limits, bands) && same(scale, was.domain)))
+        if (limits[0] < range[0] || limits[1] > range[1])
+          return stop(
+            range[1] === Infinity
+              ? 'The two limits cannot be below ' + range[0] + '.'
+              : 'The two limits must be in the scale, from ' + range[0] + ' to ' + range[1] + '.',
+            limits[0] < range[0] ? amber : top,
+          )
       if (unit.value.trim() !== (was.unit ?? '')) values.unit = unit.value.trim() || null
       if (sums.value !== m!.aggregate) values.aggregate = sums.value
       if (JSON.stringify(scale) !== JSON.stringify(was.domain ?? null)) values.domain = scale
@@ -417,18 +451,27 @@ function settings(o: ColumnDialog, c: Column) {
       if (limits && high.value !== (wasHigh ?? usual()))
         Object.assign(values, { bands: limits, high: high.value === usual() ? null : high.value })
     }
+    const other = holds.options.length > 0 && holds.value !== c.type
+    const type = other ? retype(o.sheet, c, holds.value as keyof typeof typeNames) : []
     box.close()
-    if (!Object.keys(values).length) return
+    if (typeof type === 'number' || (!Object.keys(values).length && !type.length)) return
     const what =
-      Object.keys(values).length === 1 && values.label
+      Object.keys(values).length === 1 && values.label && !type.length
         ? 'Rename the column ' + c.label + ' to ' + label
         : 'Change the column ' + label
+    // The words in the form belong to the old type.
+    if (other) for (const k of Object.keys(values)) if (k !== 'label' && k !== 'role') delete values[k]
     o.save(
       [
         c.kind === 'set'
           ? { do: 'define', set: c.id, values }
           : // The type stays, also when the first values change.
-            { do: 'measure', id: c.id, values: { type: c.type, ...values } as MeasureInput },
+            {
+              do: 'measure',
+              id: c.id,
+              values: { ...(!mixed(o.sheet, c) && { type: c.type }), ...values } as MeasureInput,
+            },
+        ...type,
       ],
       what,
     )
@@ -444,7 +487,9 @@ function settings(o: ColumnDialog, c: Column) {
   box.append(
     el('h2', {}, c.label),
     field('Name', name),
-    field('Meaning for the views', meaning),
+    holds.options.length
+      ? el('div', { class: 'ed-two' }, field('Meaning for the views', meaning), field('It holds', holds))
+      : field('Meaning for the views', meaning),
     ...(number
       ? [
           el(
@@ -556,7 +601,12 @@ export function conditionPanel(
       why.textContent = fits && !fits.ok && text ? fits.why : 'Type a value first'
       return value.focus()
     }
-    done({ column: column.value, test: t, value: text })
+    // The filter shows the number that it uses.
+    done({
+      column: column.value,
+      test: t,
+      value: fits && c.type === 'number' ? String(fits.ok && fits.value) : text,
+    })
   }
   value.addEventListener('keydown', (e) => {
     if (!suggest.key(e) && e.key !== 'Enter') return
@@ -589,19 +639,40 @@ interface PasteDialog {
   pasted: Pasted
   matches: readonly Match[]
   place: CapabilityNode
-  set: (edits: Edit[], columns: Column[], label: string, note: string) => void
+  /** `extra`: also add the names that the model does not have. */
+  set: (edits: Edit[], columns: (Column | null)[], label: string, note: string, extra: boolean) => void
   add: (lines: Line[], columns: (Column | null)[]) => void
   back: () => void
 }
 /** The user sees which pasted names the model has, and where each column goes, before something changes. */
 export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, back }: PasteDialog) {
-  const box = dialog('ed-paste', 'Paste ' + plural(pasted.lines.length, 'row'), back)
+  // In a tree, one row of the clipboard can have more than one name.
+  const what = 'Paste ' + plural(pasted.lines.length, pasted.point ? 'name' : 'row')
+  const box = dialog('ed-paste', what, back)
   const map = [...pasted.columns]
   const one = matches.filter((m) => m.nodes.length === 1).length
   const twice = matches.filter((m) => m.nodes.length > 1)
   const none = matches.filter((m) => !m.nodes.length)
   const picks = columns.filter((c) => c.kind !== 'name' && c.type !== 'series')
-  const comma = usesComma(pasted.lines.flatMap((l) => l.cells))
+  const all = pasted.lines.flatMap((l) => l.cells)
+  const sure = pasted.point || usesComma(all) !== undefined
+  /** The way to read the numbers of a pasted column, for its place in the model. */
+  const commas = new Map<string, boolean | undefined>()
+  const commaAt = (c: Column, k: number) => {
+    if (pasted.point) return false
+    const key = c.key + '\n' + k
+    if (!commas.has(key))
+      commas.set(
+        key,
+        commaIn(
+          sheet,
+          c,
+          pasted.lines.flatMap((l) => l.cells[k] ?? []),
+          all,
+        ),
+      )
+    return commas.get(key)
+  }
   const used = () => map.flatMap((c) => c ?? [])
   const cells = pasted.columns.length
   const found = matches.flatMap((m) => (m.nodes.length === 1 ? [{ n: m.nodes[0], line: m.line }] : []))
@@ -612,29 +683,31 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
   )
   const values = () => {
     let bad = 0
+    let two = ''
     const kept = new Set<string>()
-    const edits = new Map<string, Edit>()
+    const edits = new Map<string, Edit[]>()
     for (const { n, line } of found)
       pasted.lines[line].cells.forEach((text, k) => {
         const c = map[k]
         if (!c || !text) return
-        const to = read(sheet, c, text, comma)
+        const to = read(sheet, c, text, commaAt(c, k), n.id)
         if (!to.ok) return void bad++
+        if (c.type === 'number' && !sure) two ||= twoWays(text, to.value)
         // A name that comes two times gives its last value.
         const key = n.id + '\n' + c.key
         if (shows(sheet, c, n, text, to.value)) edits.delete(key)
         // A group that comes with its parts keeps the value that they give.
         else if (groups.has(n.id) && sheet.own(c, n) === undefined) kept.add(n.id)
-        else edits.set(key, put(c, n.id, to.value))
+        else edits.set(key, put(sheet, c, n.id, to.value))
       })
     const count = new Set([...edits.keys()].map((k) => k.split('\n')[0])).size
-    return { edits: [...edits.values()], bad, kept: kept.size, count }
+    return { edits: [...edits.values()].flat(), bad, two, kept: kept.size, count }
   }
   const says = el('p', { class: 'ed-says', role: 'status' })
   const go = el('button', { type: 'button', class: 'solid' }, 'Set the values')
-  const extra = el('input', { type: 'checkbox' })
+  const extra = el('input', { type: 'checkbox', onchange: () => update() })
   const update = () => {
-    const { edits, bad, kept, count } = values()
+    const { edits, bad, two, kept, count } = values()
     const doubles = new Set(used().map((c) => c.key)).size < used().length
     says.textContent = doubles
       ? 'Two columns go to the same place. Change one of them.'
@@ -650,12 +723,13 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
               (bad === 1 ? ' does' : ' do') +
               ' not fit the column, and will not change'
             : '') +
+          (two && '. ' + two) +
           '.'
-    go.disabled = doubles || !edits.length
+    go.disabled = doubles || !(edits.length || extra.checked)
     // A value that does not fit is red, so the user finds it.
     for (const [cell, text, k] of shown) {
       const c = map[k]
-      const to = c && text ? read(sheet, c, text, comma) : null
+      const to = c && text ? read(sheet, c, text, commaAt(c, k)) : null
       cell.className = to && !to.ok ? 'bad' : c ? '' : 'out'
       cell.title = to && !to.ok ? to.why : ''
     }
@@ -678,14 +752,15 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
           })
           pick.append(new Option('Leave out', ''), ...picks.map((x) => new Option(x.label, x.key)))
           pick.value = c && picks.includes(c) ? c.key : ''
-          return el('th', {}, pick)
+          const title = pasted.titles?.[k]
+          return el('th', {}, title && el('span', {}, title), pick)
         }),
       )
     : null
   // The rows with a question come first. The user must see them.
   const rows = [...twice, ...none, ...matches.filter((m) => m.nodes.length === 1)].slice(0, 200)
   box.append(
-    el('h2', {}, 'Paste ' + plural(pasted.lines.length, 'row')),
+    el('h2', {}, what),
     el(
       'p',
       {},
@@ -698,6 +773,10 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
           plural(again, 'row') +
             (again === 1 ? ' has' : ' have') +
             ' a name that comes again, and the last one counts',
+        pasted.lost &&
+          plural(pasted.lost, 'row') +
+            (pasted.lost === 1 ? ' has' : ' have') +
+            ' no name, so CapViz leaves it out',
         twice.length &&
           (twice.length === 1 ? '1 name is' : twice.length.toLocaleString('en-GB') + ' names are') +
             ' there more than one time, so CapViz leaves ' +
@@ -759,7 +838,11 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
             'label',
             { class: 'ed-check' },
             extra,
-            ' Also add the new ' + (none.length === 1 ? 'name' : 'names') + ' below ' + short(place.name),
+            ' Also add the new ' +
+              (none.length === 1 ? 'name' : 'names') +
+              (newLines(pasted.lines, matches).some((g) => g.parent)
+                ? ', each in its own parent'
+                : ' below ' + short(place.name)),
           ),
         ]
       : []),
@@ -791,20 +874,12 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
       (list.length === 1 ? list[0].label : plural(list.length, 'column')) +
       ' for ' +
       capabilities(count)
-    set(
-      edits,
-      list,
-      label,
+    const note =
       capabilities(count) +
-        (count === 1 ? ' has' : ' have') +
-        ' new values' +
-        (bad ? '. ' + plural(bad, 'cell') + ' did not fit' : ''),
-    )
-    if (extra.checked)
-      add(
-        none.map((m) => ({ ...pasted.lines[m.line], level: 1 })),
-        map,
-      )
+      (count === 1 ? ' has' : ' have') +
+      ' new values' +
+      (bad ? '. ' + plural(bad, 'cell') + ' did not fit' : '')
+    set(edits, map, edits.length ? label : '', edits.length ? note : '', extra.checked)
   })
   if (known) update()
   else if (!cells)
@@ -850,8 +925,8 @@ interface PhoneSheet {
   id: string | null
   columns: readonly Column[]
   add: (name: string) => string | null
-  /** Gives a sentence when the text does not fit. */
-  set: (c: Column, id: string, text: string) => string | null
+  /** `say` is a sentence for the user, for example when the text does not fit. */
+  set: (c: Column, id: string, text: string) => { ok: boolean; say: string }
   below: () => void
   inside: () => void
   move: () => void
@@ -894,13 +969,21 @@ export function phoneSheet(o: PhoneSheet) {
             f.classList.add(c.type)
             return f
           }
-          const input = el('input', {
-            type: 'text',
+          const long = c.type === 'text' && c.id !== 'short'
+          const input = el(long ? 'textarea' : 'input', {
+            type: long ? undefined : 'text',
+            rows: long ? 3 : undefined,
             inputmode: c.type === 'number' ? 'decimal' : undefined,
             autocomplete: 'off',
             value: n ? sheet.plain(c, n, true) : '',
-            placeholder: n && c.kind !== 'name' ? sheet.shown(c, n).text : c.kind === 'name' ? 'Name' : '',
+            placeholder:
+              c.kind === 'name'
+                ? 'Name'
+                : (n && sheet.shown(c, n).text) || (c.kind === 'link' ? linkForm : ''),
           })
+          let was = input.value
+          // The sheet is in front of the page, so what the user must know stands below the field.
+          const note = el('small', { class: 'ed-note', role: 'status' })
           const store = () => {
             const text = input.value
             if (id === null) {
@@ -909,12 +992,12 @@ export function phoneSheet(o: PhoneSheet) {
               return draw()
             }
             const now = node()
-            if (!now || text.trim() === o.sheet().plain(c, now, true).trim()) return
-            const why = o.set(c, id, text)
-            if (why) {
-              toast(why + '. The old value stays')
-              input.value = o.sheet().plain(c, now, true)
-            }
+            note.textContent = ''
+            if (!now || text === was || text.trim() === o.sheet().plain(c, now, true).trim()) return
+            const { ok, say } = o.set(c, id, text)
+            note.textContent = say
+            note.classList.toggle('bad', !ok)
+            input.value = was = o.sheet().plain(c, node() ?? now, true)
           }
           if (c.type === 'category' && n) {
             const pick = el('select', { onchange: () => o.set(c, n.id, pick.value) })
@@ -922,13 +1005,17 @@ export function phoneSheet(o: PhoneSheet) {
             pick.value = sheet.plain(c, n, true)
             return line(pick)
           }
-          if (c.type === 'names') {
+          if (c.type === 'names' && input instanceof HTMLInputElement) {
             const suggest = new Suggest(input, () => o.sheet().known(c), { many: true })
             input.addEventListener('keydown', (e) => suggest.key(e) && e.preventDefault())
           }
           input.addEventListener('change', store)
-          input.addEventListener('keydown', (e) => e.key === 'Enter' && !e.defaultPrevented && input.blur())
-          return line(input)
+          input.addEventListener('keydown', (e) => {
+            if (!long && (e as KeyboardEvent).key === 'Enter' && !e.defaultPrevented) input.blur()
+          })
+          const f = line(input)
+          f.append(note)
+          return f
         }),
       ),
       el(

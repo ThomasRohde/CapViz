@@ -1,6 +1,15 @@
-import { applyEdits, createAtlas, draw, fromTable, parseTable, toSvg, withIds } from '@trohde/capviz'
+import {
+  applyEdits,
+  createAtlas,
+  draw,
+  fromTable,
+  modelCount,
+  parseTable,
+  toSvg,
+  withIds,
+} from '@trohde/capviz'
 import type { CapabilityInput, ModelInput } from '@trohde/capviz'
-import { el, plural } from './dom.js'
+import { el } from './dom.js'
 import { samples } from './samples.js'
 import type { Card } from './store.js'
 import { loadSample } from './work.js'
@@ -69,15 +78,16 @@ export function readList(text: string, name: string): Listed | null {
   })
   const roots: CapabilityInput[] = []
   const above: { at: number; children: CapabilityInput[] }[] = []
-  let twins = 0
-  let twin = ''
+  /** The names that a place has already, in small letters, and the ones that it has more than one time. */
+  const seen = new Map<CapabilityInput[], Map<string, { name: string; times: number }>>()
   for (const { at, name } of read) {
     while (above.length && above.at(-1)!.at >= at) above.pop()
     const list = above.at(-1)?.children ?? roots
-    if (list.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
-      twins++
-      twin ||= name
-    }
+    const names = seen.get(list) ?? new Map<string, { name: string; times: number }>()
+    seen.set(list, names)
+    const had = names.get(name.toLowerCase())
+    if (had) had.times++
+    else names.set(name.toLowerCase(), { name, times: 1 })
     const children: CapabilityInput[] = []
     list.push({ name: name.slice(0, 200), children })
     above.push({ at, children })
@@ -88,12 +98,17 @@ export function readList(text: string, name: string): Listed | null {
         (children?.length ? { ...c, children: clean(children) } : c) as CapabilityInput,
     )
   if (byCode) notes.push('The numbers at the start of the lines tell the levels. They are not in the names')
-  if (twins)
+  const twins = [...seen.values()].flatMap((names) => [...names.values()].filter((n) => n.times > 1))
+  if (twins.length === 1)
     notes.push(
-      (twins === 1 ? 'One name is' : twins.toLocaleString('en-GB') + ' names are') +
-        ' two times in the same place: ' +
-        twin +
-        '. Atlas keeps both',
+      twins[0].name + ' is ' + twins[0].times + ' times in the same place. Atlas keeps all of them',
+    )
+  else if (twins.length)
+    notes.push(
+      twins.length.toLocaleString('en-GB') +
+        ' names are more than one time in the same place, for example ' +
+        twins[0].name +
+        '. Atlas keeps all of them',
     )
   return { model: withIds({ name, roots: clean(roots) }), notes }
 }
@@ -137,10 +152,23 @@ export type Origin = NonNullable<Card['origin']>
 const listExample =
   'Sales\n  Pricing\n  Quotes and orders\n  Key accounts\nOperations\n  Planning\n  Delivery'
 
+/** The text of the list, until there is a map of it. A reload or a closed window does not lose it. */
+const listKey = 'capviz-atlas-list'
+function typed(text?: string): string {
+  try {
+    if (text) localStorage.setItem(listKey, text)
+    else if (text === '') localStorage.removeItem(listKey)
+    return localStorage.getItem(listKey) ?? ''
+  } catch {
+    return ''
+  }
+}
+
 /** The way to a first model: from an example, from a list, or empty. */
 export class Start {
   readonly box = el('div', { class: 'st' })
-  private way: Way = 'example'
+  /** A text that waits is the way to go on. */
+  private way: Way = typed() ? 'list' : 'example'
   private sample = samples[0].id
   private readonly off = new Set<string>()
   private source: ModelInput | null = null
@@ -178,7 +206,8 @@ export class Start {
     'aria-label': 'The names',
     spellcheck: 'false',
     placeholder: listExample,
-    oninput: () => this.later(),
+    value: typed(),
+    oninput: () => this.wrote(),
     onkeydown: (e: KeyboardEvent) => this.indent(e),
   })
   private readonly names = el('input', {
@@ -385,6 +414,10 @@ export class Start {
       a === b ? Math.max(from, a + first) : from,
       a === b ? Math.max(from, a + first) : from + next.length,
     )
+    this.wrote()
+  }
+  private wrote() {
+    typed(this.text.value)
     this.later()
   }
 
@@ -433,12 +466,7 @@ export class Start {
         const atlas = createAtlas(read.model, { root: true })
         const levels = atlas.full.levels.length
         says.push(
-          el(
-            'p',
-            {},
-            el('b', {}, plural(atlas.full.total, 'capability', 'capabilities')),
-            ' on ' + plural(levels, 'level'),
-          ),
+          el('p', {}, el('b', {}, modelCount(atlas))),
           ...read.notes.map((n) => el('p', { class: 'st-note' }, n + '.')),
         )
         if (this.way === 'list' && levels === 1 && atlas.full.total > 1)
@@ -484,7 +512,7 @@ export class Start {
       const read = this.read()
       if (typeof read === 'string') return
       await this.done(read.model, read.origin)
-      this.text.value = ''
+      if (this.way === 'list') this.text.value = typed('')
       this.named = false
     } catch (error) {
       this.says.replaceChildren(

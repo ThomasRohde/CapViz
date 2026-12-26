@@ -4,7 +4,7 @@ import { ModelError } from '../model/types.js'
 import type { ModelInput } from '../model/types.js'
 import { readMeaning, readOwn } from './companions.js'
 import { most, tooLarge } from './grid.js'
-import { readSheets } from './reader.js'
+import { bestSheet, readSheets } from './reader.js'
 import { childOf, childrenOf, parseXml, prefixed, scanXml, xmlText } from './xml.js'
 import type { XmlNode } from './xml.js'
 import { isOldOffice, isZip, readZip } from './zip.js'
@@ -27,6 +27,8 @@ export interface Sheet {
   indents?: Record<number, number>
   /** The level of a row in the outline at the left side of Excel, from 1. */
   outline?: Record<number, number>
+  /** True for a sheet that Excel hides, when it looks more like the list of capabilities than all visible sheets. */
+  concealed?: boolean
   /** The rows that a filter or a person hides in Excel. */
   hidden?: number[]
   /** The cells with an error of Excel, such as `#REF!`. They are empty in `rows`. */
@@ -219,7 +221,7 @@ function resolve(from: string, target: string) {
 
 /** Read the visible sheets of an Excel workbook (`.xlsx` or `.xlsm`). Macros do not run. */
 export const readWorkbook = async (bytes: Uint8Array, options: ZipOptions = {}): Promise<Sheet[]> =>
-  (await readBook(bytes, options)).sheets
+  (await readBook(bytes, options)).sheets.filter((s) => !s.concealed)
 
 /** The same as `readWorkbook`, with the names of the hidden sheets. `wanted` has the hidden ones to read too. */
 export async function readBook(
@@ -282,17 +284,22 @@ export async function readBook(
   const book: Book = { strings, formats, indents, from1904: old === '1' || old === 'true' }
   const sheets: Sheet[] = []
   const hidden: string[] = []
+  const veiled: Sheet[] = []
   for (const s of childrenOf(childOf(workbook, 'sheets'), 'sheet')) {
     const name = s.attrs.name ?? 'Sheet ' + (sheets.length + 1)
-    if (s.attrs.state && s.attrs.state !== 'visible' && !wanted(name)) {
-      hidden.push(name)
-      continue
-    }
+    const secret = !!s.attrs.state && s.attrs.state !== 'visible' && !wanted(name)
+    if (secret) hidden.push(name)
     const target = related.find((r) => r.id === prefixed(s.attrs, 'id'))
     // A sheet can also be a chart or a dialog.
     if (target?.type !== 'worksheet') continue
     const xml = await part(target.path)
-    if (xml) sheets.push(readSheet(name, xml, book))
+    if (xml) (secret ? veiled : sheets).push(readSheet(name, xml, book))
+  }
+  // A list for the choices of a cell is hidden too, so only a clear list of capabilities is a question.
+  const best = bestSheet(veiled)
+  if (best && best.score > Math.max(12, (bestSheet(sheets)?.score ?? 0) + 1)) {
+    sheets.push({ ...veiled.find((s) => s.name === best.name)!, concealed: true })
+    hidden.splice(hidden.indexOf(best.name), 1)
   }
   return { sheets, hidden }
 }
