@@ -428,7 +428,7 @@ export async function show(input: Input): Promise<Result> {
           ]
         : []),
       ...(feeds.length ? [run('simulate', ...insertOption(words, '--fail', node.id), '--hours', '8')] : []),
-      ...(atlas.links.length && !inner
+      ...(atlas.written.length && !inner
         ? [run('draw', ...words, '--view', 'compass', '--set', `capability=${node.leaves[0].id}`)]
         : []),
     ],

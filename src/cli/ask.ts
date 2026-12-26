@@ -156,7 +156,7 @@ const setup = (input: Input): Omit<SimulateOptions, 'fail'> => ({
 
 /** What the model does not say, so that nobody takes a guess for a fact. */
 function guesses(atlas: Atlas, input: Input): string[] {
-  const links = atlas.full.links
+  const links = atlas.full.written
   const untimed = links.filter((l) => l.delay === undefined).length
   // A time from the user is not a guess of CapViz.
   const has = (role: string) =>
@@ -186,7 +186,7 @@ export async function simulate(input: Input): Promise<Result> {
       run('rank', ...words),
       run('find', ...words, 'WORDS'),
     ])
-  if (!atlas.full.links.length) throw noLinks(source)
+  if (!atlas.full.written.length) throw noLinks(source)
   const hours = input.number('hours')
   const start = timeOfDay(input)
   /** A moment, as a time of day or as hours after the start. */
@@ -355,7 +355,7 @@ async function picture(
 export async function rank(input: Input): Promise<Result> {
   const source = await open(input)
   const { atlas, words } = source
-  if (!atlas.full.links.length) throw noLinks(source)
+  if (!atlas.full.written.length) throw noLinks(source)
   const of = input.text('of')
   const set = of === undefined || of === 'capabilities' ? undefined : setOf(atlas, of)
   if (of !== undefined && of !== 'capabilities' && !set)

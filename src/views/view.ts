@@ -304,7 +304,7 @@ const absent: Readonly<Record<string, string>> = {
 function reason(atlas: Atlas, ch: Channel, id: string): string {
   const { name, options } = atlas
   if (ch.kind === 'links')
-    return options.level !== undefined && atlas.with({ level: undefined }).links.length
+    return options.level !== undefined && atlas.with({ level: undefined }).written.length
       ? 'Each link is inside one capability at this level. Choose a deeper level.'
       : `No capability in ${name} needs another one in it.`
   if (ch.kind !== 'set')
@@ -383,7 +383,10 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
         if (!found && ch.any) found = sets.find((s) => ch.any === true || !s.role)?.id
       }
     } else if (ch.kind === 'links')
-      found = (ch.whole ? atlas.full : atlas).links.length ? 'links' : undefined
+      // A link between two large groups is one too. The picture then stops at the level of these groups.
+      found = [atlas, ...(ch.whole ? [atlas.full] : [])].some((a) => a.links.length + a.broad.length)
+        ? 'links'
+        : undefined
     else found = atlas.input.baseline ? 'baseline' : undefined
     if (found !== undefined) encoding[ch.key] = found
     else if (!ch.optional) missing.push({ channel: ch.key, label: ch.label, hint: ch.hint })

@@ -674,6 +674,54 @@ function names(atlas: Atlas, ids: readonly string[], most = 3) {
   return list.length < 2 ? (list[0] ?? '') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]
 }
 
+/** The names of all that come first together. One of them alone is not "the first one". */
+const tied = (atlas: Atlas, ids: readonly string[]) => names(atlas, ids, ids.length > 3 ? 2 : 3)
+
+/**
+ * What is down for too long. A capability without a tolerance is not in time: the model does not know it, and the
+ * sentence says so.
+ */
+function late({ outages, breaches }: Simulation, atlas: Atlas): string {
+  const unknown = outages.filter((o) => o.tolerance === undefined).length
+  const rest = unknown
+    ? ` ${written(unknown)} of the ${written(outages.length)} that stop ${unknown === 1 ? 'has' : 'have'} no tolerance.`
+    : ''
+  const ids = new Set(breaches.map((b) => b.id))
+  if (!ids.size)
+    return unknown
+      ? 'No capability with a tolerance is down longer than it.' + rest
+      : 'No capability is down longer than its tolerance.'
+  const [{ hour }] = breaches
+  const first = [...new Set(breaches.filter((b) => b.hour - hour < 1e-9).map((b) => b.id))]
+  const [is, it] =
+    ids.size === 1
+      ? [' is down longer than its tolerance. ', 'It is ']
+      : [
+          ' are down longer than their tolerance. ',
+          first.length === 1 ? 'The first one is ' : 'The first ones are ',
+        ]
+  return (
+    plural(ids.size, 'capability', 'capabilities') +
+    is +
+    it +
+    `${tied(atlas, first)}, after ${duration(hour)}.` +
+    rest
+  )
+}
+
+/** The capabilities that a buffer saves, with all that had the least time left. */
+function savedText({ saved }: Simulation, atlas: Atlas): string {
+  const [{ id, left }] = saved
+  if (saved.length === 1) return `The buffer saves ${names(atlas, [id])}. Its supplier is back in time.`
+  const closest = saved.filter((x) => x.left - left < 1e-9).map((x) => x.id)
+  return (
+    `Buffers save ${written(saved.length)} capabilities. ` +
+    (closest.length === 1 ? 'The closest call is ' : 'The closest calls are ') +
+    tied(atlas, closest) +
+    (left ? `, with ${duration(left)} left.` : ', with no time left.')
+  )
+}
+
 function findingsOf(s: Simulation, atlas: Atlas): SimulationFinding[] {
   const out: SimulationFinding[] = []
   const find = (text: string, nodes: string[]) => out.push({ text, nodes })
@@ -716,23 +764,8 @@ function findingsOf(s: Simulation, atlas: Atlas): SimulationFinding[] {
       worst.ids,
     )
   }
-  if (breaches.length) {
-    const ids = [...new Set(breaches.map((b) => b.id))]
-    const [b] = breaches
-    find(
-      (ids.length === 1
-        ? '1 capability is down longer than its tolerance'
-        : written(ids.length) + ' capabilities are down longer than their tolerance') +
-        '. ' +
-        (ids.length === 1 ? 'It is ' : 'The first one is ') +
-        names(atlas, [b.id]) +
-        ', after ' +
-        duration(b.hour) +
-        '.',
-      ids,
-    )
-  } else if (outages.some((o) => o.tolerance !== undefined))
-    find('No capability is down longer than its tolerance.', [])
+  if (breaches.length || outages.some((o) => o.tolerance !== undefined))
+    find(late(s, atlas), [...new Set(breaches.map((b) => b.id))])
   // The repair is not the end. How long does the rest need?
   const repaired = Math.max(...s.faults.map((f) => f.at + f.hours))
   const back = outages.map((o) => o.stops.at(-1)!.to ?? Infinity)
@@ -754,19 +787,11 @@ function findingsOf(s: Simulation, atlas: Atlas): SimulationFinding[] {
         ' down together.',
       s.at(peak.hour).down,
     )
-  if (saved.length && out.length < 5) {
-    const [closest] = saved
+  if (saved.length && out.length < 5)
     find(
-      saved.length === 1
-        ? 'The buffer saves ' + names(atlas, [closest.id]) + '. Its supplier is back in time.'
-        : 'Buffers save ' +
-            written(saved.length) +
-            ' capabilities. The closest call is ' +
-            names(atlas, [closest.id]) +
-            (closest.left ? ', with ' + duration(closest.left) + ' left.' : ', with no time left.'),
+      savedText(s, atlas),
       saved.map((x) => x.id),
     )
-  }
   if (out.length < 2) {
     const [o] = outages
     find(names(atlas, [o.id]) + ' is down for ' + duration(o.hours) + '.', [o.id])
@@ -798,7 +823,10 @@ export function rank(model: Atlas | AtlasInput, options: RankOptions = {}): Rank
   const cold = setup.coldStart === undefined ? undefined : toMinutes(setup.coldStart)
   const sources: Source[] =
     of === 'capabilities'
-      ? (shown === atlas ? setup.places.nodes : shown.leaves).map((n) => sourceOf(atlas, n.id))
+      ? (shown.options.level === undefined
+          ? setup.places.nodes.filter((n) => shown === atlas || shown.find(n.id))
+          : shown.leaves
+        ).map((n) => sourceOf(atlas, n.id))
       : items(atlas, of)
   const end = toMinutes(setup.until)
   // A fault of more than one capability can cut a team, so its number is a mark on each of them.

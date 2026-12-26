@@ -6,7 +6,7 @@ import type { Node } from '../model/types.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
 import type { Attrs, Mark } from '../scene/node.js'
 import { clamp } from '../scene/geometry.js'
-import { delayText, followsAll, rankText, retell, shareInside } from './outage-words.js'
+import { delayText, followsAll, rankText, shareInside } from './outage-words.js'
 import { decimal, defineView, support } from './view.js'
 import type { Context, Data } from './view.js'
 
@@ -877,7 +877,7 @@ export const outage = defineView({
     const others = s.outages.filter((o) => !own.has(o.id))
     s.findings.forEach((f, i) => {
       const inside = i ? '' : shareInside(c.atlas, others.filter((o) => see(o.id)).length, others.length)
-      if (i < 4 || !place) c.find(retell(f.text, s, c.atlas.full) + inside, nodesOf(f.nodes))
+      if (i < 4 || !place) c.find(f.text + inside, nodesOf(f.nodes))
       if (i === 0 && place) c.find(place, nodesOf([source]))
     })
     const open = unknown(c, s)

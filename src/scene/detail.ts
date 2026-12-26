@@ -1,4 +1,5 @@
 import type { Atlas } from '../model/atlas.js'
+import { levelsOf } from '../model/count.js'
 import { Data, support } from '../views/view.js'
 import type { Encoding, View } from '../views/view.js'
 
@@ -89,7 +90,7 @@ export function detailed(
       if (size <= room) return next
     }
     // Nothing fits, so the least that the view can draw is the best.
-    for (let level = 1; level < last; level++) {
+    for (let level = 1; level <= last; level++) {
       const next = atlas.with({ level })
       if (support(next, view, encode).ready) return next
     }
@@ -108,6 +109,5 @@ export function stoppedAt(
   const end = lastLevel(asked, view)
   if (wish === undefined || Math.min(wish, asked.levels.length) <= end || drawn.options.level !== end)
     return undefined
-  const above = asked.trail.length + (asked.root ? 1 : 0)
-  return `The model gives its links at level ${above + end}, so this picture stops there.`
+  return `The model gives its links at level ${levelsOf(drawn).shown}, so this picture stops there.`
 }

@@ -1,8 +1,7 @@
 import type { Atlas } from '../model/atlas.js'
 import { levelEnd } from '../model/count.js'
-import { duration } from '../model/simulate.js'
-import type { Ranked, Simulation } from '../model/simulate.js'
-import { decimal, count, list } from './view.js'
+import type { Ranked } from '../model/simulate.js'
+import { decimal } from './view.js'
 import type { Context } from './view.js'
 
 // A failure does not stop at the edge of an opened part. So the numbers of a failure are those of the full model,
@@ -44,55 +43,6 @@ export function rankText(atlas: Atlas, all: readonly Ranked[], id: string): stri
     `It is ${place} failures of the same length${levelEnd(atlas)}` +
     (inside ? `, and ${inside} in ${atlas.name}.` : '.')
   )
-}
-
-/** The names of all that come first together, when only the first one of a list in order is not enough. */
-const tied = (names: readonly string[]) => (names.length > 3 ? list(names, 2) : list(names, 3))
-
-/**
- * What is down for too long. A capability without a tolerance is not in time: the model does not know it, and the
- * sentence says so.
- */
-function late(s: Simulation, name: (id: string) => string): string {
-  const all = s.outages.length
-  const unknown = s.outages.filter((o) => o.tolerance === undefined).length
-  const rest = unknown
-    ? ` ${decimal(unknown)} of the ${decimal(all)} that stop ${unknown === 1 ? 'has' : 'have'} no tolerance.`
-    : ''
-  const ids = [...new Set(s.breaches.map((b) => b.id))]
-  if (!ids.length)
-    return unknown
-      ? 'No capability with a tolerance is down longer than it.' + rest
-      : 'No capability is down longer than its tolerance.'
-  const [{ hour }] = s.breaches
-  const first = [...new Set(s.breaches.filter((b) => b.hour - hour < 1e-9).map((b) => b.id))].map(name)
-  const one = ids.length === 1
-  return (
-    count(ids.length, 'capability') +
-    (one ? ' is down longer than its tolerance. ' : ' are down longer than their tolerance. ') +
-    (one ? 'It is ' : first.length === 1 ? 'The first one is ' : 'The first ones are ') +
-    `${tied(first)}, after ${duration(hour)}.` +
-    rest
-  )
-}
-
-/** The capabilities that a buffer saves, with all that had the least time left. */
-function saved({ saved: calls }: Simulation, name: (id: string) => string): string {
-  const [{ left }] = calls
-  const closest = calls.filter((x) => x.left - left < 1e-9).map((x) => name(x.id))
-  return (
-    `Buffers save ${count(calls.length, 'capability')}. ` +
-    (closest.length === 1 ? 'The closest call is ' : 'The closest calls are ') +
-    tied(closest) +
-    (left ? `, with ${duration(left)} left.` : ', with no time left.')
-  )
-}
-
-/** A sentence of `simulate`, for a picture. It names a tie, and it says what the model does not know. */
-export function retell(text: string, s: Simulation, full: Atlas): string {
-  const name = (id: string) => full.find(id)?.short ?? id
-  if (/ down longer than (its|their) tolerance\./.test(text)) return late(s, name)
-  return /^Buffers save \d/.test(text) ? saved(s, name) : text
 }
 
 /** What the picture uses for a link without a delay. A model with all its delays has no such sentence. */
