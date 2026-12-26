@@ -27,12 +27,14 @@ export interface Item {
 }
 
 let down = false
-for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'pointermove'] as const)
+/** What tells that a button went up. WebKit on Linux gives only `mouseup` for the right one. */
+const ups = ['pointerup', 'mouseup', 'pointercancel', 'pointermove'] as const
+addEventListener('pointerdown', () => (down = true), { capture: true, passive: true })
+for (const type of ups)
   addEventListener(
     type,
     (e) => {
-      if (type === 'pointerdown') down = true
-      else if (type !== 'pointermove' || !e.buttons) down = false
+      if (type !== 'pointermove' || !e.buttons) down = false
     },
     { capture: true, passive: true },
   )
@@ -44,7 +46,7 @@ for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'pointermove'] 
 export function released(run: () => void) {
   if (!down) return run()
   const stop = new AbortController()
-  for (const type of ['pointerup', 'pointercancel', 'pointermove'])
+  for (const type of ups)
     addEventListener(
       type,
       () => {
