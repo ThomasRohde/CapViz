@@ -795,12 +795,10 @@ export function notUsed(
   )
   // `Who looks after the runway?` wants a name, and a picture of its work has none.
   const wanted = duty.exec(plain)?.[0]
-  if (
-    wanted &&
-    !peopleOf(atlas).some((p) => said.text.includes(p)) &&
-    !/\b(?:no|nobody)\b/i.test(said.text)
-  )
-    return duty.exec(question)?.[0] ?? wanted
+  const nameless =
+    wanted && !peopleOf(atlas).some((p) => said.text.includes(p)) && !/\b(?:no|nobody)\b/i.test(said.text)
+      ? split(duty.exec(question)?.[0] ?? wanted)
+      : []
   const text = [said.text, view.question, ...names.map(nameOf)].join('. ')
   const left = leftOver(plain, u.names, { ...said, text }, atlas, namesOf(atlas).words)
   const ends = (w: string) => new RegExp(`\\b${w}\\s*(?:[^\\p{L}\\s]|$|and\\b|or\\b)`, 'iu').test(plain)
@@ -811,7 +809,7 @@ export function notUsed(
     // `Where are we weak?` asks what the view tells, and `weak capabilities` chooses some of them.
     return chooses(w) && !(isJudging(w) && ends(w))
   })
-  if (open.length) return unusedText(question, plain, open)
+  if (nameless.length || open.length) return unusedText(question, plain, [...nameless, ...open])
   // The headline of a picture does not count what a question wants to count.
   return /^\W*how many\b/i.test(plain) ? 'how many' : undefined
 }

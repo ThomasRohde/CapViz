@@ -107,11 +107,11 @@ Atlas is now a place to keep your model, and not only to look at it. There are n
 - When only some parts of a group have a target, a view could show a target above the scale, such as 8.6 on a scale to 5. Now it stays on the scale, and the capability gives its exact gap and the number of parts with both values.
 - [Round table](docs/views.md#round-table) kept its list of owners when you added or removed the links.
 - [Jigsaw](docs/views.md#jigsaw) and [Clockwork](docs/views.md#clockwork) stopped with an error in a very small space, such as 420 by 180 pixels.
-- **[Compass](docs/views.md#compass) counted other links than the panel in an opened part.** When your model has the links at a group, Compass gave its parts only a few of them. Now a part has all links of its group, and a sentence says so.
+- **[Compass](docs/views.md#compass) counted other links than the panel in an opened part.** When your model has the links at a group, Compass gave its parts only a few of them. Now a part has all links of its group, and a sentence says so. A part counts once when a failure reaches it and its group.
 - **A system that loses support in some weeks counted as supported.** In [Bedrock](docs/views.md#bedrock) and Compass, support that ends within 12 months now ends soon. The legend gives this limit, and a sentence names the first systems. "Eliminate" is a decision, and no longer the end of support.
 - Bedrock names the systems that carry no capability. Compass has a legend for the state of the systems.
 - [Regatta](docs/views.md#regatta) says that its mean at a later date counts the part of the work that is done, and gives the mean without it. It counts all projects that have ended, as Loom does.
-- A model with only a month as its date, such as November 2026, now has the last day of that month. Before, it had the first one, so a project that ended on 23 November still worked.
+- A model with only a month as its date, such as November 2026, now has the last day of that month. Before, it had the first one, so a project that ended on 23 November still worked. A project that ends on the day of the model has ended, as the support of a system has.
 - On the map, a project that has ended has no sign, and a sentence says so.
 - A very small gap to the target is 0.02 on the map, and not 0. So the map and [Iris](docs/views.md#iris) count the same capabilities at the target.
 - [Cell division](docs/views.md#cell-division) takes a third of the time in a model with some hundreds of capabilities.

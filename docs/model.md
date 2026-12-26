@@ -131,7 +131,7 @@ The bands are for the numbers that you see. A group with a sum, such as a cost, 
 
 **Times.** The values of `tolerance` and `restart` are in hours. For another unit, write it in `measures`: `"unit": "minutes"`, `"days"` or `"weeks"`.
 
-**Ages.** For a date, CapViz shows the age. It counts back from `asOf`, a date at the top level of the model. An `asOf` with only a month, such as `2026-11`, is the last day of that month, also for projects and for the support of systems. Without `asOf`, it counts back from the latest date in the data. So the picture does not change when you open it next month. `asOfKind: 'import'` says that nothing told the date, and that `asOf` is the day of the import. An app in which a person changes the model can give the date of today instead: `createAtlas(model, { now: '2026-12-26' })`.
+**Ages.** For a date, CapViz shows the age. It counts back from `asOf`, a date at the top level of the model. An `asOf` with only a month, such as `2026-11`, is the last day of that month. A project and the support of a system have ended on the day in `end`, and an `end` with only a month is also its last day. Without `asOf`, it counts back from the latest date in the data. So the picture does not change when you open it next month. `asOfKind: 'import'` says that nothing told the date, and that `asOf` is the day of the import. An app in which a person changes the model can give the date of today instead: `createAtlas(model, { now: '2026-12-26' })`.
 
 ## Links
 

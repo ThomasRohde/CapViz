@@ -59,6 +59,13 @@ test('Compass tells when only some links are its own', () => {
   assert.match(text, /A failure reaches Part b3\.1 in four hours or less\./)
 })
 
+test('a part counts once when a failure reaches its group and the part itself', () => {
+  const both = createAtlas(groups([{ from: 'a1', to: 'b1.2', delay: 1 }])).with({ focus: 'a1' })
+  const text = says(both, 'compass', { params: { capability: 'a1.2' } })
+  assert.match(text, /reaches Group a2 and Part b1\.2 in Group b1 in four hours or less\./)
+  assert.match(text, /At the lowest level, this is 8 of 24 capabilities\./)
+})
+
 test('a group with a link of its own can be the centre of Compass', () => {
   // Almost all links are between parts, so the picture shows the parts.
   const model = groups()
@@ -244,7 +251,8 @@ test('a model with only a month has the last day of that month, for projects, su
           { id: 'p1', name: 'Early', start: '2026-01-10', end: '2026-10-31', capabilities: ['b'] },
           { id: 'p2', name: 'Inside', start: '2026-01-10', end: '2026-11-23', capabilities: ['c'] },
           { id: 'p3', name: 'Month', start: '2026-01', end: '2026-11', capabilities: ['e'] },
-          { id: 'p4', name: 'Later', start: '2026-01-10', end: '2026-12-02', capabilities: ['e'] },
+          { id: 'p4', name: 'Day', start: '2026-01', end: '2026-11-30', capabilities: ['e'] },
+          { id: 'p5', name: 'Later', start: '2026-01-10', end: '2026-12-01', capabilities: ['e'] },
         ],
       },
       systems: {
@@ -253,18 +261,24 @@ test('a model with only a month has the last day of that month, for projects, su
           { id: 's1', name: 'Gone', state: 'Invest', end: '2026-11-20', capabilities: ['b'] },
           { id: 's2', name: 'Soon', state: 'Invest', end: '2027-11-30', capabilities: ['b'] },
           { id: 's3', name: 'Good', state: 'Invest', end: '2027-12-01', capabilities: ['b'] },
+          { id: 's4', name: 'Day', state: 'Invest', end: '2026-11-30', capabilities: ['b'] },
+          { id: 's5', name: 'Month', state: 'Invest', end: '2026-11', capabilities: ['b'] },
         ],
       },
     },
   }
   for (const asOf of ['2026-11', '2026-11-30']) {
     const atlas = createAtlas({ ...model, asOf })
-    assert.match(says(atlas, 'loom'), /2 of 4 programmes have ended: Early and Inside\./, asOf)
-    assert.match(says(atlas, 'regatta'), /2 projects are over/, asOf)
+    assert.match(
+      says(atlas, 'loom'),
+      /4 of 5 programmes have ended: Early, Inside, Month and 1 more\./,
+      asOf,
+    )
+    assert.match(says(atlas, 'regatta'), /4 projects are over/, asOf)
     const set = atlas.sets.get('systems')
     assert.deepEqual(
       set.items.map((i) => supportOf(atlas, set, i)),
-      [2, 1, 0],
+      [2, 1, 0, 2, 2],
       asOf,
     )
   }

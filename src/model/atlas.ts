@@ -21,7 +21,7 @@ import type {
 
 const reserved = new Set(['id', 'name', 'short', 'description', 'children', 'collapsed'])
 /** `2026-11`, without a day. */
-export const isMonth = (v: string) => /^\d{4}-\d{2}$/.test(v)
+export const isMonth = (v: unknown): v is string => /^\d{4}-\d{2}$/.test(String(v))
 /** `2026-11` or `2026-11-30`, at the start of a text. */
 export const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}(-\d{2})?/.test(v)
 
@@ -31,10 +31,10 @@ export function toMonths(date: string) {
   return y * 12 + (m - 1) + ((d || 1) - 1) / 31
 }
 
-/** The day of a model. One with only a month, such as `2026-11`, has the values of the last day of that month. */
-function dayNumber(asOf: string) {
-  const [y, m] = asOf.split('-').map(Number)
-  return toMonths(isMonth(asOf) ? asOf + '-' + new Date(Date.UTC(y, m, 0)).getUTCDate() : asOf)
+/** Months since year 0, for the day of a model or for an end. Only a month, such as `2026-11`, is its last day. */
+export function dayNumber(date: string) {
+  const [y, m] = date.split('-').map(Number)
+  return toMonths(isMonth(date) ? date + '-' + new Date(Date.UTC(y, m, 0)).getUTCDate() : date)
 }
 
 export interface AtlasOptions {

@@ -303,31 +303,17 @@ const named = 'January February March April May June July August September Octob
 )
 /** The date of the data in words. */
 interface Today {
-  /** `before 26 December 2026` */
-  before: string
-  /** `by 26 December 2026`, so this day counts too. */
+  /** `by 26 December 2026`: what starts or ends on this day counts too. */
   by: string
   after: string
   on: string
-  /** `after 25 December 2026`, so today counts too. */
-  still: string
 }
 function todayOf(atlas: Atlas): Today {
   const today = atlas.today()
   const now = Math.floor(today)
   const day = Math.round((today - now) * 31) + 1
-  const text = (back: number) => {
-    const d = new Date(Date.UTC(Math.floor(now / 12), now % 12, day - back))
-    return `${d.getUTCDate()} ${named[d.getUTCMonth()]} ${d.getUTCFullYear()}`
-  }
-  const at = text(0)
-  return {
-    before: `before ${at}`,
-    by: `by ${at}`,
-    after: `after ${at}`,
-    on: `on ${at}`,
-    still: `after ${text(1)}`,
-  }
+  const at = `${day} ${named[now % 12]} ${Math.floor(now / 12)}`
+  return { by: `by ${at}`, after: `after ${at}`, on: `on ${at}` }
 }
 
 type Moment = readonly [RegExp, (now: Today) => string]
@@ -339,7 +325,7 @@ const moments: readonly Moment[] = [
   ],
   [
     /\b(?:have|has|are|is|did|do) not (?:yet )?(?:been )?(?:finished|completed|delivered|done|ended|closed)(?: yet)?\b/gi,
-    (now) => `end ${now.still}`,
+    (now) => `end ${now.after}`,
   ],
   [
     /\b(?:(?:have|has|are|is|did) (?:we |already )*(?:started|begun|begin|start))\b(?: already)?(?! (?:before|after|in|since|by|on)\b)/gi,
@@ -347,10 +333,10 @@ const moments: readonly Moment[] = [
   ],
   [
     /\b(?:(?:have|has|are|is|did) (?:we |already |now |been )*(?:finished|completed|delivered|done|ended|over|closed|finish|complete|deliver))\b(?: already| now)?(?! (?:before|after|in|since|by|on)\b)/gi,
-    (now) => `end ${now.before}`,
+    (now) => `end ${now.by}`,
   ],
   // `Which projects ended?`
-  [/\b(?:already )?(?:finished|completed|ended)(?: already)?(?=\W*$)/gi, (now) => `end ${now.before}`],
+  [/\b(?:already )?(?:finished|completed|ended)(?: already)?(?=\W*$)/gi, (now) => `end ${now.by}`],
   [
     /\b(?:are |is |do we )?(?:currently |already )?(?:run|running|active|ongoing|under way|underway|going on|in progress)(?: (?:right now|now|at the moment|today|currently|at present))*(?=\W*$)/gi,
     (now) => `run ${now.on}`,

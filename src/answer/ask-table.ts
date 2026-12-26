@@ -1,5 +1,5 @@
-import { isMonth } from '../model/atlas.js'
 import type { Atlas } from '../model/atlas.js'
+import { lastDay } from '../model/support.js'
 import type { ItemSet, Measure, Node } from '../model/types.js'
 import { namesOf } from './ask-names.js'
 import type { Match } from './ask-names.js'
@@ -517,10 +517,11 @@ function isIn(t: Thing, set: ItemSet, time: Time, kind: 'start' | 'end' | 'run')
   const [start, end] = [dateOf(set, 'start')?.of(t), dateOf(set, 'end')?.of(t)]
   if (kind === 'start') return start !== undefined && start >= time.from && start < time.to
   if (end === undefined) return false
-  // A project that ends in a month without a day lasts to the end of this month.
-  const last = time.day && set.role !== 'systems' && isMonth(dateIn(t, 'end')) ? end + 1 - 1 / 31 : end
-  // The last month of a project is a month in which it runs.
-  return last >= time.from && (kind === 'run' ? (start ?? -Infinity) : last) < time.to
+  // An end in a month without a day is the last day of this month.
+  const last = time.day ? lastDay(t.item!) : end
+  if (kind === 'end') return last >= time.from && last < time.to
+  // The last month of a project is a month in which it runs, and on the day of its end it is over.
+  return (start ?? -Infinity) < time.to && (time.day ? last >= time.from + 1 / 32 : last >= time.from)
 }
 
 /** The things with their start or their end in a time, such as the projects that end in 2027. */
@@ -1017,6 +1018,8 @@ function beyond(
 
 /** Two named things side by side: `Is Payments more mature than Lending?` */
 function compared(question: string, s: Sentence, given: readonly Match[], atlas: Atlas): Told | undefined {
+  // One name two times is no comparison.
+  if (new Set(given.map(nameOf)).size < given.length) return undefined
   let names = given
   // `Is Payments or Lending more mature?` wants a name, and not yes or no.
   const asks = /^(?:is|are|does|do|has|have)\b.*\bthan\b/.test(s.text)

@@ -1,5 +1,6 @@
 import type { Atlas } from '../model/atlas.js'
 import { allLevels, levelEnd, levelName, shareOf } from '../model/count.js'
+import { lastDay } from '../model/support.js'
 import type { Item, ItemSet, Measure, Node } from '../model/types.js'
 import { sum } from '../scene/geometry.js'
 import { decimal } from './view.js'
@@ -13,14 +14,14 @@ import { decimal } from './view.js'
 const eps = 1e-9
 
 /**
- * True when a programme ended before the date of the model. Without an end or without that date, nobody knows, so
- * it still counts. A month without a day lasts to its end.
+ * True when a programme has ended on the date of the model. One that ends on this day has ended, as the support of a
+ * system has. Without an end or without that date, nobody knows, so it still counts. A month without a day lasts to
+ * its end.
  */
 export function isOver(atlas: Atlas, set: ItemSet, item: Item): boolean {
   const today = set.dated ? atlas.today() : 0
   if (!today || item.end === undefined) return false
-  const month = /^\d{4}-\d{2}$/.test(String(item.data.end))
-  return month ? item.end + 1 <= today + eps : item.end < today - eps
+  return lastDay(item) <= today + eps
 }
 
 /**

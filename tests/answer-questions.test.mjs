@@ -430,7 +430,7 @@ test('the thing that stops is the one after "if", and not the word "risk"', () =
 test('a picture that is only near to the question says which words it does not use', () => {
   const near = (question) => answer(question, bank.atlas).note
   assert.equal(near('How busy are we in March?'), 'March')
-  assert.equal(near('Who owns the most?'), 'most')
+  assert.equal(near('Who owns the most?'), 'Who owns the most')
   assert.equal(near('Which systems carry important capabilities?'), 'important')
   assert.equal(near('What if Payment processing fails for 3 days?'), '3 days')
   // These ask what the picture tells, in other words.

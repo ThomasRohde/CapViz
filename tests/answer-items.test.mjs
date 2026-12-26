@@ -162,11 +162,8 @@ test('a list counts all that is in it, also what has no capability', () => {
 
 test('what is over, what runs and what starts later goes to the day of the data', () => {
   for (const [question, answer] of [
-    [
-      'Which projects are finished already?',
-      '1 of the 4 projects ended before 26 December 2026: Winter ready',
-    ],
-    ['Which projects have ended?', '1 of the 4 projects ended before 26 December 2026: Winter ready'],
+    ['Which projects are finished already?', '1 of the 4 projects ended by 26 December 2026: Winter ready'],
+    ['Which projects have ended?', '1 of the 4 projects ended by 26 December 2026: Winter ready'],
     // A project that starts today has started, and one that ends in December runs to its last day.
     [
       'Which projects have started?',
@@ -191,6 +188,16 @@ test('what is over, what runs and what starts later goes to the day of the data'
     ],
   ])
     assert.equal(says(question), answer)
+  // On the day of its end, a project is over and does not run any more. A month is its last day.
+  const later = createAtlas({ ...input, asOf: '2026-12' })
+  assert.equal(
+    says('Which projects have ended?', later),
+    '2 of the 4 projects ended by 31 December 2026: Winter ready and Clear signs',
+  )
+  assert.equal(
+    says('Which projects are running now?', later),
+    '2 of the 4 projects run on 31 December 2026: Cyber lift and New baggage hall',
+  )
   // Without a date of the data, nobody can say what is over.
   const { asOf: _, ...undated } = input
   const { fact, lacks } = ask('Which projects are finished already?', createAtlas(undated))

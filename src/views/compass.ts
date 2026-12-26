@@ -474,8 +474,10 @@ function failure(c: Context, wide: Atlas, me: Node, east: readonly Link[]) {
   const wave = wide.memo('wave ' + start.id, () => reach(start))
   const soon = (l: Node) => (wave.at(l) ?? Infinity) <= 4
   // A supplier can be a group, and one part of it is not enough to stop its customers.
-  const fast = east.filter((l) => l.delay !== undefined && l.delay <= 4 && soon(l.to)).map((l) => l.to)
-  const direct = new Set([start, ...fast])
+  const near = east.filter((l) => l.delay !== undefined && l.delay <= 4 && soon(l.to)).map((l) => l.to)
+  const direct = new Set([start, ...near])
+  // A link can go to a group, and another one to a part of it. This part counts once.
+  const fast = near.filter((l) => !l.parent || !wide.path(l.parent).some((n) => direct.has(n)))
   // A model without a delay has steps, and not hours.
   const others = east.some((l) => l.delay !== undefined)
     ? wide.leaves.filter((l) => soon(l) && !wide.path(l).some((n) => direct.has(n)))
