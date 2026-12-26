@@ -186,7 +186,10 @@ test('a removed capability takes its cost out of the groups that have their own'
       },
     ],
   }
-  const [remove, keep] = [{ do: 'remove', id: 'credit' }, { do: 'remove', id: 'credit', add: [] }]
+  const [remove, keep] = [
+    { do: 'remove', id: 'credit' },
+    { do: 'remove', id: 'credit', add: [] },
+  ]
   assert.equal(applyEdits(bank, [remove]).roots[0].cost, 45)
   assert.equal(applyEdits(bank, [remove]).roots[0].maturity, 3, 'a mean is no sum')
   assert.equal(applyEdits(bank, [keep]).roots[0].cost, 60)
