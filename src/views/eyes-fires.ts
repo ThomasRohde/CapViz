@@ -295,7 +295,8 @@ export function makeClearing(
   dark: number,
   timeText: (i: Item) => string,
 ): Clearing {
-  if (!items.length) return { high: Math.round(c.height * sharesOf(c, dark).most), fires: [], others: [] }
+  // Without a fire, the forest has all of the space.
+  if (!items.length) return { high: Math.round(c.height * 0.94), fires: [], others: [] }
   const { homes, part, cut } = choose(c, items, who, dark)
   const high = Math.round(c.height * part)
   const others = items.filter((i) => !homes.has(i))

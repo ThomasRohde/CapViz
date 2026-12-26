@@ -4,6 +4,8 @@ import { clamp, mean, range, sum } from '../scene/geometry.js'
 import { month } from './parts.js'
 import { decimal } from './view.js'
 import type { Data } from './view.js'
+import { idleText, lift, piecesOf } from './work.js'
+import type { Piece } from './work.js'
 
 /*
  * What the picture says, without the picture: where each capability is, where it was, and where the projects
@@ -20,18 +22,10 @@ export interface Leg {
   from: number
   to: number
 }
-/** A capability at the lowest level of the full model. */
-export interface Part {
-  node: Node
-  now?: number
-  goal?: number
+/** A capability at the lowest level of the full model, with its projects that are not over in the order of their ends. */
+export interface Part extends Piece {
   before?: number
-  /** What is missing to the target. It is 0 at the target, above it, and when a value is missing. */
-  gap: number
-  /** The projects that are not over, in the order in which they end. */
   legs: Leg[]
-  /** The projects that ended before the date of the model. */
-  over: Item[]
 }
 /** A project on the course of a boat: when it ends, and what the boat reaches then. */
 export interface Stop {
@@ -72,6 +66,8 @@ export interface Season {
   planned: boolean
   /** The projects that are not over and change something here, in the order in which they end. */
   items: Item[]
+  /** Why no project works in the picture, or an empty text. */
+  idle: string
   moments: Moment[]
   /** The end of the last project, or undefined when no project is known. */
   last?: number
@@ -112,7 +108,13 @@ const crewOf = (parts: Part[], now: number | undefined, goal: number | undefined
 export function placeAt(boat: Crew, time: number): number | undefined {
   const { now, moved, known } = boat
   if (now === undefined) return undefined
-  return now + sum(moved.map((p) => gained(p, time))) / Math.max(1, known)
+  return (
+    now +
+    lift(
+      moved.map((p) => gained(p, time)),
+      known,
+    )
+  )
 }
 
 /** `idle` is a boat of a model without projects: nobody knows if it has wind. */
@@ -231,19 +233,19 @@ export const readSeason = (data: Data): Season =>
     const old = data.has('baseline') ? memory(atlas, maturity.id) : () => undefined
     // A model without a date starts with its first project.
     const starts = (set?.items ?? [])
-      .map((i) => i.start ?? (i.end === undefined ? undefined : i.end - 1))
+      .map((i) => (i.end !== undefined && !((i.start ?? i.end) < i.end) ? i.end - 1 : i.start))
       .filter((t) => t !== undefined)
     const today = (set?.dated && atlas.today()) || Math.min(...(starts.length ? starts : [0]))
+    // A project that ends in the month of the model still works. Its buoy is at the end of that month.
+    const near = new Map(
+      (set?.items ?? [])
+        .filter((i) => endOf(i) <= today)
+        .map((i): [Item, Item] => [i, { ...i, end: Math.floor(today) + 1 - 1e-6 }]),
+    )
 
-    const work = new Map<Node, Item[]>()
-    for (const item of set?.items ?? [])
-      for (const node of item.nodes) work.set(node, [...(work.get(node) ?? []), item])
-    const partOf = (node: Node): Part => {
-      const now = full.number(maturity.measure, node),
-        goal = full.number(target.measure, node)
-      const gap = now === undefined || goal === undefined ? 0 : Math.max(0, goal - now)
-      const all = work.get(node) ?? []
-      const live = gap > eps ? all.filter((i) => endOf(i) > today) : []
+    const pieces = piecesOf(atlas, maturity.measure, target.measure, set)
+    const partOf = (piece: Piece): Part => {
+      const live = piece.gap > eps ? piece.live.map((i) => near.get(i) ?? i) : []
       live.sort((a, b) => endOf(a) - endOf(b) || a.index - b.index)
       let from = today
       const legs = live.map((item): Leg => {
@@ -252,11 +254,11 @@ export const readSeason = (data: Data): Season =>
         from = to
         return leg
       })
-      return { node, now, goal, gap, legs, before: old(node), over: all.filter((i) => endOf(i) <= today) }
+      return { ...piece, legs, before: old(piece.node) }
     }
 
     const boats = atlas.leaves.map((node): Boat => {
-      const parts = (full.find(node.id) ?? node).leaves.map(partOf)
+      const parts = pieces(node).map(partOf)
       const boat: Boat = {
         ...crewOf(parts, maturity.of(node), target.of(node)),
         node,
@@ -280,6 +282,7 @@ export const readSeason = (data: Data): Season =>
       digits: digitsFor(fleet.now ?? 0, placeAt(fleet, never) ?? 0),
       planned: set !== undefined,
       items,
+      idle: idleText(atlas, data.set('programmes'), 'project'),
       moments: items.length ? momentsOf(set, items, today, !!set?.dated && atlas.today() > 0) : [],
       last: items.length ? Math.max(...items.map(endOf)) : undefined,
       history: parts.some((p) => p.before !== undefined && p.now !== undefined),
