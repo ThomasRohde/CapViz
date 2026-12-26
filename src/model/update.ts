@@ -2795,7 +2795,10 @@ export interface Merged {
  */
 export function mergeModels(base: ModelInput, mine: ModelInput, theirs: ModelInput): Merged {
   const plan = planUpdate(mine, theirs, { base, exact: true, whole: true })
-  return { model: applyPlan(mine, plan), conflicts: plan.changes.filter((c) => c.by === 'both'), plan }
+  // When only one side changed, the result is that side, with each detail that the plan has no words for.
+  const [from, a, b] = [base, mine, theirs].map((m) => JSON.stringify(m))
+  const model = a === b || b === from ? mine : a === from ? theirs : applyPlan(mine, plan)
+  return { model, conflicts: plan.changes.filter((c) => c.by === 'both'), plan }
 }
 
 /**

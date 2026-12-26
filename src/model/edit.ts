@@ -22,6 +22,7 @@ export type Edit =
    * Remove a capability with all that is below it. Its links and its places in the sets go too. `add` names the
    * amounts that also go away from the own amounts of the capabilities above it. Without `add`, these are all
    * amounts of the model that a group adds up. With an empty list, the capabilities above it keep what they have.
+   * They also keep it when neither the removed one nor its parts have an amount: an equal share is not a value.
    */
   | { do: 'remove'; id: string; add?: readonly string[] }
   /**

@@ -13,25 +13,28 @@ const cost = (sheet) => Number(sheet.atlas.overall('spend').toFixed(6))
 
 test('a move and a merge keep the total, and say which value is another one', () => {
   const sheet = open('retail-bank')
-  const moved = after(sheet, data.moveTo(sheet, ['market-research'], 'brand-management'))
+  const said = (from, edits) => data.amounts(from, after(from, edits), edits)
+  const move = data.moveTo(sheet, ['market-research'], 'brand-management')
+  const moved = after(sheet, move)
   assert.equal(cost(moved), 388.3)
   assert.equal(
-    data.amounts(sheet, moved),
+    said(sheet, move),
     'Yearly spend of Brand management goes from 3.9 to 5.1 million euro, and the total stays 388.3',
   )
   const back = after(moved, data.outdent(moved, ['market-research']))
   assert.equal(back.node('brand-management').data.spend, 3.9)
   const down = after(sheet, data.indent(sheet, ['competitor-intelligence']).edits)
   assert.equal(down.node('market-research').data.spend, 1.8)
-  const merged = after(sheet, data.mergeInto(sheet, ['market-research'], 'customer-strategy'))
+  const merge = data.mergeInto(sheet, ['market-research'], 'customer-strategy')
+  const merged = after(sheet, merge)
   assert.equal(cost(merged), 388.3)
-  assert.match(data.amounts(sheet, merged), /Customer strategy goes from 6.1 to 7.3 million euro/)
+  assert.match(said(sheet, merge), /Customer strategy goes from 6.1 to 7.3 million euro/)
   // In a tree without own values of the groups, a move changes no value.
-  assert.equal(data.amounts(sheet, after(sheet, data.moveTo(sheet, ['market-research'], 'payments'))), '')
+  assert.equal(said(sheet, data.moveTo(sheet, ['market-research'], 'payments')), '')
   // An own value that is too small for its part: the total changes, and the sentence says so.
   const odd = after(sheet, [{ do: 'set', id: 'market-insight', values: { spend: 1 } }])
   assert.match(
-    data.amounts(odd, after(odd, data.moveTo(odd, ['market-research'], 'payments'))),
+    said(odd, data.moveTo(odd, ['market-research'], 'payments')),
     /^The total of Yearly spend goes from 382.7 to 383.9 million euro$/,
   )
 })
@@ -412,4 +415,49 @@ test('a copy of rows keeps their links, and a link between two of the copies is 
   // The text of the cells is the same as in the row that the person copied.
   const now = after(sheet, data.copies(sheet, ['a'], null, 3).edits)
   assert.deepEqual(now.links.texts('needs', 'a-copy'), sheet.links.texts('needs', 'a'))
+})
+
+test('a group keeps an amount that nobody divided, and a sentence says which part of it the others get', () => {
+  const sheet = new Sheet(
+    createAtlas({
+      measures: { cost: { type: 'number', aggregate: 'sum', unit: 'EUR m', label: 'Cost' } },
+      roots: [
+        {
+          id: 'c',
+          name: 'Corporate',
+          cost: 100,
+          children: [
+            { id: 'x', name: 'Legal' },
+            { id: 'y', name: 'Tax' },
+            { id: 'z', name: 'Audit', cost: 30 },
+          ],
+        },
+        { id: 'o', name: 'Operations', children: [{ id: 'o1', name: 'Planning', cost: 5 }] },
+      ],
+    }),
+  )
+  const said = (edits) => data.amounts(sheet, after(sheet, edits), edits)
+  const cost = (edits, id) => after(sheet, edits).atlas.value('cost', after(sheet, edits).node(id))
+  const remove = (...ids) => data.removeAll(sheet, ids).edits
+  const one =
+    'Legal had no value of its own for Cost. Its share of 33.33 EUR m stays in Corporate, and goes to the other parts there'
+  assert.equal(cost(remove('x'), 'c'), 100)
+  assert.equal(cost(remove('x'), 'y'), 50)
+  assert.equal(said(remove('x')), one)
+  assert.equal(said(data.moveTo(sheet, ['x'], 'o')), one)
+  assert.equal(said(data.mergeInto(sheet, ['x'], 'o1')), one)
+  // No other part without a value is there to get it.
+  assert.equal(
+    said(remove('x', 'y')),
+    '2 capabilities had no value of their own for Cost. Their share of 66.67 EUR m stays in Corporate',
+  )
+  // One with a value takes it along, and one without does not.
+  assert.equal(
+    said(remove('x', 'z')),
+    'Cost of Corporate goes from 100 to 70 EUR m. The total of Cost goes from 105 to 75 EUR m. ' + one,
+  )
+  // Inside the group, no share leaves it. A group without an amount has nothing to keep.
+  assert.equal(said(data.mergeInto(sheet, ['x'], 'y')), '')
+  assert.equal(said(data.moveTo(sheet, ['x'], 'z')), '')
+  assert.equal(said(remove('c')), 'The total of Cost goes from 105 to 5 EUR m')
 })

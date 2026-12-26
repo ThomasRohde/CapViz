@@ -933,10 +933,56 @@ const place = (sheet: Sheet, id: string, parent: string | null, at: number): Edi
   return { do: 'move', id, parent, at, ...(add.length && { add }) }
 }
 /**
+ * Capabilities without an amount of their own, that these edits take out of a group with one. Nobody gave their part of
+ * it, so the group keeps all, and the others in it show more than before. The user must read that.
+ */
+function shares(before: Sheet, now: Sheet, m: Measure, edits: readonly Edit[], say: (v: number) => string) {
+  const own = (n: CapabilityNode) => typeof n.data[m.id] === 'number'
+  const has = (n: CapabilityNode): boolean => own(n) || n.children.some(has)
+  const empty = (n: CapabilityNode): boolean => !own(n) && (!n.children.length || n.children.some(empty))
+  const ids = new Set(
+    edits.flatMap((e) => (e.do === 'remove' || e.do === 'move' || e.do === 'merge' ? e.id : [])),
+  )
+  const gone: CapabilityNode[] = []
+  const groups = new Set<CapabilityNode>()
+  let sum = 0
+  for (const e of edits) {
+    if (e.do !== 'remove' && e.do !== 'move' && e.do !== 'merge') continue
+    const n = before.node(e.id)
+    if (!n || has(n) || within(before, n.parent?.id ?? null, ids)) continue
+    let group = n.parent
+    while (group && !own(group)) group = group.parent
+    const to = e.do === 'move' ? (e.parent ?? null) : e.do === 'merge' ? e.into : null
+    const share = before.atlas.number(m, n)
+    if (!group || !share || within(before, to, new Set([group.id]))) continue
+    gone.push(n)
+    groups.add(group)
+    sum += share
+  }
+  if (!gone.length) return []
+  const one = gone.length === 1
+  const others = [...groups].some((g) => now.node(g.id)?.children.some(empty))
+  return [
+    called(gone) +
+      ' had no value of ' +
+      (one ? 'its' : 'their') +
+      ' own for ' +
+      m.label +
+      '. ' +
+      (one ? 'Its' : 'Their') +
+      ' share of ' +
+      say(Number(Math.abs(sum) < 1 ? sum.toPrecision(2) : sum.toFixed(2))) +
+      (m.unit ? ' ' + m.unit : '') +
+      ' stays in ' +
+      (groups.size === 1 ? short([...groups][0].name) : 'the groups above') +
+      (others ? ', and goes to the other parts there' : ''),
+  ]
+}
+/**
  * What a move, a merge or a removal did to the amounts of the capabilities that stay, with the total. It is empty when no value
  * is another one.
  */
-export function amounts(before: Sheet, now: Sheet): string {
+export function amounts(before: Sheet, now: Sheet, edits: readonly Edit[]): string {
   return amountsOf(before)
     .flatMap((m) => {
       const say = (v: unknown) => (typeof v === 'number' ? numbers(0, 6).format(v) : 'no value')
@@ -946,6 +992,7 @@ export function amounts(before: Sheet, now: Sheet): string {
         return o && o.data[m.id] !== n.data[m.id]
       })
       const [was, is] = [before.atlas.overall(m), now.atlas.overall(m)]
+      const kept = shares(before, now, m, edits, say)
       const [n] = other
       const own =
         other.length === 1
@@ -970,8 +1017,12 @@ export function amounts(before: Sheet, now: Sheet): string {
             ' to ' +
             say(is) +
             unit,
+          ...kept,
         ]
-      return own ? [own + ', and the total stays ' + say(is) + (other.length === 1 ? '' : unit)] : []
+      return [
+        ...(own ? [own + ', and the total stays ' + say(is) + (other.length === 1 ? '' : unit)] : []),
+        ...kept,
+      ]
     })
     .join('. ')
 }
