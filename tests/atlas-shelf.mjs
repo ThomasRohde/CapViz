@@ -837,6 +837,7 @@ try {
   })
   const secret = await open(private_, '?view=map')
   await rename(secret, 'pricing', 'Only here')
+  assert.equal(await secret.locator('#toast').innerText(), 'This is now your own copy of the sample')
   await secret.waitForSelector('#line >> text=This browser does not let Atlas store data')
   assert.equal(await state(secret), 'Not saved')
   await download(secret, () => secret.click('text=Save it as a file'))

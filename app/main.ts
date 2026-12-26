@@ -457,7 +457,7 @@ work.watch(() => {
   if (state.model !== work.id && work.adopted) {
     state.model = work.id
     address()
-    toast('This is now your own copy of the sample. Atlas keeps your changes')
+    toast('This is now your own copy of the sample' + (store.lasting ? '. Atlas keeps your changes' : ''))
   }
   // Another model is only half open now. Its bar comes with its view.
   if (state.model !== work.id) return
