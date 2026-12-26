@@ -111,6 +111,8 @@ const proofOf = ({ how, columns, rows, more }: Proof): PageProof => ({
 })
 /** The pattern of these views starts from the id of the model: the plan of a game, and the edges of the pieces. */
 const patterned = new Set(['ladders', 'jigsaw'])
+/** This sentence counts links that a file with one part does not have. The picture shows none of them. */
+const leaves = / links? goe?s? between .* and the rest of the model\. This picture does not show /
 /** The most rows of a list with marked capabilities. The page counts the others. */
 const most = 60
 
@@ -207,7 +209,7 @@ export function compose(
     // The words can be different, because a group is the top level of the file. The facts must be the same.
     const facts = (s: Scene, lines: readonly Headline[]) =>
       JSON.stringify([
-        s.findings,
+        s.findings.filter((f) => !leaves.test(f.text)),
         s.values,
         lines.map(({ nodes, proof }) => [nodes, proof.rows.map((r) => [r.id, r.values])]),
       ])
@@ -245,6 +247,7 @@ export function compose(
     const at = said[i].findIndex((h) => bare(h.text) === bare(s.headline))
     const mine = lines[at] as Headline | undefined
     const best = mine ?? lines[0]
+    const beyond = first[i].findings.find((f) => leaves.test(f.text))?.text
     const found = s.look.where === undefined ? undefined : marks(given, used, s.look.where, focus[i])
     return {
       id: s.id,
@@ -256,11 +259,11 @@ export function compose(
       ...(s.texts?.length && { texts: s.texts }),
       doubts: doubts(scene.atlas, view, scene.support),
       nodes: mine?.nodes ?? [],
-      ...(part === undefined &&
-        first[i].description !== scene.description && { about: first[i].description }),
+      ...(first[i].description !== scene.description && { about: first[i].description }),
+      ...(beyond && !scene.findings.some((f) => leaves.test(f.text)) && { beyond }),
       look: { ...look, focus: look.focus ?? null },
       ...(s.look.finding !== undefined && {
-        marks: scene.findings[s.look.finding - 1]?.nodes ?? [],
+        marks: first[i].findings[s.look.finding - 1]?.nodes ?? [],
       }),
       ...(best && { proof: { ...proofOf(best.proof), ...(!mine && { text: best.text }) } }),
       ...(found && {

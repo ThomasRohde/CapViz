@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { createAtlas, draw, overview, toSvg, viewOf } from '../dist/capviz.js'
+import { createAtlas, draw, overview, toSvg, viewOf, views } from '../dist/capviz.js'
 import { dateText, deckPage, find, filterOf, headlines } from '../dist/answers.js'
 
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'))
@@ -64,6 +64,59 @@ test('each picture from the file is the same as the picture of the sender', () =
       assert.equal(toSvg(again), toSvg(draw(atlas, view, size)), `${which}, ${view}`)
     }
   }
+})
+
+test('an opened part has the numbers of the sender in the page, or its picture is not there', () => {
+  const atlas = createAtlas(bank)
+  const size = { width: 1000, height: 592, uid: 'x' }
+  const written = (scene) => [...toSvg(scene).matchAll(/<(?:text|tspan)[^>]*>([^<]+)/g)].map((m) => m[1])
+  const told = (scene, slide) => [scene.findings.map((f) => f.text), slide?.beyond ?? []].flat().sort()
+  const owners = new Set([...atlas.sets.values()].flatMap((s) => s.items.map((i) => i.name)))
+  // The numbers of these pictures follow links out of the part. The others have the same numbers without them.
+  const follows = ['shockwave', 'outage', 'compass', 'iceberg', 'clockwork', 'autumn', 'arrivals', 'ascent']
+  follows.push('jigsaw', 'freight')
+  let [seen, shorter] = [0, 0]
+  for (const focus of [undefined, 'operations', 'customer-market'])
+    for (const share of ['shown', 'all']) {
+      const pictures = new Map()
+      for (const { id } of views)
+        try {
+          pictures.set(id, draw(atlas, id, { ...size, focus }))
+        } catch {
+          // A part can lack the data of a view.
+        }
+      const slides = [...pictures.keys()].map((id) => slide(id, { focus }))
+      const page = deckPage(kit, atlas, deck(...slides), { share })
+      const { model, options, slides: got } = inside(page)
+      for (const l of page.left) {
+        assert.ok(focus && share === 'shown' && follows.includes(l.id), `${focus} ${share} ${l.id}`)
+        assert.match(l.because, /^It needs the rest of the model, and the file has only /)
+      }
+      const small = createAtlas(model, options)
+      for (const s of got) {
+        const where = `${focus} ${share} ${s.id}`
+        const mine = pictures.get(s.view)
+        const file = draw(small, viewOf(s.view), { ...size, ...s.look })
+        assert.deepEqual(told(file, s), told(mine), where)
+        assert.equal(s.about ?? file.description, mine.description, where)
+        const [a, b] = [written(file), written(mine)]
+        // The legend of a part does not name the owners that have nothing in it.
+        const lost = b.filter((t) => !a.includes(t))
+        if (focus && share === 'shown' && lost.length) shorter++
+        else assert.deepEqual(a, b, where)
+        assert.ok(
+          lost.every((t) => owners.has(t) || t === 'No support'),
+          `${where}: ${lost}`,
+        )
+        assert.deepEqual(
+          a.filter((t) => !b.includes(t)),
+          [],
+          where,
+        )
+        seen++
+      }
+    }
+  assert.ok(seen > 240 && shorter < 6, `${seen} pictures, ${shorter} with a shorter legend`)
 })
 
 test('a column that no slide uses is not in the file, and what is in it has a name', () => {

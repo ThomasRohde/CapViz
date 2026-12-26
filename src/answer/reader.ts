@@ -43,6 +43,8 @@ export interface PageSlide {
    * the file does not have, such as the kinds of facts without a tray in the jigsaw.
    */
   about?: string
+  /** What the picture says about the links that leave the part in the file. The file does not have those links. */
+  beyond?: string
 }
 export interface PageData {
   /** `deck`: headlines first. `one`: one picture. `views`: a button for the question of each view. */
@@ -277,6 +279,7 @@ export function read(data: PageData, load: Load): void {
     const { texts } = now!
     const own = kind !== 'views' && !!texts?.length && !different
     const findings = own ? [] : (scene?.findings ?? []).filter((f) => different || !repeats(f.text, now!))
+    if (!own && !different && now!.beyond) findings.push({ text: now!.beyond, nodes: [] })
     get('findings-title').textContent = different ? 'What the picture says now' : 'What the data says'
     get('findings-title').hidden = !own && !findings.length
     get('texts').replaceChildren(...(own ? texts!.map((t) => el('p', {}, t)) : []))
@@ -652,7 +655,11 @@ export function read(data: PageData, load: Load): void {
       uid: 'x' + slides.indexOf(s),
       ...options,
     })
-    return s.about === undefined ? scene : { ...scene, description: s.about }
+    return {
+      ...scene,
+      ...(s.about !== undefined && { description: s.about }),
+      ...(s.beyond && { findings: [...scene.findings, { text: s.beyond, nodes: [] }] }),
+    }
   }
   addEventListener('beforeprint', () => {
     if (paper.childNodes.length) return
