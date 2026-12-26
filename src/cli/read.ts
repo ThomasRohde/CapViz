@@ -558,7 +558,7 @@ function testOf(source: Source, text: string): Test {
     )
   const field = fieldOf(source, name)
   // `Risk=High` and `Risk=3` are the same, and so are `Risk>=Medium` and `Risk>=2`.
-  wish = String((sign !== '~' && field.read?.(wish)) || wish)
+  wish = String((sign === '~' ? undefined : field.read?.(wish)) ?? wish)
   const w = plain(wish)
   if (sign === '=' || sign === '!=' || sign === '~') {
     const same = (v: unknown) =>

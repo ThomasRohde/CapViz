@@ -675,6 +675,25 @@ test('the old commands of the engine still work in the package', () => {
   assert.equal(start('engine', 'validate', '--fixture', 'matched-bank').status, 0)
 })
 
+test('a word that stands for zero finds the zero', async () => {
+  const measures = { rating: { label: 'Rating', categories: { 0: 'Absent', 1: 'Present' } } }
+  const roots = [
+    { name: 'Sales', rating: 0 },
+    { name: 'Risk', rating: 1 },
+  ]
+  write('zero.json', JSON.stringify({ measures, roots }))
+  for (const [where, name] of [
+    ['rating=Absent', 'Sales'],
+    ['rating<=Absent', 'Sales'],
+    ['rating=0', 'Sales'],
+    ['rating!=Absent', 'Risk'],
+    ['rating>Absent', 'Risk'],
+  ]) {
+    const { rows } = await json('query', 'zero.json', '--where', where)
+    assert.deepEqual([where, ...rows.map((r) => r.name)], [where, name])
+  }
+})
+
 test('words such as Low and High stay words, and an old name of a column still finds it', async () => {
   const rows = [
     'Domain,Capability,Risk,Importance,Cost EUR,Owner',
