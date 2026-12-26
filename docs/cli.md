@@ -133,7 +133,7 @@ capviz answer bank.xlsx "Which important capabilities of Group risk are weak?" -
 - **Doubt**: a reason to be careful, such as a cost that is known for a part only.
 - Two other views, for a person who wanted a different picture.
 
-A question for one number, such as "What is our total cost?" or "How many owners do we have?", gets this number first, with its proof. Then `answer` tells what the picture says. When the data has nothing about the question, the first line says so, and what follows has the name "Near to the question".
+A question for a number, a name or a ranking gets it as the answer, with all its rows: "Which owner has the highest cost?", "What is the total budget of our projects?", "Which applications run out of support before the end of 2027?", "Is Payments more mature than Lending?" The picture is a map or a land that shows it, and the sentence is its title. `--limit 3000` prints all rows. A cost of a shared capability counts with an equal part for each owner, product or system, and the proof says so. When the data has nothing about the question, the first line says so, and what follows has the name "Near to the question".
 
 A question that chooses capabilities gives the list, and the picture marks them. A name in the question can be a capability, a system, an owner, a product or a project. When the model does not have the name, `answer` says so, and does not answer about something else. Without a question, it gives questions that this data can answer.
 
