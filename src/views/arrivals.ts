@@ -1,19 +1,21 @@
+import { atLevel, levelEnd, shownCount } from '../model/count.js'
 import type { Item, ItemSet, Node } from '../model/types.js'
 import { g, h, line, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { clamp, random } from '../scene/geometry.js'
 import { legible, mix } from '../scene/color.js'
-import { toMonths } from '../model/atlas.js'
 import { alive } from './alive.js'
 import { board, flapOf, flaps, letters, shorten, tall } from './arrivals-flaps.js'
 import type { Flap, Slot } from './arrivals-flaps.js'
+import { At, insideOf } from './inside.js'
 import { lower } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
+import { firstOf, gapText, idleText, splitOf } from './work.js'
 
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-type Status = 'on time' | 'waits' | 'late' | 'no flight' | 'landed'
+type Status = 'on time' | 'waits' | 'late' | 'no date' | 'no flight' | 'landed'
 
 /** One line of the board. */
 interface Row {
@@ -25,10 +27,10 @@ interface Row {
   /** The programmes that change it. The last one brings it to its target. */
   flights: Item[]
   last?: Item
-  /** The end of the last programme. */
+  /** The end of the last programme. It is undefined when one of them has no end, because that one can be the last. */
   time?: number
   status: Status
-  /** The capability that it needs and that comes later, or never. */
+  /** The capability that it needs and that comes later, never, or at a time that nobody knows. */
   waits?: Row
 }
 
@@ -44,21 +46,25 @@ function blocker(rows: readonly Row[]) {
 }
 
 /** The date of the model in months, when it has one. */
-const today = (data: Data) => {
-  const date = data.atlas.input.asOf
-  return typeof date === 'string' && /^\d{4}-\d{2}/.test(date) ? Math.floor(toMonths(date)) : undefined
-}
+const today = (data: Data) => Math.floor(data.atlas.today()) || undefined
+/** The time at which a capability is at its target. A late one never is, when nobody makes a new programme. */
+const readyAt = (r: Row) => (r.status === 'late' ? Infinity : (r.time ?? Infinity))
 
 function read(data: Data) {
   const now = data.measure('value'),
     goal = data.measure('target'),
     importance = data.maybe('importance'),
     set = data.set('programmes')!
-  const date = set.dated ? today(data) : undefined
-  const rows = new Map<Node, Row>()
+  const rows = new Map<string, Row>()
   const landed: Row[] = []
   const unknown: Node[] = []
-  for (const node of data.atlas.leaves) {
+  // A capability of an opened part can wait for one outside it, so all of the model is here.
+  const { atlas } = data
+  const wide = atlas.wide.sets.get(set.id)!
+  const all = wide.items
+  const ended = new Set(splitOf(atlas.wide, wide).over.map((i) => i.index))
+  for (const own of atlas.wide.leaves) {
+    const node = atlas.find(own.id) ?? own
     const a = now.of(node),
       b = goal.of(node)
     if (a === undefined || b === undefined) {
@@ -67,13 +73,13 @@ function read(data: Data) {
     }
     const gap = b - a
     const atTarget = gap <= 1e-9
-    const flights = atTarget ? [] : set.items.filter((i) => i.nodes.includes(node))
+    const flights = atTarget ? [] : all.filter((i) => i.nodes.includes(own)).map((i) => set.items[i.index])
+    const over = flights.every((i) => ended.has(i.index))
     const last = flights.reduce<Item | undefined>(
-      (x, y) => (x && (x.end ?? -Infinity) >= (y.end ?? -Infinity) ? x : y),
+      (x, y) => (x && (x.end ?? Infinity) >= (y.end ?? Infinity) ? x : y),
       undefined,
     )
     const time = last?.end
-    const over = date !== undefined && time !== undefined && Math.floor(time) < date
     const row: Row = {
       node,
       now: a,
@@ -82,23 +88,33 @@ function read(data: Data) {
       flights,
       last,
       time,
-      status: atTarget ? 'landed' : !last ? 'no flight' : over ? 'late' : 'on time',
+      status: atTarget
+        ? 'landed'
+        : !last
+          ? 'no flight'
+          : over
+            ? 'late'
+            : time === undefined
+              ? 'no date'
+              : 'on time',
     }
     if (atTarget) landed.push(row)
-    else rows.set(node, row)
+    else rows.set(node.id, row)
   }
   // A capability cannot be ready before the ones that it needs. This looks one link back only.
   const holds = new Map<Row, Row[]>()
   if (data.has('links'))
-    for (const l of data.links) {
-      const [first, then] = [rows.get(l.from), rows.get(l.to)]
-      if (first && then?.status === 'on time' && (first.time ?? Infinity) > (then.time ?? Infinity))
+    for (const l of atlas.wide.links) {
+      const [first, then] = [rows.get(l.from.id), rows.get(l.to.id)]
+      if (first && then?.status === 'on time' && readyAt(first) > readyAt(then))
         holds.set(first, [...(holds.get(first) ?? []), then])
     }
   // When it needs more than one, the row names the last one, and then the one that holds up the most.
   const late = [...holds].sort(
     ([x, a], [y, b]) =>
-      (y.time ?? Infinity) - (x.time ?? Infinity) || b.length - a.length || y.weight - x.weight,
+      Number(readyAt(y) > readyAt(x)) - Number(readyAt(x) > readyAt(y)) ||
+      b.length - a.length ||
+      y.weight - x.weight,
   )
   for (const [first, all] of late)
     for (const row of all)
@@ -106,7 +122,12 @@ function read(data: Data) {
         row.status = 'waits'
         row.waits = first
       }
-  return { rows: [...rows.values()], landed, unknown }
+  const here = (node: Node) => !!atlas.find(node.id)
+  return {
+    rows: [...rows.values()].filter((r) => here(r.node)),
+    landed: landed.filter((r) => here(r.node)),
+    unknown: unknown.filter(here),
+  }
 }
 const readOnce = (data: Data) =>
   data.atlas.memo(
@@ -136,9 +157,14 @@ const letterOf = (domain: Node) => {
 }
 
 const statusText = (r: Row) =>
-  ({ 'on time': 'On time', waits: 'Waits', late: 'Late', 'no flight': 'No flight', landed: 'Landed' })[
-    r.status
-  ] + (r.waits ? ' for ' + r.waits.node.short : '')
+  ({
+    'on time': 'On time',
+    waits: 'Waits',
+    late: 'Late',
+    'no date': 'Not known',
+    'no flight': 'No flight',
+    landed: 'Landed',
+  })[r.status] + (r.waits ? ' for ' + r.waits.node.short : '')
 
 type Key = 'time' | 'name' | 'now' | 'goal' | 'flight' | 'gate' | 'status'
 /** A column of the board. */
@@ -203,6 +229,7 @@ export const arrivals = defineView({
       label: 'Flights',
       kind: 'set',
       roles: ['programmes'],
+      whole: true,
       hint: 'Add a set of change programmes. Give each one an end and the capabilities that it changes.',
     },
     {
@@ -217,6 +244,7 @@ export const arrivals = defineView({
       key: 'links',
       label: 'Links',
       kind: 'links',
+      whole: true,
       optional: true,
       hint: 'Add links between capabilities, to see which arrival waits for another one.',
     },
@@ -316,7 +344,7 @@ export const arrivals = defineView({
       label: 'Gates',
       items: c.atlas.domains.map((d) => ({ label: letterOf(d) + ' ' + d.short, color: c.color(d) })),
     })
-    tell(c, set, flying, grounded, landed.length, gate)
+    tell(c, set, { flying, grounded, landed: landed.length, unknown }, gate)
   },
 })
 
@@ -674,6 +702,7 @@ function entry(
         // The same reason as in the line above is quiet, as the time is.
         waits: before?.waits === row.waits ? mix(board.wait, board.lower, 0.38) : board.wait,
         late: p.alarm,
+        'no date': board.quiet,
         'no flight': p.alarm,
         landed: board.quiet,
       }
@@ -745,6 +774,16 @@ function header(c: Context, rows: readonly Row[], landed: number, unknown: numbe
     ...(number('late')
       ? [{ value: number('late'), label: 'Late', about: 'Its last programme has ended', fill: alarm }]
       : []),
+    ...(number('no date')
+      ? [
+          {
+            value: number('no date'),
+            label: 'No date',
+            about: 'Its programme has no end date',
+            fill: quiet,
+          },
+        ]
+      : []),
     { value: number('no flight'), label: 'No flight', about: 'No programme changes it', fill: alarm },
     { value: landed, label: 'Landed', about: 'At its target today', fill: quiet },
     ...(unknown
@@ -798,59 +837,111 @@ function header(c: Context, rows: readonly Row[], landed: number, unknown: numbe
 function tell(
   c: Context,
   set: ItemSet,
-  flying: readonly Row[],
-  grounded: readonly Row[],
-  landed: number,
+  o: { flying: readonly Row[]; grounded: readonly Row[]; landed: number; unknown: number },
   gate?: Node,
 ) {
-  const find = (text: string, nodes: readonly Node[] = []) =>
-    c.find(gate ? gate.short + ': ' + lower(text) : text, nodes)
+  const { flying, grounded, landed } = o
+  const find = (text: string, nodes: readonly Node[] = []) => {
+    // The first sentence names the level of the picture.
+    const said = c.findings.length || text.includes(levelEnd(c.atlas)) ? text : atLevel(c.atlas, text)
+    c.find(gate ? gate.short + ': ' + lower(said) : said, nodes)
+  }
   const names = (rows: readonly Row[]) => list(rows.map((r) => r.node.short))
   const nodes = (rows: readonly Row[]) => rows.map((r) => r.node)
-  if (grounded.length) {
-    const first = grounded[0]
+  const late = flying.filter((r) => r.status === 'late')
+  const next = flying.filter((r) => r.status !== 'late' && r.time !== undefined)
+  const never = flying.filter((r) => r.status === 'no date')
+  // On a large board, the reader sees the first page only. So this tells when half of the board has arrived.
+  const inTime = [...next].sort((a, b) => a.time! - b.time!)
+  const long = inTime.length > 24 && insideOf(c, 'value', 'target', 'programmes') !== undefined
+  if (long) {
+    const end = timeText(set, inTime[inTime.length - 1].time)
+    const last = inTime.filter((r) => timeText(set, r.time) === end)
+    find(
+      shownCount(c.atlas, flying.length) +
+        ' have a programme: ' +
+        (late.length ? late.length + (late.length === 1 ? ' is' : ' are') + ' late, ' : '') +
+        (never.length ? never.length + (never.length === 1 ? ' has' : ' have') + ' no date, ' : '') +
+        'half of the others arrive by ' +
+        timeText(set, inTime[Math.ceil(inTime.length / 2) - 1].time) +
+        ', and the last ' +
+        (last.length === 1 ? 'one, ' + last[0].node.short + ',' : last.length) +
+        ' in ' +
+        end +
+        '.',
+      nodes(flying),
+    )
+  }
+  /** The gap without a programme that comes first. Many can have the same size, and then no single one is the first. */
+  const greatest = (rows: readonly Row[]) => {
+    const same = firstOf([...rows].sort(byWeight), (r) => r.weight)
+    const [first] = same
+    const kind = c.has('importance') ? 'most important' : 'largest'
+    const way =
+      first.node.short + ': from ' + decimal(first.now) + ' to ' + c.measure('target').text(first.goal)
+    return rows.length === 1
+      ? 'It is ' + way
+      : same.length === 1
+        ? `The ${kind} gap is ${way}`
+        : same.length < 4
+          ? `The ${kind} gaps are ${names(same)}`
+          : `${decimal(same.length)} gaps are the ${kind}. One is ${way}`
+  }
+  // Without any programme in the picture, this is the answer.
+  const idle = idleText(c.atlas, set)
+  if (idle) {
+    const open = [...grounded, ...flying]
+    find(
+      `${idle} ${gapText(c.atlas, open.length, open.length + landed, open.length + landed + o.unknown)}` +
+        (open.length ? ` ${greatest(open)}.` : ''),
+      nodes(open),
+    )
+  } else if (grounded.length) {
     const one = grounded.length === 1
     find(
-      count(grounded.length, 'capability') +
+      (long ? count(grounded.length, 'other', 'others') : shownCount(c.atlas, grounded.length)) +
         (one ? ' has' : ' have') +
         ' a gap and no programme. ' +
-        (one ? 'It is ' : c.has('importance') ? 'The most important gap is ' : 'The largest gap is ') +
-        first.node.short +
-        ': from ' +
-        decimal(first.now) +
-        ' to ' +
-        c.measure('target').text(first.goal) +
+        greatest(grounded) +
         '.',
       nodes(grounded),
     )
   }
+  const parts = !idle && tellInside(c, [...next, ...never], find)
   const cause = blocker(flying)
   if (cause)
     find(
       count(cause.held.length, 'arrival') +
         ' wait for one capability: ' +
         cause.row.node.short +
-        (cause.row.last ? '. It comes later.' : '. No programme changes it.'),
+        (!cause.row.last
+          ? '. No programme changes it.'
+          : cause.row.status === 'late'
+            ? '. Its programmes have ended.'
+            : cause.row.time === undefined
+              ? '. Its programme has no end date.'
+              : '. It comes later.'),
       nodes([cause.row, ...cause.held]),
     )
   const slots = new Map<string, Row[]>()
-  for (const r of flying) {
+  for (const r of next) {
     const key = timeText(set, r.time)
     slots.set(key, [...(slots.get(key) ?? []), r])
   }
   const [when, most] = [...slots].sort((a, b) => b[1].length - a[1].length)[0] ?? []
-  if (when && most && most.length > 2)
+  if (!parts && when && most && most.length > 2)
     find(
-      (most.length === flying.length ? 'All ' : most.length + ' of ') +
-        count(flying.length, 'arrival') +
+      (most.length === next.length ? 'All ' : most.length + ' of ') +
+        count(next.length, 'arrival') +
+        (never.length ? ' with a date' : '') +
         ' come at the same time: ' +
         when +
         '.',
       nodes(most),
     )
-  const late = flying.filter((r) => r.status === 'late')
-  const next = flying.filter((r) => r.status !== 'late' && r.time !== undefined)
-  if (late.length)
+  if (long) {
+    // The first sentence has the late ones and the last one.
+  } else if (late.length)
     find(
       count(late.length, 'capability') +
         (late.length === 1 ? ' is' : ' are') +
@@ -870,24 +961,74 @@ function tell(
       nodes(first),
     )
   }
+  if (never.length && !long)
+    find(
+      never.length === flying.length
+        ? shownCount(c.atlas, never.length) +
+            (never.length === 1 ? ' has' : ' have') +
+            ' a programme without an end date, so nobody knows when ' +
+            (never.length === 1 ? 'it arrives.' : 'they arrive.')
+        : count(never.length, 'arrival') +
+            (never.length === 1 ? ' has' : ' have') +
+            ' no date, because a programme has no end: ' +
+            names(never) +
+            '.',
+      nodes(never),
+    )
   const waits = flying.filter((r) => r.waits)
   if (!cause && waits.length)
     find(
       count(waits.length, 'arrival') +
         (waits.length === 1 ? ' waits' : ' wait') +
-        ' for a capability that comes later or never: ' +
+        ' for a capability that comes later' +
+        (waits.some((r) => r.waits!.status === 'no date') ? ', never or without a date: ' : ' or never: ') +
         names(waits) +
         '.',
       nodes(waits),
     )
   const open = flying.length + grounded.length
-  if (!open) find('Each capability with data is at its target.')
+  const dark = c.atlas.leaves.length - open - landed
+  if (!open && !idle) find('Each capability with data is at its target.')
   c.description =
     'A board of arrivals. ' +
-    count(open, 'capability') +
+    shownCount(c.atlas, open) +
     (open === 1 ? ' has' : ' have') +
     ' a gap to the target, and ' +
     landed +
     (landed === 1 ? ' does' : ' do') +
-    ' not.'
+    ' not.' +
+    (dark ? ` For ${dark}, it is not known.` : '')
+}
+
+/** A programme often changes one part of a capability. Then the other parts do not arrive. */
+function tellInside(
+  c: Context,
+  flying: readonly Row[],
+  find: (text: string, nodes?: readonly Node[]) => void,
+) {
+  const inside = insideOf(c, 'value', 'target', 'programmes')
+  if (!inside || !flying.length) return false
+  const board = new Set(flying.map((r) => r.node))
+  const rows = readOnce(inside.data).rows.filter((r) => board.has(inside.holder(r.node)))
+  const left = rows.filter((r) => !r.last || r.status === 'late').sort(byWeight)
+  if (!left.length) return false
+  const partial = new Set(left.map((r) => inside.holder(r.node)))
+  const most = [...partial]
+    .map((node) => ({ node, k: left.filter((r) => inside.holder(r.node) === node).length }))
+    .sort((a, b) => b.k - a.k)
+  find(
+    (partial.size === flying.length
+      ? flying.length === 1
+        ? 'The arrival is'
+        : flying.length === 2
+          ? 'Both arrivals are'
+          : `All ${flying.length} arrivals are`
+      : `${partial.size} of ${count(flying.length, 'arrival')} ${partial.size === 1 ? 'is' : 'are'}`) +
+      ` for a part only. ${At(inside)}, ${decimal(left.length)} of the ${decimal(rows.length)} gaps inside have no programme` +
+      (most.length > 1 && most[0].k > most[1].k
+        ? `. ${most[0].node.short} has the most: ${most[0].k}.`
+        : `, such as ${inside.name(left[0].node)}.`),
+    [...partial],
+  )
+  return true
 }

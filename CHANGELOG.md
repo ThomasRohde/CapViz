@@ -2,8 +2,53 @@
 
 ## Unreleased
 
+There are now 49 views, and all earlier ones are still here. In a large model, they now say on which level a number is.
+
+**New views**
+
+- [Tenants](docs/views.md#tenants): which systems do this work, and where do too many do the same?
+- [Jugglers](docs/views.md#jugglers): who carries too much, and what has nobody?
+- [Stadium](docs/views.md#stadium): which few of all our capabilities need us first?
+- [Jigsaw](docs/views.md#jigsaw): what does the model not know yet?
+- [Weakest link](docs/views.md#weakest-link): which goal breaks first, and at which capability?
+- [Goods yard](docs/views.md#goods-yard): who needs whom, name by name?
+- [Regatta](docs/views.md#regatta): how do we get from today to the target, step by step?
+
+**The map**
+
+- **Pain points, risks, projects, policies and goals on the map.** Give your sheet a column with one of these names. Each kind has its own sign with a count. Choose one kind, and each thing gets a number, with its name in the legend. The map also tells which capability has the most, and where a pain point or a risk has no project.
+- **A wall map.** For a large model, the [map](docs/views.md#capability-map) uses the full page and does not cut a name. The invented bank with 3,073 capabilities has all five levels on A0, four levels on A1, and three levels on A2 and A3.
+- **Your own limits for red, amber and green.** [`bands`](docs/library.md#limits-for-red-amber-and-green) gives them in the model, in `draw`, in `mount` and in the element. The legend and a sentence use the same limits.
+- **Your own colours.** `color` on a domain is its colour in all views. In a sheet, it is a column with the name Colour.
+- **The gap to the target as a colour.** When the model has a maturity and a target, the map has the choice "Colour shows". A dark box is far from its target.
+- **A legend for a box without a value.**
+
+**The model**
+
+- The new roles `goals`, `issues` (pain points), `risks` and `policies` for sets. A column with such a name becomes one, and so do the goals, assessments, principles and requirements of an ArchiMate file.
+- A column with lists of names, such as `Denmark; Sweden`, becomes a set, also when CapViz does not know its name.
+- `atlas.overall`, `atlas.wide` and `atlas.crossing`. `atlas.gap` is the distance to the target. For links: `atlas.written`, `atlas.partners`, `atlas.supplier`, `atlas.broad` and `atlas.lastLinked`.
+- A project that ends before it starts gives a note, and CapViz does not use these two dates.
+
 **Corrected**
 
+- **An opened part lost its links to other parts, without a word.** [Compass](docs/views.md#compass) counted 4 capabilities that need Identity and access, and left out 38. Compass, [Arrivals](docs/views.md#arrivals) and [Autumn](docs/views.md#autumn) now use all links. Five other views tell how many links they do not show.
+- **A group had a different mean at each level.** Now each capability at the lowest level counts once. A mean in a large model can change a little when you update.
+- **A chain of links went through groups.** A failure then reached too many capabilities at a high level. Now it goes through the links as you wrote them, and a view tells how many parts of a group it reaches.
+- **A link between two groups became links between their parts, which are not in the model.** A view of links now stops at the level where your model has them, and says so. `show`, `query` and a CSV give each link where you wrote it.
+- **The owner of a group was also an owner of each part.** Now the nearest owner counts, and a group shows all owners of its lowest parts.
+- **A part of a capability with links seemed to have no effect.** [Outage](docs/views.md#outage) and [Shock wave](docs/views.md#shock-wave) now use the links of the nearest capability above it, and say so.
+- **"Late data" and "late data" were two pain points.** In a list of a sheet, names that differ only in capitals or spaces are one name. A note tells it.
+- **An owner had the money of the full group.** [Jugglers](docs/views.md#jugglers) adds up the capabilities at the lowest level, and two owners of one capability share its money.
+- **A failure in an opened part counted only that part.** [Outage](docs/views.md#outage) and [Shock wave](docs/views.md#shock-wave) give the numbers of the full model, and how many of them are in the part.
+- **An unknown value counted as a "no".** [Iceberg](docs/views.md#iceberg), [Fog](docs/views.md#fog), [Sea level](docs/views.md#sea-level), `simulate` and 12 more views now say how many values nobody knows.
+- **A project that has ended counted as work.** [Eyes in the dark](docs/views.md#eyes-in-the-dark), [Snakes and ladders](docs/views.md#snakes-and-ladders), [Arrivals](docs/views.md#arrivals) and [Regatta](docs/views.md#regatta) now say that it has ended. A project without an end date is not "on time".
+- A part of the model where no project works says so. Before, it asked you to add projects.
+- When two or more capabilities share the first place, a sentence names all of them, or none.
+- A domain has exactly the colour that you give, on light, dark and print.
+- `ended` and `ending` are known states of a system. An unknown word is no longer the same as supported.
+- [Loom](docs/views.md#loom) does not put a programme without a date in each period.
+- One rule for each count: "3,073 capabilities on 5 levels, 2,230 at the lowest level", and "36 of the 90 capabilities at level 2".
 - A PNG from the command line leaves no folder of the browser in the temporary folder of your computer.
 
 ## 1.5.0 (2026-12-24)

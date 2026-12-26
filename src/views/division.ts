@@ -17,6 +17,7 @@ import type { Copy, Split } from './division-split.js'
 import { threadTo } from './division-thread.js'
 import type { Stone } from './division-thread.js'
 import { halo, lower } from './parts.js'
+import { realOf } from './real.js'
 import { count, defineView, list } from './view.js'
 import type { Bound, Context } from './view.js'
 
@@ -63,6 +64,7 @@ export const division = defineView({
   title: 'Cell division',
   question: 'What must we cut or copy if one part leaves?',
   family: 'connection',
+  inner: true,
   limit: 130,
   most: 700,
   guide:
@@ -109,13 +111,15 @@ export const division = defineView({
         label: 'Part that leaves',
         type: 'choice',
         options: splits.map((s) => ({ value: s.value, label: kinds[s.kind] + ': ' + s.name })),
-        default: firstSplit(splits, data.atlas.leaves.length).value,
+        default: firstSplit(splits, realOf(data).parts.length).value,
       },
     ]
   },
   draw(c) {
+    const real = realOf(c)
+    const { parts, home, level } = real
     const splits = splitsOf(c)
-    const s = splits.find((x) => x.value === c.param('part')) ?? firstSplit(splits, c.atlas.leaves.length)
+    const s = splits.find((x) => x.value === c.param('part')) ?? firstSplit(splits, parts.length)
     const cost = c.maybe('size')
     const stain = stainOf(c.theme)
     const { width, height } = c
@@ -138,11 +142,13 @@ export const division = defineView({
     const depth = (x: number, y: number) => -(tall ? far(y, x) : far(x, y))
     const money = (nodes: readonly Node[]) => {
       if (!cost) return ''
-      const text = cost.text(sum(nodes.map(weigh)))
+      const open = nodes.filter((l) => cost.of(l) === undefined).length
+      if (open && open === nodes.length) return lower(cost.label) + ' not known'
+      const text = (open ? 'at least ' : '') + cost.text(sum(nodes.map(weigh)))
       return cost.unit ? text : lower(cost.label) + ' ' + text
     }
     const leaving = new Set(s.own)
-    const stay = c.atlas.leaves.filter((l) => !leaving.has(l))
+    const stay = parts.filter((l) => !leaving.has(l))
 
     // Words stand in the open slide round the cells.
     const words: Mark[] = []
@@ -303,7 +309,7 @@ export const division = defineView({
     // the cell that stays, and the right half to the cell that leaves.
     // The last place tells how many copies have no room in the list.
     const hidden = s.copies.length - copies.length
-    const unnamed: Copy = { node: c.atlas.leaves[0], leaves: false, ends: [] }
+    const unnamed: Copy = { node: parts[0], leaves: false, ends: [] }
     const slot = new Map(
       [...copies, ...(hidden ? [unnamed] : [])].map((x, i) => {
         const [col, row] = [i % plate.depth, Math.floor(i / plate.depth)]
@@ -564,6 +570,7 @@ export const division = defineView({
         const [x, y] = dot(b)
         const calm = !b.side && !b.tied
         const fill = b.hollow ? stain.body : calm ? mix(hue, stain.body, 0.62) : hue
+        const rim = c.rim(hue, stain.body)
         const free = extra.get(b)
         const text = free
           ? c.block(...free.at, free, { 'font-weight': 600, ...halo(stain.body, 3) })
@@ -577,11 +584,19 @@ export const division = defineView({
               : c.block(x, y, b.tag, { 'font-weight': 600, fill: b.hollow ? c.ink : c.on(fill) }))
         const shape = circle(x, y, b.r, {
           fill,
-          ...(b.hollow ? { stroke: hue, 'stroke-width': 2, 'stroke-dasharray': '5 3.5' } : {}),
+          ...(b.hollow
+            ? { stroke: c.thin(hue, stain.body), 'stroke-width': 2, 'stroke-dasharray': '5 3.5' }
+            : { stroke: rim && calm ? mix(rim, stain.body, 0.5) : rim }),
         })
         return b.hollow
-          ? g({ 'data-cap': b.node.id }, shape, text)
-          : c.cap(b.node, { x: x - b.r, y: y - b.r, width: 2 * b.r, height: 2 * b.r }, {}, shape, text)
+          ? g({ 'data-cap': home(b.node).id }, shape, text)
+          : c.cap(
+              home(b.node),
+              { x: x - b.r, y: y - b.r, width: 2 * b.r, height: 2 * b.r },
+              {},
+              shape,
+              text,
+            )
       }),
     )
 
@@ -632,14 +647,14 @@ export const division = defineView({
         const one = (way: number, full: boolean) => [
           path(wing(tx + way * half, ty, way, arm), {
             ...line,
-            stroke: c.color(x.node),
+            stroke: c.thin(c.color(x.node), stain.body),
             'stroke-width': 6.2,
           }),
           !full &&
             path(wing(tx + way * half, ty, way, arm), { ...line, stroke: stain.body, 'stroke-width': 2.8 }),
         ]
         return g(
-          { 'data-cap': x.node.id },
+          { 'data-cap': home(x.node).id },
           one(-1, !x.leaves),
           one(1, x.leaves),
           c.label(tx, ty + size * 0.35, c.text.cut(x.node.short, size, plate.name, 600), size, {
@@ -714,16 +729,34 @@ export const division = defineView({
           }),
         ],
       })
-    if (cost) c.legends.push({ type: 'items', label: 'Area: ' + lower(cost.label), items: [] })
+    if (real.hidden)
+      c.legends.push({ type: 'items', label: 'Each circle is a capability' + level, items: [] })
+    if (cost) {
+      const open = parts.filter((l) => cost.of(l) === undefined).length
+      c.legends.push({
+        type: 'items',
+        label: 'Area: ' + lower(cost.label) + (open ? '. ' + open + ' without a value are small' : ''),
+        items: [],
+      })
+    }
     const copied = new Map(s.copies.map((x) => [x.node, x]))
     const cut = new Map<Node, number>()
     for (const x of s.copies)
       for (const e of [...x.ends, ...x.ends.map(() => x.node)]) cut.set(e, (cut.get(e) ?? 0) + 1)
+    const about = 'If ' + s.name + ' leaves'
     for (const l of c.atlas.leaves) {
-      const copy = copied.get(l),
-        cuts = cut.get(l)
-      c.note(l, 'If ' + s.name + ' leaves', leaving.has(l) ? 'It leaves' : 'It stays')
-      if (copy) c.note(l, 'Needs a copy', copy.leaves ? 'For the rest' : 'For ' + s.name)
+      const own = parts.filter((x) => home(x) === l)
+      const cuts = sum(own.map((x) => cut.get(x) ?? 0))
+      if (real.hidden) {
+        // The parts of a visible capability can go to different sides.
+        const all = ' of ' + count(own.length, 'part')
+        c.note(l, about, own.filter((x) => leaving.has(x)).length + all + ' leave')
+        c.note(l, 'Needs a copy', own.filter((x) => copied.has(x)).length + all)
+      } else {
+        const copy = copied.get(l)
+        c.note(l, about, leaving.has(l) ? 'It leaves' : 'It stays')
+        if (copy) c.note(l, 'Needs a copy', copy.leaves ? 'For the rest' : 'For ' + s.name)
+      }
       if (cuts) c.note(l, 'Links to cut', String(cuts))
     }
     findings(c, s, splits, cost)
@@ -773,8 +806,9 @@ const petal = (x: number, y: number, r: number, turn: number) =>
 
 function findings(c: Context, s: Split, splits: readonly Split[], cost?: Bound) {
   const many = s.copies.length
+  const { level, nameOf, seen } = realOf(c)
   if (!many)
-    c.find(s.name + ' can leave now. No other capability needs it, and it needs no other one.', s.own)
+    c.find(s.name + ' can leave now. No other capability needs it, and it needs no other one.', seen(s.own))
   else
     c.find(
       'If ' +
@@ -782,11 +816,12 @@ function findings(c: Context, s: Split, splits: readonly Split[], cost?: Bound) 
         s.name +
         ' leaves, ' +
         count(many, 'capability') +
+        level +
         (many === 1 ? ' needs' : ' need') +
         ' a copy and ' +
         count(s.cuts, 'link') +
         ' must be cut.',
-      s.copies.map((x) => x.node),
+      seen(s.copies.map((x) => x.node)),
     )
   if (s.common.length)
     c.find(
@@ -795,19 +830,23 @@ function findings(c: Context, s: Split, splits: readonly Split[], cost?: Bound) 
             s.own.length +
             ' of the ' +
             s.part.length +
-            ' capabilities of ' +
+            ' capabilities' +
+            level +
+            ' of ' +
             s.name +
             (s.own.length === 1 ? ' works' : ' work') +
             ' for no other ' +
             s.kind +
             '.'
         : s.name + ' has no capability of its own. Another ' + s.kind + ' uses each one.',
-      s.own.length ? s.own : s.common,
+      seen(s.own.length ? s.own : s.common),
     )
   // The surprise: the part takes little with it, and leans on much more that stays.
   const lent = s.copies.filter((x) => !x.leaves).map((x) => x.node)
   const total = (nodes: readonly Node[]) => sum(nodes.map((l) => cost?.of(l) ?? 0))
-  if (cost?.unit && s.own.length && total(lent) > total(s.own))
+  const open = (nodes: readonly Node[]) => nodes.some((l) => cost?.of(l) === undefined)
+  // The part can take more with it when one of its own amounts is not known.
+  if (cost?.unit && s.own.length && !open(s.own) && total(lent) > total(s.own))
     c.find(
       s.name +
         ' takes ' +
@@ -817,18 +856,21 @@ function findings(c: Context, s: Split, splits: readonly Split[], cost?: Bound) 
         ' with it. It also needs ' +
         count(lent.length, 'capability') +
         (lent.length === 1 ? ' that stays, which takes ' : ' that stay, which take ') +
+        (open(lent) ? 'at least ' : '') +
         cost.text(total(lent)) +
         '.',
-      lent,
+      seen(lent),
     )
-  const strong = [...s.copies].sort((x, y) => y.ends.length - x.ends.length)[0]
-  if (strong?.ends.length > 1 && !(s.loose.length && c.findings.length > 2))
+  const ends = Math.max(0, ...s.copies.map((x) => x.ends.length))
+  const strong = s.copies.filter((x) => x.ends.length === ends)
+  if (ends > 1 && strong.length < 4 && !(s.loose.length && c.findings.length > 2))
     c.find(
-      strong.node.short +
-        ' is the strongest tie. ' +
-        strong.ends.length +
-        ' capabilities on the other side need it.',
-      [strong.node, ...strong.ends],
+      list(strong.map((x) => nameOf(x.node))) +
+        (strong.length > 1 ? ' are the strongest ties. ' : ' is the strongest tie. ') +
+        ends +
+        ' capabilities on the other side need ' +
+        (strong.length > 1 ? 'each of them.' : 'it.'),
+      seen(strong.flatMap((x) => [x.node, ...x.ends])),
     )
   if (s.loose.length)
     c.find(
@@ -839,23 +881,20 @@ function findings(c: Context, s: Split, splits: readonly Split[], cost?: Bound) 
         '. ' +
         (s.loose.length === 1 ? 'It' : 'They') +
         ' can leave too.',
-      s.loose,
+      seen(s.loose),
     )
   else {
     const same = splits.filter((x) => x.kind === s.kind && x !== s)
-    const easy = same.reduce<Split | undefined>(
-      (a, b) => (!a || b.copies.length < a.copies.length ? b : a),
-      undefined,
-    )
-    if (easy && easy.copies.length < many && c.findings.length < 4)
+    const few = Math.min(...same.map((x) => x.copies.length))
+    const easy = same.filter((x) => x.copies.length === few)
+    if (easy.length && few < many && c.findings.length < 4)
       c.find(
-        easy.name +
-          ' is the easiest ' +
-          s.kind +
+        list(easy.map((x) => x.name)) +
+          (easy.length > 1 ? ` are the easiest ${s.kind}s` : ` is the easiest ${s.kind}`) +
           ' to separate, with ' +
-          (easy.copies.length ? count(easy.copies.length, 'copy', 'copies') : 'no copy') +
-          '.',
-        easy.own.length ? easy.own : easy.common,
+          (few ? count(few, 'copy', 'copies') : 'no copy') +
+          (easy.length > 1 && few ? ' each.' : '.'),
+        seen(easy.flatMap((x) => (x.own.length ? x.own : x.common))),
       )
   }
 }

@@ -1,3 +1,4 @@
+import { levelEnd } from '../model/count.js'
 import type { Item, Link, Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { circle, g, path, rect } from '../scene/node.js'
@@ -12,6 +13,7 @@ import type { Guest } from './table-guests.js'
 import type { Block } from './table-lines.js'
 import { cup, person, plant, room, tones } from './table-room.js'
 import type { Tones } from './table-room.js'
+import { realOf } from './real.js'
 import { count, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
 
@@ -41,16 +43,23 @@ const othersOf = (owners: (l: Node) => Item[], party: Party, l: Node) =>
     .slice(0, 5)
 const programmes = (data: Data): Item[] => data.set('programmes')?.items.filter((i) => i.nodes.length) ?? []
 
-/** For each capability outside the programme, the strongest link from a capability inside it. */
+/**
+ * For each capability outside the programme, the strongest link from a capability inside it. The programme can
+ * name a part of a visible capability. Then the links of the other parts say nothing about the change.
+ */
 function felt(data: Data, item: Item): Map<Node, Link> {
   const inside = new Set(item.nodes)
   const out = new Map<Node, Link>()
   if (!data.has('links')) return out
-  for (const l of data.links) {
-    if (!inside.has(l.from) || inside.has(l.to)) continue
-    const old = out.get(l.to)
+  const { links, named, home } = realOf(data)
+  const changed = new Set(named(item))
+  for (const l of links) {
+    const to = home(l.to)
+    if (!changed.has(l.from) || inside.has(to)) continue
+    const old = out.get(to)
     const soon = (q: Link) => q.delay ?? 1e6
-    if (!old || l.weight > old.weight || (l.weight === old.weight && soon(l) < soon(old))) out.set(l.to, l)
+    if (!old || l.weight > old.weight || (l.weight === old.weight && soon(l) < soon(old)))
+      out.set(to, { ...l, from: home(l.from), to })
   }
   return out
 }
@@ -592,6 +601,7 @@ export const table = defineView({
   title: 'Round table',
   question: 'Who must be in the room for this change?',
   family: 'change',
+  inner: true,
   limit: 450,
   most: 700,
   guide:
@@ -748,13 +758,14 @@ const peopleOf = (seated: readonly Party[]) => sum(seated.map((q) => (sits(q) ? 
 /** The values for the tooltip: who owns the capability, and what it needs from the programme. */
 function notes(c: Context, item: Item, guests: readonly Guest[]) {
   const owners = ownersOf(c)
-  const inside = new Set(item.nodes)
+  const { links, named, home } = realOf(c)
+  const changed = new Set(named(item))
   const some = (names: readonly string[]) =>
     list(names.length > 3 ? [...names.slice(0, 2), names.length - 2 + ' more'] : names)
   if (c.has('units'))
     for (const l of item.nodes) c.note(l, 'At the table', some(owners(l).map((u) => u.name)) || 'No owner')
   for (const { node } of guests.flatMap((q) => q.feels)) {
-    const from = c.links.filter((l) => l.to === node && inside.has(l.from)).map((l) => l.from.short)
+    const from = links.filter((l) => home(l.to) === node && changed.has(l.from)).map((l) => l.from.short)
     c.note(node, 'Needs from the programme', some([...new Set(from)]))
   }
 }
@@ -777,6 +788,7 @@ function findings(
     const most = guests.filter((q) => q.feels.length === size).map((q) => q.group.short)
     c.find(
       (outside.length === 1 ? 'One capability' : outside.length + ' capabilities') +
+        levelEnd(c.atlas) +
         ' outside the programme ' +
         (outside.length === 1 ? 'feels' : 'feel') +
         ' the change, in ' +

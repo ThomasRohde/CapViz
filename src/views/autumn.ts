@@ -1,3 +1,4 @@
+import { atLevel, levelEnd, shareOf } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { circle, g, h, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
@@ -10,7 +11,8 @@ import { alive } from './alive.js'
 import { along, leaf, leafArea, ribbon, shaded, soft, spread, sweep, wood } from './autumn-tree.js'
 import type { Bud, Crown, Hung, Joint, Wood } from './autumn-tree.js'
 import { fallenLeaves, landings } from './autumn-ground.js'
-import { halo } from './parts.js'
+import { At, insideOf } from './inside.js'
+import { halo, lower } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
 
@@ -25,14 +27,20 @@ function holds(data: Data): Map<Node, number> {
   const importance = data.measure('importance')
   const lead = data.maybe('advantage')
   return data.atlas.memo(['autumn', importance.id, lead?.id, data.has('links')].join('|'), () => {
-    const needed = new Map<Node, number>()
-    if (data.has('links')) for (const l of data.links) needed.set(l.from, (needed.get(l.from) ?? 0) + 1)
+    // In an opened part, those outside it that need a capability count too.
+    const { atlas } = data
+    const needed = new Map<string, number>()
+    if (data.has('links'))
+      for (const n of atlas.wide.leaves) {
+        const { out } = atlas.wide.degree(n)
+        if (out && atlas.find(n.id)) needed.set(n.id, out)
+      }
     const most = Math.max(1, ...needed.values())
     const out = new Map<Node, number>()
     for (const l of data.atlas.leaves) {
       const own = [importance.part(l), lead?.part(l)].filter((v): v is number => v !== undefined)
       if (!own.length) continue
-      if (needed.size) own.push(Math.sqrt((needed.get(l) ?? 0) / most))
+      if (needed.size) own.push(Math.sqrt((needed.get(l.id) ?? 0) / most))
       out.set(l, Math.round(mean(own) * 100))
     }
     return out
@@ -126,6 +134,7 @@ export const autumn = defineView({
       key: 'links',
       label: 'Links',
       kind: 'links',
+      whole: true,
       optional: true,
       hint: 'Add links between capabilities. A capability that many others need holds better.',
     },
@@ -933,36 +942,38 @@ function report(
   const order = [...hold.keys()].sort(
     (a, b) => hold.get(a)! - hold.get(b)! || (size.of(b) ?? 0) - (size.of(a) ?? 0),
   )
-  const first = order.slice(0, clamp(leaves.length - 1, 1, 3))
+  // A weak wind takes one leaf or two. Then no other one is among the first to fall.
+  const first = order.slice(0, clamp(fallen.length || leaves.length - 1, 1, 3))
   // Leaves that hold the same fall together.
   while (first.length < Math.min(6, order.length - 1)) {
     const next = order[first.length]
     if (hold.get(next) !== hold.get(first[first.length - 1])) break
     first.push(next)
   }
-  const names = list(first.map((l) => l.short))
-  const sum3 = size.text(cost(first))
-  if (first.length)
-    c.find(
-      first.length > 1
-        ? 'The first leaves to fall are ' + names + '. Together they ' + has[1] + ' ' + sum3 + '.'
-        : 'The first leaf to fall is ' + names + '. It ' + has[0] + ' ' + sum3 + '.',
-      first,
-    )
+  const priced = (nodes: readonly Node[]) => nodes.every((l) => size.of(l) !== undefined)
+  if (!fallen.length) c.find('No leaf falls in this wind.')
+  if (first.length) {
+    const text =
+      (first.length > 1 ? 'the first leaves to fall are ' : 'the first leaf to fall is ') +
+      list(first.map((l) => l.short)) +
+      '.' +
+      (priced(first)
+        ? ` ${first.length > 1 ? 'Together they ' + has[1] : 'It ' + has[0]} ${size.text(cost(first))}.`
+        : '')
+    c.find(atLevel(c.atlas, fallen.length ? 'T' + text.slice(1) : 'With more wind, ' + text), first)
+  }
   if (fallen.length) {
     const little = cost(fallen) / (all || 1) < (0.8 * fallen.length) / leaves.length
+    const one = fallen.length === 1
+    const open = leaves.length - hold.size
     c.find(
-      fallen.length +
-        ' of ' +
-        count(leaves.length, 'capability') +
-        (fallen.length === 1 ? ' falls' : ' fall') +
-        ' in this wind. ' +
-        (fallen.length === 1 ? 'It ' + has[0] : 'They ' + has[1]) +
-        (little ? ' only ' : ' ') +
-        share(cost(fallen), all) +
-        ' of the ' +
-        what +
-        '.',
+      `${shareOf(c.atlas, fallen.length)} ${one ? 'falls' : 'fall'} in this wind.` +
+        (priced(fallen)
+          ? ` ${one ? 'It ' + has[0] : 'They ' + has[1]}${little ? ' only' : ''} ${share(cost(fallen), all)} of the ${priced(leaves) ? '' : 'known '}${what}.`
+          : '') +
+        (open
+          ? ` ${count(open, 'capability')} ${open === 1 ? 'has' : 'have'} no value, so nobody knows how well ${open === 1 ? 'it holds' : 'they hold'}.`
+          : ''),
       fallen,
     )
     const most = domains
@@ -982,19 +993,38 @@ function report(
           ' is on the ground.',
         most.on,
       )
-  } else c.find('No leaf falls in this wind.')
+    warnInside(c, fallen, hold)
+  }
   const loose = leaves.filter((l) => !fallen.includes(l) && hold.has(l))
   const next = order.filter((l) => loose.includes(l)).slice(0, 3)
-  // In a weak wind, the first leaves to fall are still on the tree. The first sentence has their names.
-  if (next.length > 1 && leaves.length > 6 && !first.some((l) => loose.includes(l)))
+  // When no leaf falls, the sentence about the first ones has their names.
+  if (c.findings.length < 4 && next.length > 1 && leaves.length > 6 && fallen.length)
     c.find('With more wind, the next to fall are ' + list(next.map((l) => l.short)) + '.', next)
   c.description =
     'A tree in autumn. Each of the ' +
     leaves.length +
-    ' leaves is a capability. ' +
+    ' leaves is a capability' +
+    levelEnd(c.atlas) +
+    '. ' +
     count(fallen.length, 'leaf', 'leaves') +
     (fallen.length === 1 ? ' is' : ' are') +
-    ' on the ground, with ' +
-    size.text(cost(fallen)) +
+    ' on the ground' +
+    (fallen.every((l) => size.of(l) !== undefined) ? ', with ' + size.text(cost(fallen)) : '') +
     '.'
+}
+
+/** A leaf that falls is a mean, and it can take important parts with it. */
+function warnInside(c: Context, fallen: readonly Node[], hold: ReadonlyMap<Node, number>) {
+  const inside = insideOf(c, 'importance')
+  if (!inside) return
+  const importance = inside.data.measure('importance')
+  const down = new Set(fallen)
+  const kept = inside.leaves
+    .filter((l) => down.has(inside.holder(l)) && (importance.part(l) ?? 0) >= 1)
+    .sort((a, b) => hold.get(inside.holder(a))! - hold.get(inside.holder(b))!)
+  if (!kept.length) return
+  c.find(
+    `Look inside before you let go. ${At(inside)}, ${count(kept.length, 'capability')} on the ground ${kept.length === 1 ? 'has' : 'have'} the highest ${lower(importance.label)}, such as ${inside.name(kept[0])}.`,
+    kept.map(inside.holder),
+  )
 }

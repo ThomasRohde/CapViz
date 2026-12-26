@@ -1,3 +1,4 @@
+import { colorOf } from './bands.js'
 import { guessRole, setRoles } from './roles.js'
 import { ModelError } from './types.js'
 import type { CapabilityInput, Issue, LinkInput, MeasureInput, ModelInput, SetInput } from './types.js'
@@ -183,7 +184,8 @@ export function values(
   }
   const keep = cells.map((v) => v || undefined)
   // An id is a name, not a number: 1.10 is not the same as 1.1.
-  if (idNames.includes(plain(name)) || parentNames.includes(plain(name)) || rank(name)) return keep
+  // The same is true for a colour such as 112233.
+  if ([...idNames, ...parentNames, ...colourNames].includes(plain(name)) || rank(name)) return keep
   const grade = graded.includes(guessRole(name, undefined) ?? '')
   const first = cells.map((v) => {
     if (!v) return undefined
@@ -260,6 +262,7 @@ const idNames = ['id', 'key', 'code', 'ref', 'reference', 'capabilityid', 'capab
 const parentNames = ['parent', 'parentid', 'parentcode', 'parentcapability', 'parentname']
 const labelNames = ['name', 'capability', 'capabilityname', 'businesscapability', 'title']
 const outlineNames = ['level', 'lvl', 'depth', 'tier', 'capabilitylevel', 'hierarchylevel']
+const colourNames = ['color', 'colour', 'domaincolor', 'domaincolour', 'colorofdomain', 'colourofdomain']
 const pathNames = ['path', 'fullpath', 'fullname']
 const above =
   /^(business|core|main|top|capability|forretnings?|geschäfts)?(domain|area|category|function|domæne|område|kategori|funktion|domäne|bereich|kategorie)(name|navn)?$/
@@ -306,6 +309,7 @@ export function columnKind(
   if (idNames.includes(n)) return 'id'
   if (parentNames.includes(n)) return 'parent'
   if (needs.includes(n)) return 'needs'
+  if (setNames.includes(n)) return 'set'
   if (guessRole(name, undefined)) return 'measure'
   return setRole(name) ? 'set' : undefined
 }
@@ -580,6 +584,7 @@ export function fromTable(
     if (count !== made.length)
       throw new ModelError('parent-loop', 'Some capabilities are their own ancestor')
     dropRepeats(roots)
+    liftColours(roots)
     return withLists({ ...about, roots, ...(issues.length ? { issues } : {}) }, known, !!cols.id)
   }
   const levels = cols.levels ?? []
@@ -651,6 +656,7 @@ export function fromTable(
   }
   roots.forEach((r) => finish(r, ''))
   dropRepeats(roots)
+  liftColours(roots)
   return withLists({ ...about, roots, ...(issues.length ? { issues } : {}) }, known, !!cols.id)
 }
 
@@ -688,6 +694,32 @@ function dropRepeats(roots: readonly Draft[]) {
     })
 }
 
+/**
+ * A list with one row for each capability has no row for a domain, so each row repeats the colour of its domain.
+ * When all rows of each domain agree, the colour goes to the domain. Else it is a fact about the capabilities.
+ */
+function liftColours(roots: readonly Draft[]) {
+  const domains = roots.length === 1 ? (roots[0].children ?? []) : roots
+  const inside = (n: Draft): Draft[] =>
+    (n.children ?? []).flatMap((c) => [...(c.color === undefined ? [] : [c]), ...inside(c)])
+  const found = domains.map((d) => ({ d, own: inside(d) }))
+  const agree = found.every(({ d, own }) => {
+    const all = new Set([...(d.color === undefined ? [] : [d]), ...own].map((n) => colorOf(n.color)))
+    return all.size < 2 && !all.has(undefined)
+  })
+  if (!agree || found.every(({ own }) => own.length < 2)) return
+  for (const { d, own } of found) {
+    if (own.length) d.color = own[0].color
+    for (const n of own) delete n.color
+  }
+}
+
+/** The names that a capability uses for a text of its own, such as `Short name`. */
+const ownName = (column: string) => {
+  const p = plain(column)
+  return p === 'shortname' ? 'short' : colourNames.includes(p) ? 'color' : column
+}
+
 /** The attributes of a row, without the words that a capability uses for itself. */
 export function clean(row: Row): Row {
   const about = ['description', 'definition'].flatMap((w) =>
@@ -696,7 +728,7 @@ export function clean(row: Row): Row {
   return Object.fromEntries(
     Object.entries(row)
       .filter(([k, v]) => v !== undefined && !['id', 'name', 'children', '__proto__'].includes(k))
-      .map(([k, v]) => [k === about ? 'description' : plain(k) === 'shortname' ? 'short' : k, v]),
+      .map(([k, v]) => [k === about ? 'description' : ownName(k), v]),
   )
 }
 
@@ -712,6 +744,9 @@ const needs = [
 ]
 const setRole = (key: string) =>
   [key, key + 's', key + 'es'].map((w) => guessRole(w, undefined, setRoles)).find(Boolean)
+
+/** The exact names of sets. `Goals` is one, but `Goal` with a number is a target. */
+const setNames = Object.values(setRoles).flat()
 
 const usual = /[;|\n]/
 /** The parts between the commas. A comma in brackets, such as in `Cards (1,5 h)`, is not between two names. */
@@ -748,6 +783,26 @@ function byComma(cells: readonly string[], role: string | undefined) {
     (parts) =>
       parts.length > 1 &&
       (parts.some((p) => p.key && seen.get(p.key)! > 1) || parts.every((p) => numberAtEnd.test(p.text))),
+  )
+}
+
+const grade =
+  /^(very |extremely )?(high|medium|moderate|low|critical|red|amber|yellow|green|yes|no|høj|mellem|lav|ja|nej|hoch|mittel|niedrig|nein)$/i
+/** A column such as `Risks` can hold a grade for each capability, and not a list of names. */
+const onlyGrades = (role: string | undefined, cells: readonly string[]) =>
+  ['issues', 'risks', 'policies'].includes(role ?? '') && cells.every((c) => blank.test(c) || grade.test(c))
+
+/**
+ * True for a list of names in a column that CapViz does not know, such as `Countries`. A cell has more than one
+ * name, and a name comes back in another cell. A text for a reader has no such names.
+ */
+function namesComeBack(key: string, cells: readonly string[]): boolean {
+  if (prose.test(plain(key)) || !cells.some((c) => usual.test(c.trim()))) return false
+  const seen = new Map<string, number>()
+  for (const cell of cells)
+    for (const name of new Set(parts(cell).map(plain))) seen.set(name, (seen.get(name) ?? 0) + 1)
+  return (
+    [...seen.values()].some((n) => n > 1) && cells.every((c) => parts(c).every((name) => name.length <= 60))
   )
 }
 
@@ -808,18 +863,29 @@ export function withLists(
               ...(number === undefined ? {} : { delay: number * hours! }),
             })
     } else {
-      if (!list && (!role || guessRole(key, undefined))) continue
+      const clear = !!role && (setNames.includes(plain(key)) || !guessRole(key, undefined))
+      if (!list && (clear ? onlyGrades(role, cells) : !namesComeBack(key, cells))) continue
       const split = list ? (t: string) => t.split(';') : byComma(cells, role) ? commas : undefined
       const items = new Map<string, { id: string; number: number }[]>()
+      const read = own.map((n) => parts(n[key], split).map(entry))
+      const forms = oneForm(read.flatMap((all) => all.map((e) => e.name)))
       own.forEach((n, i) => {
-        for (const e of parts(n[key], split).map(entry))
-          items.set(e.name, [...(items.get(e.name) ?? []), { id: n.id, number: e.number ?? i }])
+        const here = new Set<string>()
+        for (const e of read[i]) {
+          const name = forms.get(sameName(e.name))!
+          // "Late data; late data" in one cell is one name.
+          if (e.name !== name && here.has(name)) continue
+          here.add(name)
+          items.set(name, [...(items.get(name) ?? []), { id: n.id, number: e.number ?? i }])
+        }
       })
+      issues.push(...withForms(key, read.flat(), forms))
       if (!list && split !== commas) issues.push(...withCommas(key, role, items))
       sets[list?.id ?? slug(key)] = {
         // `Owner` becomes `Owners`. A word of another language that stands for more than one keeps its form.
         label:
-          list?.label ?? (/(s|ed|by)$/i.test(key) || guessRole(key, undefined, setRoles) ? key : key + 's'),
+          list?.label ??
+          (!role || /(s|ed|by)$/i.test(key) || guessRole(key, undefined, setRoles) ? key : key + 's'),
         ...(role ? { role } : {}),
         items: [...items].map(([name, steps]) => ({
           id: slug(name),
@@ -871,6 +937,35 @@ function suppliers(text: string, to: string, places: Places, comma: boolean): (E
   }
   if (found.some((e) => e.id)) return found
   return comma ? parts(text, commas).map(entry) : [entry(text)]
+}
+
+/** Names that differ only in capitals and spaces are one name. People type them like this in a workshop. */
+const sameName = (name: string) => name.normalize('NFC').toLowerCase().replace(/\s+/g, ' ')
+
+/** The most usual form of each name. When two are as usual as each other, it is the first one. */
+function oneForm(names: readonly string[]): Map<string, string> {
+  const counts = new Map<string, number>()
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1)
+  const best = new Map<string, string>()
+  for (const [name, count] of counts) {
+    const old = best.get(sameName(name))
+    if (old === undefined || count > counts.get(old)!) best.set(sameName(name), name)
+  }
+  return best
+}
+
+/** Tell which names became one. */
+function withForms(key: string, read: readonly Entry[], forms: ReadonlyMap<string, string>): Issue[] {
+  const others = [...new Set(read.map((e) => e.name))].filter((name) => forms.get(sameName(name)) !== name)
+  if (!others.length) return []
+  const more = others.length > 1 ? ` and ${others.length - 1} more like it` : ''
+  return [
+    {
+      code: 'same-name',
+      severity: 'warning',
+      message: `${key}: CapViz reads "${others[0]}" as "${forms.get(sameName(others[0]))}"${more}. Only the capitals or the spaces are different`,
+    },
+  ]
 }
 
 /** Tell about names with a comma, when they can be two names. */

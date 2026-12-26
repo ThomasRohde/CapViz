@@ -44,7 +44,7 @@ export const css = `
 .cv-path .cv-enter{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--cv-ink);color:var(--cv-ground)}
 .cv-path .cv-enter:hover{background:var(--cv-accent)!important}
 .cv-says{flex:none;font-variant-numeric:tabular-nums}
-@container (max-width:640px){.cv-path>div{display:grid;grid-template-columns:minmax(0,1fr) 34px 34px;height:66px;gap:4px 6px}.cv-path ol{grid-column:1/-1}.cv-path .cv-enter{justify-self:start;max-width:100%}.cv-path .cv-enter:not([hidden])+.cv-says{display:none}}
+@container (max-width:640px){.cv-path>div{display:grid;grid-template-columns:minmax(0,1fr) 34px 34px;height:66px;gap:4px 6px}.cv-path ol{grid-column:1/-1}.cv-rest{display:none}.cv-path .cv-enter{justify-self:start;max-width:100%}.cv-path .cv-enter:not([hidden])+.cv-says{display:none}}
 .cv-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .cv-controls{display:flex;flex-wrap:wrap;gap:10px 24px;padding:12px 14px;font-size:14px;background:var(--cv-ground)}
 .cv-controls:empty,.cv-controls[hidden]{display:none}

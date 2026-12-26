@@ -53,6 +53,8 @@ export function page(
     options,
   }))
   const name = title ?? atlas.name
+  // A page with one part of a model keeps the numbers of its levels.
+  const above = atlas.trail.length
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -114,7 +116,7 @@ ${texts.map((t) => `<p class="own-text">${escape(t)}</p>\n`).join('')}<nav id="v
 <script type="module">
 ${library(shown.map((s) => s.view))}
 const { mount } = load('base.js')
-const model = ${json(partOf(atlas))}
+const model = ${json({ ...partOf(atlas), ...(above && { levelsAbove: above }) })}
 const views = ${json(list)}
 const theme = ${json(options.theme ?? 'light')}
 const get = (id) => document.getElementById(id)

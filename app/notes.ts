@@ -125,15 +125,8 @@ export class Notes {
           : d < 48
             ? text(d) + ' h'
             : text(d / 24) + ' days'
-    const near = (a: 'from' | 'to', b: 'from' | 'to') => {
-      const seen = new Map<CapabilityNode, number | undefined>()
-      for (const l of atlas.links)
-        if (own.has(l[a]) && !own.has(l[b])) {
-          const d = seen.get(l[b])
-          seen.set(l[b], d === undefined ? l.delay : Math.min(d, l.delay ?? d))
-        }
-      return [...seen].sort((x, y) => (x[1] ?? 1e9) - (y[1] ?? 1e9))
-    }
+    const near = (side: 'needs' | 'neededBy') =>
+      [...atlas.partners(node)[side]].sort((x, y) => (x[1] ?? 1e9) - (y[1] ?? 1e9))
     const links = (title: string, list: [CapabilityNode, number | undefined][]) =>
       list.length > 0 && [
         el('h3', {}, title, el('span', {}, String(list.length))),
@@ -206,8 +199,8 @@ export class Notes {
           ),
       ),
       el('dl', { class: 'facts' }, ...rows, ...sets),
-      links('Needs', near('to', 'from')),
-      links('Is needed by', near('from', 'to')),
+      links('Needs', near('needs')),
+      links('Is needed by', near('neededBy')),
     )
   }
 }

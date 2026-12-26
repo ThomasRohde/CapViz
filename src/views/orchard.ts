@@ -1,3 +1,4 @@
+import { atLevel, levelEnd } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { circle, g, h, line, n, path, rect } from '../scene/node.js'
 import type { Child, Mark } from '../scene/node.js'
@@ -8,6 +9,8 @@ import type { Theme } from '../scene/theme.js'
 import { alive } from './alive.js'
 import { branch, covered, hang, leaf, leaves, meadow, shadow, shape, trunk, twigs } from './orchard-tree.js'
 import type { Flower, Fruit, Taken, Tree } from './orchard-tree.js'
+import { At, insideOf } from './inside.js'
+import type { Inside } from './inside.js'
 import { halo } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
@@ -988,46 +991,48 @@ function report(c: Context, fruits: readonly Fruit[], picks: readonly Fruit[]) {
     c.top +
     ', with ' +
     count(fruits.length, 'fruit', 'fruits') +
-    '. The height is the effort and the size is the value of an improvement.'
+    '. Each fruit is a capability' +
+    levelEnd(c.atlas) +
+    '. Its height is the effort and its size is the value of an improvement.'
   for (const f of fruits) {
     const { given, taken } = shares([f], fruits, 1)
     c.note(f.node, 'Value', given + '% of all value')
     c.note(f.node, 'Effort', taken + '% of all effort')
   }
   if (!picks.length) {
-    c.find('No capability has a gap to its target.')
+    c.find('No capability' + levelEnd(c.atlas) + ' has a gap to its target.')
     return
   }
   const { given, taken } = shares(picks, fruits)
+  // When the reader can take all of them, a part of the value says nothing.
+  const some = given < 100 || taken < 100
+  const names = list(picks.map((f) => f.node.short))
   c.find(
-    (picks.length === 1 ? 'Pick ' : 'Pick these first: ') +
-      list(picks.map((f) => f.node.short)) +
-      (picks.length === 1 ? ' first. It gives ' : '. They give ') +
-      given +
-      '% of the value for ' +
-      taken +
-      '% of the effort.',
+    atLevel(
+      c.atlas,
+      (picks.length === 1 ? `Pick ${names} first.` : `Pick these first: ${names}.`) +
+        (some
+          ? ` ${picks.length === 1 ? 'It gives' : 'They give'} ${given}% of the value for ${taken}% of the effort.`
+          : ''),
+    ),
     picks.map((f) => f.node),
   )
-  // The best ones by value for each unit of effort, until they give half of the value.
-  const all = sum(fruits.map((f) => f.value))
-  let have = 0
-  const half: Fruit[] = []
-  for (const f of [...fruits].sort((a, b) => b.value / b.effort - a.value / a.effort)) {
-    if (have >= all / 2) break
-    have += f.value
-    half.push(f)
-  }
-  if (fruits.length > 5)
-    c.find(
-      (half.length === 1
-        ? 'The best capability gives'
-        : 'The best ' + count(half.length, 'capability') + ' give') +
-        ' half of the value for ' +
-        shares(half, fruits).taken +
-        '% of the effort.',
-      half.map((f) => f.node),
-    )
+  // Small capabilities differ more than their means, so the lowest level gives the best half.
+  const inside = insideOf(c, 'now', 'target', 'importance', 'cost')
+  if (inside) {
+    const all = gaps(inside.data)
+    // Each level has its own usual ladder. The one of the lowest level gives the same fruit in each picture.
+    const own = c.range('reach')
+    const reach = own === usual(gaps(c), crates(c)) ? usual(all, crates(inside.data)) : own
+    const { picks } = harvest(all, reach, 2)
+    const [first, second] = picks
+    if (first && first.value > (second?.value ?? 0) + 1e-9)
+      c.find(
+        `${At(inside)}, the largest fruit that a ladder to ${reach}% reaches is ${inside.name(first.node)}.`,
+        [inside.holder(first.node)],
+      )
+    tellHalf(c, all, inside)
+  } else tellHalf(c, fruits)
   const top = [...fruits].sort((a, b) => b.effort - a.effort)[0]
   const one = shares([top], fruits)
   if (fruits.length > 5 && one.taken > one.given)
@@ -1040,4 +1045,27 @@ function report(c: Context, fruits: readonly Fruit[], picks: readonly Fruit[]) {
         '% of the value.',
       [top.node],
     )
+}
+
+/** The best ones by value for each unit of effort, until they give half of the value. */
+function tellHalf(c: Context, fruits: readonly Fruit[], inside?: Inside) {
+  if (fruits.length <= 5) return
+  const all = sum(fruits.map((f) => f.value))
+  let have = 0
+  const half: Fruit[] = []
+  for (const f of [...fruits].sort((a, b) => b.value / b.effort - a.value / a.effort)) {
+    if (have >= all / 2) break
+    have += f.value
+    half.push(f)
+  }
+  const best =
+    half.length === 1 ? 'he best capability gives' : `he best ${decimal(half.length)} capabilities give`
+  c.find(
+    (inside ? `${At(inside)}, t` : 'T') +
+      best +
+      ' half of the value for ' +
+      shares(half, fruits).taken +
+      '% of the effort.',
+    half.map((f) => (inside ? inside.holder(f.node) : f.node)),
+  )
 }

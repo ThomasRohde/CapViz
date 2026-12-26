@@ -1,4 +1,5 @@
 import type { Atlas } from '../model/atlas.js'
+import { allOf, sentence } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import type { Box } from '../scene/geometry.js'
 import { g, h, path, rect } from '../scene/node.js'
@@ -119,6 +120,7 @@ export const deep = defineView({
     const k = W / window.width
     const m = c.maybe('color')
     const category = m?.measure.type === 'category' ? m.measure.categories : undefined
+    const colors = category && c.colorsOf(category)
     const part = m && !category ? shares(c, m) : undefined
     const names = atlas.memo(
       'fits ' + c.text.face.family + c.text.floor,
@@ -167,7 +169,7 @@ export const deep = defineView({
       const r = Math.min(6, w / 14, t / 8)
       if (open) {
         const top = n.depth === 1
-        const bar = c.plate(c.shade(hue, c.theme.dark ? 0 : 0.25))
+        const bar = c.bar(n)
         const high = t * strip
         const size = Math.max(8.5, c.text.floor, Math.min(top ? 24 : 20, high * 0.62))
         const ground = c.tint(hue, top ? 0.84 : n.depth % 2 ? 0.86 : 0.93)
@@ -182,7 +184,7 @@ export const deep = defineView({
             rect(x0, y0, x1 - x0, y1 - y0, {
               rx: r,
               fill: ground,
-              stroke: top ? null : c.tint(hue, 0.55),
+              stroke: top ? c.rim(hue) : c.tint(hue, 0.55),
               'data-mark': 1,
             }),
             top &&
@@ -230,15 +232,15 @@ export const deep = defineView({
         : category
           ? at < 0
             ? c.empty
-            : (category[at].color ?? c.theme.members[at % c.theme.members.length])
-          : c.scale(part!(n))
+            : colors![at]
+          : c.paint(m, n, part!(n))
       const ink = c.on(fill)
       const small = Math.max(8.5, c.text.floor, Math.min(13, 7.5 + w / 40))
       const wide = box.width - Math.min(12, w * 0.1)
       let name = fit(n, wide, box.height - 5)
       // The value, and the number of capabilities inside, stand below the name when there is room.
       const facts = [
-        m && !category && value !== undefined ? decimal(value as number) : '',
+        m && !category && value !== undefined ? m.short(value as number) : '',
         inside ? decimal(atlas.size(n)) + ' inside' : '',
       ].filter(Boolean)
       const line = facts.join('  ·  ')
@@ -305,12 +307,12 @@ export const deep = defineView({
       c.legends.push({
         type: 'items',
         label: m.label,
-        items: category.map((q, i) => ({
-          label: q.label,
-          color: q.color ?? c.theme.members[i % c.theme.members.length],
-        })),
+        items: [
+          ...category.map((q, i) => ({ label: q.label, color: colors![i] })),
+          ...c.noValue((l) => atlas.value(m.measure, l)),
+        ],
       })
-    else if (m && m.measure.aggregate === 'sum')
+    else if (m && m.measure.aggregate === 'sum' && !m.bands)
       c.legends.push({
         type: 'ramp',
         label: m.label,
@@ -322,15 +324,21 @@ export const deep = defineView({
     const levels = atlas.levels.length
     const { size } = c.places
     c.description =
-      'All ' + count(levels, 'level') + ' in nested boxes. ' + count(atlas.total, 'capability') + '.'
+      (levels > 1 ? sentence(allOf(levels, 'level', 'levels')) + ' in nested' : 'Nested') +
+      ' boxes. ' +
+      count(atlas.total, 'capability') +
+      '.'
     c.find(
       (atlas.options.focus ? atlas.name : 'The model') +
         ' has ' +
         count(atlas.total, 'capability') +
-        ' on ' +
-        count(levels, 'level') +
-        '. You see ' +
-        (size < atlas.total ? decimal(size) + ' of them now. Zoom in for more.' : 'all of them.'),
+        (levels > 1 ? ' on ' + count(levels, 'level') : '') +
+        '.' +
+        (size < atlas.total
+          ? ' You see ' + decimal(size) + ' of them now. Zoom in for more.'
+          : atlas.total > 1
+            ? ' You see ' + (atlas.total === 2 ? 'both' : 'all') + ' of them.'
+            : ''),
     )
     const most = Math.max(...atlas.domains.map((d) => atlas.size(d)))
     const large = atlas.domains.filter((d) => atlas.size(d) === most)

@@ -202,7 +202,7 @@ try {
   await page.fill('#own textarea', 'nothing')
   await page.click('text=Load an example sheet')
   await page.waitForSelector('#own >> text=/of \\d+ views can show this/')
-  assert.match(await text('#own'), /32 of 42 views/)
+  assert.match(await text('#own'), /39 of 49 views/)
   await page.click('text=Show my map')
   await page.waitForFunction(() => window.atlasApp.view().atlas.leaves.length === 19)
   await page.reload()

@@ -1,3 +1,4 @@
+import { allOf, levelEnd, shownCount } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
@@ -70,11 +71,19 @@ const shorten = (lines: readonly Line[], room: number): Line[] => {
  * The least width of a paper at a scale of 1, so that most of its names fit in letters that are only a
  * little smaller. `extra` is the room for the money and the other parts of a line.
  */
-function widthFor(c: Context, lines: readonly Line[], extra: number, low: number, high: number) {
+function widthFor(
+  c: Context,
+  lines: readonly Line[],
+  extra: number,
+  low: number,
+  high: number,
+  /** The part of the names that must fit. */
+  part = 0.85,
+) {
   const wide = lines
     .map((l) => c.text.width(l.name, 11.5) + (l.piece.endsWith('%') ? 22 : 0))
     .sort((a, b) => a - b)
-  return clamp((wide[Math.floor((wide.length - 1) * 0.85)] ?? 0) + extra, low, high)
+  return clamp((wide[Math.floor((wide.length - 1) * part)] ?? 0) + extra, low, high)
 }
 
 export const receipt = defineView({
@@ -145,7 +154,7 @@ export const receipt = defineView({
           paper.narrow,
           paper.wide,
         ),
-        strip: widthFor(c, loose.lines, 74, paper.strip, paper.wide),
+        strip: widthFor(c, loose.lines, 74, paper.strip, paper.wide, 0.99),
       },
     )
     const k = plan.scale
@@ -195,6 +204,7 @@ export const receipt = defineView({
           rect(x, y + p / 2 - 4 * k, 8 * k, 8 * k, {
             rx: 1.6 * k,
             fill: c.color(l.node),
+            stroke: c.rim(c.color(l.node), '#FFFFFF'),
             'data-mark': 1,
           }),
         c.label(x + 13 * k, base, c.text.cut(l.name, letters, room), letters, {
@@ -258,7 +268,8 @@ export const receipt = defineView({
         }),
         sorted.map((l) => {
           const w = paid(l) * unit
-          const bar = rect(at, y + 54 * k, w, 40 * k, { fill: l.node ? c.color(l.node) : quiet })
+          const hue = l.node ? c.color(l.node) : quiet
+          const bar = rect(at, y + 54 * k, w, 40 * k, { fill: hue, stroke: c.rim(hue, '#FFFFFF') })
           at += w + gap
           return bar
         }),
@@ -481,9 +492,11 @@ export const receipt = defineView({
     c.domainLegend()
     findings(c, cost, { slips: all, loose, users, parts: some }, share)
     c.description =
-      'Till receipts. Each one lists the capabilities of one of the ' +
+      'Till receipts for the ' +
       lower(set.label) +
-      ' and what they cost.' +
+      '. Each line is a capability' +
+      levelEnd(c.atlas) +
+      ' and its cost.' +
       (loose.lines.length ? ' A long strip lists the capabilities that are not on any receipt.' : '')
   },
 })
@@ -532,14 +545,14 @@ function findings(
         ' of the ' +
         what +
         ' is not on any receipt: ' +
-        count(many, 'capability') +
+        shownCount(c.atlas, many) +
         (loose.lines.some((l) => l.piece) ? ', or a part of ' + (many === 1 ? 'it' : 'them') + ',' : '') +
         ' with ' +
         cost.text(loose.total) +
         '.',
       nodes(loose),
     )
-  else c.find('Each capability is on a receipt.', c.atlas.leaves)
+  else c.find('Each capability' + levelEnd(c.atlas) + ' is on a receipt.', c.atlas.leaves)
   const [first] = slips
   c.find(
     (slips.length > 1 ? 'The largest receipt is ' : 'The only receipt is ') +
@@ -547,7 +560,7 @@ function findings(
       ': ' +
       cost.text(first.total) +
       ', ' +
-      share(first.total) +
+      (slips.length === 1 && !loose.lines.length ? 'all' : share(first.total)) +
       ' of the ' +
       what +
       '.',
@@ -575,9 +588,8 @@ function findings(
       list(top.map((l) => l.short)) +
         (top.length === 1 ? ' is' : ' are') +
         ' on ' +
-        (often === slips.length ? 'all ' : '') +
-        often +
-        ' receipts. ' +
+        (often === slips.length ? allOf(often, 'receipt', 'receipts') : often + ' receipts') +
+        '. ' +
         (some
           ? 'Each receipt pays for the part that it uses.'
           : 'Each receipt pays 1/' + often + ' of the cost.'),

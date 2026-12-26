@@ -1,13 +1,14 @@
-import type { Link, Node } from '../model/types.js'
+import type { Need } from '../model/chain.js'
+import type { Node } from '../model/types.js'
 
 /** A graph with numbers in place of nodes, because a large loop needs thousands of searches. */
 export interface Graph {
   nodes: readonly Node[]
   /** The links that come in and go out of each node. */
-  ins: { x: number; link: Link }[][]
-  outs: { x: number; link: Link }[][]
+  ins: { x: number; link: Need }[][]
+  outs: { x: number; link: Need }[][]
 }
-export function graphOf(nodes: readonly Node[], links: readonly Link[]): Graph {
+export function graphOf(nodes: readonly Node[], links: readonly Need[]): Graph {
   const place = new Map(nodes.map((x, i) => [x, i]))
   const ins: Graph['ins'] = nodes.map(() => []),
     outs: Graph['outs'] = nodes.map(() => [])
@@ -82,8 +83,15 @@ function orderOf({ ins, outs }: Graph, part: readonly number[]): number[] {
   return list
 }
 
-/** The loops that are left, the ones that others wait for first. Without recursion, for any size. */
-export function loopsIn({ ins }: Graph, gone: readonly boolean[]): number[][] {
+/**
+ * The loops that are left, the ones that others wait for first. Without recursion, for any size. `cut` has the
+ * numbers of the links that are gone.
+ */
+export function loopsIn(
+  { ins }: Graph,
+  gone: readonly boolean[],
+  cut: ReadonlySet<number> = new Set(),
+): number[][] {
   const seen = new Int32Array(ins.length).fill(-1),
     low = new Int32Array(ins.length)
   const open: number[] = [],
@@ -102,8 +110,8 @@ export function loopsIn({ ins }: Graph, gone: readonly boolean[]): number[][] {
         inside[x] = 1
       }
       if (step.next < ins[x].length) {
-        const y = ins[x][step.next++].x
-        if (gone[y]) continue
+        const { x: y, link } = ins[x][step.next++]
+        if (gone[y] || cut.has(link.written)) continue
         if (seen[y] < 0) way.push({ x: y, next: 0 })
         else if (inside[y]) low[x] = Math.min(low[x], seen[y])
         continue
@@ -127,7 +135,7 @@ export function loopsIn({ ins }: Graph, gone: readonly boolean[]): number[][] {
 
 /** Links that go together, because a capability can only start when all of them are gone. */
 export interface Release {
-  cuts: Link[]
+  cuts: Need[]
   /** How many capabilities still wait after these cuts. */
   left: number
 }
@@ -137,27 +145,44 @@ export interface Release {
  * let at least as many capabilities start as there are links to cut. The rest of the loop is then so
  * dense that only a good order of all its capabilities gives a short list.
  */
-export function releases(leaves: readonly Node[], links: readonly Link[]): Release[] {
+export function releases(
+  leaves: readonly Node[],
+  links: readonly Need[],
+  /** Groups wait for their parts only, and nobody can cut that. They do not count as capabilities. */
+  groups: ReadonlySet<Node>,
+): Release[] {
   const graph = graphOf(leaves, links)
   const { ins, outs } = graph
   const open = ins.map((v) => v.length)
   const started = ins.map(() => false)
-  let left = leaves.length
+  const group = leaves.map((l) => groups.has(l))
+  let left = leaves.length - groups.size
+  /** The numbers of the links that are cut. One link to a group is a link to each part of it. */
+  const gone = new Set<number>()
+  const waits = (x: number) => ins[x].filter((l) => !started[l.x] && !gone.has(l.link.written))
   const start = (first: readonly number[]) => {
     const list = [...first]
     for (const x of list) {
       started[x] = true
-      left--
-      for (const l of outs[x]) if (--open[l.x] === 0 && !started[l.x]) list.push(l.x)
+      if (!group[x]) left--
+      for (const l of outs[x])
+        if (!gone.has(l.link.written) && --open[l.x] === 0 && !started[l.x]) list.push(l.x)
     }
   }
   start(ins.flatMap((v, x) => (v.length ? [] : [x])))
+  const same = new Map<number, number[]>()
+  graph.nodes.forEach((_, x) => ins[x].forEach(({ link }) => push(same, link.written, x)))
 
   const out: Release[] = []
   const cut = (x: number) => {
-    const cuts = ins[x].filter((l) => !started[l.x]).map((l) => l.link)
-    open[x] = 0
-    start([x])
+    const cuts = waits(x).map((l) => l.link)
+    // Other parts of the same group lose this supplier too.
+    const free: number[] = []
+    for (const { written } of cuts) {
+      gone.add(written)
+      for (const y of same.get(written)!) if (--open[y] === 0 && !started[y]) free.push(y)
+    }
+    start(free)
     out.push({ cuts, left })
   }
   /** How many can start when this one starts. */
@@ -167,7 +192,7 @@ export function releases(leaves: readonly Node[], links: readonly Link[]): Relea
       touched: number[] = []
     for (const y of list)
       for (const l of outs[y]) {
-        if (started[l.x] || l.x === x) continue
+        if (started[l.x] || l.x === x || gone.has(l.link.written)) continue
         less[l.x]++
         touched.push(l.x)
         if (less[l.x] === open[l.x]) list.push(l.x)
@@ -177,12 +202,12 @@ export function releases(leaves: readonly Node[], links: readonly Link[]): Relea
   }
   for (let round = 0; round < 60 && left; round++) {
     const part = new Int32Array(leaves.length).fill(-1)
-    loopsIn(graph, started).forEach((list, i) => list.forEach((x) => (part[x] = i)))
+    loopsIn(graph, started, gone).forEach((list, i) => list.forEach((x) => (part[x] = i)))
     let best = -1,
       value = 1
     for (let x = 0; x < part.length; x++) {
-      if (part[x] < 0) continue
-      const wait = ins[x].filter((l) => !started[l.x])
+      if (part[x] < 0 || group[x]) continue
+      const wait = waits(x)
       // Another loop that is in front of this one must open first.
       if (wait.some((l) => part[l.x] !== part[x])) continue
       const v = gain(x) / wait.reduce((a, l) => a + l.link.weight, 0)
@@ -192,10 +217,16 @@ export function releases(leaves: readonly Node[], links: readonly Link[]): Relea
     cut(best)
   }
   while (left) {
-    const [part] = loopsIn(graph, started)
-    for (const x of orderOf(graph, part)) if (!started[x]) cut(x)
+    const [part] = loopsIn(graph, started, gone)
+    for (const x of orderOf(graph, part)) if (!started[x] && !group[x]) cut(x)
   }
   return out
+}
+
+function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
+  const list = map.get(key)
+  if (list) list.push(value)
+  else map.set(key, [value])
 }
 
 /**
@@ -204,9 +235,11 @@ export function releases(leaves: readonly Node[], links: readonly Link[]): Relea
  */
 export function ringsOf(
   nodes: readonly Node[],
-  links: readonly Link[],
-  through: readonly Link[],
+  links: readonly Need[],
+  through: readonly Need[],
   most: number,
+  /** The capabilities that the rings must have, apart from the first ones. */
+  mine: (x: Node) => boolean,
 ): Node[][] {
   const { outs, ins } = graphOf(nodes, links)
   const place = new Map(nodes.map((x, i) => [x, i]))
@@ -244,7 +277,10 @@ export function ringsOf(
       to = place.get(link.to)
     if (from !== undefined && to !== undefined && !used[from] && !used[to]) keep(way(to, from, 2))
   }
-  const hubs = [...size.keys()].sort((a, b) => size[b] - size[a] || a - b).slice(0, 80)
+  const hubs = [...size.keys()]
+    .filter((x) => mine(nodes[x]))
+    .sort((a, b) => size[b] - size[a] || a - b)
+    .slice(0, 80)
   // A ring of three or more is easier to see as a loop than a pair, so pairs come last.
   for (const least of [3, 2])
     for (const hub of hubs) {

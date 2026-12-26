@@ -600,7 +600,7 @@ No bundler is necessary. The files are ES modules, so the page must come from a 
 
 ## Let an AI assistant choose the view with you
 
-With 42 views, the difficult part is to choose. The right view depends on your data and on your question. An assistant can read the data, but only you know the question. So there is [a skill](../skills/pick-capability-view/SKILL.md) that makes the assistant ask you first. A skill is a folder with instructions that an assistant reads when it needs them. This one is for Claude Code, Codex, GitHub Copilot, Cursor and other assistants that can use skills.
+With 49 views, the difficult part is to choose. The right view depends on your data and on your question. An assistant can read the data, but only you know the question. So there is [a skill](../skills/pick-capability-view/SKILL.md) that makes the assistant ask you first. A skill is a folder with instructions that an assistant reads when it needs them. This one is for Claude Code, Codex, GitHub Copilot, Cursor and other assistants that can use skills.
 
 In the folder of your project, run:
 
@@ -659,7 +659,7 @@ Rules
    and automation and visibility from 0 to 100.
 7. "links": {"from": id, "to": id, "delay": hours}. "from" supplies "to".
    Add a link only when "to" stops without "from". Use only ids that exist.
-8. "sets" can have "products", "journeys", "systems", "programmes" and "units".
+8. "sets" can have "products", "journeys", "systems", "programmes", "units" and "goals".
    Each one is {"items": [{"id", "name", "capabilities": [ids]}]}.
    For a journey, the order of the capabilities is the order of the steps.
 ```

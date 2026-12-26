@@ -1,3 +1,4 @@
+import { allOf, levelEnd, levelName, levelsOf, shareOf, shownCount } from '../model/count.js'
 import type { Item, ItemSet, Node } from '../model/types.js'
 import { g, n, path, rect } from '../scene/node.js'
 import type { Child, Mark } from '../scene/node.js'
@@ -76,12 +77,14 @@ export const spectrum = defineView({
           : []),
       ],
     })
-    findings(c, all, ties, items, top, other)
+    findings(c, set, all, ties, items, top, other)
     c.description =
       count(items.length, 'dark strip') +
       (items.length < all.length ? ' of ' + all.length : '') +
-      ' with a bright line for each capability of an item in ' +
+      ' for the items in ' +
       set.label +
+      '. Each bright line is a capability' +
+      levelEnd(c.atlas) +
       '. Strips with the same lines are beside each other.'
   },
 })
@@ -92,34 +95,60 @@ const weak = 0.2
 const kinOf = (c: Context, set: ItemSet): Kin =>
   c.atlas.memo('spectrum kin ' + set.id, () => kin(set.items.filter((i) => i.nodes.length)))
 
-/** Another set that answers the question better: the one with the most capabilities in two strips or more. */
-interface Other {
+/** Two items with a large part in common, at the lowest level that their set names. */
+interface Pair {
   set: ItemSet
   names: string
   share: number
+  /** The capabilities in both, and the number of them in one or the other. */
   both: Node[]
+  all: number
+  /** "at level 3", or nothing when the picture has this level. */
+  level: string
 }
-function closer(c: Context, set: ItemSet): Other | undefined {
-  const found = setsOf(c)
-    .filter((s) => s !== set)
-    .map((s) => {
-      const { best, uses } = kinOf(c, s)
-      return { s, share: Math.max(...best), shared: [...uses.values()].filter((n) => n > 1).length }
+/**
+ * The two items of a set that have the most in common. A picture of a high level cannot tell: two units in
+ * different parts of one box look the same there. So this looks as deep as the set goes.
+ */
+function pairOf(c: Context, id: string): (Pair & { shared: number }) | undefined {
+  return c.atlas.memo('spectrum pair ' + id, () => {
+    const { level } = c.atlas.options
+    const depth = level === undefined ? 0 : c.atlas.with({ level: undefined }).deepest({ set: id })
+    const deep = level !== undefined && depth > level && level < c.atlas.levels.length
+    const atlas = deep ? c.atlas.with({ level: depth }) : c.atlas
+    const set = atlas.sets.get(id)!
+    const items = set.items.filter((i) => i.nodes.length)
+    const ties = kin(items)
+    const pairs = ties.with.flatMap((two, one) => {
+      if (two < 0) return []
+      const own = new Set(items[two].nodes)
+      return [{ one, two, share: ties.best[one], both: items[one].nodes.filter((l) => own.has(l)) }]
     })
+    if (!pairs.length) return undefined
+    // Two small items with one equal capability say little. A pair with two or more says more.
+    const worth = (p: (typeof pairs)[number]) =>
+      p.share * (p.both.length > 1 ? 10 : 1) + p.both.length / 1e4
+    const most = pairs.reduce((a, b) => (worth(b) > worth(a) ? b : a))
+    return {
+      set,
+      names: list([items[most.one].name, items[most.two].name]),
+      share: most.share,
+      both: most.both,
+      all: items[most.one].nodes.length + items[most.two].nodes.length - most.both.length,
+      level: deep ? levelName(atlas) || 'at level ' + levelsOf(atlas).shown : '',
+      shared: [...ties.uses.values()].filter((n) => n > 1).length,
+    }
+  })
+}
+/** Another set that answers the question better: the one with the most capabilities in two strips or more. */
+const closer = (c: Context, set: ItemSet): Pair | undefined =>
+  setsOf(c)
+    .filter((s) => s !== set)
+    .flatMap((s) => pairOf(c, s.id) ?? [])
     .filter((x) => x.share >= weak)
     .sort((a, b) => b.shared - a.shared)[0]
-  if (!found) return undefined
-  const items = found.s.items.filter((i) => i.nodes.length)
-  const ties = kinOf(c, found.s)
-  const one = ties.best.findIndex((b) => b > found.share - 1e-9)
-  const two = items[ties.with[one]]
-  return {
-    set: found.s,
-    names: list([items[one].name, two.name]),
-    share: found.share,
-    both: items[one].nodes.filter((l) => two.nodes.includes(l)),
-  }
-}
+/** The capabilities of the picture that hold the ones that two items share. */
+const holders = (c: Context, pair: Pair) => [...new Set(pair.both.map((l) => c.atlas.visible(l.id)!))]
 
 /** The strips to show, their order, and the place of each part. */
 interface Scene {
@@ -327,6 +356,7 @@ function strips(
         mid = u + p.pitch / 2
       const mine = both(l)
       const hue = glow(c, l)
+      const thread = c.thin(hue)
       const lines: Mark[] = []
       order.forEach((i, k) => {
         if (!has[i].has(l)) return
@@ -334,18 +364,18 @@ function strips(
         const on = strong && k + 1 < order.length && near(k + 1)
         lines.push(
           block(p.box(mid - soft / 2, V(k) + 1, soft, tallRow - 2), {
-            fill: hue,
+            fill: thread,
             'fill-opacity': strong ? 0.5 : 0.26,
           }),
           block(p.box(mid - wide / 2, V(k) + 1, wide, tallRow - 2), {
-            fill: strong ? glow(c, l, 0.72) : hue,
+            fill: strong ? glow(c, l, 0.72) : thread,
           }),
         )
         // A line goes on to the next strip when both have it.
         if (k + 1 < order.length && has[order[k + 1]].has(l))
           lines.push(
             block(p.box(mid - wide / 2, V(k) + tallRow - 1, wide, p.gap + 2), {
-              fill: on ? glow(c, l, 0.72) : hue,
+              fill: on ? glow(c, l, 0.72) : thread,
               'fill-opacity': on ? 1 : 0.4,
             }),
           )
@@ -605,7 +635,7 @@ function beside(x: number, y: number, width: number, height: number, tall: boole
 }
 
 /** The answer in one large number. */
-function headline(c: Context, p: Plan, items: readonly Item[], top: Twins, other: Other | undefined): Mark {
+function headline(c: Context, p: Plan, items: readonly Item[], top: Twins, other: Pair | undefined): Mark {
   const names = list(top.items.map((i) => items[i].name))
   const all = together(items, top)
   const more = other ? ' In ' + other.set.label + ', two strips share ' + percent(other.share) + '.' : ''
@@ -661,15 +691,18 @@ function headline(c: Context, p: Plan, items: readonly Item[], top: Twins, other
 const together = (items: readonly Item[], top: Twins) =>
   new Set(top.items.flatMap((i) => items[i].nodes)).size
 
+const space = (text: string) => (text ? ' ' + text : '')
+
 const percent = (share: number) => Math.max(share > 0 ? 1 : 0, Math.round(share * 100)) + '%'
 
 function findings(
   c: Context,
+  set: ItemSet,
   all: readonly Item[],
   { best, uses: counts }: Kin,
   items: readonly Item[],
   top: Twins,
-  other: Other | undefined,
+  other: Pair | undefined,
 ) {
   const names = list(top.items.map((i) => items[i].name))
   const shared = [...top.both]
@@ -678,17 +711,19 @@ function findings(
   if (top.share <= 0)
     c.find(
       all.length === 2
-        ? names + ' have no capability in common.'
-        : 'No two of the ' + strips + ' have a capability in common.',
+        ? names + ' have no capability' + levelEnd(c.atlas) + ' in common.'
+        : 'No two of the ' + strips + ' have a capability' + levelEnd(c.atlas) + ' in common.',
     )
   else if (top.share > 0.9999)
-    c.find(names + ' have the same lines: ' + count(shared.length, 'capability') + '.', shared)
+    c.find(names + ' have the same lines: ' + shownCount(c.atlas, shared.length) + '.', shared)
   else
     c.find(
       names +
         ' share ' +
         percent(top.share) +
-        ' of their capabilities: ' +
+        ' of their capabilities' +
+        levelEnd(c.atlas) +
+        ': ' +
         shared.length +
         ' of ' +
         together(items, top) +
@@ -702,23 +737,50 @@ function findings(
         other.set.label +
         ', ' +
         other.names +
-        ' share ' +
-        percent(other.share) +
-        '.',
-      other.both,
+        (other.share > 0.9999
+          ? ' have the same ' + count(other.both.length, 'capability') + space(other.level) + '.'
+          : ' share ' +
+            percent(other.share) +
+            ' of their capabilities' +
+            space(other.level) +
+            ': ' +
+            other.both.length +
+            ' of ' +
+            other.all +
+            '.'),
+      holders(c, other),
+    )
+  // Two items that meet in one box of the picture can do different work inside it.
+  const own = top.share > 0 ? pairOf(c, set.id) : undefined
+  if (top.share > 0 && !own)
+    c.find(
+      `Below this level, ${all.length === 2 ? names + ' have no' : 'no two of the ' + strips + ' have a'} capability in common.`,
+    )
+  else if (own?.level)
+    c.find(
+      'A' +
+        own.level.slice(1) +
+        ', ' +
+        own.names +
+        (own.share > 0.9999
+          ? ' have the same ' + count(own.all, 'capability') + '.'
+          : ' share ' + percent(own.share) + ': ' + own.both.length + ' of ' + own.all + '.'),
+      holders(c, own),
     )
   const equal = all.filter((_, i) => best[i] > 0.9999)
   if (equal.length > top.items.length)
-    c.find(equal.length + ' of the ' + strips + ' have the same lines as another strip.')
+    c.find(
+      (equal.length === all.length ? 'Each strip has' : equal.length + ' of the ' + strips + ' have') +
+        ' the same lines as another strip.',
+    )
   const uses = c.atlas.leaves.map((l) => ({ l, n: counts.get(l) ?? 0 }))
   const most = Math.max(...uses.map((u) => u.n))
   const common = uses.filter((u) => u.n === most).map((u) => u.l)
   const none = uses.filter((u) => !u.n).map((u) => u.l)
   if (none.length)
     c.find(
-      (none.length === 1
-        ? none[0].short + ' is'
-        : none.length + ' of ' + uses.length + ' capabilities are') + ' in no strip.',
+      (none.length === 1 ? none[0].short + ' is' : shareOf(c.atlas, none.length) + ' are') +
+        ' in no strip.',
       none,
     )
   else if (most > 1 && common.length <= uses.length / 3)
@@ -732,21 +794,23 @@ function findings(
           common[1].short +
           ', are') +
         ' in ' +
-        most +
-        ' of the ' +
-        strips +
-        '. That is the most.',
+        (most === all.length
+          ? allOf(most, 'strip', 'strips') + '.'
+          : most + ' of the ' + strips + '. That is the most.'),
       common,
     )
-  if (all.length > 2 && top.share > 0) {
-    const alone = best.indexOf(Math.min(...best))
-    const item = all[alone]
+  // Two strips can be equally different from all others. With more of them, or when all are the same, none stands out.
+  const least = Math.min(...best)
+  const alone = all.filter((_, i) => best[i] < least + 1e-9)
+  if (all.length > 2 && top.share > 0 && least < 0.9999 && alone.length < 3 && c.findings.length < 4) {
+    const one = alone.length === 1
     c.find(
-      item.name +
-        (best[alone] > 0
-          ? ' is the most different. It shares at most ' + percent(best[alone]) + ' with another strip.'
-          : ' is the most different. It has no capability in common with another strip.'),
-      item.nodes,
+      list(alone.map((i) => i.name)) +
+        (one ? ' is the most different. It ' : ' are the most different. Each of them ') +
+        (least > 0
+          ? 'shares at most ' + percent(least) + ' with another strip.'
+          : 'has no capability in common with another strip.'),
+      [...new Set(alone.flatMap((i) => i.nodes))],
     )
   }
 }

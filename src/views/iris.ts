@@ -1,7 +1,11 @@
+import { levelEnd, shareOf, allLevels } from '../model/count.js'
 import { circle, line, path } from '../scene/node.js'
-import { mean, polar, ring } from '../scene/geometry.js'
+import { polar, ring } from '../scene/geometry.js'
+import { At, insideOf, namesOf } from './inside.js'
 import { halo, known, lower, panel, ticks } from './parts.js'
 import { decimal, defineView, list } from './view.js'
+import type { Node } from '../model/types.js'
+import type { Context } from './view.js'
 
 export const iris = defineView({
   id: 'iris',
@@ -101,7 +105,12 @@ export const iris = defineView({
         const [bx, by] = polar(cx, cy, (inner + R) / 2, m)
         const parts = []
         if (v !== undefined)
-          parts.push(path(ring(cx, cy, inner, Math.max(inner + 1, at(v)), a0, a1), { fill: hue }))
+          parts.push(
+            path(ring(cx, cy, inner, Math.max(inner + 1, at(v)), a0, a1), {
+              fill: hue,
+              stroke: c.rim(hue),
+            }),
+          )
         else parts.push(path(ring(cx, cy, inner, R, a0, a1), { fill: c.empty }))
         if (v !== undefined && t !== undefined && t > v)
           parts.push(path(ring(cx, cy, at(v) + 1.5, at(t), a0, a1), { fill: c.tint(hue, 0.68) }))
@@ -142,7 +151,7 @@ export const iris = defineView({
           d,
           { x: mx - 20, y: my - 20, width: 40, height: 40 },
           { 'data-group': 1 },
-          path(ring(cx, cy, R + 3, R + 8, start, a), { fill: hue }),
+          path(ring(cx, cy, R + 3, R + 8, start, a), { fill: hue, stroke: c.rim(hue) }),
         ),
       )
       if (!named && !tight) {
@@ -158,18 +167,19 @@ export const iris = defineView({
       a += gapAngle
     }
     c.add(names)
-    const have = known(leaves, now).map((k) => k.value)
+    // The mean of all capabilities at the lowest level, so it is the same at each level of the picture.
+    const meanNow = c.atlas.overall(now.measure) ?? NaN,
+      meanGoal = c.atlas.overall(target.measure) ?? NaN
     const core = inner - 9
-    const goal = known(leaves, target).map((k) => k.value)
     const ink = c.theme.dark ? c.theme.surface : c.ink
     c.add(
       circle(cx, cy, core, { fill: ink }),
-      c.label(cx, cy + core * 0.09, decimal(mean(have)), core * 0.62, {
+      c.label(cx, cy + core * 0.09, decimal(meanNow), core * 0.62, {
         'text-anchor': 'middle',
         'font-weight': 600,
         fill: '#FFFFFF',
       }),
-      c.label(cx, cy + core * 0.42, 'target ' + decimal(mean(goal)), Math.max(10, core * 0.19), {
+      c.label(cx, cy + core * 0.42, 'target ' + decimal(meanGoal), Math.max(10, core * 0.19), {
         'text-anchor': 'middle',
         fill: '#C9DAE0',
       }),
@@ -204,31 +214,37 @@ export const iris = defineView({
     c.domainLegend()
     const wide = gaps.filter((q) => q.gap > 0)
     const largest = Math.max(0, ...wide.map((q) => q.gap))
+    // Two decimals on a short scale. The reader can then take one mean from the other, and gets the same number.
+    const text = (v: number) => v.toFixed(high - low <= 10 ? 2 : 0)
+    // Two means of different capabilities have no difference that says something.
+    const all = allLevels(c.atlas)
+    const same = all.leaves.every(
+      (l) => (all.number(now.id, l) === undefined) === (all.number(target.id, l) === undefined),
+    )
     if (wide.length)
       c.find(
-        'The mean ' +
-          lower(now.label) +
-          ' is ' +
-          now.text(mean(have)) +
-          ' and the mean target is ' +
-          target.text(mean(goal)) +
-          '. The mean gap is ' +
-          now.text(mean(gaps.map((q) => q.gap))) +
-          '.',
+        `The mean ${lower(now.label)} is ${text(meanNow)}, and the mean target is ${text(meanGoal)}.` +
+          (same
+            ? ` The difference is ${text(Math.abs(+text(meanGoal) - +text(meanNow)))}.`
+            : ' Some capabilities have only one of the two values, so these means are not of the same ones.'),
       )
-    if (hot.size) c.find('Close these gaps first: ' + list([...hot].map((l) => l.short)) + '.', [...hot])
+    if (hot.size)
+      c.find(
+        `Close ${hot.size === 1 ? 'this gap' : 'these gaps'} first: ${list([...hot].map((l) => l.short))}.`,
+        [...hot],
+      )
+    const single = largestInside(c)
+    if (single) c.find(single.text, single.nodes)
     const done = gaps.filter((q) => q.gap <= 0)
     if (done.length)
       c.find(
-        done.length +
-          ' of ' +
-          n +
-          ' capabilities ' +
-          (done.length === 1 ? 'is' : 'are') +
-          ' at the target now.',
+        shareOf(c.atlas, done.length, gaps.length) +
+          (done.length === 1 ? ' is' : ' are') +
+          ' at the target now.' +
+          (single ? ' ' + single.done : ''),
         done.map((q) => q.l),
       )
-    if (largest)
+    if (largest && !single)
       c.find(
         'The largest gap is ' +
           now.text(largest) +
@@ -238,6 +254,41 @@ export const iris = defineView({
         wide.filter((q) => q.gap === largest).map((q) => q.l),
       )
     c.description =
-      'A radial chart. Each spoke is a capability. The solid part is the value now, and the pale part is the gap to the target.'
+      'A radial chart. Each spoke is a capability' +
+      levelEnd(c.atlas) +
+      '. The solid part is the value now, and the pale part is the gap to the target.'
   },
 })
+
+/** A spoke is a mean. This names the largest gap that the means hide. */
+function largestInside(c: Context) {
+  const inside = insideOf(c, 'now', 'target')
+  if (!inside) return undefined
+  const now = inside.data.measure('now'),
+    target = inside.data.measure('target')
+  const weight = inside.data.maybe('weight')
+  const gaps = inside.leaves.flatMap((node) => {
+    const a = now.of(node),
+      b = target.of(node)
+    return a === undefined || b === undefined ? [] : [{ node, gap: b - a }]
+  })
+  const largest = Math.max(0, ...gaps.map((q) => q.gap))
+  if (!largest) return undefined
+  const heavy = (l: Node) => weight?.of(l) ?? 0
+  const most = gaps
+    .filter((q) => q.gap > largest - 1e-9)
+    .map((q) => q.node)
+    .sort((a, b) => heavy(b) - heavy(a))
+  return {
+    text:
+      'The largest gap ' +
+      inside.level +
+      ' is ' +
+      now.text(largest) +
+      ', in ' +
+      namesOf(inside, most) +
+      '.',
+    nodes: most.map(inside.holder),
+    done: `${At(inside)}, it is ${decimal(gaps.filter((q) => q.gap <= 0).length)} of ${decimal(gaps.length)}.`,
+  }
+}

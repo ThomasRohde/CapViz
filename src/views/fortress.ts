@@ -1,3 +1,4 @@
+import { atLevel, levelEnd, levelName, shownCount } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { circle, g, path, rect } from '../scene/node.js'
 import type { Child, Mark } from '../scene/node.js'
@@ -28,6 +29,7 @@ import type { Line, Plan } from './fortress-plan.js'
 import { attacks, brief, cuts, facts, names, outside } from './fortress-names.js'
 import type { Field, Look, Section, Slot, Taken } from './fortress-names.js'
 import type { Fitted } from '../scene/text.js'
+import { At, insideOf } from './inside.js'
 import { halo, lower } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Bound, Context, Data } from './view.js'
@@ -81,6 +83,8 @@ const strength = (m: Bound, node: Node) => {
 }
 const solid = (m: Bound, v: number) =>
   m.low < 0 ? clamp((v - m.low) / (m.high - m.low), 0, 1) : m.high > 0 ? clamp(v / m.high, 0, 1) : 0
+/** The upper quarter of the scale of the importance. */
+const wishOf = (m: Bound) => m.low + 0.75 * (m.high - m.low)
 /**
  * The importance that makes a wall important: the upper quarter of the scale. In a large model, the value
  * of a capability is often a mean of others, and few means are that high. Then it is the upper quarter of
@@ -89,7 +93,7 @@ const solid = (m: Bound, v: number) =>
 export function floorOf(data: Data) {
   const m = data.measure('importance')
   return data.atlas.memo('fortress floor ' + m.id, () => {
-    const wish = m.low + 0.75 * (m.high - m.low)
+    const wish = wishOf(m)
     const values = data.atlas.leaves.flatMap((l) => m.of(l) ?? []).sort((a, b) => b - a)
     if (values.length < 20 || values.filter((v) => v >= wish).length >= values.length * 0.15) return wish
     // One decimal, so that the words tell the exact border.
@@ -627,7 +631,9 @@ function town({ c, plan, look, open, heart }: Field): Mark[] {
   )
   const all = important(c).length
   const { size, line } = largest(c)
-  const words = ['of ' + count(all, 'important wall'), open.length === 1 ? 'has a breach' : 'have a breach']
+  const words = all
+    ? ['of ' + count(all, 'important wall'), open.length === 1 ? 'has a breach' : 'have a breach']
+    : ['important walls', levelName(c.atlas)]
   return [
     path(blocks.join(''), { fill: mix(look.court, look.bank, 0.55) }),
     c.label(x, y + size * 0.2, String(open.length), size, {
@@ -817,19 +823,18 @@ function report({ c, open, strong }: Field) {
   const lead = c.measure('wall'),
     value = c.measure('importance')
   const wall = (l: Node) => strength(lead, l) ?? 0
+  const floor = floorOf(c)
+  const most = value.text(floor) + ' or more'
+  // Few means are high, so a higher level can have a limit of its own. Then the sentence names it.
+  const work = floor < wishOf(value) - 1e-6 ? `work with an importance of ${most}` : 'important work'
+  const thin = lower(brief(lead)) + ' below ' + lead.text(c.range('limit'))
   if (open.length) {
     c.find(
-      'A rival can break in at ' +
-        count(open.length, 'place') +
-        ', where important work has a ' +
-        lower(brief(lead)) +
-        ' below ' +
-        lead.text(c.range('limit')) +
-        (open.length > 1 ? '. The most open one is ' : '. It is ') +
-        open[0].short +
-        ': ' +
-        facts(c, open[0]) +
-        '.',
+      atLevel(
+        c.atlas,
+        `A rival can break in at ${count(open.length, 'place')}, where ${work} has a ${thin}. ` +
+          `${open.length > 1 ? 'The most open one is' : 'It is'} ${open[0].short}: ${facts(c, open[0])}.`,
+      ),
       open,
     )
     const by = c.atlas.domains
@@ -846,19 +851,9 @@ function report({ c, open, strong }: Field) {
           '.',
         [...first.own, ...(second && second.own.length > 1 ? second.own : [])],
       )
-  } else {
-    const thin = important(c)
-      .filter((l) => lead.of(l) !== undefined)
-      .sort((a, b) => wall(a) - wall(b))[0]
-    c.find(
-      'No important capability has a wall below ' +
-        lead.text(c.range('limit')) +
-        '.' +
-        (thin ? ' The thinnest one is ' + thin.short + ': ' + facts(c, thin) + '.' : ''),
-      thin ? [thin] : [],
-    )
-  }
-  if (strong.length)
+  } else tellSafe(c, most)
+  tellInside(c)
+  if (strong.length > 1)
     c.find(
       'Of the important capabilities, ' +
         list([...new Set(strong.map((l) => l.short))].slice(0, 3)) +
@@ -870,7 +865,8 @@ function report({ c, open, strong }: Field) {
   const spare = c.atlas.leaves
     .filter((l) => (value.part(l) ?? 1) <= 0.5 && wall(l) > 0.6)
     .sort((a, b) => wall(b) - wall(a))[0]
-  if (spare) c.find(spare.short + ' has a thick wall for a small store: ' + facts(c, spare) + '.', [spare])
+  if (spare && c.findings.length < 4)
+    c.find(spare.short + ' has a thick wall for a small store: ' + facts(c, spare) + '.', [spare])
   // What the tooltip says first: how far each important wall is from the limit.
   const unit = lead.unit === '%' ? '%' : lead.unit ? ' ' + lead.unit : ''
   for (const l of important(c)) {
@@ -887,9 +883,63 @@ function report({ c, open, strong }: Field) {
     'The plan of a star fort. The walls show the ' +
     lower(lead.label) +
     ' of ' +
-    count(c.atlas.leaves.length, 'capability') +
+    shownCount(c.atlas) +
     '. ' +
     count(open.length, 'arrow') +
     (open.length === 1 ? ' shows' : ' show') +
     ' where a wall is too thin for its importance.'
+}
+
+/** Why no wall has a breach: the important walls are thick, or this level has none, or nobody knows. */
+function tellSafe(c: Context, most: string) {
+  const lead = c.measure('wall'),
+    value = c.measure('importance')
+  const all = important(c)
+  const known = all
+    .filter((l) => lead.of(l) !== undefined)
+    .sort((a, b) => strength(lead, a)! - strength(lead, b)!)
+  const [thin] = known
+  if (thin) {
+    const open = all.length - known.length
+    c.find(
+      (c.atlas.leaves.every((l) => value.of(l) !== undefined)
+        ? 'No important capability'
+        : 'No capability with a known importance') +
+        `${levelEnd(c.atlas)} has a wall below ${lead.text(c.range('limit'))}. ` +
+        `The thinnest one is ${thin.short}: ${facts(c, thin)}.` +
+        (open ? ` ${count(open, 'important capability')} ${open === 1 ? 'has' : 'have'} no value.` : ''),
+      [thin],
+    )
+  } else if (all.length)
+    c.find(
+      `${count(all.length, 'important capability')} ${all.length === 1 ? 'has' : 'have'} no value for the ${lower(brief(lead))}, so no breach is known.`,
+      all,
+    )
+  else {
+    const given = c.atlas.leaves.every((l) => value.of(l) !== undefined)
+    c.find(
+      `No capability${levelEnd(c.atlas)} ${given ? 'has' : 'is known to have'} an importance of ${most}, so no wall counts as important.`,
+    )
+  }
+}
+
+/**
+ * A wall is a mean of its parts, and a mean hides the thin ones. This counts them with the limit that fits their own
+ * level, so the number is the same in each picture. When the reader moves the limit, it counts for all levels.
+ */
+function tellInside(c: Context) {
+  const inside = insideOf(c, 'wall', 'importance')
+  if (!inside) return
+  const { data } = inside
+  const own = c.range('limit')
+  const limit = own === usual(c) ? usual(data) : own
+  const thin = breaches(data, limit)
+  if (!thin.length) return
+  const lead = data.measure('wall')
+  c.find(
+    `${At(inside)}, ${count(thin.length, 'capability')} with an importance of ${data.measure('importance').text(floorOf(data))} or more ` +
+      `${thin.length === 1 ? 'has' : 'have'} a ${lower(brief(lead))} below ${lead.text(limit)}. ` +
+      `${thin.length === 1 ? 'It is' : 'The most open one is'} ${inside.name(thin[0])}.`,
+    thin.map(inside.holder),
+  )
 }

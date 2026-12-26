@@ -1,3 +1,4 @@
+import { atLevel, levelEnd } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { line, path, rect } from '../scene/node.js'
@@ -132,11 +133,10 @@ export const territory = defineView({
         const p = land.get(l.id)!
         const hue = c.color(l)
         const order = groups.filter((q) => q.domain === l.domain).indexOf(l.group)
-        const fill = tone
-          ? c.scale(tone.part(l))
-          : c.theme.dark
-            ? c.tint(hue, [0.08, 0.26, 0.42][order % 3])
-            : c.tint(hue, [0.05, 0.28, 0.5][order % 3])
+        const paler = c.tint(hue, (c.theme.dark ? [0.08, 0.26, 0.42] : [0.05, 0.28, 0.5])[order % 3])
+        // An own colour is exact in the first group. The next two groups have paler tones of it.
+        const own = order % 3 ? c.plate(paler) : hue
+        const fill = tone ? c.paint(tone, l) : c.given(hue) ? own : paler
         const a = area(p)
         const least = Math.max(9.5, c.text.floor)
         const max = clamp(Math.sqrt(a) / 6, least, 21)
@@ -148,7 +148,7 @@ export const territory = defineView({
             // Below the name: the amount and the score. A small area has only the name.
             if (tone && size >= least + 1.5)
               wrapped.push(
-                decimal(m.of(l) ?? 0) + ' · ' + (tone.of(l) === undefined ? '?' : decimal(tone.of(l)!)),
+                decimal(m.of(l) ?? 0) + ' · ' + (tone.of(l) === undefined ? '?' : tone.short(tone.of(l)!)),
               )
             const w = Math.max(...wrapped.map((s) => c.text.width(s, size, weight))) + 6
             const at = boxIn(p, w, wrapped.length * size * 1.05 + 4)
@@ -293,37 +293,41 @@ export const territory = defineView({
     if (tone && leaves.length > 3) {
       const three = rank.slice(0, 3)
       c.find(
-        'The three largest areas have ' +
-          part(three.reduce((a, t) => a + t.v, 0)) +
-          ' of ' +
-          lower(m.label) +
-          ': ' +
-          list(
-            three.map(({ l }) => l.short + ' (' + lower(tone.label) + ' ' + tone.text(tone.of(l)) + ')'),
-          ) +
-          '.',
+        atLevel(
+          c.atlas,
+          'The three largest areas have ' +
+            part(three.reduce((a, t) => a + t.v, 0)) +
+            ' of ' +
+            lower(m.label) +
+            ': ' +
+            list(
+              three.map(({ l }) => l.short + ' (' + lower(tone.label) + ' ' + tone.text(tone.of(l)) + ')'),
+            ) +
+            '.',
+        ),
         three.map((t) => t.l),
       )
     }
-    c.find(
+    const unknown = leaves.some((l) => m.of(l) === undefined)
+    const most =
       (many ? 'Five capabilities take ' : 'One capability takes ') +
-        part(top.reduce((a, t) => a + t.v, 0)) +
-        ' of the total: ' +
-        list(
-          top.map((t) => t.l.short),
-          5,
-        ) +
-        '.',
-      top.map((t) => t.l),
-    )
-    const first = [...domains].sort((a, b) => (m.of(b) ?? 0) - (m.of(a) ?? 0))[0]
-    c.find(
-      first.name +
-        ' is the largest country, with ' +
-        part(leaves.filter((l) => l.domain === first).reduce((a, l) => a + (m.of(l) ?? 0), 0)) +
-        ' of the land.',
-      [first],
-    )
+      part(top.reduce((a, t) => a + t.v, 0)) +
+      (unknown ? ' of the known total: ' : ' of the total: ') +
+      list(
+        top.map((t) => t.l.short),
+        5,
+      ) +
+      '.'
+    if (leaves.length > 1)
+      c.find(
+        c.findings.length ? most : atLevel(c.atlas, most),
+        top.map((t) => t.l),
+      )
+    const [first, second] = [...domains].sort((a, b) => (m.of(b) ?? 0) - (m.of(a) ?? 0))
+    const share = part(leaves.filter((l) => l.domain === first).reduce((a, l) => a + (m.of(l) ?? 0), 0))
+    if (domains.length > 1 && m.of(first) !== m.of(second))
+      c.find(`${first.name} is the largest country, with ${share} of the land.`, [first])
+    else if (leaves.length === 1) c.find(`${leaves[0].short} has all of the land.`, leaves)
     c.legends.push({
       type: 'items',
       label:
@@ -336,6 +340,11 @@ export const territory = defineView({
       items: [],
     })
     if (tone) c.scaleLegend(tone)
-    c.description = 'A map. Each capability has an area in proportion to its ' + lower(m.label) + '.'
+    c.description =
+      'A map. Each capability' +
+      levelEnd(c.atlas) +
+      ' has an area in proportion to its ' +
+      lower(m.label) +
+      '.'
   },
 })

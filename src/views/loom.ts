@@ -1,8 +1,11 @@
+import { groupCount, groupWords, levelName } from '../model/count.js'
 import type { Item, Node } from '../model/types.js'
 import { line, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
+import { standsFor } from './inside.js'
 import { halo } from './parts.js'
 import { count, defineView, list } from './view.js'
+import type { Context } from './view.js'
 import { groundOf } from '../scene/theme.js'
 
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -25,7 +28,7 @@ export const loom = defineView({
   question: 'Where do our change programmes collide?',
   family: 'change',
   guide:
-    'Vertical threads are capability groups. Horizontal threads are programmes. Where a programme goes over a group, it changes that group. It goes under the groups that it does not change. A red knot shows three or more programmes at the same time.',
+    'Vertical threads are capability groups. Horizontal threads are programmes. Where a programme goes over a group, it changes that group. It goes under the groups that it does not change. A red knot shows a collision: many programmes at the same time.',
   aspect: 1.6,
   least: 480,
   ground: (t) => groundOf(t, '#F4F7F8'),
@@ -59,14 +62,14 @@ export const loom = defineView({
     const rows = Array.from({ length: slots }, (_, k) => {
       const a = from + k * long,
         b = a + long
-      const here = items.filter(
-        (i) =>
-          i.start === undefined ||
-          i.end === undefined ||
-          (set.dated ? i.start < b && i.end >= a : i.start <= a && i.end >= a),
+      const here = known.filter((i) =>
+        set.dated ? i.start! < b && i.end! >= a : i.start! <= a && i.end! >= a,
       )
       return { name: set.dated ? period(a, long) : (set.periods[a] ?? String(a + 1)), here, k }
     }).filter((r) => r.here.length)
+    // Nobody knows when these programmes come, so they have a row of their own, and no row says "at the same time".
+    const undated = items.filter((i) => !known.includes(i))
+    if (undated.length) rows.push({ name: 'No date', here: undated, k: Infinity })
     const side = Math.min(238, c.width * 0.21)
     const cw = (c.width - side) / cols.length
     const ww = cw * 0.72
@@ -76,8 +79,11 @@ export const loom = defineView({
     const gap = Math.min(12, (c.height * 0.12) / rows.length)
     const pit = Math.min(26, (c.height - head - 8 - gap * rows.length) / Math.max(1, threads))
     // In a low drawing, the names of the threads need more height than there is.
-    if (c.width < 1000 && pit < 6.8) c.enlarge = Math.min(1.6, 6.8 / Math.max(1, pit))
+    if (c.width < 1000 && pit < 6.8 && pit * 1.6 >= 6.8) c.enlarge = 6.8 / pit
     const size = Math.max(8, Math.min(13.5, pit * 0.92))
+    // With many programmes, a thread is too thin for a name. Then a number stands on each knot, and a programme
+    // has its name once, in the period of its start.
+    const dense = pit < 6.8 && c.enlarge === 1
     const hot = c.theme.dark ? '#FF6B42' : '#D63A12'
     const bottom = head + 14 + threads * pit + gap * rows.length
     const warp: Mark[] = [],
@@ -102,7 +108,7 @@ export const loom = defineView({
         : 52 - (name.lines.length - 1) * name.leading
       warp.push(
         c.cap(
-          col,
+          standsFor(col),
           { x: x - cw / 2, y: 0, width: cw, height: bottom },
           { 'data-group': 1 },
           rect(x - ww / 2, head - 4, ww, bottom - head + 2, { fill: c.tint(hue, 0.6), 'data-mark': 1 }),
@@ -130,31 +136,63 @@ export const loom = defineView({
         ),
       )
     })
-    const labels: Mark[] = []
+    // With many programmes, three at the same time are nothing special. Then a knot marks the highest numbers.
+    const crowds = rows.flatMap((r) =>
+      r.k === Infinity ? [] : cols.map((col) => r.here.filter((i) => touches(i, col)).length),
+    )
+    let knot = 3
+    while (dense && crowds.filter((v) => v >= knot).length > crowds.length * 0.15) knot++
+    const least = knot === 3 ? 'three' : String(knot)
+    const labels: Mark[] = [],
+      numbers: Mark[] = []
+    const startsIn = (item: Item, k: number) =>
+      item.start !== undefined &&
+      (set.dated ? item.start >= from + k * long : item.start === from + k * long)
+    /** The programmes that start in a period, as far as there is room beside it. */
+    const starting = (r: (typeof rows)[number], y: number, h: number): Mark[] => {
+      const fresh = r.here.filter((i) => startsIn(i, r.k) || r === rows[0] || r.k === Infinity)
+      const s = Math.max(9.6, c.text.floor),
+        lead = s * 1.16
+      const x = c.text.width('Q4 0000', 15, 700) + 10
+      const room = Math.max(1, Math.floor((h + gap * 0.5) / lead))
+      const shown = fresh.length > room ? room - 1 : fresh.length
+      const lines = fresh.slice(0, shown).map((i) => c.text.cut(i.name, s, side - x - 8, 500))
+      if (shown < fresh.length)
+        lines.push(shown ? `and ${fresh.length - shown} more` : count(fresh.length, 'start'))
+      return lines.map((t, i) =>
+        c.label(x, y + s * 0.95 + i * lead, t, s, { fill: t.startsWith('and ') ? c.quiet : c.ink }),
+      )
+    }
     const busy: { col: Node; row: string; n: number; items: Item[] }[] = []
     let y = head + 6
+    let lastLabel = -Infinity
     for (const r of rows) {
       const h = r.here.length * pit
-      labels.push(c.label(0, y + 11, r.name, 15, { 'font-weight': 700 }))
+      // In a low drawing, short periods share one label.
+      const base = y + (dense ? 13 : 11)
+      if (base - lastLabel >= 13) {
+        labels.push(c.label(0, base, r.name, 15, { 'font-weight': 700 }))
+        lastLabel = base
+      }
+      if (dense) labels.push(...starting(r, y, h))
       const hits = cols.map((col) => r.here.filter((i) => touches(i, col)))
       r.here.forEach((item, j) => {
         const cy = y + j * pit + pit / 2
-        const starts =
-          item.start !== undefined &&
-          (set.dated ? item.start >= from + r.k * long : item.start === from + r.k * long)
-        labels.push(
-          c.label(
-            side - 10,
-            cy + size * 0.35,
-            c.text.cut(item.name, size, side - 78, starts ? 700 : 400),
-            size,
-            {
-              'text-anchor': 'end',
-              'font-weight': starts ? 700 : 400,
-              fill: starts ? c.ink : c.quiet,
-            },
-          ),
-        )
+        const starts = startsIn(item, r.k) || r.k === Infinity
+        if (!dense)
+          labels.push(
+            c.label(
+              side - 10,
+              cy + size * 0.35,
+              c.text.cut(item.name, size, side - 78, starts ? 700 : 400),
+              size,
+              {
+                'text-anchor': 'end',
+                'font-weight': starts ? 700 : 400,
+                fill: starts ? c.ink : c.quiet,
+              },
+            ),
+          )
         weft.push(
           line(side - 2, cy, c.width, cy, { stroke: c.tint(c.quiet, 0.5), 'stroke-width': pit * 0.36 }),
         )
@@ -166,14 +204,26 @@ export const loom = defineView({
             children: [
               rect(X(i) - ww / 2 - cw * 0.1, cy - pit * 0.33, ww + cw * 0.2, pit * 0.66, {
                 rx: pit * 0.33,
-                fill: hits[i].length >= 3 ? hot : c.ink,
+                fill: hits[i].length >= knot && r.k !== Infinity ? hot : c.ink,
               }),
             ],
           })
         })
       })
       hits.forEach((h1, i) => {
-        if (h1.length < 3) return
+        if (dense && h1.length > 1) {
+          const many = h1.length >= knot && r.k !== Infinity
+          const s = Math.min(15, Math.max(10, h * 0.5))
+          numbers.push(
+            c.label(X(i), y + h / 2 + s * 0.35, String(h1.length), s, {
+              'text-anchor': 'middle',
+              'font-weight': 700,
+              fill: many ? c.tone(hot) : c.ink,
+              ...halo(c.ground, 5),
+            }),
+          )
+        }
+        if (h1.length < knot || r.k === Infinity) return
         busy.push({ col: cols[i], row: r.name, n: h1.length, items: h1 })
         knots.push(
           rect(X(i) - cw / 2 + 0.5, y - 3.5, cw - 1, h + 7, {
@@ -187,53 +237,89 @@ export const loom = defineView({
       y += h + gap
     }
     // A thread goes under a warp thread, except where the programme changes that group.
-    c.add(weft, warp, over, knots, labels)
+    c.add(weft, warp, over, knots, numbers, labels)
     c.legends.push({
       type: 'items',
       items: [
         { label: 'The programme changes this group', color: c.ink },
-        { label: 'Three programmes or more at the same time', color: hot },
+        ...(known.length
+          ? [{ label: (knot === 3 ? 'Three' : least) + ' programmes or more at the same time', color: hot }]
+          : []),
+        ...(dense ? [{ label: 'Number: the programmes in this period', color: c.ground }] : []),
       ],
     })
     busy.sort((a, b) => b.n - a.n)
+    const words: [string, string] = many ? [c.top, c.top + 's'] : groupWords(c.atlas)
     if (busy.length) {
       const top = busy.filter((b) => b.n === busy[0].n)
+      // The names are true for all periods in the sentence.
+      const sameItems = (b: (typeof busy)[number]) => b.items.every((i) => top[0].items.includes(i))
       c.find(
         top[0].n +
           ' programmes change ' +
           top[0].col.short +
           ' at the same time, in ' +
-          list([...new Set(top.filter((b) => b.col === top[0].col).map((b) => b.row))]) +
+          list([...new Set(top.filter((b) => b.col === top[0].col && sameItems(b)).map((b) => b.row))]) +
           ': ' +
           list(
             top[0].items.map((i) => i.name),
             5,
           ) +
           '.',
-        [top[0].col],
+        [standsFor(top[0].col)],
       )
       const who = [...new Set(busy.map((b) => b.col))]
       c.find(
-        count(who.length, many ? 'domain has' : 'group has', many ? 'domains have' : 'groups have') +
-          ' three programmes or more at the same time: ' +
+        count(who.length, ...words) +
+          (who.length === 1 ? ' has' : ' have') +
+          ` ${least} programmes or more at the same time: ` +
           list(
             who.map((x) => x.short),
             5,
           ) +
           '.',
-        who,
+        who.map(standsFor),
       )
-    } else c.find('No group has three programmes at the same time.')
+    } else if (known.length) c.find('No ' + words[0] + ' has three programmes at the same time.')
+    if (undated.length)
+      c.find(
+        known.length
+          ? `${count(undated.length, 'programme')} of ${items.length} ${undated.length === 1 ? 'has' : 'have'} no start or no end, so nobody knows what comes at the same time: ${list(undated.map((i) => i.name))}.`
+          : 'No programme has a start and an end in the model, so nobody knows which ones come at the same time.',
+      )
+    if (many && known.length) tellSingle(c, known, rows)
     const calm = cols.filter((col) => !items.some((i) => touches(i, col)))
-    if (calm.length) c.find('No programme changes ' + list(calm.map((x) => x.short)) + '.', calm)
+    if (calm.length)
+      c.find('No programme changes ' + list(calm.map((x) => x.short)) + '.', calm.map(standsFor))
     c.description =
       'A woven chart of ' +
       count(items.length, 'programme') +
       ' and ' +
-      cols.length +
-      (many ? ' domains' : ' groups') +
+      (many ? count(cols.length, ...words) : groupCount(c.atlas)) +
       ' over ' +
       count(rows.length, 'period') +
       '.'
   },
 })
+
+/** A column is a full domain. This finds the single capability that the most programmes change in one period. */
+function tellSingle(c: Context, items: readonly Item[], rows: readonly { name: string; here: Item[] }[]) {
+  const used = c.atlas.leaves.filter((l) => items.some((i) => i.nodes.includes(l)))
+  const most = used
+    .flatMap((node) =>
+      rows.map((r) => ({ node, row: r.name, own: r.here.filter((i) => i.nodes.includes(node)) })),
+    )
+    .sort((a, b) => b.own.length - a.own.length)[0]
+  if (!most) return
+  const { node, own, row } = most
+  c.find(
+    own.length < 2
+      ? `No single capability ${levelName(c.atlas)} has two programmes at the same time.`
+      : `The single capability with the most is ${node.short} (${node.domain.short}): ` +
+          `${own.length} programmes in ${row}, ${list(
+            own.map((i) => i.name),
+            5,
+          )}.`,
+    own.length < 2 ? [] : [node],
+  )
+}

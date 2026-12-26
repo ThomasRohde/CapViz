@@ -1,5 +1,6 @@
 import { overview, viewOf } from '../capviz.js'
 import type { Atlas, Measure, ItemSet, Scene, Support, View } from '../capviz.js'
+import { isDeep, levelsOf, modelCount, shownCount } from '../model/count.js'
 import type { Source } from './files.js'
 import { line, listed, many, number, percent, plain, run, some } from './kit.js'
 
@@ -70,16 +71,19 @@ export function contents(atlas: Atlas): Column[] {
       text:
         `${title(s.id, s.label)}: a set with ${many(items, 'item')}, ` +
         `${s.role ? `read as ${roleName(s.role)}` : 'no role'}, ` +
-        `${many(shared, 'capability', 'capabilities')} in more than one${depth({ set: s.id })}`,
+        (shared
+          ? `${many(shared, 'capability', 'capabilities')} in more than one`
+          : 'no capability in two') +
+        depth({ set: s.id }),
     })
   }
-  if (atlas.links.length) {
-    const timed = atlas.links.filter((l) => l.delay !== undefined).length
+  if (atlas.written.length) {
+    const timed = atlas.written.filter((l) => l.delay !== undefined).length
     out.push({
       id: 'links',
       label: 'Links',
       kind: 'links',
-      text: `Links: ${number(atlas.links.length)}, ${number(timed)} with a delay${depth({ links: true })}`,
+      text: `Links: ${number(atlas.written.length)}, ${number(timed)} with a delay${depth({ links: true })}`,
     })
   }
   if (atlas.input.baseline)
@@ -107,7 +111,7 @@ const counted = new Set(['cost', 'maturity', 'target', 'importance', 'people', '
  */
 export function readAs({ atlas, kind, sheet, notes, words, beside }: Source): string[] {
   if (kind !== 'workbook' && kind !== 'table') return []
-  const { leaves, domains } = atlas
+  const { leaves } = atlas
   const measures = [...atlas.measures.values()].filter((m) => m.coverage > 0)
   const sets = [...atlas.sets.values()]
   // A column that has the name of its role needs no explanation.
@@ -120,7 +124,7 @@ export function readAs({ atlas, kind, sheet, notes, words, beside }: Source): st
         return named(m.role!, m.id) + (extra.length ? ` (${extra.join(', ')})` : '')
       }),
     ...sets.filter((s) => s.role).map((s) => named(roleName(s.role!), s.label)),
-    ...(atlas.links.length ? [`needs = ${many(atlas.links.length, 'link')}`] : []),
+    ...(atlas.written.length ? [`needs = ${many(atlas.written.length, 'link')}`] : []),
   ]
   const free = [...measures, ...sets].filter((c) => !c.role).map((c) => c.label)
   const gaps = measures
@@ -142,8 +146,8 @@ export function readAs({ atlas, kind, sheet, notes, words, beside }: Source): st
       return said.length && said.length <= 4 ? [`${m.label}: ${said.join('; ')}.`] : []
     })
   return [
-    `Read: ${many(leaves.length, 'capability', 'capabilities')} in ${many(domains.length, atlas.topLevel)}` +
-      `${sheet ? ` from sheet ${sheet}` : ''}. ${known.length ? `Columns: ${known.join(', ')}` : 'No column has a role'}.` +
+    `Read: ${modelCount(atlas)}` +
+      `${sheet ? `${isDeep(atlas) ? ',' : ''} from sheet ${sheet}` : ''}. ${known.length ? `Columns: ${known.join(', ')}` : 'No column has a role'}.` +
       (free.length ? ` No role: ${some(free, 6)}.` : ''),
     ...(beside.length ? [`Text in the workbook: ${beside.join('; ')}.`] : []),
     ...remarks,
@@ -192,10 +196,10 @@ export function doubts(atlas: Atlas, view: View, { encoding }: Pick<Support, 'en
       else if (!shared && shares.includes(view.id)) out.push(`no capability is in two of ${set.label}`)
     }
     if (c.kind === 'links' && times.includes(view.id)) {
-      const untimed = atlas.links.filter((l) => l.delay === undefined).length
+      const untimed = atlas.written.filter((l) => l.delay === undefined).length
       if (untimed)
         out.push(
-          `${number(untimed)} of ${many(atlas.links.length, 'link')} have no delay, so the hours are a guess`,
+          `${number(untimed)} of ${many(atlas.written.length, 'link')} have no delay, so the hours are a guess`,
         )
     }
   }
@@ -214,7 +218,8 @@ export const uses = (atlas: Atlas, encoding: Support['encoding']): [string, stri
 
 /** The data that a view waits for, by its role. */
 function needs(atlas: Atlas, view: View, missing: Support['missing']): string[] {
-  return missing.map(({ channel }) => {
+  return missing.map(({ channel, elsewhere, hint }) => {
+    if (elsewhere) return hint.replace(/\.$/, '')
     const c = view.channels.find((x) => x.key === channel)!
     if (c.kind === 'baseline') return 'an earlier version'
     if (c.kind === 'links') return 'links'
@@ -240,7 +245,12 @@ export function waiting(atlas: Atlas, all: readonly Support[] = overview(atlas))
 /** How much of a large model a drawing shows, in words. Without it, the drawing shows all. */
 export function levelOf({ atlas }: Scene): string | undefined {
   const level = Math.min(atlas.options.level ?? Infinity, atlas.levels.length)
-  const { leaves, levels } = atlas
-  if (level >= levels.length) return undefined
-  return `level ${level} of ${levels.length}: ${number(leaves.length)} of ${number(levels[levels.length - 1])} capabilities, with the values below them combined`
+  if (level >= atlas.levels.length) return undefined
+  return `${shownCount(atlas)} of ${levelsOf(atlas).last}${levelOption(atlas)}, with the values below them combined`
+}
+
+/** The parts of a focus are level 1 for `--level`, and the texts have the level in the model. So tell both. */
+export function levelOption({ options }: Atlas): string {
+  const { focus, level } = options
+  return focus === undefined || level === undefined ? '' : ` (--level ${level})`
 }

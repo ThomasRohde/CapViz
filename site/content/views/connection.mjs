@@ -449,4 +449,38 @@ export default {
       'silo',
     ],
   },
+  freight: {
+    title: 'All capability dependencies, with names, on one page | CapViz',
+    description:
+      'A list and a picture in one. Each train is a capability, and its wagons are the capabilities that it needs, by name. Nothing is hidden behind a line.',
+    lead: 'For the person who must know each dependency by name, before a change or a separation.',
+    read: [
+      'Each locomotive is a capability. Its wagons are the capabilities that it needs.',
+      'The colour of a wagon is the domain of that capability. A long train needs many others.',
+      'Select a name. It keeps its colour in each train, so you see all who need it.',
+    ],
+    not: 'How strong a dependency is, or how fast a failure goes through it.',
+    phone: { width: 480, height: 1400, names: 'short' },
+    columns: ['Needs'],
+    sheet: 'Write the capabilities that must work first.',
+    note: 'Turn the wagons round to see who needs each capability.',
+    other: [
+      ['compass', 'You ask about one capability only.'],
+      ['contact', 'You ask where many links cross a border.'],
+      ['shockwave', 'You ask what stops, and when.'],
+    ],
+    find: [
+      'dependency list',
+      'all dependencies',
+      'dependencies by name',
+      'list of dependencies',
+      'dependency matrix',
+      'who depends on whom',
+      'who needs whom',
+      'needs the most others',
+      'most needed',
+      'upstream and downstream',
+      'interfaces between capabilities',
+    ],
+  },
 }

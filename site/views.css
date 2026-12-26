@@ -189,7 +189,7 @@ main .view h1.long {
 /* Two rows of controls can stand on one line. */
 @media (min-width: 641px) {
   .over {
-    --rows: 1 !important;
+    --rows: var(--boxes) !important;
   }
 }
 
@@ -836,7 +836,7 @@ main .over h1 {
   }
   /* Each control has two lines of one height, so the page does not move when they come. */
   .controls {
-    height: calc(var(--rows) * 78px + 12px);
+    height: calc(var(--rows) * 78px + var(--boxes) * 12px);
   }
   .live .cv-controls {
     min-height: 0;

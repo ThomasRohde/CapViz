@@ -1,3 +1,4 @@
+import { allLevels, groupCount, groupWords, shownCount } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { circle, g, h, path, rect } from '../scene/node.js'
@@ -19,17 +20,18 @@ import type { Sky } from './forecast-art.js'
 import { isobars } from './forecast-field.js'
 import { drawTitles, makeLand, manySpotsOf, settle, signBoxes, spotsOf, titlesOf } from './forecast-map.js'
 import type { Land, Spot, Title } from './forecast-map.js'
-import { halo } from './parts.js'
+import { halo, lower } from './parts.js'
+import { shareLacking } from './unknown.js'
 import { count, defineView, list } from './view.js'
 import type { Context } from './view.js'
 
 const isGroup = (node: Node) => node.implicit || node.children.length > 0
 /** What the places on the map are: groups or capabilities. */
-const nounOf = (stations: readonly Station[]) =>
-  stations.some((s) => isGroup(s.node)) ? 'group' : 'capability'
-const many = { group: 'groups', capability: 'capabilities' }
-/** The noun and its verb, for one and for more. */
-const have = (noun: keyof typeof many): [string, string] => [noun + ' has', many[noun] + ' have']
+const nounOf = (c: Context, stations: readonly Station[]) =>
+  stations.some((s) => isGroup(s.node)) ? groupWords(c.atlas)[0] : 'capability'
+/** How many of the places, with their level when it matters: "3 capabilities at level 2". */
+const placeCount = (c: Context, stations: readonly Station[], value = stations.length) =>
+  stations.some((s) => isGroup(s.node)) ? groupCount(c.atlas, value) : shownCount(c.atlas, value)
 /** A group that CapViz adds to a domain stands for that domain. */
 const placeOf = (node: Node) => (node.implicit ? node.domain : node)
 
@@ -131,10 +133,17 @@ export const forecast = defineView({
     notes(c, spots, calendar)
     drawStrip(c, sky, known, calendar, now, foot)
     legend(c, sky, calendar, land.full)
-    tell(c, known, calendar, worst, now)
+    tell(
+      c,
+      known,
+      calendar,
+      worst,
+      now,
+      stations.filter((s) => !s.air),
+    )
     c.description =
       'A weather map of ' +
-      count(known.length, nounOf(known)) +
+      placeCount(c, known) +
       ' for ' +
       periods[now].title +
       '. Low pressure shows a high load, many programmes and a low maturity.'
@@ -356,7 +365,8 @@ function drawTitle(
   const absent = note ? stations.filter((s) => !s.air).length : 0
   const rows = absent
     ? c.text.wrap(
-        count(absent, ...have(nounOf(stations))) +
+        placeCount(c, stations, absent) +
+          (absent === 1 ? ' has' : ' have') +
           ' no load, so ' +
           (absent === 1 ? 'it is' : 'they are') +
           ' not on the map',
@@ -514,31 +524,40 @@ function tell(
   { kind, periods }: Calendar,
   worst: number,
   now: number,
+  /** The places without a load. Nobody knows their weather. */
+  absent: readonly Station[],
 ) {
   const names = (s: readonly Station[], max = 3) =>
     list(
       s.map((x) => x.node.short),
       max,
     )
-  const noun = nounOf(known)
+  const noun = nounOf(c, known)
   const nodes = (s: readonly Station[]) => s.map((x) => placeOf(x.node))
   const storms = stormsIn(known, worst)
   if (storms.length) {
     const same = range(periods.length).filter((p) => stormsIn(known, p).length === storms.length)
+    const some = placeCount(c, known, storms.length) + (storms.length === 1 ? ' has' : ' have') + ' a storm'
     c.find(
-      'The worst ' +
-        kind +
-        (same.length > 1 && same.length < 4 ? 's are ' : ' is ') +
-        (same.length > 1 && same.length < 4
-          ? list(same.map((p) => periods[p].words))
-          : periods[worst].words) +
-        ': ' +
-        count(storms.length, ...have(noun)) +
-        ' a storm' +
-        (same.length > 1 && same.length < 4 ? ' in each.' : '.'),
+      same.length > 3
+        ? same.length === periods.length
+          ? `In each ${kind}, ${some}.`
+          : `In ${same.length} of ${count(periods.length, kind)}, ${some}. No ${kind} has more storms.`
+        : same.length > 1
+          ? `The worst ${kind}s are ${list(same.map((p) => periods[p].words))}: ${some} in each.`
+          : `The worst ${kind} is ${periods[worst].words}: ${some}.`,
       nodes(storms),
     )
-  } else c.find('No ' + noun + ' has a storm. The lowest pressure comes ' + periods[worst].when + '.')
+  } else {
+    const least = (p: number) => Math.min(...known.map((s) => s.air![p].pressure))
+    const low = range(periods.length).filter((p) => least(p) - least(worst) < 1e-9)
+    c.find(
+      `No ${noun}${absent.length ? ' with a load' : ''} has a storm.` +
+        (low.length < periods.length
+          ? ` The lowest pressure comes ${list(low.map((p) => periods[p].when))}.`
+          : ''),
+    )
+  }
   const here = stormsIn(known, now)
   const all = known.flatMap((s) =>
     s.air!.flatMap((air, period) => (air.weather === 3 ? [{ s, air, period }] : [])),
@@ -552,8 +571,9 @@ function tell(
     )
   else if (all.length > 1) {
     const { s, air, period } = all.reduce((a, b) => (b.air.pressure < a.air.pressure ? b : a))
+    const equal = all.filter((x) => x.air.pressure - air.pressure < 1e-9).length > 1
     c.find(
-      'The strongest storm comes ' +
+      (equal ? 'One of the strongest storms comes ' : 'The strongest storm comes ') +
         periods[period].when +
         ', in ' +
         s.node.short +
@@ -586,6 +606,12 @@ function tell(
         '.',
       nodes(all),
     )
+  } else if (spell?.size > 1 && spells[1]?.size === spell.size) {
+    const long = spells.filter((x) => x.size === spell.size).map((x) => x.s)
+    c.find(
+      `${names(long)} have the longest bad weather: ${count(spell.size, unit)} with rain or a storm.`,
+      nodes(long),
+    )
   } else if (spell?.size > 1)
     c.find(
       spell.s.node.short +
@@ -612,6 +638,21 @@ function tell(
         (own.some((x) => x.air.programmes.length) ? ' make' : ' makes') +
         ' the difference.',
       nodes([...new Set(own.map((x) => x.s))]),
+    )
+  // Without a maturity, the pressure is as high as with the best one. A group has the mean of those with a value.
+  const maturity = c.maybe('maturity')
+  const full = allLevels(c.atlas)
+  const open = maturity ? full.leaves.filter((l) => full.number(maturity.id, l) === undefined) : []
+  if (open.length)
+    c.find(shareLacking(full, open.length, lower(maturity!.label), ', so the weather can be worse'))
+  const { measure } = c.measure('load')
+  const free = full.leaves.filter((l) => !Array.isArray(full.value(measure, l)))
+  if (free.length && (noun !== 'capability' || full !== c.atlas || !absent.length))
+    c.find(shareLacking(full, free.length, lower(measure.label)))
+  if (absent.length)
+    c.find(
+      `${placeCount(c, known, absent.length)} ${absent.length === 1 ? 'has no load, so it is' : 'have no load, so they are'} not on the map.`,
+      nodes(absent),
     )
 }
 

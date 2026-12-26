@@ -347,7 +347,7 @@ export class Own {
       if (m) return m.type === 'date' ? 'date' : m.type === 'category' ? 'category' : 'text'
       const found = [...atlas.sets.values()].find((s) => s.label === c || s.label === c + 's')
       if (found) return plural(found.items.length, 'name')
-      return /^(short|description)$/i.test(c) ? 'text' : atlas.links.length ? 'links' : 'no values'
+      return /^(short|description)$/i.test(c) ? 'text' : atlas.written.length ? 'links' : 'no values'
     }
     return el(
       'details',

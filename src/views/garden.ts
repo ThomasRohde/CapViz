@@ -1,7 +1,11 @@
+import { allLevels, groupCount, groupShare, groupWords, shareOf } from '../model/count.js'
 import { circle, g, n, path } from '../scene/node.js'
 import { mean, random } from '../scene/geometry.js'
+import { At, insideOf, standsFor } from './inside.js'
 import { lower, rowsOf } from './parts.js'
-import { decimal, defineView, list } from './view.js'
+import { leaders } from './unknown.js'
+import { count, decimal, defineView, list } from './view.js'
+import type { Context } from './view.js'
 
 const petal = (long: number, wide: number) =>
   'M0 0C' +
@@ -45,6 +49,11 @@ export const garden = defineView({
       if (unit > best.unit) best = { unit, rows }
     }
     const { unit, rows } = best
+    // Domains without groups have one flower each. These stand over the full width, and need one name only.
+    const alone = groups.every((q) => q.implicit)
+    const step = alone
+      ? Math.min(1.8 * unit, c.width / Math.max(...rows.map((q) => q.reduce((a, i) => a + widths[i], 0))))
+      : unit
     const high = c.height / rows.length
     const s = unit / 104
     const angle = 360 / k
@@ -79,7 +88,7 @@ export const garden = defineView({
           { fill: hills[ri % hills.length] },
         ),
       )
-      const used = row.reduce((a, i) => a + widths[i], 0) * unit
+      const used = row.reduce((a, i) => a + widths[i], 0) * step
       let x = Math.max(0, (c.width - used) / 2)
       for (const di of row) {
         const d = domains[di],
@@ -90,7 +99,8 @@ export const garden = defineView({
           const values = aspects.map((a) => a.part(group))
           const have = values.filter((v): v is number => v !== undefined)
           const m = have.length ? mean(have) : 0
-          const lo = have.length ? Math.min(...have) : -1
+          // The only known aspect is not a weak one, and equal aspects have no weakest one.
+          const lo = Math.max(...have) > Math.min(...have) ? Math.min(...have) : -1
           if (have.length === k) {
             scores.push({ group, mean: m })
             values.forEach(
@@ -98,25 +108,26 @@ export const garden = defineView({
             )
           }
           const next = random(group.id)
-          const cx0 = x + (j + 0.5 + 0.08) * unit
+          const cx0 = x + (j + 0.5 + (alone ? 0.15 : 0.08)) * step
           const sway = (next() - 0.5) * 22 * s
           const head = 70 * s
           const reach = base - top - sizeD - head * 2
           const y =
             base - head * 0.72 - 18 * s - Math.max(0, Math.min(1, (m - 0.12) / 0.7)) * Math.max(0, reach)
           const cx = cx0 + sway * 0.4
-          const name = c.text.place(group.short, {
-            width: unit - 8,
-            height: 32 * s + 6,
-            max: 14.5 * Math.min(1.15, s),
-            min: 9,
-            weight: 600,
-            lines: 2,
+          const name = c.text.place(alone ? c.names(group.domain) : group.short, {
+            width: step * (alone ? 1.24 : 1) - 8,
+            height: Math.max(32 * s + 6, 25),
+            max: (alone ? 17 : 14.5) * Math.min(1.15, s),
+            min: 9.5,
+            weight: alone ? 700 : 600,
+            lines: alone ? 1 : 2,
           })
+          const low = aspects.filter((_, i) => values[i] === lo)
           const ly = base - 24 * s
           return c.cap(
-            group,
-            { x: cx0 - unit / 2, y: y - head, width: unit, height: base - y + head + 34 * s },
+            standsFor(group),
+            { x: cx0 - step / 2, y: y - head, width: step, height: base - y + head + 34 * s },
             { 'data-group': 1 },
             path(
               'M' +
@@ -176,26 +187,42 @@ export const garden = defineView({
               ),
               circle(0, 0, 8.5 * s, { 'data-mark': 1, fill: night ? '#0F211B' : c.ink }),
             ),
-            c.lines(cx0, base + 10 * s + name.size, name.lines, name.size, name.leading, {
+            c.lines(cx0, base + (alone ? 5 : 10) * s + name.size, name.lines, name.size, name.leading, {
               'text-anchor': 'middle',
-              'font-weight': 600,
+              'font-weight': alone ? 700 : 600,
               fill: c.on(hills[ri % hills.length]),
             }),
+            // With room for it, the weakest aspect has its name too.
+            alone &&
+              low.length > 0 &&
+              c.label(
+                cx0,
+                base + 5 * s + name.size * 2.3,
+                c.text.cut(
+                  list(low.map((a) => a.label)) + ' ' + decimal(low[0].of(group)!),
+                  name.size * 0.86,
+                  step * 1.24 - 8,
+                ),
+                name.size * 0.86,
+                { 'text-anchor': 'middle', fill: c.on(hills[ri % hills.length]) },
+              ),
           )
         })
-        c.add(
-          c.cap(
-            d,
-            { x, y: top - sizeD, width: widths[di] * unit, height: high - 10 },
-            { 'data-group': 1 },
-            c.label(x + 0.1 * unit, top, c.text.cut(d.name, sizeD, widths[di] * unit - 8, 700), sizeD, {
-              'font-weight': 700,
-              fill: c.tone(hue),
-            }),
-          ),
-          ...flowers,
-        )
-        x += widths[di] * unit
+        if (alone) c.add(...flowers)
+        else
+          c.add(
+            c.cap(
+              d,
+              { x, y: top - sizeD, width: widths[di] * unit, height: high - 10 },
+              { 'data-group': 1 },
+              c.label(x + 0.1 * unit, top, c.text.cut(d.name, sizeD, widths[di] * unit - 8, 700), sizeD, {
+                'font-weight': 700,
+                fill: c.tone(hue),
+              }),
+            ),
+            ...flowers,
+          )
+        x += widths[di] * step
       }
     })
     c.legends.push({
@@ -224,23 +251,57 @@ export const garden = defineView({
         ),
       ],
     })
-    c.legends.push({ type: 'items', items: [{ label: 'Weakest aspect', color: '#FFFFFF' }] })
+    const full = allLevels(c.atlas)
+    const open = full.leaves.filter((l) => aspects.some((a) => full.number(a.id, l) === undefined))
+    const partial = scores.length < groups.length
+    c.legends.push({
+      type: 'items',
+      items: [
+        { label: partial ? 'Weakest of the known aspects' : 'Weakest aspect', color: '#FFFFFF' },
+        ...(partial ? [{ label: 'Not known', color: c.quiet, shape: 'dash' as const }] : []),
+      ],
+    })
+    // Only a group with all its aspects can say which one is the weakest.
+    const [one] = groupWords(c.atlas)
+    const share = (value: number) =>
+      !partial
+        ? groupShare(c.atlas, value)
+        : scores.length === 1
+          ? `the only ${one} with all aspects`
+          : `${value} of the ${groupCount(c.atlas, scores.length)} with all aspects`
     const order = [...weakest].sort((a, b) => b[1] - a[1])
-    if (order.length)
-      c.find(order[0][0] + ' is the weakest aspect in ' + order[0][1] + ' of ' + groups.length + ' groups.')
-    scores.sort((a, b) => a.mean - b.mean)
-    if (scores.length > 2)
+    const first = order.filter((q) => q[1] === order[0][1])
+    if (first.length === 1) c.find(`${first[0][0]} is the weakest aspect in ${share(first[0][1])}.`)
+    else if (first.length === k) c.find(`Each aspect is the weakest one in ${share(first[0][1])}.`)
+    else if (first.length)
       c.find(
-        'The smallest flowers are ' +
-          list(scores.slice(0, 3).map((q) => q.group.short)) +
-          '. The best is ' +
-          scores[scores.length - 1].group.short +
-          '.',
-        scores.slice(0, 3).map((q) => q.group),
+        `${list(first.map((q) => q[0]))} are the weakest aspects, ${first.length === 2 ? 'both' : 'each'} in ${share(first[0][1])}.`,
       )
+    else if (scores.length) c.find('No aspect is weaker than another one.')
+    else c.find(`No ${one} has a value for each aspect, so the weakest one is not known.`)
+    scores.sort((a, b) => a.mean - b.mean)
+    const rank = (q: (typeof scores)[number]) => q.mean.toFixed(6)
+    const small = leaders(scores, rank, 3),
+      [top] = leaders([...scores].reverse(), rank, 1)
+    // Three groups are all "the smallest three", so this needs more of them.
+    if (scores.length > 3 && (small.length || top))
+      c.find(
+        [
+          small.length &&
+            `The smallest flower${small.length > 1 ? 's are' : ' is'} ${list(small.map((q) => q.group.short))}.`,
+          top && `The best is ${top.group.short}.`,
+        ]
+          .filter(Boolean)
+          .join(' '),
+        small.map((q) => standsFor(q.group)),
+      )
+    if (open.length) c.find(`For ${shareOf(full, open.length)}, one aspect or more is not known.`)
+    tellInside(c)
     c.description =
-      groups.length +
-      ' flowers. Each flower shows a group in ' +
+      count(groups.length, 'flower') +
+      '. Each flower shows a ' +
+      groupWords(c.atlas)[0] +
+      ' in ' +
       k +
       ' aspects: ' +
       aspects.map((a) => lower(a.label)).join(', ') +
@@ -251,3 +312,30 @@ export const garden = defineView({
       '.'
   },
 })
+
+/** A petal is a mean. This names the shortest one of a single capability, and counts the weakest aspects. */
+function tellInside(c: Context) {
+  const inside = insideOf(c, 'aspects')
+  if (!inside) return
+  const aspects = inside.data.measures('aspects').slice(0, 9)
+  const all = inside.leaves.flatMap((node) => {
+    const values = aspects.map((a) => a.part(node))
+    if (values.some((v) => v === undefined)) return []
+    const low = Math.min(...(values as number[]))
+    const least = aspects.filter((_, i) => values[i] === low)
+    // Equal aspects have no weakest one.
+    return [{ node, low, least, weak: least.length < aspects.length ? least : [] }]
+  })
+  if (!all.some((q) => q.weak.length)) return
+  const times = aspects
+    .map((a) => ({ a, n: all.filter((q) => q.weak.includes(a)).length }))
+    .sort((p, q) => q.n - p.n)
+  const [first] = [...all].sort((p, q) => p.low - q.low)
+  const weak = times.filter((q) => q.n === times[0].n)
+  const known = all.length < inside.leaves.length ? ' with all aspects' : ''
+  c.find(
+    `${At(inside)}, ${list(weak.map((q) => q.a.label))} ${weak.length > 1 ? 'are each' : 'is'} the weakest in ${times[0].n} of ${count(all.length, 'capability')}${known}. ` +
+      `One of the shortest petals is ${first.least[0].label} in ${inside.name(first.node)}: ${first.least[0].text(first.least[0].of(first.node))}.`,
+    [inside.holder(first.node)],
+  )
+}

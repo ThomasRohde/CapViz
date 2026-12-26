@@ -147,7 +147,7 @@ export async function deckSlides(
     ...(atlas.source && atlas.source !== atlas.name ? { note: atlas.source } : {}),
     blocks: atlas.domains.map((d) => ({
       name: d.name,
-      color: pick(theme.domains, d.tone, theme.ink),
+      color: d.color ?? pick(theme.domains, d.tone, theme.ink),
       count: size(d),
     })),
     block: atlas.topLevel,

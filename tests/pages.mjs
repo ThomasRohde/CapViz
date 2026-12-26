@@ -253,7 +253,7 @@ async function tools(base) {
   const app = await tab(base, { viewport: { width: 1440, height: 900 } })
   await app.goto(base + more)
   await app
-    .getByText(new RegExp(`\\b${good} of \\d+ values`))
+    .getByText(new RegExp(`the values of ${good} of \\d+ capabilities`))
     .first()
     .waitFor()
   await app.close()
@@ -299,7 +299,7 @@ async function clip(base) {
   const table = parseTable(readFileSync('models/airline.tsv', 'utf8'))
   const atlas = createAtlas(fromTable(table, { name: 'Airline' }))
   assert.equal(atlas.leaves.length, 19, 'the text says 19 rows')
-  assert.equal(overview(atlas).filter((v) => v.ready).length, 32, 'site/index.html says thirty-two views')
+  assert.equal(overview(atlas).filter((v) => v.ready).length, 39, 'site/index.html says thirty-nine views')
   const page = await tab(base, { viewport: { width: 1280, height: 860 } })
   await ready(page, base)
 

@@ -130,7 +130,7 @@ test('with some levels only, each row tells which part of a capability is down',
   const part = createAtlas(model).with({ focus: 'b' })
   const inside = draw(part, 'outage', { params: { capability: 'b2x' } })
   assert.deepEqual(rows(inside), ['b2x', 'b1x'])
-  assert.ok(texts(inside).some((t) => t === '1 more stop outside this part of the map.'))
+  assert.ok(texts(inside).some((t) => t === '1 more stops outside this part of the map.'))
 })
 
 test('a model of 3,000 capabilities is fast enough for a slider', () => {

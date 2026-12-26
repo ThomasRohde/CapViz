@@ -2,7 +2,7 @@
 
 ## `map`: Capability map
 
-**Where does each capability live?** Each box is a capability. Boxes sit in a group, and groups sit in a domain. The reading order is the order of the model. Colour can show any measure.
+**Where does each capability live?** Each box is a capability. Boxes sit in a group, and groups sit in a domain. The reading order is the order of the model. Colour can show any measure. Signs show the pain points, risks and projects of a capability.
 
 - **For whom.** For an architect who needs one picture that all people share. Show it at the start of a planning meeting, then talk about the boxes.
 - **Needs.** Only names.
@@ -12,7 +12,7 @@
 - **`deep` is better** when you have more capabilities than one page can show, or more than three levels.
 - **`spread` is better** when you show only the mean of each group, and you want to know what it hides.
 - **`territory` is better** when you ask about money. Here a large cost and a small cost have the same size.
-- **People say.** heat map, heatmap, capability map, business capability model, BCM, overview of the company, show the board what the company does, structure of the company, all capabilities in one picture, red amber green, RAG status, risk heat map, maturity heat map, level 1, level 2 and level 3, what do we do, weak capabilities, strong capabilities, reference model.
+- **People say.** heat map, heatmap, capability map, business capability model, BCM, overview of the company, show the board what the company does, structure of the company, all capabilities in one picture, red amber green, RAG status, risk heat map, maturity heat map, level 1, level 2 and level 3, pain points on the map, problems and issues on the map, risks and policies on the map, projects on the map, strategic objectives on the map, what do we do, weak capabilities, strong capabilities, reference model.
 
 ## `deep`: Deep map
 
@@ -29,7 +29,7 @@
 
 ## `wordmap`: Word map
 
-**Can I read the full model in one minute?** This map has no boxes. Large and heavy words are important to the strategy. Orange words with a dot have a large gap to the target. All words are text, so you can search them and copy them.
+**Can I read the full model in one minute?** This map has no boxes. A large and heavy word has a high importance, or a high value of the measure that you choose. Orange words with a dot have a large gap to the target. All words are text, so you can search them and copy them.
 
 - **For whom.** For a person who sees the model for the first time. Print it on one page for the first meeting about strategy.
 - **Needs.** Only names.
@@ -55,7 +55,7 @@
 
 ## `patchwork`: Patchwork
 
-**Who does this work, and how many times?** Each patch is a capability. Each colour is a unit that does the work. A plain patch has one owner. A patch with many triangles shows the same work in many units.
+**Who does this work, and how many times?** Each patch is a capability. Each colour is a unit that does the work. A plain patch has one owner. A patch with many triangles has many units.
 
 - **For whom.** For the people who design an operating model. Use it in the meeting that decides which unit does what.
 - **Needs.** Units: a set of `units`, `systems` or `products`.
@@ -92,3 +92,33 @@
 - **`patchwork` is better** when you start from one capability, and you ask who does it.
 - **`receipt` is better** when you ask what the products cost, not what they share.
 - **People say.** overlap, overlap between units, duplicate systems, duplicate applications, duplicate work, double work, same work twice, redundant applications, application rationalisation, consolidate applications, compare units, compare systems, compare products, compare two teams, similar, alike, what do they have in common, shared service, shared services centre, synergy.
+
+## `tenants`: Tenants
+
+**Which systems do this work, and where do too many do the same?** Each house is a capability, and each floor is a system. Systems in one yellow window do the same work. A deeper yellow means more systems. A shutter marks a system that must leave. Select a floor to see its houses.
+
+- **For whom.** For an application portfolio review. Use it to find the work that three systems do, and the work that no system does.
+- **Needs.** Systems: a set of `systems`.
+- **Better with.** Importance: `importance`.
+- **How to add it.** Add a set of systems with the role "systems". Each one lists the capabilities that it supports.
+- **Columns of a sheet that open it.** Systems.
+- **Does not show.** That an overlap is bad. Two systems can serve two countries, or one can be a planned replacement.
+- **`bedrock` is better** when you ask which old technology is below a domain, from applications down to infrastructure.
+- **`patchwork` is better** when you ask which units do the same work, not which systems.
+- **`outage` is better** when you ask what happens when one of them stops.
+- **People say.** application portfolio, application rationalisation, application map, application landscape, application to capability matrix, which systems support, which applications support, overlapping systems, duplicate applications, redundant applications, too many systems, capability without a system, no system, consolidate systems, retire an application, TIME model.
+
+## `jugglers`: Jugglers
+
+**Who carries too much, and what has nobody?** Each juggler is an owner, and each ball is a capability. The height is the load, and the wire shows the mean. A large ball has a high cost. A solid ball is far below its target. Nobody owns the balls on the floor.
+
+- **For whom.** For the person who appoints capability owners. Use it before you give one more capability to a person who has too many.
+- **Needs.** Owners: a set of `units`, `systems` or `products`. Maturity and target: three values or more on one scale, with the role `maturity` or `target`.
+- **Better with.** Size of a ball: `cost`, `people` or `importance`.
+- **How to add it.** Add a set of owners or organisation units, each with the capabilities that it has. Add how good each capability is now, and its target.
+- **Columns of a sheet that open it.** Units.
+- **Does not show.** How many hours a capability needs. One difficult ball can be more work than five easy ones.
+- **`patchwork` is better** when you ask which units share the work of each capability.
+- **`spectrum` is better** when you compare two owners, and you ask how much they share.
+- **`iris` is better** when you ask which gap is the largest, not whose gap it is.
+- **People say.** too much work, overloaded, workload, work per owner, capabilities per owner, capabilities of one person, capability owner, without an owner, no owner, nobody owns, orphan, orphan capabilities, span of control, who has the most.

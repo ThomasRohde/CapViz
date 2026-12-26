@@ -1,7 +1,9 @@
+import { allOf, eachOf, levelEnd, shownCount } from '../model/count.js'
 import { rect } from '../scene/node.js'
-import type { Node } from '../model/types.js'
+import type { Item, Node } from '../model/types.js'
+import { At, insideOf } from './inside.js'
 import { count, defineView, list } from './view.js'
-import type { Data } from './view.js'
+import type { Context, Data } from './view.js'
 
 /** A short symbol for each capability, in the way of the chemical elements. */
 export function symbols(leaves: readonly Node[]) {
@@ -103,7 +105,11 @@ export const periodic = defineView({
       const size = Math.min(cell, high * 1.35)
       if (size > Math.min(best.cell, best.high * 1.35)) best = { cell, high, rows }
     }
-    const { cell, high, rows } = best
+    const { cell, rows } = best
+    // When the width sets the size, the cells become taller, and the names in them larger.
+    const units = rows.reduce((a, r) => a + Math.max(...r.map(deep)), 0)
+    const free = (c.height - rows.length * (headDomain + headGroup + 12)) / units
+    const high = free > best.high * 1.15 ? Math.min(free, cell * 1.22) : best.high
     // The numbers go when they are too small, or when one of them does not fit beside its symbol.
     const big = Math.min(36, high * 0.38, cell * 0.3)
     const digits = Math.min(11.5, high * 0.19)
@@ -115,6 +121,11 @@ export const periodic = defineView({
       )
     const tall = rows.map((r) => Math.max(...r.map(deep)) * high + headDomain + headGroup)
     const spare = Math.max(0, (c.height - tall.reduce((a, b) => a + b, 0)) / rows.length)
+    // One size for the names of the domains, in which the longest one fits its columns when that is possible.
+    const large = Math.max(
+      11,
+      Math.min(16, ...domains.map((d, i) => (cols[i].length * cell - 3) / c.text.width(d.short, 1, 700))),
+    )
     let y0 = 0
     rows.forEach((row, ri) => {
       const base = y0 + tall[ri]
@@ -129,7 +140,7 @@ export const periodic = defineView({
             d,
             { x, y: top - headDomain, width: w, height: base - top + headDomain },
             { 'data-group': 1 },
-            c.label(x + 1, top - 5, c.text.cut(d.short, 16, w, 700), 16, {
+            c.label(x + 1, top - 5, c.text.cut(d.short, large, w, 700), large, {
               'font-weight': 700,
               fill: c.tone(hue),
             }),
@@ -164,16 +175,18 @@ export const periodic = defineView({
             const fill = !item
               ? c.tint(hue, 0.86)
               : on
-                ? c.shade(hue, c.theme.dark ? 0 : 0.42)
+                ? c.given(hue)
+                  ? hue
+                  : c.shade(hue, c.theme.dark ? 0 : 0.42)
                 : c.tint(hue, 0.88)
             const ink = c.on(fill)
-            const nameSize = Math.min(15, high * 0.2)
+            const nameSize = Math.min(15, high * 0.2, high > cell ? cell * 0.2 : 15)
             const name = c.text.place(l.short, {
               width: cell - 11,
               height: high - big * 1.25 - 5,
               max: nameSize,
               min: Math.min(nameSize, 8.5),
-              lines: 2,
+              lines: high > cell ? 3 : 2,
             })
             c.add(
               c.cap(
@@ -182,8 +195,9 @@ export const periodic = defineView({
                 { opacity: item && !on ? 0.82 : null },
                 rect(gx + 1, cy + 1, cell - 3, high - 3, {
                   fill,
-                  stroke: hue,
-                  'stroke-width': 1.2,
+                  // An own colour does not get deeper in the chosen cells, so these have a strong line.
+                  stroke: item && on && c.given(hue) ? c.ink : c.thin(hue),
+                  'stroke-width': item && on && c.given(hue) ? 2.6 : 1.2,
                   rx: 1.5,
                 }),
                 c.label(gx + 6, cy + big * 1.02 + 2, sym.get(l.id)!, big, {
@@ -249,11 +263,9 @@ export const periodic = defineView({
         item.name +
           ' uses ' +
           count(item.nodes.length, 'element') +
+          levelEnd(c.atlas) +
           '. ' +
-          (shared.length === item.nodes.length ? 'All' : shared.length || 'None') +
-          ' of them ' +
-          (shared.length === 1 ? 'is' : 'are') +
-          ' also in others.',
+          alsoIn(shared.length, item.nodes.length),
         item.nodes,
       )
       const most = uses.filter((u) => u.n === uses[0].n && u.n > 1)
@@ -262,22 +274,51 @@ export const periodic = defineView({
           'Most shared: ' +
             list(most.map((u) => u.l.short)) +
             ', in ' +
-            uses[0].n +
-            ' of ' +
-            items.length +
+            (uses[0].n < items.length
+              ? uses[0].n + ' of ' + items.length
+              : allOf(items.length, '', '').trim()) +
             '.',
           most.map((u) => u.l),
         )
+      tellInside(c, item)
       const none = uses.filter((u) => !u.n)
       if (none.length)
         c.find(
           count(none.length, 'element') + (none.length === 1 ? ' is' : ' are') + ' in no item of this set.',
           none.map((u) => u.l),
         )
-    } else
-      c.find(
-        'The model has ' + count(leaves.length, 'element') + ' in ' + count(groups.length, 'column') + '.',
-      )
-    c.description = 'A table of ' + leaves.length + ' capability elements in ' + groups.length + ' columns.'
+    } else c.find('The table has ' + shownCount(c.atlas) + ' in ' + count(groups.length, 'column') + '.')
+    c.description =
+      'A table with one element for ' +
+      eachOf(shownCount(c.atlas)) +
+      ', in ' +
+      count(groups.length, 'column') +
+      '.'
   },
 })
+
+/** How many elements of an item are in other items too: "Both of them are also in others." */
+const alsoIn = (shared: number, all: number) =>
+  all === 1
+    ? shared
+      ? 'It is also in others.'
+      : 'It is in no other one.'
+    : !shared
+      ? (all === 2 ? 'Neither' : 'None') + ' of them is in others.'
+      : `${shared < all ? shared : all === 2 ? 'Both' : 'All'} of them ${shared === 1 ? 'is' : 'are'} also in others.`
+
+/** Two products can use the same element here, and different parts of it. */
+function tellInside(c: Context, item: Item) {
+  const inside = insideOf(c, 'products')
+  const items = inside?.data.set('products')!.items ?? []
+  const own = items.find((i) => i.id === item.id)
+  if (!inside || !own) return
+  const shared = own.nodes.filter((l) => items.some((i) => i !== own && i.nodes.includes(l)))
+  c.find(
+    `${At(inside)}, ${item.name} uses ${count(own.nodes.length, 'capability')}, and ` +
+      (shared.length
+        ? `${shared.length} ${shared.length === 1 ? 'is' : 'are'} also in others: ${list(shared.map((l) => l.short))}.`
+        : 'no other one uses the same.'),
+    own.nodes.map(inside.holder),
+  )
+}

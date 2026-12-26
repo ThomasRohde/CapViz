@@ -1,9 +1,11 @@
+import { atLevel, levelEnd } from '../model/count.js'
 import type { Item } from '../model/types.js'
 import { circle, path, rect } from '../scene/node.js'
 import { overlap, rounded } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import { metro } from '../scene/metro.js'
 import { border, halo, known, lower } from './parts.js'
+import { insideLacking } from './unknown.js'
 import { count, defineView, list } from './view.js'
 import type { Data } from './view.js'
 
@@ -72,7 +74,7 @@ export const transit = defineView({
     const high = c.height / items.length
     // Two lines need room between them for the names of both.
     if (c.width < 1000 && high < 62) c.enlarge = Math.min(1.5, 62 / high)
-    const thick = Math.min(11, high * 0.11)
+    const thick = Math.min(high > 140 && pitch > 110 ? 15 : 11, high * 0.11)
     const picked = items.findIndex((i) => i.id === c.param('journey'))
     const X = (col: number) => side + (col + 0.5) * pitch
     const Y = (row: number) => (row + 0.56) * high
@@ -151,6 +153,13 @@ export const transit = defineView({
         )
       : 0
     const weak = new Set(scores.filter((s) => s.value <= limit).map((s) => s.node.id))
+    // A station without a value is not a strong one.
+    const open = value
+      ? [...new Set(plan.stops.map((s) => s.key))]
+          .map((id) => byId.get(id)!)
+          .filter((l) => value.of(l) === undefined)
+      : []
+    const grey = c.theme.dark ? '#7F939C' : '#B4C3CA'
     // A capability can stand on lines that do not meet. Each of its stations then shows the same number.
     const uses = new Map<string, Set<number>>()
     plan.stops.forEach((s) =>
@@ -167,7 +176,8 @@ export const transit = defineView({
       const top = Y(stop.row) + Math.min(...ports) * (thick + 1.5),
         bottom = Y(stop.row) + Math.max(...ports) * (thick + 1.5)
       const r = hub ? thick * 1.15 : thick * 0.8
-      const max = Math.min(hub ? 15.5 : 14, pitch * 0.17 + 3)
+      const roomy = thick > 11 ? 2 : 0
+      const max = Math.min((hub ? 15.5 : 14) + roomy, pitch * 0.17 + 3)
       const fit = c.text.place(node.short, {
         width: Math.min(150, pitch - 6),
         height: high * 0.42,
@@ -200,7 +210,13 @@ export const transit = defineView({
         { opacity: off ? 0.2 : null },
         rect(x - r, top - r, 2 * r, bottom - top + 2 * r, {
           rx: r,
-          fill: weak.has(node.id) ? '#FFC94D' : c.theme.dark ? '#EAF2F4' : '#FFFFFF',
+          fill: weak.has(node.id)
+            ? '#FFC94D'
+            : open.includes(node)
+              ? grey
+              : c.theme.dark
+                ? '#EAF2F4'
+                : '#FFFFFF',
           stroke: c.theme.dark ? '#0C1C24' : c.ink,
           'stroke-width': hub ? 4.4 : 3.4,
           'data-mark': 1,
@@ -259,6 +275,9 @@ export const transit = defineView({
             color: '#FFC94D',
             shape: 'dot',
           },
+          ...(open.length
+            ? [{ label: `No ${lower(value.label)} (${open.length})`, color: grey, shape: 'dot' as const }]
+            : []),
         ],
       })
     c.legends.push({
@@ -279,15 +298,21 @@ export const transit = defineView({
       .filter(([, u]) => u.size > 1)
       .sort((a, b) => b[1].size - a[1].size)
       .map(([k, u]) => ({ node: byId.get(k)!, n: u.size }))
-    if (hubs.length)
+    const most = hubs.filter((q) => q.n === hubs[0].n).map((q) => q.node)
+    if (most.length)
       c.find(
-        hubs[0].node.short +
-          ' is on ' +
-          hubs[0].n +
-          ' of ' +
-          items.length +
-          ' journeys, more than any other.',
-        [hubs[0].node],
+        atLevel(
+          c.atlas,
+          list(most.map((x) => x.short)) +
+            (most.length === 1 ? ' is on ' : ' are each on ') +
+            (hubs[0].n < items.length
+              ? hubs[0].n + ' of ' + items.length + ' journeys. That is the most.'
+              : items.length === 2
+                ? 'both journeys.'
+                : `all ${items.length} journeys.`),
+          true,
+        ),
+        most,
       )
     const risk = hubs.filter((q) => weak.has(q.node.id))
     if (risk.length)
@@ -295,7 +320,18 @@ export const transit = defineView({
         'Weak and on more than one journey: ' + list(risk.map((q) => q.node.short)) + '.',
         risk.map((q) => q.node),
       )
-    if (!hubs.length) c.find('No capability is on more than one journey.')
+    const alone = plan.stops.filter((s) => weak.has(s.key) && uses.get(s.key)!.size === 1)
+    if (alone.length && picked < 0) {
+      const own = [...new Set(alone.map((s) => s.key))].map((id) => byId.get(id)!)
+      c.find(
+        (own.length === 1 ? 'The weak station is ' : 'Weak stations on one journey: ') +
+          list(own.map((l) => l.short)) +
+          (own.length === 1 ? ', on ' + items[alone[0].lines[0].line].name : '') +
+          '.',
+        own,
+      )
+    }
+    if (!hubs.length) c.find('No capability' + levelEnd(c.atlas) + ' is on more than one journey.')
     if (picked >= 0) {
       const nodes = stations(items[picked]).map((id) => byId.get(id)!)
       const bad = nodes.filter((l) => weak.has(l.id))
@@ -307,7 +343,20 @@ export const transit = defineView({
         nodes,
       )
     }
+    if (open.length)
+      c.find(
+        `For ${open.length < uses.size ? open.length + ' of ' + count(uses.size, 'station') : 'each station'}, the ${lower(value!.label)} is not known.`,
+        open,
+      )
+    const hidden = value && insideLacking(c, 'value')
+    if (hidden) c.find(hidden)
     c.description =
-      'A transit map with ' + count(items.length, 'journey') + ' and ' + count(uses.size, 'station') + '.'
+      'A transit map with ' +
+      count(items.length, 'journey') +
+      ' and ' +
+      count(uses.size, 'station') +
+      '. Each station is a capability' +
+      levelEnd(c.atlas) +
+      '.'
   },
 })

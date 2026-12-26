@@ -18,6 +18,7 @@ import {
   views as allViews,
 } from '../capviz.js'
 import type { Atlas, DrawOptions, Encoding, ModelInput, Scene, ThemeInput, View } from '../capviz.js'
+import { modelCount } from '../model/count.js'
 import type { Input } from './args.js'
 import { viewFor } from './choose.js'
 import { capability, columnsOf, measureOf, open, partOf, save, setOf, sizeOf, withGap } from './files.js'
@@ -506,9 +507,9 @@ const csv = (rows: readonly (readonly string[])[], sign: string) =>
 
 /** The rows with one more column for the links, because a text has no second sheet. */
 function withNeeds(rows: readonly (readonly string[])[], atlas: Atlas): (readonly string[])[] {
-  if (!atlas.links.length) return [...rows]
+  if (!atlas.written.length) return [...rows]
   const cells = new Map<string, string[]>()
-  for (const { from, to, delay } of atlas.links) {
+  for (const { from, to, delay } of atlas.written) {
     const cell = from.id + (delay === undefined ? '' : ` (${Math.round(delay * 100) / 100} h)`)
     cells.set(to.id, [...(cells.get(to.id) ?? []), cell])
   }
@@ -526,12 +527,12 @@ async function checked(bytes: Uint8Array, atlas: Atlas): Promise<string[]> {
   const again = createAtlas((await openFile(bytes)).model)
   const equal =
     again.total === atlas.total &&
-    again.links.length === atlas.links.length &&
+    again.written.length === atlas.written.length &&
     !compareTrees(atlas, again).length &&
     !compareValues(atlas, again).some((v) => v.status === 'changed')
   return [
     ...(equal ? ['Checked: CapViz reads the same names, values, owners and links from this file.'] : []),
-    `To correct it in Excel, change a cell or add a row, and save.${atlas.links.length ? ' For a new link, the names under From and To are enough, without the ids.' : ''} Then use draw with this file to make the page again.`,
+    `To correct it in Excel, change a cell or add a row, and save.${atlas.written.length ? ' For a new link, the names under From and To are enough, without the ids.' : ''} Then use draw with this file to make the page again.`,
   ]
 }
 
@@ -581,10 +582,10 @@ export async function convert(input: Input): Promise<Result> {
   if (out === '-') return { text: String(data).trimEnd(), data: JSON.parse(String(data)) as Result['data'] }
   const file = save(out, data, source)
   const text = [
-    `Wrote ${file.path} (${sizeOf(file.bytes)}): ${many(atlas.leaves.length, 'capability', 'capabilities')} in ${many(atlas.domains.length, atlas.topLevel)}.`,
-    ...(kind === 'xlsx' && atlas.links.length
+    `Wrote ${file.path} (${sizeOf(file.bytes)}): ${modelCount(atlas)}.`,
+    ...(kind === 'xlsx' && atlas.written.length
       ? [
-          `The sheet Links has the ${many(atlas.links.length, 'link')}. In each row, To needs From, and stops when From is down for the delay. The first sheet has all the rest.`,
+          `The sheet Links has the ${many(atlas.written.length, 'link')}. In each row, To needs From, and stops when From is down for the delay. The first sheet has all the rest.`,
         ]
       : []),
     ...(kind === 'xlsx' ? await checked(data as Uint8Array, atlas) : []),

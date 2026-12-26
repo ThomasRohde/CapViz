@@ -1,16 +1,78 @@
-import type { Node } from '../model/types.js'
+import type { Atlas } from '../model/atlas.js'
+import { allLevels, levelEnd } from '../model/count.js'
+import type { Link, Node } from '../model/types.js'
 import { circle, line, n, path, rect } from '../scene/node.js'
 import { draw } from '../scene/geometry.js'
 import type { Point } from '../scene/geometry.js'
 import { ramp } from '../scene/color.js'
-import { lower, panel } from './parts.js'
-import { count, defineView } from './view.js'
+import { standsFor } from './inside.js'
+import { panel } from './parts.js'
+import { realOf } from './real.js'
+import { count, defineView, list } from './view.js'
+import type { Context } from './view.js'
+
+/** Two neighbours at the top of the picture, and the number of links of the model between them. */
+interface Seam {
+  before: Node
+  after: Node
+  links: number
+}
+
+/**
+ * The links that cross each cut between two neighbours. They are the links as the model has them, so the number at a
+ * place is the same at each level of the picture. In a domain, a cut counts the links between its two sides. Where
+ * two domains meet, it counts the links between these two. Both ends of a link can be a group, and a cut through
+ * that group does not count the link: nobody knows on which side it is.
+ */
+function cutsOf(atlas: Atlas): number[] {
+  const cuts = atlas.leaves.map(() => 0)
+  const range = (n: Node) => {
+    const { leaves } = atlas.visible(n.id)!
+    return [leaves[0].index, leaves[leaves.length - 1].index + 1] as const
+  }
+  for (const { from, to } of allLevels(atlas).written) {
+    const [a, b] = [atlas.visible(from.id)!, atlas.visible(to.id)!]
+    const apart = Math.abs(a.domain.tone - b.domain.tone)
+    const [one, two] = [
+      range(a.domain === b.domain ? a : a.domain),
+      range(a.domain === b.domain ? b : b.domain),
+    ]
+    const [first, second] = one[0] < two[0] ? [one, two] : [two, one]
+    if (apart < 2) for (let i = first[1]; i <= second[0]; i++) cuts[i]++
+  }
+  return cuts
+}
+
+/** Two groups in different domains, and the number of links of the model between them. */
+interface Contact {
+  a: Node
+  b: Node
+  links: number
+}
+/** The pairs of groups in different domains that have links, with their number in the model. */
+function contactsOf(atlas: Atlas): Contact[] {
+  const found = new Map<string, Contact>()
+  /** A link of a domain is not a link of one of its groups. */
+  const groupOf = (n: Node) =>
+    n.group !== n || n.depth > 1 ? n.group : atlas.groups.find((g) => g.implicit && g.domain === n)
+  for (const { from, to } of allLevels(atlas).written) {
+    const [a, b] = [from, to]
+      .map((n) => groupOf(atlas.visible(n.id)!))
+      .sort((p, q) => (p?.tone ?? 0) - (q?.tone ?? 0))
+    if (!a || !b || a.domain === b.domain) continue
+    const key = a.id + '\n' + b.id
+    if (!found.has(key)) found.set(key, { a, b, links: 0 })
+    found.get(key)!.links++
+  }
+  return [...found.values()]
+}
 
 export const contact = defineView({
   id: 'contact',
   title: 'Contact map',
   question: 'Where are the natural seams in the organisation?',
   family: 'connection',
+  inner: true,
   guide:
     'Read down from two capabilities. The colour of the cell where they meet shows how strong the link is. Coloured triangles are the domains. The top line shows the link traffic across each cut. A low point is a natural seam.',
   aspect: 1.9,
@@ -36,21 +98,32 @@ export const contact = defineView({
     const wide = s * size
     const x0 = (c.width - wide) / 2
     const half = s / 2
+    const { links, home, order } = realOf(c)
     const field = c.keep('contact', () => {
       const M = leaves.map(() => new Float64Array(size))
       const add = (a: number, b: number, v: number) => {
         M[a][b] += v
         if (a !== b) M[b][a] += v
       }
-      for (const l of c.links)
-        add(l.from.index, l.to.index, (l.weight || 1) / (1 + Math.log2(1 + (l.delay ?? 24)) / 4))
-      // Two capabilities that work with the same others are also close.
-      const near = leaves.map((_, i) => [...M[i]].flatMap((v, k) => (v ? [[k, v] as const] : [])))
-      const base = M.map((r) => Float64Array.from(r))
+      const power = (l: Link) => (l.weight || 1) / (1 + Math.log2(1 + (l.delay ?? 24)) / 4)
+      for (const l of c.links) add(l.from.index, l.to.index, power(l))
+      // Two capabilities that work with the same others are also close. In a large model, it must be the same part of
+      // the other one.
+      const works = leaves.map(() => new Map<Node, number>())
+      for (const l of links)
+        for (const [one, other] of [
+          [l.from, l.to],
+          [l.to, l.from],
+        ]) {
+          const own = works[home(one).index]
+          if (home(one) !== home(other)) own.set(other, (own.get(other) ?? 0) + power(l))
+        }
+      const near = works.map((own) => [...own].sort(([a], [b]) => order.get(a)! - order.get(b)!))
       for (let i = 0; i < size; i++)
         for (let j = i + 1; j < size; j++) {
           let common = 0
-          for (const [k, v] of near[i]) common += Math.min(v, base[j][k])
+          for (const [k, v] of near[i])
+            if (home(k) !== leaves[j]) common += Math.min(v, works[j].get(k) ?? 0)
           add(
             i,
             j,
@@ -82,9 +155,11 @@ export const contact = defineView({
     )
     const bins = Array<string>(steps).fill('')
     const f = n(half * 0.96)
+    // A box of a higher level has many links. There, the strongest pairs give the dark end of the scale.
+    const dark = levelEnd(c.atlas) ? Math.max(1.05, highest(field)) : 1.05
     for (let i = 0; i < size; i++)
       for (let j = i + 1; j < size; j++) {
-        const v = Math.min(1, field[i][j] / 1.05)
+        const v = Math.min(1, field[i][j] / dark)
         if (v < 0.035) continue
         const k = Math.min(steps - 1, Math.floor(Math.sqrt(v) * steps))
         bins[k] +=
@@ -149,7 +224,13 @@ export const contact = defineView({
       const x = x0 + ((a + b) / 2) * s
       const room = (b - a) * s * 1.75
       const up = i % 2
-      const name = c.text.fit(q.short, { width: room, height: 16, max: 13, min: 8.5, lines: 1 })
+      const name = c.text.fit(q.short, {
+        width: room,
+        height: 16,
+        max: 13,
+        min: c.width < 1000 ? 8.5 : 9.5,
+        lines: 1,
+      })
       if (!name) return
       const y = y0 - 15 - (up ? 16 : 0)
       const edge = Math.max(name.width / 2, Math.min(c.width - name.width / 2, x))
@@ -182,15 +263,7 @@ export const contact = defineView({
       ),
     )
     // The link traffic across each cut.
-    const reach = Math.max(2, Math.round(size / 14))
-    const cut = leaves.map((_, b) => {
-      if (!b) return 0
-      let v = 0,
-        k = 0
-      for (let i = Math.max(0, b - reach); i < b; i++)
-        for (let j = b; j < Math.min(size, b + reach); j++) ((v += field[i][j]), k++)
-      return v / k
-    })
+    const cut = cutsOf(c.atlas)
     const most = Math.max(1e-9, ...cut)
     const foot = headD + waveH
     const px = (b: number): Point => [x0 + b * s, foot - (cut[b] / most) * (waveH - 6)]
@@ -202,12 +275,12 @@ export const contact = defineView({
         }),
         path(draw(curve, false), { fill: 'none', stroke: c.ink, 'stroke-width': 1.8 }),
       )
-    const seams = domains
-      .slice(1)
-      .map((d, i) => ({ d, before: domains[i], b: d.leaves[0].index, v: cut[d.leaves[0].index] / most }))
+    const seams = domains.slice(1).map((after, i): Seam => {
+      return { before: domains[i], after, links: cut[after.leaves[0].index] }
+    })
     c.add(
       seams.map((q) => {
-        const [x, y] = px(q.b)
+        const [x, y] = px(q.after.leaves[0].index)
         return [
           line(x, y, x, foot + 4, { stroke: c.ink }),
           circle(x, y, 4.5, { fill: c.ground, stroke: c.ink, 'stroke-width': 2 }),
@@ -215,21 +288,14 @@ export const contact = defineView({
       }),
     )
     // The strongest pairs of groups that are in different domains.
-    const pairs = groups
-      .flatMap((a) =>
-        groups
-          .filter((b) => b.tone > a.tone)
-          .map((b) => {
-            let v = 0
-            for (const i of a.leaves) for (const j of b.leaves) v += field[i.index][j.index]
-            const links = c.links.filter(
-              (l) => (l.from.group === a && l.to.group === b) || (l.from.group === b && l.to.group === a),
-            ).length
-            return { a, b, links, v: v / (a.leaves.length * b.leaves.length) ** 0.8 }
-          }),
-      )
-      .filter((p) => p.links > 0)
-      .sort((p, q) => q.v - p.v)
+    const contacts = contactsOf(c.atlas)
+    const pairs = contacts
+      .map(({ a, b, links }) => {
+        let v = 0
+        for (const i of a.leaves) for (const j of b.leaves) v += field[i.index][j.index]
+        return { a, b, links, v: v / (a.leaves.length * b.leaves.length) ** 0.8 }
+      })
+      .sort((p, q) => q.links - p.links || q.v - p.v)
       .slice(0, 6)
       .sort((p, q) => p.a.leaves[0].index + p.b.leaves[0].index - q.a.leaves[0].index - q.b.leaves[0].index)
     const hot = c.theme.dark ? c.theme.alert : '#C24408'
@@ -278,37 +344,90 @@ export const contact = defineView({
       type: 'items',
       items: [{ label: 'Border of a ' + c.top + ' on the traffic line', color: c.ink, shape: 'ring' }],
     })
-    if (seams.length > 1) {
-      const order = [...seams].sort((a, b) => a.v - b.v)
-      const best = order[0],
-        worst = order[order.length - 1]
-      c.find(
-        'The best seam is between ' + best.before.name + ' and ' + best.d.name + '. Few links cross it.',
-        [best.before, best.d],
-      )
-      c.find(
-        'The weakest seam is between ' +
-          worst.before.name +
-          ' and ' +
-          worst.d.name +
-          '. Do not split teams there without a plan.',
-        [worst.before, worst.d],
-      )
-    }
-    const top = [...pairs].sort((a, b) => b.links - a.links)[0]
-    if (top)
-      c.find(
-        'The strongest contact across a ' +
-          c.top +
-          ' border is ' +
-          top.a.short +
-          ' and ' +
-          top.b.short +
-          ', with ' +
-          count(top.links, 'link') +
-          '.',
-        [top.a, top.b],
-      )
-    c.description = 'A triangle heat map of the links between ' + size + ' capabilities.'
+    tellSeams(c, seams)
+    tellContact(c, contacts)
+    c.description =
+      'A triangle heat map of the links between ' + size + ' capabilities' + levelEnd(c.atlas) + '.'
   },
 })
+
+/** The value that one pair in fifty passes. */
+function highest(field: readonly Float64Array[]) {
+  const size = field.length
+  const cells = new Float64Array((size * (size - 1)) / 2)
+  let k = 0
+  field.forEach((row, i) => {
+    for (let j = i + 1; j < size; j++) cells[k++] = row[j]
+  })
+  return cells.sort()[Math.ceil(k * 0.98) - 1] ?? 0
+}
+
+const between = (q: Seam) => q.before.name + ' and ' + q.after.name
+/** More than one pair in a sentence. A name can have an "and" of its own. */
+const pairsOf = (pairs: readonly (readonly [Node, Node])[]) =>
+  list(pairs.map(([a, b]) => a.short + ' / ' + b.short))
+const only = (links: number) => (links === 1 ? 'only 1 link crosses' : count(links, 'link') + ' cross')
+
+/** The seams with the fewest and with the most links. When some have the same number, no single one is the best. */
+function tellSeams(c: Context, seams: readonly Seam[]) {
+  if (seams.length < 2) return
+  const [least, most] = [Math.min(...seams.map((q) => q.links)), Math.max(...seams.map((q) => q.links))]
+  const of = (links: number) => seams.filter((q) => q.links === links)
+  const tell = (text: string, some: readonly Seam[]) =>
+    c.find(text, [...new Set(some.flatMap((q) => [q.before, q.after]))])
+  const names = (some: readonly Seam[]) => pairsOf(some.map((q) => [q.before, q.after]))
+  const place = `${c.top}s side by side here`
+  const [best, worst] = [of(least), of(most)]
+  if (least === most) {
+    c.find(
+      least
+        ? `Each seam between ${place} has ${count(least, 'link')}, so none is the best.`
+        : `No link crosses a seam between ${place}.`,
+    )
+    return
+  }
+  if (!least)
+    tell(
+      best.length === 1
+        ? `No link crosses the seam between ${between(best[0])}.`
+        : `No link crosses ${best.length} of the ${seams.length} seams between ${place}: ${names(best)}.`,
+      best,
+    )
+  else
+    tell(
+      best.length === 1
+        ? `Of the ${place}, the best seam is between ${between(best[0])}: ${only(least)} it.`
+        : `Of the seams between ${place}, ${best.length} are the best, with ${count(least, 'link')} each: ${names(best)}.`,
+      best,
+    )
+  tell(
+    (worst.length === 1
+      ? `The weakest seam is between ${between(worst[0])}: ${count(most, 'link')} ${most === 1 ? 'crosses' : 'cross'} it.`
+      : `${worst.length} seams are the weakest, with ${count(most, 'link')} each: ${names(worst)}.`) +
+      ' Do not split teams there without a plan.',
+    worst,
+  )
+}
+
+/** The two groups, or the two domains, with the most links. */
+function tellContact(c: Context, contacts: readonly Contact[]) {
+  const most = Math.max(0, ...contacts.map((p) => p.links))
+  const top = contacts.filter((p) => p.links === most)
+  if (!top.length) return
+  // A domain without groups has one that the atlas made. The domain stands for it.
+  const pairs = top.map((p) => [standsFor(p.a), standsFor(p.b)] as const)
+  const whole = pairs.every((p) => p.every((x) => x.depth === 1))
+  const kind = whole ? c.top + 's' : `groups of different ${c.top}s`
+  const nodes = [...new Set(pairs.flat())]
+  const [[a, b]] = pairs
+  if (pairs.length === 1)
+    c.find(
+      `The strongest contact between two ${kind} is ${a.short} and ${b.short}, with ${count(most, 'link')}.`,
+      nodes,
+    )
+  else if (most > 1)
+    c.find(
+      `${pairs.length} pairs of ${kind} have the strongest contact, with ${most} links each: ${pairsOf(pairs)}.`,
+      nodes,
+    )
+}

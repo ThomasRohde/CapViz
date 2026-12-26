@@ -1,3 +1,4 @@
+import { levelEnd } from '../model/count.js'
 import type { Item, Link, Node } from '../model/types.js'
 import { circle, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
@@ -432,10 +433,16 @@ export function drawGuests(c: Context, t: Tones, guests: readonly Guest[], o: Ou
   c.add(lines, marks)
   const total = sum(guests.map((q) => q.feels.length))
   const one = total === 1
-  const words = [
-    (one ? 'capability feels' : 'capabilities feel') + ' the change',
-    (one ? 'and is' : 'and are') + ' not in the plan',
-  ]
+  const level = levelEnd(c.atlas)
+  const words = level
+    ? [
+        (one ? 'capability' : 'capabilities') + level + (one ? ' feels' : ' feel'),
+        'the change and ' + (one ? 'is' : 'are') + ' not in the plan',
+      ]
+    : [
+        (one ? 'capability feels' : 'capabilities feel') + ' the change',
+        (one ? 'and is' : 'and are') + ' not in the plan',
+      ]
   const face = { 'font-family': c.theme.fonts.body.family, 'font-weight': 700, fill: c.tone(alert) }
   const number = String(total)
   const side = tall ? laneOf(share ? new Set(lists[0].map(mainOf)).size : lists[0].length) : 0

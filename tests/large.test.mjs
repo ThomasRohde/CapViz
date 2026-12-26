@@ -108,7 +108,10 @@ test('the host can choose the level, and a small model keeps all its levels', ()
   // A view that needs a long time for each capability stops at a level that it can draw.
   for (const detail of ['all', 5, 4, 3])
     assert.equal(draw(bank, 'clockwork', { detail }).atlas.leaves.length, 405, String(detail))
-  assert.equal(draw(bank, 'clockwork', { detail: 'all', focus: '5' }).atlas.leaves.length, 191)
+  // The links are given at level 3, so a view of links does not go below it, and says so.
+  const loops = draw(bank, 'clockwork', { detail: 'all', focus: '5' })
+  assert.equal(loops.atlas.leaves.length, 31)
+  assert.match(loops.findings.at(-1).text, /gives its links at level 3, so this picture stops there/)
   assert.equal(draw(bank.with({ level: 3 }), 'map').atlas.leaves.length, 405)
   for (const name of ['retail-bank', 'city-hospital', 'small-city']) {
     const atlas = createAtlas(json(name))
@@ -123,7 +126,10 @@ test('the host can choose the level, and a small model keeps all its levels', ()
 
 test('the map tells the size of the full model, also when it shows a part', () => {
   const text = (scene) => scene.findings.map((f) => f.text).join(' ')
-  assert.match(text(draw(bank, 'map')), /has 3,073 capabilities at all levels\. You see 102 of them/)
+  assert.match(
+    text(draw(bank, 'map')),
+    /has 3,073 capabilities on 5 levels\. This picture shows 90 capabilities at level 2\./,
+  )
   assert.match(text(draw(bank, 'map', { focus: '5.3' })), /^Card payments has 34 capabilities in 5 parts/)
   const equal = createAtlas({
     name: 'x',

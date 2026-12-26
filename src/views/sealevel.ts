@@ -1,10 +1,15 @@
+import { levelEnd } from '../model/count.js'
 import { circle, path } from '../scene/node.js'
 import { area, centroid, clamp } from '../scene/geometry.js'
 import { ramp } from '../scene/color.js'
 import { outlines } from '../scene/contour.js'
 import { divideLand } from './land.js'
+import { insideOf } from './inside.js'
 import { halo, lower } from './parts.js'
-import { defineView, list } from './view.js'
+import { insideLacking, lacking, leaders, shareKnown } from './unknown.js'
+import type { Node } from '../model/types.js'
+import { decimal, defineView, list } from './view.js'
+import type { Context } from './view.js'
 
 const sea = ['#0A3142', '#0C3B4F', '#0F465D', '#13526B', '#185F7A', '#1F6D89', '#2A7D99', '#3A8FAA']
 const land = [
@@ -88,6 +93,8 @@ export const sealevel = defineView({
         far = 2 * (cell * 0.405) ** 2
       const reach = cell * 2.6
       const goal = leaves.map((l) => m.part(l) ?? 0)
+      // A place without a value is not at the ground of the sea. It has no height, so it does not pull the others.
+      const has = leaves.map((l) => (m.of(l) === undefined ? 0 : 1))
       const shape = (k: number, x: number, y: number) => {
         const dx = x - at[k][0],
           dy = (y - at[k][1]) * 1.15
@@ -96,16 +103,17 @@ export const sealevel = defineView({
       }
       // Neighbours pull a peak down. Correct that, so that each peak has its true height.
       const parts = [...goal]
-      const pull = at.map(([x, y]) => leaves.map((_, k) => Math.exp(-shape(k, x, y) / near)))
+      const pull = at.map(([x, y]) => leaves.map((_, k) => has[k] * Math.exp(-shape(k, x, y) / near)))
       for (let t = 0; t < 5; t++) {
         const now = pull.map(
           (w) => w.reduce((a, v, k) => a + v * parts[k], 0) / w.reduce((a, v) => a + v, 0),
         )
-        now.forEach((v, k) => (parts[k] += goal[k] - v))
+        now.forEach((v, k) => (parts[k] += has[k] && goal[k] - v))
       }
       const weight = new Float64Array(nx * ny),
         peak = new Float64Array(nx * ny)
       leaves.forEach((_, k) => {
+        if (!has[k]) return
         const [x, y] = at[k]
         const i0 = Math.max(0, Math.floor((x - reach + margin) / grid)),
           i1 = Math.min(nx - 1, Math.ceil((x + reach + margin) / grid))
@@ -140,7 +148,9 @@ export const sealevel = defineView({
           )
           .join(''),
       )
-    const dry = leaves.filter((l) => (m.of(l) ?? -Infinity) > level)
+    const known = leaves.filter((l) => m.of(l) !== undefined)
+    const none = leaves.filter((l) => m.of(l) === undefined)
+    const dry = known.filter((l) => m.of(l)! > level)
     // The coast is always at the exact level. The other lines keep their place when the sea moves.
     const coast = (level - m.low) / (m.high - m.low)
     const heights = Array.from({ length: bands - 1 }, (_, b) => (b + 1) / bands).filter(
@@ -190,10 +200,35 @@ export const sealevel = defineView({
                   ...halo('#0A2C3B', 3.6),
                 }),
               ]
-            : circle(x, y, 2.6, { fill: 'none', stroke: '#8FC3D3', 'stroke-width': 1.2 }),
+            : m.of(l) !== undefined
+              ? circle(x, y, 2.6, { fill: 'none', stroke: '#8FC3D3', 'stroke-width': 1.2 })
+              : [
+                  circle(x, y, max * 0.85, {
+                    fill: 'none',
+                    stroke: '#8FC3D3',
+                    'stroke-width': 1.2,
+                    'stroke-dasharray': '3 3',
+                  }),
+                  c.label(x, y + max * 0.35, '?', max, { 'text-anchor': 'middle', fill: '#CFE6EE' }),
+                ],
         )
       }),
     )
+    if (!dry.length)
+      c.add(
+        c.label(
+          c.width / 2,
+          34,
+          none.length ? 'Nothing with a value is above the water' : 'Nothing is above the water',
+          20,
+          {
+            'text-anchor': 'middle',
+            'font-weight': 700,
+            fill: '#FFFFFF',
+            ...halo('#0A2C3B', 3.6),
+          },
+        ),
+      )
     c.legends.push({
       type: 'ramp',
       label: m.label,
@@ -201,35 +236,103 @@ export const sealevel = defineView({
       from: 'below the sea',
       to: 'high',
     })
+    if (none.length)
+      c.legends.push({
+        type: 'items',
+        items: [{ label: 'No value (?): ' + decimal(none.length), color: c.quiet, shape: 'dash' }],
+      })
     c.find(
       'At a market level of ' +
         m.text(level) +
         ', ' +
-        dry.length +
-        ' of ' +
-        leaves.length +
-        ' capabilities ' +
-        (dry.length === 1 ? 'stays' : 'stay') +
-        ' above the water.',
+        (known.length === 1 && none.length
+          ? 'the only capability with a value ' + (dry.length ? 'stays above' : 'does not stay above')
+          : dry.length
+            ? shareKnown(c.atlas, dry.length, known.length) +
+              (dry.length === 1 ? ' stays' : ' stay') +
+              ' above'
+            : `no capability${levelEnd(c.atlas)}${none.length ? ' with a value' : ''} stays above`) +
+        ' the water.' +
+        (none.length ? ' ' + lacking(none.length) : ''),
       dry,
     )
-    const high = [...dry].sort((a, b) => m.of(b)! - m.of(a)!)
+    const high = leaders(
+      [...dry].sort((a, b) => m.of(b)! - m.of(a)!),
+      m.of,
+      3,
+    )
     if (high.length)
       c.find(
         (high.length > 1 ? 'The highest islands are ' : 'The highest island is ') +
-          list(high.slice(0, 3).map((l) => l.short)) +
+          list(high.map((l) => l.short)) +
           '.',
-        high.slice(0, 3),
+        high,
       )
+    else if (dry.length) {
+      const top = Math.max(...dry.map((l) => m.of(l)!))
+      const same = dry.filter((l) => m.of(l) === top)
+      c.find(`${decimal(same.length)} islands are the highest, with ${m.text(top)} each.`, same)
+    }
+    tellInside(c, level, dry)
+    const hidden = insideLacking(c, 'value')
+    if (hidden) c.find(hidden)
     const next = leaves.filter((l) => (m.of(l) ?? -Infinity) > level && m.of(l)! <= level + step * 2)
-    if (next.length)
+    next.sort((a, b) => m.of(a)! - m.of(b)!)
+    const byHeight = [...dry].sort((a, b) => m.of(a)! - m.of(b)!)
+    const digits = m.high - m.low > 20 ? 0 : 1
+    // A list of many names says little. The height at which half of the islands are gone says more.
+    if (next.length > 6) {
+      const half =
+        10 ** -digits * Math.ceil(m.of(byHeight[Math.ceil(byHeight.length / 2) - 1])! * 10 ** digits)
+      const first = leaders(next, m.of, 2)
+      c.find(
+        'If the sea goes up to ' +
+          m.text(half) +
+          ', ' +
+          byHeight.filter((l) => m.of(l)! <= half).length +
+          ' of these islands go below it.' +
+          (first.length
+            ? (first.length > 1 ? ' The first ones are ' : ' The first one is ') +
+              list(first.map((l) => l.short)) +
+              '.'
+            : ''),
+        byHeight.filter((l) => m.of(l)! <= half),
+      )
+    } else if (next.length)
       c.find(
         (next.length > 1 ? 'These go below the water next: ' : 'This goes below the water next: ') +
-          list(next.sort((a, b) => m.of(a)! - m.of(b)!).map((l) => l.short)) +
+          list(next.map((l) => l.short)) +
           '.',
         next,
       )
     c.description =
-      'Islands show the capabilities with a ' + lower(m.label) + ' above ' + m.text(level) + '.'
+      'Islands show the capabilities' +
+      levelEnd(c.atlas) +
+      ' with a ' +
+      lower(m.label) +
+      ' above ' +
+      m.text(level) +
+      '.' +
+      (none.length ? ' ' + lacking(none.length) : '')
   },
 })
+
+/** An island is a mean of its parts. Some parts of a capability under the water are still far above it. */
+function tellInside(c: Context, sea: number, dry: readonly Node[]) {
+  const inside = insideOf(c, 'value')
+  if (!inside) return
+  const m = inside.data.measure('value')
+  const up = new Set(dry)
+  const lost = inside.leaves
+    .filter((l) => !up.has(inside.holder(l)) && (m.of(l) ?? -Infinity) > sea)
+    .sort((a, b) => m.of(b)! - m.of(a)!)
+  if (!lost.length) return
+  const same = lost.filter((l) => m.of(l) === m.of(lost[0])).length
+  c.find(
+    `Inside the capabilities under the water, ${decimal(lost.length)} ${inside.level} ${lost.length === 1 ? 'is' : 'are'} above it. ` +
+      (same === 1
+        ? `The highest is ${inside.name(lost[0])}, with ${m.text(m.of(lost[0]))}.`
+        : `${decimal(same)} of them are the highest, with ${m.text(m.of(lost[0]))} each.`),
+    lost.map(inside.holder),
+  )
+}

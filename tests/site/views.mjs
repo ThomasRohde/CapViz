@@ -212,7 +212,7 @@ export const checks = {
       // The words of the library that promise too much are not on a page.
       assert.doesNotMatch(
         html,
-        /A fault at [^<]* stops|Replace [^<]* first\.|The best seam|\btoday\b.*<\/span>/,
+        /A fault at [^<]* stops|Replace [^<]* first\.|The best seam|(?<!from )\btoday\b.*<\/span>/,
       )
     }
     await page.close()
@@ -397,7 +397,7 @@ export const checks = {
     // The attribute of a channel
     await ready(moving, base + 'views/map/')
     const before = await moving.locator('#found').textContent()
-    await moving.locator('#live select').selectOption('spend')
+    await moving.getByLabel(/^Colour(?! shows)/).selectOption('spend')
     assert.notEqual(await moving.locator('#found').textContent(), before)
     await moving.waitForURL(/by-color=spend/)
     await moving.close()

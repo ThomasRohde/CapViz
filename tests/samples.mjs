@@ -107,6 +107,7 @@ export const tiny = {
       ],
     },
     systems: { items: [{ name: 'ERP', layer: 'Apps', state: 'end', capabilities: ['o'] }] },
+    goals: { items: [{ name: 'Sell more', capabilities: ['p', 'r'] }] },
     programmes: { items: [{ name: 'Go', start: '2027-01', end: '2027-06', capabilities: ['s'] }] },
   },
   baseline: [{ id: 's', name: 'Sales', children: [{ id: 'p', name: 'Prices' }] }],

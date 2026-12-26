@@ -62,6 +62,7 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 | `view` | The id of a view, or [a view of your own](custom-views.md). The default is `map` |
 | `params` | The values of the parameters, for example the time of the shock wave |
 | `encode` | [Which attribute each channel shows](#choose-the-data-of-a-view) |
+| `bands` | [Limits for red, amber and green](#limits-for-red-amber-and-green), for example `{ maturity: [2, 3.5] }` |
 | `focus` | The id of the capability to open. The view shows what is inside. `null` is the full model |
 | `detail` | [How deep the view goes](#large-models): `auto`, `all` or the number of a level. The default is `auto` |
 | `theme`, `fonts` | [Colours and fonts](#colours-and-fonts) |
@@ -158,7 +159,7 @@ document.querySelector('#map').innerHTML = toSvg(scene)
 for (const finding of scene.findings) console.log(finding.text)
 ```
 
-`draw` takes `width`, `height`, `frame`, `legend`, `encode`, `params`, `focus`, `detail`, `theme`, `fonts`, `names`, `minText` and `over` from the table above. In Node, write the text to a file: `writeFileSync('territory.svg', toSvg(scene))`.
+`draw` takes `width`, `height`, `frame`, `legend`, `encode`, `bands`, `params`, `focus`, `detail`, `theme`, `fonts`, `names`, `minText` and `over` from the table above. In Node, write the text to a file: `writeFileSync('territory.svg', toSvg(scene))`.
 
 | In the scene | What it is |
 |---|---|
@@ -210,7 +211,7 @@ You do not have to write code for this. `mount` does four things:
 
 1. **It selects the level.** The view goes as deep as the names stay readable in this size. A larger element shows more. This is `detail: 'auto'`. A model with up to 200 capabilities keeps all its levels in most views.
 2. **It opens a part.** A double click, or Enter two times, opens a capability. The view shows what is inside, again at the best level.
-3. **It shows the path.** Above a model with more than 200 capabilities, a line tells where the reader is, which levels are visible and how many capabilities there are. The buttons + and − show one level more or less.
+3. **It shows the path.** Above a model with more than 200 capabilities, a line tells where the reader is, how many capabilities the picture shows, at which level, and how many the model has. The buttons + and − show one level more or less.
 4. **It finds hidden names.** `reveal(id)` goes to any capability of the full model.
 
 One view, the [deep map](views.md#deep-map), holds all levels on one sheet. More names come when the reader zooms in.
@@ -228,7 +229,28 @@ if (hit) view.reveal(hit.id)
 
 `draw` has the same options `focus` and `detail`. With `detail: 'all'`, a view draws each capability of the last level. The names are then very small, so use it for a poster or for a search in the text. Some views stop at a level that they can draw in a short time. The recipe [a model with 3,000 capabilities](recipes.md#a-model-with-3000-capabilities) has a search box.
 
-**How fast it is.** We measured the invented bank in Node.js 22, on a computer with 4 cores. CapViz read the model in less than 0.1 seconds. About 30 of the 42 views made their first drawing in less than 0.3 seconds, and all but one in less than 1 second. The slowest one, the outage, took about 2 seconds, because it first tries many failures and selects the worst one.
+**A map for the wall.** With `draw`, the view `map` fills a large page with all names in full, in the order of the model:
+
+```js
+const scene = draw(model, 'map', { width: 4494, height: 3179, frame: 'poster', fonts: 'atlas' }) // A0
+```
+
+This is the invented bank with 3,073 capabilities on 5 levels. Give the size of the paper with 96 pixels for each inch:
+
+| Paper | Width and height | What the map shows | The smallest name |
+|---|---|---|---|
+| A0 | 4494 × 3179 | All 5 levels | 7.4 points |
+| A1 | 3179 × 2245 | 4 levels | 6.5 points |
+| A2 | 2245 × 1587 | 3 levels | 9.5 points |
+| A3 | 1587 × 1123 | 3 levels | 6.6 points |
+
+When a level is not on the page, a finding tells how large the page must be. `detail: 'all'` shows all levels on each page, with smaller names.
+
+**A chain goes through the real links.** The combined links are for the picture. The shock wave, the outage and all other views that follow a chain use each link at the level where you wrote it, so a chain cannot jump from one part of a group to another part.
+
+**The shock wave and the outage can give different numbers.** In the shock wave, nobody repairs the fault, so each buffer ends some day. The outage repairs the fault after some hours, and a longer buffer then saves the customer. A tolerance does not change who stops: it shows only who is down too long.
+
+**How fast it is.** We measured the invented bank in Node.js 22, on a computer with 4 cores. CapViz read the model in less than 0.1 seconds. 47 of the 49 views made their first drawing in less than 0.3 seconds. The slowest one, the cell division, took about half a second.
 
 ## The atlas
 
@@ -249,6 +271,7 @@ const part = atlas.with({ focus: 'payments' }) // only what is below one capabil
 | `value('maturity', node)` | The value of an attribute. For a group, it combines the capabilities |
 | `number('maturity', node)` | The same, but only a number. A date becomes an age in months |
 | `measures`, `sets` | Maps of your attributes and sets, by name |
+| `overall('maturity')` | One mean, or one sum, of all that the atlas has. It is the same at each level |
 | `links` | All links between leaves |
 | `degree(node)` | The number of links to and from a node: `{ in, out }`. For a group, the links inside it do not count |
 | `linksBetween('group')`, `linksBetween('domain')` | One entry for each pair with links: `{ from, to, count }`, with the highest count first |
@@ -264,6 +287,8 @@ For a large model:
 | `with({ focus, level })` | A part of the model, or its first levels. The same options give the same atlas again |
 | `fit(limit)` | The deepest level that has no more than `limit` capabilities |
 | `full` | The full model, with all levels |
+| `wide` | The full model at the level of the opened part |
+| `crossing` | The links between the opened part and the rest of the model. `links` has only the links inside it |
 | `levels` | How many capabilities you see with one level, with two levels, and so on: `[12, 90, 405, 1630, 2230]` |
 | `total` | The number of capabilities at all levels |
 | `size(node)`, `below(node)` | How many capabilities are inside a node, and how many of these are not visible |
@@ -370,6 +395,41 @@ The page about [the views](views.md) lists the channels of each view. `false` tu
 
 CapViz adds up money and persons. If your attribute is another amount, such as orders in a year, say so in the model: `measures: { orders: { aggregate: 'sum' } }`. If not, a group shows the mean.
 
+## Limits for red, amber and green
+
+`bands` gives the limits for one drawing. The key is the attribute:
+
+```js live
+import { mount } from '@trohde/capviz'
+
+const model = [
+  { name: 'Shop', color: '#0A3D62', children: [
+    { name: 'Buy goods', maturity: 1.5 },
+    { name: 'Fill shelves', maturity: 3 },
+    { name: 'Take payments', maturity: 4 },
+  ] },
+  { name: 'Web', color: '#7A3E9D', children: [
+    { name: 'Show products', maturity: 3.5 },
+    { name: 'Send parcels', maturity: 2 },
+  ] },
+]
+
+// Below 2 is red, below 3.5 is amber.
+mount('#map', {
+  model,
+  view: 'map',
+  bands: { maturity: [2, 3.5] },
+  fonts: 'atlas',
+})
+```
+
+- The legend shows each band with its limits and its number of capabilities.
+- `{ maturity: { limits: [2, 3.5], high: 'bad' } }` turns the direction: then a high value is red.
+- To keep the limits with the data, or for your own names and colours, write [`bands` in the model](model.md#attributes).
+- When a view shows a group, the tooltip and a finding also count the red ones inside it.
+
+Red, amber and green have a different lightness, so a reader who does not see red and green can tell them apart. CapViz makes a colour of yours a little lighter or darker when a name on it is not easy to read.
+
 ## Colours and fonts
 
 `theme` is `light`, `dark` or `print`, or the parts that you want to change:
@@ -395,6 +455,7 @@ CapViz mixes the other tones from these colours, and it selects dark or light te
 | `ink`, `quiet` | Text |
 | `domains`, `members` | The domains, and the members of a set such as the owners. A list of colours |
 | `scale`, `heat` | A value from low to high, and money from low to high. A list of colours |
+| `grades` | The bands of a measure from bad to good: dark red, red, orange, amber, yellow and green. A list of colours |
 | `accent`, `alert` | Something to look at first, and a problem |
 
 In some views the ground is a part of the picture, such as a night sky. [Your brand colours](recipes.md#your-brand-colours) shows how to change it.
@@ -540,7 +601,7 @@ await writeFile('capabilities.pptx', await toDeckBytes(model, { png }))
 </script>
 ```
 
-The attributes are `src`, `view`, `theme`, `fonts`, `fit`, `selected`, `controls` and `param-…`. The file at `src` is a model as JSON. To give data from a script, set the properties `model` and `options`. The element sends the events `capselect` and `caphover` with the id in `event.detail`, and `caperror` when it cannot read the model.
+The attributes are `src`, `view`, `theme`, `fonts`, `fit`, `selected`, `controls`, `bands` and `param-…`. The value of `bands` is JSON, such as `bands='{"maturity": [2, 3.5]}'`. The file at `src` is a model as JSON. To give data from a script, set the properties `model` and `options`. The element sends the events `capselect` and `caphover` with the id in `event.detail`, and `caperror` when it cannot read the model or the bands.
 
 ## React
 
@@ -589,8 +650,8 @@ CapViz is a set of ES modules without dependencies. What a reader of your page l
 
 | | In your own bundle | From the address on this site |
 |---|---|---|
-| `@trohde/capviz`, with all 42 views | about 320 KB | 155 files, about 570 KB |
-| `@trohde/capviz/base` with one view | 35 to 50 KB | 31 to 46 files, about 90 to 120 KB |
+| `@trohde/capviz`, with all 49 views | about 400 KB | 224 files, about 780 KB |
+| `@trohde/capviz/base` with one view | 40 to 60 KB | 35 to 54 files, about 105 to 150 KB |
 
 A tool such as Vite or esbuild makes the bundle. Without one, each file asks for the next ones, so a slow connection waits longer.
 
