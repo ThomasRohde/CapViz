@@ -104,7 +104,10 @@
         ><button type="button" data-file="model">JSON</button>
       </div>
       <hr />
-      <button type="button" data-file="link">Copy the link</button>
+      <button type="button" data-file="link" aria-describedby="share-link">Copy the link</button>
+      <p class="menu-note" id="share-link" hidden>
+        It works only in this browser, for you. For other people, use Page to send.
+      </p>
       <button type="button" class="menu-small" data-file="deck">PowerPoint with all views</button>
     </div>
     <div id="more" popover class="menu">

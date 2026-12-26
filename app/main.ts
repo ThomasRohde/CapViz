@@ -1,6 +1,7 @@
 import { mergeModels, mount, overview, viewOf, views } from '@trohde/capviz'
 import type { Atlas, Channel, Detail, ModelInput, Mounted, Scene, View } from '@trohde/capviz'
 import { questions } from './ask.js'
+import { away } from './away.js'
 import { Check } from './check.js'
 import { decks } from './deck.js'
 import { el, get, toast } from './dom.js'
@@ -720,7 +721,12 @@ addEventListener('popstate', () => {
   finding = Number(new URLSearchParams(location.search).get('finding')) || null
   chosen = ''
   void (async () => {
-    if (state.model !== before) await work.open((await work.find(state.model)) ?? samples[0].id)
+    if (state.model !== before) {
+      const id = await work.find(state.model)
+      // The user removed this model. The start of the page tells that.
+      if (!id) return location.reload()
+      await work.open(id)
+    }
     check()
     first.update({
       ...look(state.view, !!second),
@@ -849,6 +855,8 @@ async function open() {
   }
   const wanted = state.model
   const found = await work.find(wanted)
+  // A link can come from a person whose data is only in their own browser.
+  if (!found && /^(own|m-.*)$/.test(wanted)) return away(embed)
   try {
     await work.open(found ?? samples[0].id)
   } catch (error) {
@@ -857,12 +865,9 @@ async function open() {
   }
   state.model = work.id
   if (!found) {
-    // A link can come from a person who looked at data that is only in their own browser.
-    const why = /^(own|m-.*)$/.test(wanted)
-      ? 'This link is for data that is only in the browser of its sender. Ask for the model file, and open it with Use your data.'
-      : 'There is no model with the name ' + wanted + '.'
     state = { ...state, select: null, focus: null, level: null, params: {}, encode: {} }
-    if (!embed) toast(why + ' This is the ' + samples[0].name.toLowerCase() + '.')
+    if (!embed)
+      toast(`There is no model with the name ${wanted}. This is the ${samples[0].name.toLowerCase()}.`)
   }
   check()
   start()
