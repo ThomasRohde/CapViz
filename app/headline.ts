@@ -1,7 +1,7 @@
 import type { Scene } from '@trohde/capviz'
 import type { Checked, Claim, Headline } from '@trohde/capviz/answers'
 import { el, get } from './dom.js'
-import { foundBy, rows, sourceOf } from './proof.js'
+import { factBy, foundBy, rows, sourceOf } from './proof.js'
 import { answers, answersNow } from './stage.js'
 import type { Stage } from './stage.js'
 
@@ -23,6 +23,10 @@ export const current = () => {
 /** The headline that the next picture must have, because a person chose this answer. */
 let promised: { text: string; own: boolean } | null = null
 export const promise = (text: string, own = false) => void (promised = { text, own })
+
+/** Show the rows of the headline that the picture on the screen has now. */
+let prove: (() => void) | undefined
+export const showRows = () => prove?.()
 
 /** How many other headlines a person can take. */
 const others = 4
@@ -76,6 +80,8 @@ class Heading {
     el('span', { class: 'acts' }, this.mark, this.why, this.change),
   )
   private scene: Scene | null = null
+  /** The rows open with the next headline. */
+  private wanted = false
   private list: readonly Headline[] = []
   private key = ''
   /** The choices of a person in this session, for each model and each picture. */
@@ -129,6 +135,11 @@ class Heading {
     void import('@trohde/capviz/headlines').then((light) => {
       this.light = light
       settle = () => this.settle()
+      prove = () => {
+        this.wanted = true
+        this.settle()
+        if (this.wanted) this.draw()
+      }
       this.show()
       let width = 0
       new ResizeObserver(() => {
@@ -179,6 +190,7 @@ class Heading {
           look.focus,
           this.stage.level,
           look.where,
+          look.asked,
           scene.values,
           scene.support.encoding,
         ])
@@ -199,15 +211,21 @@ class Heading {
     this.writer?.look()
   }
 
-  /** What this picture tells. With a filter, the best sentence tells what the filter finds. */
+  /**
+   * What this picture tells. With a filter, the best sentence tells what the filter finds. The fact that a person asked
+   * for comes first.
+   */
   private told(scene: Scene) {
     const { headlines } = this.light
-    if (!this.stage.look.where) return headlines(scene)
+    const { asked, where } = this.stage.look
+    if (!where && !asked) return headlines(scene)
     if (!answersNow()) {
       void answers().then(() => this.show())
       return headlines(scene)
     }
     const { foundLine } = this.library
+    const fact = asked && factBy(this.library, this.stage.atlas, asked)
+    if (fact) return [fact, ...headlines(scene)]
     const found = foundBy(this.library, this.stage, true)
     return found ? [foundLine(found, scene.atlas), ...headlines(scene)] : headlines(scene)
   }
@@ -234,13 +252,14 @@ class Heading {
       this.mark.title = words.join(' ').trim()
       this.mark.setAttribute('aria-label', 'Your own headline. ' + this.mark.title)
     }
-    this.why.hidden = !told
+    this.why.hidden = !told?.proof.rows.length
     this.change.hidden = !scene
     this.fit()
-    if (this.rows.kind === 'proof') {
-      if (told) this.prove()
+    if (this.rows.kind === 'proof' || this.wanted) {
+      if (told?.proof.rows.length) this.prove()
       else this.rows.close()
     }
+    this.wanted = false
   }
 
   /** Give the headline the largest letters that fit. The place has one height, so that the picture stays. */

@@ -62,6 +62,11 @@ export interface Look {
   where?: string
   /** Mark the capabilities of this sentence in the findings of the picture, in place of the filter. 1 is the first one. */
   finding?: number
+  /**
+   * The question whose fact is the headline of the picture, such as `What does Payments cost?` CapViz asks it again with
+   * new data, so the slide has the number of now.
+   */
+  asked?: string
 }
 
 /** One view that can answer a question. */

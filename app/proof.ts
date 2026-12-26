@@ -1,4 +1,4 @@
-import type { Found, Proof, ProofRow } from '@trohde/capviz/answers'
+import type { Found, Headline, Proof, ProofRow } from '@trohde/capviz/answers'
 import { copy, el, plural, save, toast } from './dom.js'
 import { answers } from './stage.js'
 import type { Stage } from './stage.js'
@@ -7,11 +7,8 @@ type Library = Awaited<ReturnType<typeof answers>>
 
 /** What stands in the panel with the rows. */
 export interface Sheet {
-  /**
-   * `proof`: where the number of the headline comes from. `list`: what the filter finds. `fact`: the rows of a number
-   * that a question asked for.
-   */
-  kind: 'proof' | 'list' | 'fact'
+  /** `proof`: where the number of the headline comes from. `list`: what the filter finds. */
+  kind: 'proof' | 'list'
   title: string
   /** The sentences above the rows. */
   lead: readonly string[]
@@ -30,6 +27,11 @@ const spare = 12
 const decimal = (1.5).toLocaleString().includes(',') ? ',' : '.'
 const value = (v: string | number | undefined | null) =>
   typeof v === 'number' ? v.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : (v ?? '')
+
+const activeButton = () => {
+  const e = document.activeElement
+  return e instanceof HTMLElement && e !== document.body ? e : null
+}
 
 /** The rows behind a sentence or a filter, at the right of the picture. On a phone, they are below it. */
 export class Rows {
@@ -65,6 +67,10 @@ export class Rows {
   get kind() {
     return this.sheet?.kind ?? null
   }
+  /** After the panel, the focus goes to this field or button. */
+  opener(e: HTMLElement) {
+    if (!this.sheet) this.from = e
+  }
   /** Hear when the panel closes. */
   closed(f: () => void) {
     this.after.push(f)
@@ -74,7 +80,7 @@ export class Rows {
   async show(sheet: Sheet) {
     const { allRows } = await answers()
     const same = this.sheet?.kind === sheet.kind
-    if (!this.sheet) this.from = document.activeElement as HTMLElement | null
+    if (!this.sheet) this.from ??= activeButton()
     this.sheet = sheet
     this.list = allRows(sheet.proof)
     const top = same ? this.scroll.scrollTop : 0
@@ -98,9 +104,11 @@ export class Rows {
     this.box.hidden = true
     document.body.classList.remove('with-rows')
     for (const f of this.after) f()
+    const { from } = this
+    this.from = null
     if (!focus) return
-    const back = this.from?.isConnected ? this.from : document.getElementById('list-open')
-    back?.focus({ preventScroll: true })
+    const back = [from, document.getElementById('list-open'), document.querySelector<HTMLElement>('.headline')]
+    back.find((e) => e?.isConnected && e.offsetParent)?.focus({ preventScroll: true })
   }
 
   private fill({ title, lead, proof }: Sheet) {
@@ -255,6 +263,16 @@ export class Rows {
     )
     toast('The Excel file is ready')
   }
+}
+
+const facts = new WeakMap<Stage['atlas'], Map<string, Headline | null>>()
+/** The fact that a question asks for, with the data of now. */
+export function factBy(library: Library, atlas: Stage['atlas'], question: string): Headline | null {
+  const all = facts.get(atlas) ?? new Map<string, Headline | null>()
+  facts.set(atlas, all)
+  let fact = all.get(question)
+  if (fact === undefined) all.set(question, (fact = library.ask(question, atlas).fact ?? null))
+  return fact
 }
 
 const kept = new WeakMap<Stage['atlas'], Map<string, Found | null>>()

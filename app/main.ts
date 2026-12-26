@@ -9,6 +9,7 @@ import { Editor } from './editor.js'
 import { Line } from './line.js'
 import { Notes } from './notes.js'
 import { Own } from './own.js'
+import { factBy } from './proof.js'
 import type { About } from './own.js'
 import { Rail } from './rail.js'
 import { samples } from './samples.js'
@@ -60,6 +61,8 @@ let thumbs = 0
 let where = inAddress().get('where')
 /** The sentence beside the view that a person chose: its number from 1. Its capabilities have the marks then. */
 let finding = Number(inAddress().get('finding')) || null
+/** The question whose fact is the headline, such as `What does Payments cost?` */
+let asked = inAddress().get('asked')
 /** The words of that sentence. In another picture they are different, and then the choice is over. */
 let chosen = ''
 /** The marks on the screen. The files get the same ones. */
@@ -334,7 +337,8 @@ function address(push = false) {
   const url =
     writeAddress(state, state.params) +
     (where ? '&where=' + encodeURIComponent(where) : '') +
-    (finding ? '&finding=' + finding : '')
+    (finding ? '&finding=' + finding : '') +
+    (asked ? '&asked=' + encodeURIComponent(asked) : '')
   if (state.model === work.id) work.memo({ last: url.slice(1) })
   if (push) history.pushState(null, '', location.pathname + url)
   else history.replaceState(null, '', location.pathname + url)
@@ -378,6 +382,7 @@ function opened(id: string | null) {
   // A zoom over the deep map passes many capabilities. They are not steps for the Back button.
   const step = !first.view.sheet
   state.focus = id
+  forgetFact()
   if (first.focus !== id) first.update({ focus: id })
   if (second && second.focus !== id) second.update({ focus: id })
   table.show(state.select)
@@ -401,8 +406,9 @@ function go(view: string, params: Record<string, string | number> = {}, push = t
   }
   state.view = view
   state.params = params
-  // The sentence belongs to the last picture.
+  // The sentence and the fact belong to the last picture.
   finding = null
+  asked = null
   over = marks()
   first.update({
     ...look(view, !!second),
@@ -555,7 +561,7 @@ async function create(data: ModelInput, about: About) {
 /** Another model is open. The view starts at its top. */
 function arrived() {
   state = atTop(state)
-  where = finding = null
+  where = finding = asked = null
   void mark()
   renew()
 }
@@ -837,6 +843,7 @@ addEventListener('popstate', () => {
     state = next
     where = here ? words.get('where') : null
     finding = (here && Number(words.get('finding'))) || null
+    asked = here ? words.get('asked') : null
     chosen = ''
     check()
     first.update({
@@ -869,12 +876,23 @@ function check() {
 
 // The question, the headline and the deck -----------------------------------------------------------
 
-/** The marks of the chosen sentence or of the filter. Undefined when the library is not here yet. */
+const marked = () => !!(where || finding || asked)
+/** The fact is about the picture that it came with. */
+function forgetFact() {
+  if (!asked) return
+  asked = null
+  void mark()
+}
+/** The marks of the chosen sentence, of the filter or of the fact. Undefined when the library is not here yet. */
 function marks() {
   const library = answersNow()
-  if (!library || !(where || finding)) return undefined
+  if (!library || !marked()) return undefined
   try {
-    return library.marksFor({ where: where ?? undefined, finding: finding ?? undefined }, atlas)
+    if (where || finding)
+      return library.marksFor({ where: where ?? undefined, finding: finding ?? undefined }, atlas)
+    // The opened part is all that the picture has, so a mark on it tells nothing.
+    const nodes = factBy(library, atlas, asked!)?.nodes.filter((id) => id !== state.focus)
+    return nodes?.length ? library.marksOf(nodes, atlas) : undefined
   } catch (error) {
     where = null
     toast(error instanceof Error ? error.message : String(error))
@@ -885,7 +903,7 @@ const forget = (): Record<string, undefined> =>
   Object.fromEntries(Object.keys(first.scene?.values ?? {}).map((k) => [k, undefined]))
 /** Draw the marks, or take them away. */
 async function mark() {
-  if ((where || finding) && !answersNow()) await answers()
+  if (marked() && !answersNow()) await answers()
   const had = over
   over = marks()
   if (over || had) first?.update({ over, motion: 0 })
@@ -915,6 +933,7 @@ const stage: Stage = {
       ...(state.level && { detail: state.level }),
       ...(where && { where }),
       ...(finding && { finding }),
+      ...(asked && { asked }),
     }
     return first?.scene ? completed(chosen, first.scene) : chosen
   },
@@ -931,6 +950,7 @@ const stage: Stage = {
       wish.detail === 'all' ? part().levels.length : typeof wish.detail === 'number' ? wish.detail : null
     where = wish.where ?? null
     finding = wish.finding ?? null
+    asked = wish.asked ?? null
     chosen = ''
     over = marks()
     const { follows } = viewOf(wish.view)
@@ -950,7 +970,7 @@ const stage: Stage = {
       over,
     })
     // Without the library, the marks come a moment later.
-    if ((where || finding) && !answersNow()) void mark()
+    if (marked() && !answersNow()) void mark()
     rail.mark(wish.view)
     levels()
     address(true)
@@ -958,7 +978,7 @@ const stage: Stage = {
   mark(text) {
     if (text) enter('view')
     where = text
-    finding = null
+    finding = asked = null
     for (const f of markers) f()
     void mark()
     address(true)
@@ -986,6 +1006,7 @@ async function open() {
     const last = readAddress(words)
     where = words.get('where')
     finding = Number(words.get('finding')) || null
+    asked = words.get('asked')
     state = { ...last, model: card.id, dark: plain.has('theme') || !card.last ? state.dark : last.dark }
     document.documentElement.dataset.theme = theme()
   }
@@ -1011,7 +1032,7 @@ async function open() {
   }
   check()
   start()
-  if (where || finding) void mark()
+  if (marked()) void mark()
   window.atlasApp = {
     view: () => first,
     go,
