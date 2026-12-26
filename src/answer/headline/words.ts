@@ -32,17 +32,16 @@ export const isCombined = (atlas: Atlas) => atlas.leaves.some((l) => atlas.below
 export const leafNoun = (atlas: Atlas): Noun => capabilitiesAt(levelName(atlas))
 /** What the capabilities below all others are called. A level that the picture hides makes no difference. */
 export const lowestNoun = (atlas: Atlas): Noun => leafNoun(allLevels(atlas))
-/** What the largest parts of the picture are called, such as domains. A list has only capabilities. */
+/** True when the picture has only capabilities, side by side. */
+const isList = (atlas: Atlas) => !atlas.domains.some((d) => d.children.length || atlas.below(d))
+/** What the largest parts of the picture are called: domains, or the parts of the opened capability. */
 export function topNoun(atlas: Atlas): Noun {
-  const inside = atlas.domains.filter((d) => d.children.length || atlas.below(d))
-  if (!inside.length) return last
-  if (atlas.options.focus === undefined) return ['domain', 'domains']
-  return inside.length === atlas.domains.length && !isDeep(atlas) ? ['group', 'groups'] : ['part', 'parts']
+  if (isList(atlas)) return last
+  return [atlas.topLevel, atlas.topLevel + 's']
 }
 /** What the groups of the picture are called: `groups`, or `groups at level 2` in a model with many levels. */
 export function groupNoun(atlas: Atlas): Noun {
-  const { groups } = atlas
-  if (!groups.length || groups.every((g) => g.implicit)) return topNoun(atlas)
+  if (isList(atlas)) return last
   return [groupCount(atlas, 1).slice(2), groupCount(atlas, 2).slice(2)]
 }
 /** True when each part of the top level is one capability, so that the parts say nothing new. */

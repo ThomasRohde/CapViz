@@ -221,9 +221,8 @@ const deepest = (p) => top(p.domains.flatMap(p.ends).map((e) => levelOf(p, e.dep
 export const isDeep = (p) => deepest(p) > 3
 /** What the parts at the top of the picture are called. A list has only capabilities. */
 export const topWord = (p) => {
-  const inside = p.domains.filter((d) => d.below.length)
-  if (!inside.length) return 'capability'
-  return !p.focus ? 'domain' : inside.length === p.domains.length && !isDeep(p) ? 'group' : 'part'
+  if (!p.domains.some((d) => d.below.length)) return 'capability'
+  return p.focus ? 'part' : 'domain'
 }
 /** The word for a leaf. One that stands for others has its level, and in a deep model, each count has one. */
 export const leafWord = (p) => {
@@ -235,6 +234,7 @@ export const leafWord = (p) => {
 /** In a picture with groups, a domain without a group stands beside them. */
 export const groupWord = (p) => {
   const groups = p.groups()
+  if (p.focus && !isDeep(p) && p.domains.some((d) => d.below.length)) return 'group'
   if (!groups.some((g) => p.isGroup(g))) return topWord(p)
   const all = groups.every((g) => p.isGroup(g))
   if (p.focus && isDeep(p) && !all) return 'capability'
