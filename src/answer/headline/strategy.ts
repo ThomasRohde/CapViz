@@ -1,4 +1,6 @@
 import type { Node } from '../../model/types.js'
+import { lowestIn } from '../../model/count.js'
+import { levelAt } from '../../views/balance.js'
 import { floorOf } from '../../views/fortress.js'
 import { brief } from '../../views/fortress-names.js'
 import { lower } from '../../views/parts.js'
@@ -11,7 +13,6 @@ import {
   amountName,
   amounts,
   cell,
-  clean,
   divided,
   drafts,
   drawn,
@@ -21,6 +22,8 @@ import {
   half,
   itemsOf,
   last,
+  mean,
+  moneyInBand,
   exact,
   limit,
   neat,
@@ -102,8 +105,12 @@ const territory: Teller = (t) => {
   const dm = deep.measure('size')
   const below = amounts(deep, dm)
   const biggest = below && !deep.drawn ? top(below.list, (x) => x.value) : undefined
+  // The colour of the land is a second measure. With own limits, it says how much of the land is red.
+  const tone = t.maybe('color')
+  const ground = tone?.bands ? last(t, 'size', 'color') : undefined
   return drafts(t, [
     flat(t) ? undefined : largest(t, s, m, all),
+    ground && moneyInBand(t, ground, ground.measure('size'), ground.measure('color')),
     !flat(t) &&
       count > 1 &&
       count <= domains.length / 2 && {
@@ -134,7 +141,7 @@ const territory: Teller = (t) => {
         text: [
           (name) =>
             `${name(lead.all[0].node)} has the highest ${lower(m.label)} ${s.among(all.list.length)}: ${amount(m, lead.value)}`,
-          (name) => `${name(lead.all[0].node)} has the highest ${what}: ${amount(m, lead.value)}`,
+          (name) => s.before(`${name(lead.all[0].node)} has the highest ${what}: ${amount(m, lead.value)}`),
         ],
         nodes: [lead.all[0].node],
         how:
@@ -150,7 +157,8 @@ const territory: Teller = (t) => {
       text: [
         (name) =>
           `${name(biggest.all[0].node)} has the highest ${lower(m.label)} ${deep.among(below!.list.length)}: ${amount(dm, biggest.value)}`,
-        (name) => `${name(biggest.all[0].node)} has the highest ${what}: ${amount(dm, biggest.value)}`,
+        (name) =>
+          deep.before(`${name(biggest.all[0].node)} has the highest ${what}: ${amount(dm, biggest.value)}`),
       ],
       nodes: [biggest.all[0].node],
       how: `The ${what} of each ${deep.one}, the largest first.` + deep.notes(t, dm),
@@ -160,10 +168,17 @@ const territory: Teller = (t) => {
   ])
 }
 
-/** A border with many decimals says nothing to a reader. */
-const rough = (v: number) => Math.abs(v * 10 - Math.round(v * 10)) > 1e-6
-
 const relief: Teller = (t) => {
+  // The part of the amount is the one of the last level, as in the picture. The border comes from there too.
+  const s = last(t, 'height', 'color')
+  const scores = s.leaves
+    .flatMap((node) => {
+      const score = s.measure('color').of(node)
+      return s.measure('height').of(node) === undefined || score === undefined ? [] : [score]
+    })
+    .sort((x, y) => x - y)
+  if (!scores.length) return []
+  const line = Number(scores[Math.floor(scores.length / 2)].toFixed(1))
   const read = (s: Stock) => {
     const m = s.measure('height'),
       tone = s.measure('color')
@@ -174,34 +189,26 @@ const relief: Teller = (t) => {
     })
     const total = sum(list.map((x) => x.value))
     if (!(total > 0) || list.some((x) => x.value < 0)) return undefined
-    // The border of the view: the value in the middle.
-    const order = [...list].sort((x, y) => x.score - y.score)
-    const middle = order[Math.floor(list.length / 2)].score
-    const weak = list.filter((x) => x.score < middle - 1e-9).sort((x, y) => y.value - x.value)
-    const line = clean(Math.max(-Infinity, ...weak.map((x) => x.score)), middle)
+    const weak = list.filter((x) => x.score < line).sort((x, y) => y.value - x.value)
     const known = s.known(m).length === list.length
-    return { s, m, tone, list, total, line, middle, weak, known }
+    return { s, m, tone, list, total, weak, known }
   }
   type Read = NonNullable<ReturnType<typeof read>>
-  const about = ({ s, m, tone, total, line, middle, weak, list, known }: Read): Draft | undefined => {
+  const about = ({ s, m, tone, total, weak, list, known }: Read): Draft | undefined => {
     if (!weak.length) return undefined
     const part = sum(weak.map((x) => x.value))
     const label = s.label(tone)
     const what = lower(m.label) + (known ? '' : ' with a known ' + lower(tone.label))
     return {
-      text: rough(line)
-        ? () =>
-            `the ${s.count(weak.length)} with the lowest ${label} ${takes(m, weak.length === 1)} ${share(part, total)} of the ${what}`
-        : [
-            () =>
-              `${share(part, total)} of the ${what} is in ${s.many} with ${a(label)} below ${limit(tone, line)}`,
-            () =>
-              `${share(part, total)} of the ${what} is where the ${label} is below ${limit(tone, line)}`,
-          ],
+      text: [
+        () =>
+          `${share(part, total)} of the ${what} is in ${s.many} with ${a(label)} below ${limit(tone, line)}`,
+        () => `${share(part, total)} of the ${what} is where the ${label} is below ${limit(tone, line)}`,
+      ],
       nodes: weak.map((x) => x.node),
       how:
         `${capital(s.part(weak.length, list.length).text)} ${weak.length === 1 ? 'has' : 'have'} ${a(label)} below ${limit(tone, line)}. They have ${amount(m, part)} of ${amount(m, total)}.` +
-        ` The border of the picture is ${limit(tone, middle)}: with all ${whole(list.length)} in order from low to high, it is the ${label} of number ${whole(Math.floor(list.length / 2) + 1)}.` +
+        ` The border of the picture is ${limit(tone, line)}: with all ${whole(list.length)} in order from low to high, it is the ${label} of number ${whole(Math.floor(list.length / 2) + 1)}, with one decimal.` +
         s.notes(t, m, tone),
       columns: [s.head(m), s.head(tone), partHead],
       rows: weak.map((x) => ({
@@ -211,26 +218,26 @@ const relief: Teller = (t) => {
     }
   }
   const now = read(drawn(t))
-  // Without weak ground there is no answer to the question of this view.
-  if (!now?.weak.length) return []
-  const s = last(t, 'height', 'color')
   const deep = s.drawn ? now : read(s)
-  const { m, tone, weak, line, total, list } = now
+  if (!now || !deep) return []
+  const { m, tone, weak, total, list } = now
   const label = now.s.label(tone)
   const most = weak.length > 1 ? top(weak, (x) => x.value) : undefined
   const three = [...list].sort((x, y) => y.value - x.value).slice(0, 3)
   return drafts(t, [
-    deep && about(deep),
-    deep !== now && about(now),
+    // With own limits, those of the person are better than the middle of the picture.
+    tone.bands && moneyInBand(t, s, deep.m, deep.tone),
+    about(deep),
     most?.all.length === 1 &&
       !divided(now.s, m) && {
-        text: rough(line)
-          ? [': ' + amount(m, most.value), ''].map(
-              (end) => (name: Names) =>
-                `of the ${now.s.count(weak.length)} with the lowest ${label}, ${name(most.all[0].node)} has the most ${lower(m.label)}${end}`,
-            )
-          : (name) =>
-              `${name(most.all[0].node)} has the most ${lower(m.label)} below ${a(label)} of ${limit(tone, line)}: ${amount(m, most.value)}`,
+        text: (name) =>
+          now.s.before(
+            `${name(most.all[0].node)} has the most ${lower(m.label)} below ${a(label)} of ${limit(tone, line)}: ${amount(m, most.value)}`,
+          ),
+        brief: (name) =>
+          now.s.before(
+            `${name(most.all[0].node)} has the most ${lower(m.label)} below ${a(label)} of ${limit(tone, line)}`,
+          ),
         nodes: [most.all[0].node],
         how:
           `The ${now.s.many} with ${a(label)} below ${limit(tone, line)}, the one with the most ${lower(m.label)} first.` +
@@ -263,8 +270,16 @@ const mobile: Teller = (t) => {
   const all = amounts(s, m)
   const { domains } = s.atlas
   if (!all || domains.length < 2) return []
-  // The same share as in the picture, where a capability without importance has a very small one.
-  const fair = (nodes: readonly Node[]) => sum(nodes.map((l) => Math.max(0.05, weight.of(l) ?? 0)))
+  // The same share as in the picture. Each capability at the lowest level counts once, and one without an
+  // importance has the mean of its group.
+  const typical = (nodes: readonly Node[]) => {
+    const own = nodes.flatMap((l) => weight.of(l) ?? [])
+    return own.length ? mean(own) : undefined
+  }
+  const own = (l: Node) =>
+    weight.of(l) ?? typical(l.group.leaves) ?? typical(l.domain.leaves) ?? typical(s.leaves) ?? 0
+  const fair = (nodes: readonly Node[]) =>
+    sum(nodes.map((l) => Math.max(0.05, own(l)) * lowestIn(t.atlas, l)))
   const even = fair(s.leaves)
   const list = domains
     .map((d) => ({
@@ -276,9 +291,13 @@ const mobile: Teller = (t) => {
     .sort((x, y) => y.more - x.more)
   const what = amountName(s, m)
   const [, parts] = tops(t)
-  const name2 = (s.known(weight).length < s.leaves.length ? 'known ' : '') + lower(weight.label)
+  const name2 = lower(weight.label)
+  const holes = s.leaves.length - s.known(weight).length
   const how =
-    `The ${what} of each of the ${parts}, divided by the total of ${amount(m, all.total)}. The ${name2} is the sum for all its ${s.many}, divided by the sum for all ${whole(s.leaves.length)}, which is ${whole(even)}.` +
+    `The ${what} of each of the ${parts}, divided by the total of ${amount(m, all.total)}. The ${name2} is the sum for all its capabilities at the lowest level, divided by the sum for the full picture, which is ${whole(even)}.` +
+    (holes
+      ? ` ${whole(holes)} ${holes === 1 ? s.one + ' has' : s.many + ' have'} no ${name2}, and ${holes === 1 ? 'it counts' : 'they count'} as the mean of the group.`
+      : '') +
     s.notes(t, m)
   const columns = [
     s.head(m),
@@ -318,7 +337,7 @@ const mobile: Teller = (t) => {
     low.more < -0.02 && about(low, [...list].reverse()),
     far.length > 1 && {
       text: () =>
-        `the ${what} matches the ${name2} in ${near ? `only ${whole(near)} of ${whole(list.length)} ${parts}` : none(list.length, parts)}`,
+        `the ${what} matches the ${name2} in ${near ? `${2 * near < list.length ? 'only ' : ''}${whole(near)} of ${whole(list.length)} ${parts}` : none(list.length, parts)}`,
       nodes: far.map((x) => x.d),
       how: how + ' They match when the two parts differ by 2 points or less.',
       columns,
@@ -392,7 +411,9 @@ const sealevel: Teller = (t) => {
               (name) =>
                 `${name.list(names)} ${names.length === 1 ? 'has' : 'have'} the highest ${s.label(m)} ${s.among(all.length)}: ${amount(m, high.value)}`,
               (name) =>
-                `${name.list(names)} ${names.length === 1 ? 'has' : 'have'} the highest ${s.label(m)}: ${amount(m, high.value)}`,
+                s.before(
+                  `${name.list(names)} ${names.length === 1 ? 'has' : 'have'} the highest ${s.label(m)}: ${amount(m, high.value)}`,
+                ),
             ]
           : () => `${p.text} ${p.have} the highest ${s.label(m)}: ${amount(m, high.value)}`,
       nodes: names,
@@ -588,7 +609,7 @@ const fortress: Teller = (t) => {
   }
   const now = read(drawn(t))
   const s = last(t, 'wall', 'importance')
-  const [first] = told(t, /^A rival can break in at /)
+  const [first] = told(t, /rival can break in at /)
   const { lead, value, important } = now
   const thin = first && lead.of(first)!
   const little = first && (thin! > 0 ? 'only ' : '') + amount(lead, thin!)
@@ -617,7 +638,7 @@ const fortress: Teller = (t) => {
     !s.drawn && about(read(s)),
     best?.all.length === 1 && {
       text: (name) =>
-        `${name(best.all[0].node)} has the highest ${nameOf(now.s, lead)} of ${whole(strong.length)} important ${now.s.many}: ${amount(lead, best.value)}`,
+        `${name(best.all[0].node)} has the highest ${nameOf(now.s, lead)} of ${now.s.level ? 'the ' : ''}${whole(strong.length)} important ${now.s.many}: ${amount(lead, best.value)}`,
       nodes: [best.all[0].node],
       how: means(now) + now.s.notes(t),
       columns: columns(now),
@@ -626,14 +647,16 @@ const fortress: Teller = (t) => {
   ])
 }
 
-const orchard: Teller = (t) => {
-  const s = drawn(t)
+const nearHalf = (part: number, all: number) => half(part, all, true)
+
+/** The gaps of a level, with an estimate of what it gives to close them, and what it asks for. */
+function fruits(t: Telling, s: Stock) {
   const now = s.measure('now'),
     target = s.measure('target'),
     weight = s.maybe('importance'),
     cost = s.maybe('cost')
   // Without a weight or a cost, the value of a step is its effort, and no improvement is better than another.
-  if (!weight && !cost) return []
+  if (!weight && !cost) return undefined
   const costs = s.leaves.flatMap((l) => cost?.of(l) ?? []).filter((v) => v > 0)
   const usual = costs.length ? sum(costs) / costs.length : 1
   const all = s.leaves.flatMap((node) => {
@@ -650,11 +673,10 @@ const orchard: Teller = (t) => {
       },
     ]
   })
-  if (!all.length || all.some((x) => x.effort < 0 || x.value < 0)) return []
+  if (!all.length || all.some((x) => x.effort < 0 || x.value < 0)) return undefined
   const value = sum(all.map((x) => x.value)),
     effort = sum(all.map((x) => x.effort))
-  if (!(value > 0 && effort > 0)) return []
-  const picks = told(t, /^Pick /).flatMap((n) => all.filter((x) => x.node === n))
+  if (!(value > 0 && effort > 0)) return undefined
   const part = (list: typeof all, size = share) =>
     `${size(sum(list.map((x) => x.value)), value)} of the estimated value for ${share(sum(list.map((x) => x.effort)), effort)} of the effort`
   // The best ones by value for each unit of effort, until they give half of the value.
@@ -685,12 +707,51 @@ const orchard: Teller = (t) => {
         percentOf(x.effort, effort),
       ],
     }))
-  const hard = top(all, (x) => x.effort)
-  const [far] = hard.all
-  const nodes = picks.map((x) => x.node)
   // An order says something only when the first ones give more than they ask for.
   const pays = (list: typeof all) =>
     sum(list.map((x) => x.value)) / value > sum(list.map((x) => x.effort)) / effort + 0.01
+  /** The best ones that together give half of the value. */
+  const best =
+    all.length > 5 && pays(few)
+      ? {
+          text:
+            few.length === 1
+              ? () => s.before(`one of ${whole(all.length)} improvements gives ${part(few)}`)
+              : [
+                  () =>
+                    s.before(
+                      `${whole(few.length)} of ${whole(all.length)} improvements give ${part(few, nearHalf)}`,
+                    ),
+                  () => s.before(`${whole(few.length)} improvements give ${part(few, nearHalf)}`),
+                  () =>
+                    s.before(
+                      `${whole(few.length)} improvements give ${part(few, nearHalf)}`.replace(
+                        ' estimated',
+                        '',
+                      ),
+                    ),
+                ],
+          nodes: few.map((x) => x.node),
+          how: `${how} These give the most value for each unit of effort.`,
+          columns,
+          rows: rows(few),
+        }
+      : undefined
+  return { s, all, cost, value, effort, part, pays, how, columns, rows, best }
+}
+
+const orchard: Teller = (t) => {
+  const s = drawn(t)
+  const read = fruits(t, s)
+  if (!read) return []
+  const { all, cost, value, effort, part, pays, how, columns, rows } = read
+  const picks = told(t, /^(At [^,]+, p|P)ick /).flatMap((n) => all.filter((x) => x.node === n))
+  // Small capabilities differ more than their means, so the last level gives the best half, as in the picture.
+  const deep = last(t, 'now', 'target', 'importance', 'cost')
+  const below = deep.drawn ? read : fruits(t, deep)
+  const hard = top(all, (x) => x.effort)
+  const [far] = hard.all
+  const nodes = picks.map((x) => x.node)
   return drafts(t, [
     picks.length > 0 &&
       pays(picks) &&
@@ -699,26 +760,21 @@ const orchard: Teller = (t) => {
           picks.length === 1
             ? (name) => `start with ${name(nodes[0])}: it gives ${part(picks)}`
             : [
-                (name) => `start with ${name.list(nodes, 2)}: ${part(picks)}`,
-                (name) => `start with ${name(nodes[0])} and ${word(nodes.length - 1)} more: ${part(picks)}`,
-                () => `${whole(picks.length)} improvements give ${part(picks)}`,
+                (name) => s.before(`start with ${name.list(nodes, 2)}: ${part(picks)}`),
+                (name) =>
+                  s.before(
+                    `start with ${name(nodes[0])} and ${word(nodes.length - 1)} more: ${part(picks)}`,
+                  ),
+                (name) =>
+                  s.before(`${name(nodes[0])} and ${whole(nodes.length - 1)} more give ${part(picks)}`),
+                () => s.before(`${whole(picks.length)} improvements give ${part(picks)}`),
               ],
         nodes,
         how,
         columns,
         rows: rows(picks),
       },
-    all.length > 5 &&
-      pays(few) && {
-        text: () =>
-          few.length === 1
-            ? `one of ${whole(all.length)} improvements gives ${part(few)}`
-            : `${whole(few.length)} of ${whole(all.length)} improvements give ${part(few, half)}`,
-        nodes: few.map((x) => x.node),
-        how: `${how} These give the most value for each unit of effort.`,
-        columns,
-        rows: rows(few),
-      },
+    below?.best,
     all.length > 5 &&
       hard.all.length === 1 &&
       !(cost && divided(s, cost)) &&
@@ -839,10 +895,14 @@ const autumn: Teller = (t) => {
             ? []
             : [`, and ${verb[first.length === 1 ? 0 : 1]} ${amount(m, cost(first))}`]),
           '',
-        ].map(
-          (end) => (name: Names) =>
-            `${name.list(first)} ${first.length === 1 ? 'matters' : 'matter'} the least of ${s.count(order.length)}${order.length < s.leaves.length ? ' with data' : ''}${end}`,
-        ),
+        ].flatMap((end) => {
+          const verb = first.length === 1 ? 'matters' : 'matter'
+          const all = `${s.level ? 'the ' : ''}${s.count(order.length)}${order.length < s.leaves.length ? ' with data' : ''}`
+          return [
+            (name: Names) => `${name.list(first)} ${verb} the least of ${all}${end}`,
+            (name: Names) => s.before(`${name.list(first)} ${verb} the least${end}`),
+          ]
+        }),
         nodes: first,
         how: how + known + s.notes(t, m),
         columns,
@@ -869,15 +929,9 @@ const autumn: Teller = (t) => {
   ])
 }
 
-/** The least number of them that has half of the total. They come with the largest first. */
-function least(list: Amounts['list'], total: number) {
-  let n = 0
-  for (let v = 0; v < total / 2 - 1e-9; n++) v += list[n].value
-  return n
-}
-
 const balance: Teller = (t) => {
-  const s = drawn(t)
+  const now = drawn(t)
+  const s = now
   const m = s.measure('size')
   const all = amounts(s, m)
   if (!all) return []
@@ -888,7 +942,7 @@ const balance: Teller = (t) => {
   const about = (s: Stock, m: Bound, list: Amounts['list'], n: number, total: number): Draft => {
     const own = sum(list.slice(0, n).map((x) => x.value))
     const p = s.part(n, list.length, list.length < s.leaves.length ? ` with ${a(lower(m.label))}` : '')
-    const size = half(own, total)
+    const size = half(own, total, s !== now)
     return {
       text:
         n === 1
@@ -905,7 +959,7 @@ const balance: Teller = (t) => {
         .map((x) => ({ node: x.node, values: [cell(x.value), percentOf(x.value, total)] })),
     }
   }
-  // At the last level, the least number of capabilities that have half.
+  // At the last level, the number of capabilities that comes nearest to half, as in the picture.
   const split = given(t, 'size')
   const deep = split ?? last(t, 'size')
   const dm = deep.measure('size')
@@ -922,8 +976,8 @@ const balance: Teller = (t) => {
   // All of them together have all of the money. Then the number that has half still says something.
   const mine =
     list.length > 1 &&
-    about(s, m, list, heavy.length < list.length ? heavy.length : least(list, all.total), all.total)
-  const others = few && few.length > 1 && about(deep, dm, few, least(few, below!.total), below!.total)
+    about(s, m, list, heavy.length < list.length ? heavy.length : levelAt(list), all.total)
+  const others = few && few.length > 1 && about(deep, dm, few, levelAt(few), below!.total)
   return drafts(t, [
     split ? others : mine,
     split ? mine : others,
@@ -950,6 +1004,10 @@ const balance: Teller = (t) => {
             `${name(list[0].node)} ${takes(m, true)} more of the ${what} than the ${whole(n)} smallest ${s.many} together`,
           (name) =>
             `${name(list[0].node)} ${takes(m, true)} more than the ${whole(n)} smallest ${s.many} together`,
+          (name) =>
+            s.before(
+              `${name(list[0].node)} ${takes(m, true)} more than the ${whole(n)} smallest capabilities together`,
+            ),
         ],
         nodes: [list[0].node, ...back.slice(0, n).map((x) => x.node)],
         how:

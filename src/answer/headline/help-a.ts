@@ -54,8 +54,9 @@ export function share(part: number, all: number) {
   // 39 of 200 is 19.5%, but the computer can have 19.4999. Excel says 20%.
   return Math.round(p + 1e-9) + '%'
 }
-/** The same, but a reader wants to read "half" for 50%. */
-export const half = (part: number, all: number) => share(part, all).replace(/^50%$/, 'half')
+/** The same, but a reader wants to read "half" for 50%. `more` is for a sentence that only says that it is near. */
+export const half = (part: number, all: number, more = false) =>
+  more && Math.abs(part / all - 0.5) < 0.015 ? 'half' : share(part, all).replace(/^50%$/, 'half')
 /** A number for a cell of a proof, without the noise of the computer. */
 export const cell = (v: number | undefined) => (v === undefined ? undefined : Number(v.toPrecision(12)))
 /** A number that CapViz made, such as a mean or a percentage: two decimals are enough to make it again. */
@@ -357,6 +358,32 @@ export function inBand(t: Telling, s: Stock, m: Bound): Draft | undefined {
       s.notes(t, m),
     columns: [s.head(m)],
     rows: (bad.length ? bad : known).map((x) => ({ node: x.node, values: [cell(x.value)] })),
+  }
+}
+/** The part of an amount in the worst band: "39% of the yearly spend is in capabilities that are red". */
+export function moneyInBand(t: Telling, s: Stock, m: Bound, tone: Bound): Draft | undefined {
+  const found = worstBand(s, tone)
+  if (!found?.bad.length || found.bad.length === s.leaves.length) return undefined
+  const { bands, bad, rule } = found
+  const list = bad.map((x) => ({ ...x, own: m.of(x.node) ?? 0 })).sort((x, y) => y.own - x.own)
+  const all = amounts(s, m)
+  if (!all) return undefined
+  const part = share(sum(list.map((x) => x.own)), all.total)
+  const what = amountName(s, m)
+  const be = are(bad.length, bands)
+  const some = s.count(bad.length)
+  return {
+    text: [
+      () => `${part} of the ${what} is in the ${some} that ${be}: ${rule}`,
+      () => `${part} of the ${what} is in ${s.many} that ${be}: ${rule}`,
+      () => `${part} of the ${what} is in ${s.many} that ${be}`,
+    ],
+    nodes: bad.map((x) => x.node),
+    how:
+      `${some} ${be}: ${rule}. They have ${amount(m, sum(list.map((x) => x.own)))} of ${amount(m, all.total)}.` +
+      s.notes(t, m, tone),
+    columns: [s.head(m), s.head(tone)],
+    rows: list.map((x) => ({ node: x.node, values: [cell(x.own), cell(x.value)] })),
   }
 }
 /** The same for the last level that has values, and then for the picture when it shows a higher one. */
