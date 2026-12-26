@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
-import { ask, find, filterOf, suggest } from '../dist/answers.js'
+import { ask, checkHeadline, find, filterOf, suggest } from '../dist/answers.js'
 import { createAtlas, draw, openFile, overview, viewOf } from '../dist/capviz.js'
 import { current } from '../tools/words.mjs'
 
@@ -123,6 +123,53 @@ test('a question about data that is not there gets that sentence first', () => {
     lacks('Which partner has the most projects?', createAtlas({ roots: nodes })),
     /partners or projects/,
   )
+})
+
+test('a question for one number gets this number first, and it is the true one', () => {
+  // The numbers of the test come from the file, and not from CapViz.
+  const file = read('models/retail-bank.json')
+  const last = (list) => list.flatMap((n) => (n.children ? last(n.children) : [n]))
+  const all = last(file.roots)
+  const payments = file.roots.flatMap((d) => [d, ...d.children]).find((n) => n.name === 'Payments')
+  const total = (list, id) => list.reduce((a, n) => a + (n[id] ?? 0), 0)
+  const mean = (list, id) => total(list, id) / list.filter((n) => n[id] !== undefined).length
+  const by = (o) => all.filter((n) => o.capabilities?.includes(n.id))
+  for (const [question, value] of [
+    ['What is our total spend?', total(all, 'spend')],
+    ['How much does Payments cost?', total(last([payments]), 'spend')],
+    ['What is our average maturity?', mean(all, 'maturity')],
+    ['What is our maturity?', mean(all, 'maturity')],
+    ['What is the average importance?', mean(all, 'importance')],
+    ['What is the mean target of Payments?', mean(last([payments]), 'target')],
+    ['How many capabilities do we have?', all.length],
+    ['How many domains do we have?', file.roots.length],
+    ['How many links are there?', file.links.length],
+    ['How many teams do we have?', file.sets.units.items.length],
+    ['How many systems do we have?', file.sets.systems.items.length],
+    ['How many products are there?', file.sets.products.items.length],
+  ]) {
+    const { fact } = ask(question, bank)
+    assert.ok(fact, question)
+    const said = Number(/ (-?[\d,]*\d(?:\.\d+)?)/.exec(fact.text)[1].replaceAll(',', ''))
+    assert.ok(Math.abs(said - value) <= 0.051, `${question}: ${fact.text}, and not ${value}`)
+    assert.ok(fact.proof.how.length > 20, question)
+    assert.equal(checkHeadline(fact.text, draw(bank, 'map')).verdict, 'true', fact.text)
+  }
+  const unit = file.sets.units.items[0]
+  if (by(unit).length)
+    assert.match(ask(`What does ${unit.name} cost?`, bank).fact.text, new RegExp(`^${unit.name} has `))
+  // These want a name, a list, a picture or something that the data does not have.
+  for (const question of [
+    'Which team has the highest total cost?',
+    'How many capabilities are below their target?',
+    'What is the total cost by team?',
+    'What is our total revenue?',
+    'What is the total cost of Atlantis?',
+    'What does Payments need?',
+    'Where does the money go?',
+    'What is our plan?',
+  ])
+    assert.equal(ask(question, bank).fact, undefined, question)
 })
 
 test('a word of another place is not the name of a capability', () => {

@@ -205,6 +205,22 @@ export async function answer(input: Input): Promise<Result> {
   const best = nearest && waiting(asked, nearest).length && lacks(question, atlas) ? undefined : nearest
   const lost = lostName(asked, source)
   if (lost) throw lost
+  const { fact } = asked
+  const most = input.number('limit')
+  // The number that the question asks for, with the rows that give it.
+  const facts = fact
+    ? [
+        `Answer: ${line(fact.text)}`,
+        `Where it comes from: ${line(fact.proof.how)}`,
+        ...rowLines(fact.proof, most ?? 5),
+      ]
+    : []
+  if (!best && fact && out === undefined)
+    return {
+      text: [`# ${line(question)}`, ...readAs(source), ...facts].join('\n'),
+      data: { question, fact, headline: fact.text, proof: fact.proof },
+      next: [run('questions', ...words)],
+    }
   if (!best) {
     const closed = asked.answers
       .filter((a) => !a.ready)
@@ -250,7 +266,6 @@ export async function answer(input: Input): Promise<Result> {
   const proof = list ? found.proof : first.proof
   // The first sentence about a list is the answer again.
   const how = list ? proof.how.replace(/^.*? fits? this filter: .*?\.(?= |$)/, '').trim() : proof.how
-  const most = input.number('limit') ?? (list ? 15 : 5)
   const other = others(first, drawn).map((h) => h.text)
   const also = (list ? listFacts(found, partFor(atlas, look)) : other).map(line)
   const next = asked.answers.filter((a) => a.ready && a !== best).slice(0, 2)
@@ -280,11 +295,12 @@ export async function answer(input: Input): Promise<Result> {
       ),
       ...(part ? [`This is about ${line(part.name)} alone, because the question names it.`] : []),
       ...(about.length ? [`In the question: ${about.map((x) => line(x.text)).join('; ')}.`] : []),
+      ...facts,
       headlines.length
-        ? `${asked.lacks ? 'Near to the question' : 'Answer'}: ${line(first.text)}`
-        : 'Answer: no clear one. This data has nothing that stands out in this picture.',
-      ...(how ? [`Where it comes from: ${line(how)}`] : []),
-      ...rowLines(proof, most),
+        ? `${fact ? 'The picture says' : asked.lacks ? 'Near to the question' : 'Answer'}: ${line(first.text)}`
+        : `${fact ? 'The picture says' : 'Answer'}: no clear one. This data has nothing that stands out in this picture.`,
+      ...(how && !fact ? [`Where it comes from: ${line(how)}`] : []),
+      ...(fact ? [] : rowLines(proof, most ?? (list ? 15 : 5))),
       ...(own === undefined ? [] : truthIn(own, scene, 'your title')),
       ...(also.length ? ['The data also says:', ...also.map((t) => `- ${t}`)] : []),
       ...best.doubts.map((d) => `Doubt: ${d}.`),
@@ -319,6 +335,7 @@ export async function answer(input: Input): Promise<Result> {
       also,
       doubts: best.doubts,
       ...(asked.about.length && { about: asked.about }),
+      ...(fact && { fact }),
       ...(asked.lacks && { lacks: asked.lacks }),
       ...(asked.unknown && { unknown: asked.unknown }),
       ...(found && { count: found.ids.length, of: found.of }),
