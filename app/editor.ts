@@ -1,5 +1,6 @@
 import { modelCount } from '@trohde/capviz'
 import type { CapabilityInput, CapabilityNode, Edit } from '@trohde/capviz'
+import { dateField, isoDay } from './dates.js'
 import { copy as copyText, el, get, plural, toast } from './dom.js'
 import {
   called,
@@ -218,7 +219,11 @@ export class Editor {
     'aria-keyshortcuts': 'F6',
     hidden: true,
   })
-  private readonly foot = el('div', { class: 'ed-foot' }, this.status, this.bulk)
+  private readonly date = dateField((asOf) => {
+    this.finish()
+    this.work.edit([{ do: 'about', values: { asOf } }], 'Change the date of the values')
+  })
+  private readonly foot = el('div', { class: 'ed-foot' }, this.status, this.date.box, this.bulk)
   private readonly strips = new Map<string | null, Strip>()
   private pool: Strip[] = []
 
@@ -1037,7 +1042,9 @@ export class Editor {
     const list = this.chosen()
     const many = list.length > 1
     this.bulk.hidden = !many
-    this.status.hidden = many
+    this.status.hidden = this.date.box.hidden = many
+    if (document.activeElement !== this.date.input)
+      this.date.input.value = isoDay(this.work.model.asOf) ?? ''
     if (many) this.showBulk(list)
     if (sheet.blank) this.status.textContent = 'An empty model'
     // A filter finds rows of each level, also domains and groups. The words for the model are those of the picture.

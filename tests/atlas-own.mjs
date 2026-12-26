@@ -176,6 +176,10 @@ try {
   await choose(page, () => page.click('text=Keep each form'))
   await choose(page, () => column(page, 'Last reviewed').selectOption({ label: 'Another date' }))
   await page.fill('#own .own-name input', 'My bank')
+  // The file does not tell from when its values are, so today is the first answer.
+  const from = page.locator('#own .as-of input')
+  assert.equal(await from.inputValue(), await work(page, () => new Date().toLocaleDateString('sv')))
+  await from.fill('2026-11-30')
   await page.keyboard.press('Control+Enter')
   await page.waitForFunction(() => !document.querySelector('#own').open)
   await page.waitForFunction(() => window.atlasApp.work.card?.name === 'My bank')
@@ -184,6 +188,7 @@ try {
   assert.equal(card.plan.answers['capability-owner:same'], 'keep')
   assert.equal(card.plan.columns['Capability model']['Last reviewed'].role, '')
   assert.equal(await work(page, () => window.atlasApp.work.atlas.full.total), 3073)
+  assert.equal(await work(page, () => window.atlasApp.work.model.asOf), '2026-11-30')
 
   // The next month goes to the update, and it has no question again.
   await drop(page, 'bank-december.xlsx', bytes('bank-december.xlsx'))
@@ -192,6 +197,11 @@ try {
   await page.click('.up-way.first')
   await page.waitForSelector('#up-take')
   assert.equal(await page.locator('#update section.up-reading').count(), 0)
+  assert.match(await text(page, '.up-list'), /bank-november\.xlsx of 30 November 2026/)
+  assert.equal(
+    await page.locator('#update .as-of input').inputValue(),
+    await work(page, () => new Date().toLocaleDateString('sv')),
+  )
   await page.keyboard.press('Escape')
   // The other way: the file as a new model, with the decisions of the last one.
   await drop(page, 'bank-december.xlsx', bytes('bank-december.xlsx'))

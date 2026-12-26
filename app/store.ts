@@ -48,6 +48,8 @@ export interface Version {
    */
   why: 'import' | 'update' | 'named' | 'auto' | 'restore'
   count: number
+  /** From when the values are: `2026-12-26`. */
+  asOf?: string
   /** One sentence about what is different from the version before. */
   note?: string
   /** When the user gave it another name. */

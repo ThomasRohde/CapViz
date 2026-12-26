@@ -1050,3 +1050,21 @@ dialog > .close {
     transition: none !important;
   }
 }
+
+/* The date of the values, in the dialogs and in the editor */
+.as-of {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--page-hush);
+  font-size: 14.5px;
+  white-space: nowrap;
+}
+.as-of input {
+  height: 36px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--page-rule);
+  border-radius: 7px;
+  background: var(--page);
+  color: var(--page-ink);
+}

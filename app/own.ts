@@ -9,10 +9,12 @@ import type {
   SheetUse,
 } from '@trohde/capviz'
 import { ask, checks, swap } from './asks.js'
+import { dateField, today } from './dates.js'
 import { el, get, light, painted, plural } from './dom.js'
 import { meanings } from './editor-dialogs.js'
 import { optionsFor, sheetUses, valueOf } from './meaning.js'
 import { Source, why } from './source.js'
+import { store } from './store.js'
 import type { Card } from './store.js'
 
 type Node = Atlas['nodes'][number]
@@ -24,6 +26,9 @@ const caps = (n: number) => plural(n, 'capability', 'capabilities')
 const number = (n: number) => n.toLocaleString('en-GB')
 const button = (label: string, onclick: () => void, props: Record<string, unknown> = {}) =>
   el('button', { type: 'button', onclick, ...props }, label)
+
+const stays = () =>
+  store.lasting ? 'The data stays in this browser.' : 'The data stays in this page until you close it.'
 
 /** What a file is, in some words. */
 function kindOf({ kind, reading, file }: Source) {
@@ -64,6 +69,7 @@ export class Own {
     autocomplete: 'off',
     oninput: () => (this.named = !!this.name.value.trim()),
   })
+  private readonly date = dateField(() => (this.dated = true))
   private readonly back = button('Undo my changes', () => void this.undo(), { class: 'own-back' })
   private readonly go = button('Show my map', () => void this.finish(), {
     class: 'solid own-go',
@@ -76,6 +82,7 @@ export class Own {
     this.said,
     this.back,
     el('label', { class: 'own-name' }, el('span', {}, 'Name'), this.name),
+    this.date.box,
     this.go,
   )
   private readonly pick = el('input', {
@@ -91,6 +98,8 @@ export class Own {
   })
   private source: Source | null = null
   private named = false
+  /** The user chose the date of the values. */
+  private dated = false
   /** The number of the last file or text, so that a slow one does not replace a newer one. */
   private turn = 0
   private timer = 0
@@ -140,7 +149,7 @@ export class Own {
     this.turn++
     this.source = null
     this.text.value = ''
-    this.named = false
+    this.named = this.dated = false
     this.forget()
     this.fault.replaceChildren()
     this.draw()
@@ -162,7 +171,7 @@ export class Own {
     if (!this.source)
       this.head.replaceChildren(
         el('h2', { id: 'own-title' }, file.name),
-        el('p', {}, 'CapViz reads the file. The data stays in this browser.'),
+        el('p', {}, 'CapViz reads the file. ' + stays()),
       )
     await this.read(file, file.name, undefined, plan)
   }
@@ -220,7 +229,7 @@ export class Own {
       if (name) next.name = name
       if (typeof data !== 'string') {
         this.text.value = ''
-        this.named = false
+        this.named = this.dated = false
         this.forget()
       }
       this.draw()
@@ -286,7 +295,12 @@ export class Own {
     await painted()
     try {
       const { about } = source
-      await this.act.done({ ...source.model, name: this.name.value.trim() || source.title }, about)
+      const { asOf: _, ...model } = source.model
+      const { value: asOf } = this.date.input
+      await this.act.done(
+        { ...model, name: this.name.value.trim() || source.title, ...(asOf && { asOf }) },
+        about,
+      )
       this.dialog.close()
       this.clear()
     } catch (error) {
@@ -308,8 +322,7 @@ export class Own {
     this.body.removeAttribute('aria-busy')
     this.dialog.classList.toggle('has', !!source)
     this.go.disabled = !source
-    this.said.textContent =
-      'The data stays in this browser.' + (source && !phone.matches ? ` ${ctrl}Enter shows your map.` : '')
+    this.said.textContent = stays() + (source && !phone.matches ? ` ${ctrl}Enter shows your map.` : '')
     const close = button('×', () => this.dialog.close(), { class: 'close', 'aria-label': 'Close' })
     const file = (props = {}) => button('Choose a file', () => this.pick.click(), props)
     if (!source) {
@@ -331,6 +344,7 @@ export class Own {
       return
     }
     if (!this.named) this.name.value = source.title
+    if (!this.dated) this.date.input.value = source.date ?? today()
     this.back.hidden = !source.changed
     this.head.replaceChildren(
       el(

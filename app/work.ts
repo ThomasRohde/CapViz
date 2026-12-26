@@ -1,5 +1,6 @@
 import { applyEdits, createAtlas, modelCount, withIds } from '@trohde/capviz'
 import type { Atlas, Edit, ModelInput } from '@trohde/capviz'
+import { isoDay } from './dates.js'
 import { samples } from './samples.js'
 import {
   page,
@@ -370,6 +371,7 @@ export class Work {
       name: 'First version',
       why: 'import',
       count,
+      asOf: isoDay(model.asOf),
     }
     const all = versions.length ? versions : [[first, await pack(model)] as const]
     await this.fit(() =>
@@ -780,6 +782,7 @@ export class Work {
       name,
       why,
       count: sizeOf(model, this.card?.root).count,
+      asOf: isoDay(model.asOf),
       note,
     }
     if (extra && Object.keys(extra).length) v.extra = extra

@@ -23,6 +23,7 @@ import type {
   UpdatePlan,
 } from '@trohde/capviz'
 import { ask, checks, swap } from './asks.js'
+import { dateField, inFull, isoDay, today } from './dates.js'
 import { copy, el, get, painted, plural, toast } from './dom.js'
 import { optionsFor, sheetUses, valueOf } from './meaning.js'
 import { samples } from './samples.js'
@@ -166,6 +167,8 @@ interface Session {
   sets: Record<string, string | null>
   /** For a column of the file in another unit, the number that Atlas divides it by. */
   units: Record<string, number>
+  /** From when the values are, after this update. Two states of the same model have it as a normal change. */
+  asOf?: string
   done: (taken: boolean) => void
 }
 
@@ -176,6 +179,11 @@ export class Update {
   private readonly dialog = get<HTMLDialogElement>('update')
   private session: Session | null = null
   private base: Base | null = null
+  private readonly date = dateField((value) => {
+    if (!this.session) return
+    this.session.asOf = value
+    for (const f of this.follow) f()
+  })
   /** The number of changes of the user since the last file, also in a part that the new file does not have. */
   private own = 0
   private plan!: UpdatePlan
@@ -442,7 +450,8 @@ export class Update {
     const { base } = session.origin
     this.base = base ? { model: base, name: 'the last state that both had' } : await this.lastFile()
     this.own = this.base
-      ? planUpdate(this.base.model, this.work.model, { exact: true, whole: true }).changes.length
+      ? planUpdate(undated(this.base.model), undated(this.work.model), { exact: true, whole: true }).changes
+          .length
       : 0
     this.mine = createAtlas(this.work.model, this.work.atlas.options)
     this.rank = new Map(this.mine.full.nodes.map((n, i) => [n.id, i]))
@@ -451,6 +460,12 @@ export class Update {
     this.within = null
     this.think()
     this.again()
+    // A list has only some values, so the date of the others stays.
+    const [mine, file] = [this.work.model.asOf, session.origin.source?.date ?? session.theirs.asOf].map(
+      isoDay,
+    )
+    if (!base) session.asOf ??= (this.isBase ? file : mine) ?? today()
+    this.date.input.value = session.asOf ?? ''
     this.draw()
   }
 
@@ -515,7 +530,8 @@ export class Update {
 
   /** Make the plan again, for example after an answer. The ticks of the user stay. */
   private think() {
-    const { theirs, answers, touched, columns, sets, units } = this.session!
+    const { origin, answers, touched, columns, sets, units } = this.session!
+    const theirs = origin.base ? this.session!.theirs : undated(this.session!.theirs)
     this.plan = planUpdate(this.work.model, theirs, {
       ...(this.base && { base: this.base.model, codes: this.base.codes }),
       pairs: answers,
@@ -620,6 +636,10 @@ export class Update {
   /** The next update must know the choices, also when no change comes in. */
   private get chose() {
     return this.isBase && this.made
+  }
+  /** Only the date of the values is new. */
+  private get later() {
+    return this.isBase && this.session!.asOf !== (isoDay(this.work.model.asOf) ?? '')
   }
   /** The user closes the review, perhaps by mistake. */
   private leave() {
@@ -1225,13 +1245,14 @@ export class Update {
     const { scope } = plan
     const { own } = this
     const empty = plan.changes.filter((c) => c.hold === 'empty' && c.by !== 'you').length
+    const from = isoDay(base?.model.asOf)
     const lines: string[] = []
     if (scope.kind !== 'list')
       lines.push(
         base && plan.based
           ? 'Atlas compares it with the model and with ' +
               base.name +
-              (base.at ? ' of ' + day(base.at) : '') +
+              (from ? ' of ' + inFull(from) : base.at ? ' of ' + day(base.at) : '') +
               '. ' +
               (own
                 ? 'Since then, you have ' +
@@ -1622,8 +1643,15 @@ export class Update {
     const count = () => {
       const n = this.taken.size
       const chose = !n && this.chose
-      take.textContent = n ? 'Take ' + plural(n, 'change') : chose ? 'Keep my choices' : 'Nothing to take'
-      take.disabled = (!n && !chose) || this.busy
+      const later = !n && this.later
+      take.textContent = n
+        ? 'Take ' + plural(n, 'change')
+        : chose
+          ? 'Keep my choices'
+          : later
+            ? 'Take the new date'
+            : 'Nothing to take'
+      take.disabled = (!n && !chose && !later) || this.busy
       const open = this.open_
       wait.textContent = open
         ? open === 1
@@ -1642,6 +1670,7 @@ export class Update {
       { class: 'up-list' },
       lead,
       ...lines.map((s) => el('p', {}, s)),
+      !this.session!.origin.base && this.date.box,
       ...this.about(),
       this.decisions(),
       this.unknown(),
@@ -1886,7 +1915,9 @@ export class Update {
     clearTimeout(this.timer)
     try {
       const { baseline: _, ...before } = mine
-      const next = applyPlan(mine, plan, taken)
+      const { asOf } = session
+      const as = (model: ModelInput) => (origin.base ? model : dated(model, asOf))
+      const next = as(applyPlan(mine, plan, taken))
       const list = !this.isBase
       const short = new Date(now).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
       if (taken.size) await work.keep('Before the update of ' + short, 'update', mine)
@@ -1895,8 +1926,8 @@ export class Update {
       if (!list) {
         // The file itself, without the changes of the user, is the base for the next update.
         const old = this.base?.model ?? mine
-        const file = bare(nextBase(old, plan, 'all'))
-        const asked = bare(nextBase(old, plan, session.touched))
+        const file = bare(as(nextBase(old, plan, 'all')))
+        const asked = bare(as(nextBase(old, plan, session.touched)))
         const open = planEdits(file, planUpdate(file, asked, { exact: true, whole: true }), 'all')
         const own = JSON.stringify(file) !== JSON.stringify(bare(next))
         const v = await work.keep(
@@ -1929,7 +1960,7 @@ export class Update {
       }
       const text = this.summary(taken, now)
       // Without a change, the comparison with the state before the last update is still the useful one.
-      const state = taken.size ? { ...next, baseline: before } : mine
+      const state = taken.size ? { ...next, baseline: before } : list ? mine : as(mine)
       work.set(
         { ...state, ...(mark && { lastFile: mark }) },
         (taken.size ? 'Update from ' : 'Choices for ') + origin.origin,
@@ -1942,8 +1973,9 @@ export class Update {
         })
       if (!kept && taken.size) await work.keep(origin.origin, 'update', work.model, text.split('\n')[2])
       const { done } = session
+      const { chose } = this
       this.session = null
-      this.done(text, taken.size)
+      this.done(text, taken.size, chose ? undefined : asOf)
       done(true)
     } catch (error) {
       toast('Atlas could not keep the update: ' + why(error))
@@ -1956,7 +1988,8 @@ export class Update {
   /** The update as plain text, for a mail. All numbers are those of the changes that came in. */
   private summary(taken: ReadonlySet<string>, at: number) {
     const { plan, now } = this
-    const { origin } = this.session!
+    const session = this.session!
+    const { origin } = session
     const list = plan.changes.filter((c) => taken.has(c.key))
     const of = (kind: PlannedChange['kind']) => list.filter((c) => c.kind === kind)
     const parts: string[] = []
@@ -1975,7 +2008,7 @@ export class Update {
         things.set(c.label, (things.get(c.label) ?? 0) + 1)
     const lines = [
       this.work.name + ', update of ' + day(at),
-      'From: ' + origin.origin,
+      'From: ' + origin.origin + (session.asOf ? ', values of ' + inFull(session.asOf) : ''),
       (parts.length ? parts.join(', ') + '. ' : '') +
         [...columns].map(([label, n]) => label + ': ' + number(n) + ' changed').join('. ') +
         (columns.size ? '.' : ''),
@@ -2025,11 +2058,19 @@ export class Update {
     return lines.join('\n').replace(/\n{3,}/g, '\n\n')
   }
 
-  private done(text: string, n: number) {
+  /** `only`: the file had nothing new, and the model has a new date. */
+  private done(text: string, n: number, only?: string) {
     if (!n)
       return this.small(
-        'Atlas kept your choices',
-        el('p', {}, 'The model is as it was. The next update does not ask the same again.'),
+        only === undefined ? 'Atlas kept your choices' : 'The model has the new date',
+        el(
+          'p',
+          {},
+          only === undefined
+            ? 'The model is as it was. The next update does not ask the same again.'
+            : (only ? 'The values are those of ' + inFull(only) : 'The values have no date now') +
+                '. All else is as it was.',
+        ),
         el(
           'div',
           { class: 'up-row' },
@@ -2075,6 +2116,11 @@ function unitOf(factor: number) {
 }
 /** The model without what Atlas keeps in it. */
 const bare = ({ baseline: _, lastFile: __, ...model }: ModelInput): ModelInput => model
+const undated = ({ asOf: _, ...model }: ModelInput): ModelInput => model
+const dated = (model: ModelInput, asOf?: string): ModelInput => ({
+  ...undated(model),
+  ...(asOf && { asOf }),
+})
 const says = (text: string, c: PlannedChange) => [text, ...(c.says ?? [])].join('. ')
 const step = (from: Node | null, to: Node) =>
   el('span', { class: 'up-step' }, from, el('i', { class: 'up-to', role: 'img', 'aria-label': 'to' }), to)

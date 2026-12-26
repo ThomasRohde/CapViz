@@ -555,8 +555,22 @@ textarea.ed-input {
 /* The line below the grid */
 .ed-foot {
   flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   min-height: 42px;
   border-top: 1px solid var(--page-rule);
+}
+.ed-foot .as-of {
+  margin-left: auto;
+  padding: 0 12px;
+}
+.ed-foot .as-of input {
+  height: 30px;
+  border-color: transparent;
+}
+.ed-foot .as-of input:hover {
+  border-color: var(--page-rule);
 }
 .ed-status {
   padding: 0 14px;
@@ -565,6 +579,7 @@ textarea.ed-input {
 }
 .ed-bulk {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 2px;

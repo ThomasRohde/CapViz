@@ -1,5 +1,6 @@
 import { compare, compareValues, createAtlas } from '@trohde/capviz'
 import type { Atlas, ModelInput } from '@trohde/capviz'
+import { inFull, isoDay } from './dates.js'
 import { el, plural, toast } from './dom.js'
 import type { Line } from './line.js'
 import type { Side } from './side.js'
@@ -121,6 +122,8 @@ export const changes = (before: ModelInput, after: ModelInput) =>
 /** The difference as a short text: `12 values, 3 moved`. */
 export function inWords(before: ModelInput, after: ModelInput, { parts } = changes(before, after)) {
   if (parts.length) return parts.join(', ')
+  if (after.asOf && before.asOf !== after.asOf)
+    return 'Values of ' + inFull(isoDay(after.asOf) ?? after.asOf)
   return same(bare(before), bare(after)) ? 'No changes' : 'Small changes, such as the order or a text'
 }
 
@@ -387,6 +390,7 @@ export class Versions {
             act(auto ? 'Give it a name' : 'Rename', 'r', () => this.rename(v)),
             act('Remove', 'x', () => void this.drop(v)),
           ),
+          v.asOf && el('p', {}, 'Values of ' + inFull(v.asOf)),
           el('div', { class: 'vs-lines', 'data-lines': v.id }, el('p', {}, 'Atlas compares it with now')),
         ),
     )

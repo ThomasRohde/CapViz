@@ -183,7 +183,7 @@ try {
   const mail = await text(page, 'pre')
   assert.match(
     mail,
-    /^Bank, update of .+\nFrom: december\.json\n30 new, 14 gone, 39 renamed, 24 moved\. Maturity: 200 changed\./,
+    /^Bank, update of .+\nFrom: december\.json, values of \d+ \w+ \d{4}\n30 new, 14 gone, 39 renamed, 24 moved\. Maturity: 200 changed\./,
   )
   assert.match(mail, /\nCapabilities: 3,074 to 3,090\n/)
   assert.match(mail, /\nNew \(30\)\n- /)
@@ -351,6 +351,15 @@ try {
   assert.deepEqual((await counts()).slice(0, 2), ['second.json: 10', 'second.json, as it came: 9'])
   await update(json('second.json', second))
   assert.equal(await text(months, '.up-lead'), '2 decisions for you in second.json')
+
+  // The model remembers from when its values are. A newer date is a reason to take a file without a change.
+  const from = months.locator('#update .as-of input')
+  const now = await from.inputValue()
+  assert.equal(now, await months.evaluate(() => new Date().toLocaleDateString('sv')))
+  assert.equal(await months.evaluate(() => window.atlasApp.work.model.asOf), now)
+  await from.fill('2020-02-29')
+  assert.equal(await text(months, '#up-take'), 'Take the new date')
+  await from.fill(now)
 
   // Only "Your change" is also an answer. The next file does not ask the same again.
   const mine = months.locator('.up-pick', { hasText: /Your change|Keep/ })

@@ -531,7 +531,7 @@
   font-size: 14.5px;
 }
 .own-name input {
-  width: 300px;
+  width: 270px;
   height: 36px;
   padding: 0 10px;
   border: 1px solid var(--page-rule);
@@ -619,7 +619,10 @@
     grid-area: 1 / 2;
   }
   .own-name {
-    grid-area: 2 / 1;
+    grid-area: 2 / 1 / auto / -1;
+  }
+  .own-foot .as-of {
+    grid-area: 3 / 1;
   }
   .own-name span {
     display: none;
