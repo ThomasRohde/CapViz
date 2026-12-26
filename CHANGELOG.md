@@ -13,11 +13,14 @@ Atlas is now a place to keep your model, and not only to look at it. There are n
 - **Keep it.** Atlas stores all your models in the browser, with versions that you can compare and go back to. A model can also live in a file that two computers use, and you can download a backup.
 - **Start one.** From an example of your line of business, from a list of names, or empty.
 - **Know its date.** Each model has the date of its values. Projects that ended and old values count from it.
+- **Send what you see.** The slide, the deck and the page have the headline, the level, the capability and the filter of the screen. A list of up to 60 capabilities has [its own map](docs/atlas.md#questions-and-answers) with only these.
+- **No wait.** From level 2 to 2,230 boxes takes half a second, and not six.
 
 **The library**
 
 - [`planUpdate`, `applyPlan`, `nextBase`, `mergeModels`](docs/library.md#update-a-model-from-a-newer-file) bring a newer file into a model. `applyEdits` changes a model with data, and `checkModel` finds what is wrong in it.
 - `openFile` gives [a `reading`](docs/model.md#the-reading-and-its-questions): what CapViz understood in each sheet and column, and its questions. Give your answers in `plan`.
+- `onlyScene` draws the map with only the capabilities of a filter, `careOf` tells what a person cannot read on a slide, and `reviewDeck` has the state `look` for a title in your own words when the number of CapViz is different now.
 - `modelCount` gives the size of a model in words. `createAtlas` has the option `now` for a model without a date.
 
 **When you update**
