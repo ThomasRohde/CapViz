@@ -482,6 +482,17 @@ function corrected(w: string, others: readonly string[]): string | undefined {
   return best
 }
 
+/** The question in lower case and with the correct spelling, but with all its words, also the small ones. */
+export function spelled(question: string, full: readonly string[] = []): string[] {
+  return (letters(question).match(/[\p{L}\p{N}]+(?:[.,]\d+)?%?|[<>≤≥]=?/gu) ?? []).map((raw) => {
+    const w = raw.toLowerCase()
+    const s = stem(w)
+    return small.has(w) || isKnown(s) || isNeutral(s) ? w : (corrected(w, full) ?? w)
+  })
+}
+/** Does this word say nothing about what the question wants? */
+export const isQuiet = (w: string) => small.has(w) || isNeutral(stem(w))
+
 /** Read the words of a question. `names` holds the words in the names of the model, in full. */
 export function read(
   question: string,

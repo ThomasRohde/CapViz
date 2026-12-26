@@ -1,0 +1,253 @@
+import type { Atlas } from '../model/atlas.js'
+import type { Item, ItemSet, Measure, Node } from '../model/types.js'
+import { inside } from './filter-columns.js'
+import { dateText, withUnit } from './filter-read.js'
+import { many, number } from './say.js'
+
+// The rows and the columns of a pivot table: things such as the domains, the owners or the projects, and an amount of
+// each one. Each question for a largest, a smallest, a total or a limit is one of these tables.
+
+/** One thing that can have an amount: a domain, a capability, an owner, a project. */
+export interface Thing {
+  name: string
+  /** The capabilities at the lowest level that belong to it. */
+  leaves: readonly Node[]
+  node?: Node
+  item?: Item
+}
+/** All things of one kind. */
+export interface Things {
+  one: string
+  more: string
+  list: readonly Thing[]
+  set?: ItemSet
+}
+
+/** An amount that each thing can have. */
+export interface Amount {
+  /** In a sentence: `mean maturity`, `run cost 2026`, `capabilities`. */
+  label: string
+  /** The title of its column. */
+  title: string
+  kind: 'sum' | 'mean' | 'count' | 'date'
+  measure?: Measure
+  /** What a count counts, when it is not the capabilities. */
+  counts?: Things
+  /** For a scale, its two ends. */
+  scale?: readonly [number, number]
+  /** True when a thing gets an equal part of what it shares with others of its kind. */
+  parts?: boolean
+  /** The amount comes from the list of the things, and not from their capabilities. */
+  own?: boolean
+  of(thing: Thing): number | undefined
+  /** The amount without equal parts. */
+  full?(thing: Thing): number | undefined
+  says(v: number): string
+}
+
+/** What a person can call the items of a set. The first two words are for a sentence. */
+const calls: Readonly<Record<string, readonly [one: string, more: string, words: string]>> = {
+  units: [
+    'owner',
+    'owners',
+    'owners?|managers?|(?:business |organi[sz]ation(?:al)? )?units?|teams?|departments?|leaders?|persons?',
+  ],
+  systems: [
+    'system',
+    'systems',
+    'systems?|applications?|apps?|software|tools?|platforms?|technolog(?:y|ies)',
+  ],
+  products: ['product', 'products', 'products?|services?|offerings?'],
+  journeys: ['journey', 'journeys', '(?:customer )?journeys?|process(?:es)?'],
+  programmes: ['project', 'projects', '(?:change )?(?:projects?|programmes?|programs?|initiatives?)'],
+  goals: ['goal', 'goals', '(?:strategic )?(?:goals?|objectives?)'],
+}
+const escape = (s: string) => s.replace(/[^\p{L}\p{N} ]/gu, '\\$&').toLowerCase()
+const singular = (s: string) => s.replace(/([^aeiou])ies$/i, '$1y').replace(/([^su])s$/i, '$1')
+
+/** The words for the items of a set, as a part of a regular expression. */
+export function wordsOf(set: ItemSet): string {
+  const own = [set.label, singular(set.label)].map(escape).filter((s) => s.length > 2)
+  return [...own, ...(calls[set.role ?? ''] ? [calls[set.role!][2]] : [])].join('|')
+}
+/** The role that a word asks for, also when the model has no such set. */
+export const roleAsked = (word: string) =>
+  Object.keys(calls).find((r) => new RegExp(`^(?:${calls[r][2]})$`, 'i').test(word))
+
+const leavesOf = (nodes: readonly Node[]) => [...new Set(nodes.flatMap((n) => n.leaves))]
+
+export function itemsOf(set: ItemSet, atlas: Atlas): Things {
+  const [one, more] = /s$/.test(set.label)
+    ? [singular(set.label), set.label].map(inside)
+    : (calls[set.role ?? ''] ?? [set.label, set.label + 's'].map(inside))
+  return atlas.memo('things ' + set.id, () => ({
+    one,
+    more,
+    set,
+    list: set.items.map((item) => ({ name: item.name, leaves: leavesOf(item.nodes), item })),
+  }))
+}
+const nodesOf = (nodes: readonly Node[], one: string, more = one + 's'): Things => ({
+  one,
+  more,
+  list: nodes.map((node) => ({ name: node.name, leaves: node.leaves, node })),
+})
+export const domainsOf = (atlas: Atlas) => nodesOf(atlas.domains, 'domain')
+export const lowestOf = (atlas: Atlas, inside?: Node) =>
+  nodesOf(inside?.leaves ?? atlas.leaves, 'capability', 'capabilities')
+export const partsOf = (node: Node) =>
+  nodesOf(node.children.length ? node.children : [node], `part of ${node.name}`, `parts of ${node.name}`)
+export function levelOf(atlas: Atlas, level: number): Things | undefined {
+  const nodes = atlas.nodes.filter((n) => n.depth === level && !n.implicit)
+  if (!nodes.length) return undefined
+  return level === 1 && atlas.domains.length === nodes.length
+    ? domainsOf(atlas)
+    : nodesOf(nodes, `capability at level ${level}`, `capabilities at level ${level}`)
+}
+
+const plus = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
+const tidy = (v: number) => Number(v.toFixed(2))
+
+/** In how many things of the same kind each capability is. */
+const timesIn = (set: ItemSet, atlas: Atlas): ReadonlyMap<string, number> =>
+  atlas.memo('times in ' + set.id, () => {
+    const out = new Map<string, number>()
+    for (const { leaves } of itemsOf(set, atlas).list)
+      for (const l of leaves) out.set(l.id, (out.get(l.id) ?? 0) + 1)
+    return out
+  })
+/** The capabilities of a thing that others of its kind have too. */
+export const sharedOf = ({ leaves }: Thing, set: ItemSet, atlas: Atlas) => {
+  const times = timesIn(set, atlas)
+  return leaves.filter((l) => times.get(l.id)! > 1)
+}
+
+/** An attribute of the capabilities, added up or as a mean. A pool keeps only the capabilities of one part. */
+export function measured(atlas: Atlas, m: Measure, things: Things, pool?: ReadonlySet<string>): Amount {
+  const sum = m.aggregate === 'sum'
+  const name = inside(m.label)
+  const { set } = things
+  const single = things.list.every((t) => t.node && !t.node.children.length)
+  const values = (t: Thing, part: boolean) => {
+    const times = part && set ? timesIn(set, atlas) : undefined
+    return t.leaves.flatMap((l) => {
+      const v = !pool || pool.has(l.id) ? atlas.number(m, l) : undefined
+      return v === undefined ? [] : [v / (times?.get(l.id) ?? 1)]
+    })
+  }
+  const of = (t: Thing, part: boolean) => {
+    if (t.node && !pool) return atlas.number(m, t.node)
+    const list = values(t, part)
+    return list.length ? plus(list) / (sum ? 1 : list.length) : undefined
+  }
+  const parts = sum && !!set && things.list.some((t) => sharedOf(t, set, atlas).length)
+  return {
+    label: sum || single ? name : `mean ${name.replace(/^mean /, '')}`,
+    title: (sum || single ? m.label : `Mean ${name}`) + (m.unit && ` (${m.unit})`),
+    kind: sum ? 'sum' : 'mean',
+    measure: m,
+    ...(!sum && { scale: m.domain }),
+    parts,
+    of: (t) => of(t, sum),
+    ...(parts && { full: (t: Thing) => of(t, false) }),
+    says: (v) => withUnit(tidy(v), m.unit),
+  }
+}
+
+/** How far the things are from their target. */
+export function gapOf(atlas: Atlas, things: Things, pool?: ReadonlySet<string>): Amount | undefined {
+  const role = (r: string) => [...atlas.measures.values()].find((m) => m.role === r && m.type === 'number')
+  const [now, target] = [role('maturity'), role('target')]
+  if (!now || !target) return undefined
+  const single = things.list.every((t) => t.node && !t.node.children.length)
+  return {
+    label: `${single ? '' : 'mean '}gap to the target`,
+    title: `${single ? 'Gap' : 'Mean gap'} to the target`,
+    kind: 'mean',
+    measure: now,
+    of(t) {
+      if (t.node && !pool) return atlas.gap(now, target, t.node)
+      const list = t.leaves.flatMap((l) =>
+        !pool || pool.has(l.id) ? (atlas.gap(now, target, l) ?? []) : [],
+      )
+      return list.length ? plus(list) / list.length : undefined
+    },
+    says: (v) => number2(v),
+  }
+}
+const number2 = (v: number) => withUnit(tidy(v), '')
+
+/** How many capabilities a thing has. */
+export const capabilitiesOf = (pool?: ReadonlySet<string>): Amount => ({
+  label: 'capabilities',
+  title: 'Capabilities',
+  kind: 'count',
+  of: ({ leaves }) => (pool ? leaves.filter((l) => pool.has(l.id)).length : leaves.length),
+  says: number,
+})
+/** How many items of a set a thing has, such as the systems of a domain. */
+export function countOf(counts: Things, pool?: ReadonlySet<string>): Amount {
+  return {
+    label: counts.more,
+    title: counts.more[0].toUpperCase() + counts.more.slice(1),
+    kind: 'count',
+    counts,
+    of({ leaves }) {
+      const own = new Set(leaves.filter((l) => !pool || pool.has(l.id)))
+      return counts.list.filter((c) => c.leaves.some((l) => own.has(l))).length
+    },
+    says: number,
+  }
+}
+
+/** A column of the list itself, such as the budget of each project. The unit stands after its name. */
+export interface OwnColumn {
+  key: string
+  label: string
+  unit: string
+}
+export function columnsOfItems(set: ItemSet, atlas: Atlas): OwnColumn[] {
+  return atlas.memo('columns of ' + set.id, () => {
+    const keys = new Set(
+      set.items.flatMap((i) =>
+        Object.entries(i.data).flatMap(([k, v]) => (typeof v === 'number' ? [k] : [])),
+      ),
+    )
+    return [...keys].map((key) => {
+      const [, label = key, unit = ''] = /^(.*\S) *\(([^()]+)\)$/.exec(key) ?? []
+      return { key, label, unit }
+    })
+  })
+}
+/** A number of the items themselves. */
+export const ownAmount = ({ key, label, unit }: OwnColumn): Amount => ({
+  label: inside(label),
+  title: key,
+  kind: 'sum',
+  own: true,
+  of({ item }) {
+    const v = item?.data[key]
+    return typeof v === 'number' && Number.isFinite(v) ? v : undefined
+  },
+  says: (v) => withUnit(tidy(v), unit),
+})
+
+/** The start or the end of an item, as months since the year 0. A system has the end of its support there. */
+export function dateOf(set: ItemSet, which: 'start' | 'end'): Amount | undefined {
+  if (!set.dated || !set.items.some((i) => i[which] !== undefined)) return undefined
+  const label = which === 'end' && set.role === 'systems' ? 'end of support' : which
+  return {
+    label,
+    title: label[0].toUpperCase() + label.slice(1),
+    kind: 'date',
+    own: true,
+    of: ({ item }) => item?.[which],
+    says: () => '',
+  }
+}
+/** The date as the file has it. */
+export const dateIn = ({ item }: Thing, which: 'start' | 'end') => String(item?.data[which] ?? '')
+export const dateSaid = (thing: Thing, which: 'start' | 'end') => dateText(dateIn(thing, which))
+
+/** `12 domains`, or `1 domain`. */
+export const counted = (n: number, { one, more }: Pick<Things, 'one' | 'more'>) => many(n, one, more)

@@ -6,7 +6,7 @@ import { inside, maybeColumn, namesOf } from './filter-columns.js'
 import { withUnit } from './filter-read.js'
 import { lastLevel } from './filter.js'
 import { listed, many, number, percent } from './say.js'
-import type { Headline, ProofRow } from './types.js'
+import type { Fact, Headline, ProofRow } from './types.js'
 
 // Some questions want one number: `What is our total cost?`, `How many owners do we have?` No picture has this number
 // as its answer, so CapViz tells it first, and the picture comes after it.
@@ -52,7 +52,7 @@ const missing = (leaves: readonly Node[], known: number) => {
     : ''
 }
 
-function valueFact(atlas: Atlas, m: Measure, whole: Whole): Headline | undefined {
+function valueFact(atlas: Atlas, m: Measure, whole: Whole): (Headline & { measure: string }) | undefined {
   const values = whole.leaves.flatMap((n) => {
     const v = atlas.number(m, n)
     return v === undefined ? [] : [v]
@@ -84,6 +84,7 @@ function valueFact(atlas: Atlas, m: Measure, whole: Whole): Headline | undefined
     : `The mean ${label(m).replace(/^mean /, '')}${of} is ${amount(m, v)}`
   return {
     text,
+    measure: m.id,
     nodes: node ? [node.id] : [],
     proof: {
       how:
@@ -160,8 +161,30 @@ export function factIn(
   ideas: ReadonlySet<string>,
   names: readonly Match[],
   named: readonly (Measure | ItemSet)[],
+  atlas: Atlas,
+): Fact | undefined {
+  const found = numberIn(question, ideas, names, named, atlas)
+  if (!found) return undefined
+  const { measure, ...fact } = found
+  const [node] = names.flatMap((n) => (n.is.kind === 'item' ? [] : [n.is.node]))
+  return {
+    ...fact,
+    look: {
+      view: 'map',
+      ...(measure && { encode: { color: measure } }),
+      ...(node && fact.nodes.length && { focus: node.id }),
+      asked: question,
+    },
+  }
+}
+
+function numberIn(
+  question: string,
+  ideas: ReadonlySet<string>,
+  names: readonly Match[],
+  named: readonly (Measure | ItemSet)[],
   given: Atlas,
-): Headline | undefined {
+): (Headline & { measure?: string }) | undefined {
   if (others.test(question)) return undefined
   const atlas = lastLevel(given)
   const measures = [...atlas.measures.values()].filter((m) => m.coverage > 0 && m.type === 'number')

@@ -11,6 +11,7 @@ import type { ThemeInput } from '../scene/theme.js'
 import { viewOf } from '../views/index.js'
 import { Data, support } from '../views/view.js'
 import type { Support, View } from '../views/view.js'
+import { factOf } from './ask.js'
 import { filterOf, find, marksOf } from './filter.js'
 import { headlines } from './headline.js'
 import { many, number } from './say.js'
@@ -200,16 +201,19 @@ function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
   const { full } = atlas
   const pictures = kept.get(full) ?? new Map<string, Drawn>()
   kept.set(full, pictures)
-  const { view, params, encode, focus, detail, where, finding } = look
+  const { view, params, encode, focus, detail, where, finding, asked } = look
   const { theme } = paper
   const place = placeOf(look, paper)
-  const key = JSON.stringify([view, params, encode, focus, detail, where, finding, place, theme])
+  const key = JSON.stringify([view, params, encode, focus, detail, where, finding, asked, place, theme])
   let drawn = pictures.get(key)
   if (!drawn) {
     const part = partOf(full, look)
     const found = where === undefined ? undefined : find(filterOf(where, part), part)
     const told = sentenceFor(part, look)
-    const marked = told?.nodes ?? found?.ids
+    const fact = asked === undefined ? undefined : factOf(asked, full)
+    // The opened part is all that the picture has, so a mark on it tells nothing.
+    const own = fact?.nodes.filter((id) => id !== focus)
+    const marked = told?.nodes ?? found?.ids ?? (own?.length ? own : undefined)
     // A slide of a company can have less room. It still shows the level of a usual slide, because the headline has
     // the numbers of that level.
     const usual = place.width === slideSize.width && place.height === slideSize.height
@@ -228,6 +232,7 @@ function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
       hard: hardOf(scene, place),
       headlines: [
         ...(told ? [told] : []),
+        ...(fact ? [fact] : []),
         ...(found?.of ? [foundLine(found, scene.atlas)] : []),
         ...agreeing(headlines(scene), scene),
       ],

@@ -62,6 +62,19 @@ export interface Look {
   where?: string
   /** Mark the capabilities of this sentence in the findings of the picture, in place of the filter. 1 is the first one. */
   finding?: number
+  /**
+   * The question whose fact is the headline of the picture, such as `What does Payments cost?` CapViz asks it again with
+   * new data, so the slide has the number of now.
+   */
+  asked?: string
+}
+
+/**
+ * The number, the name or the ranking that a question asks for. `look` is the picture that shows it, and it has the
+ * question in it. So `{ id, headline: fact.text, ...fact.look }` is a complete slide.
+ */
+export interface Fact extends Headline {
+  look: Look
 }
 
 /** One view that can answer a question. */
@@ -97,10 +110,10 @@ export interface Asked {
    */
   lacks?: string
   /**
-   * The one number that the question asks for, such as `The total run cost is 1,457.68 EUR m`. It is the answer, so show
-   * it first, with its proof. The answers below it have the pictures that tell more.
+   * The one number that the question asks for, such as `The total run cost is 1,457.68 EUR m`, or the best of a ranking.
+   * It is the answer, so show it first, with its proof. The answers below it have the pictures that tell more.
    */
-  fact?: Headline
+  fact?: Fact
   /** The best one first. A view without its data comes last. */
   answers: readonly Answer[]
   /** The views that answer together, when no single view shows all parts of the question. */

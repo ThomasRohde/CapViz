@@ -11,11 +11,12 @@ import type { Word } from './ask-words.js'
 import { countIn, hoursIn, levelIn, monthIn, named, namesOf } from './ask-names.js'
 import type { Match } from './ask-names.js'
 import { factIn } from './ask-facts.js'
+import { tableFact } from './ask-table.js'
 import { lacksIn } from './ask-lacks.js'
 import { doubts } from './doubts.js'
-import { filterOf, find, wordsToFilter } from './filter.js'
+import { filterOf, find, lastLevel, wordsToFilter } from './filter.js'
 import { many } from './say.js'
-import type { Answer, Asked } from './types.js'
+import type { Answer, Asked, Fact } from './types.js'
 import { words as notes } from './words.js'
 
 export { questionIn } from './ask-order.js'
@@ -407,6 +408,39 @@ function togetherFor(every: readonly Ranked[], roles: readonly string[], limit: 
   return out.length > 1 ? out : []
 }
 
+/** The number, the name or the ranking that a question asks for. `sure` is true when each word of the question is in it. */
+function factFor(
+  question: string,
+  words: readonly Word[],
+  u: Understood,
+  given: Atlas,
+): (Fact & { sure?: boolean }) | undefined {
+  const atlas = lastLevel(given)
+  const raw = u.names.map((n) => n.at.map((i) => words[i].raw))
+  const sure = tableFact(question, u.names, raw, atlas, namesOf(atlas).words)
+  if (sure) return { ...sure, sure: true }
+  return wordsToFilter(question, atlas) || strange(words, u).length
+    ? undefined
+    : factIn(question, u.ideas, u.names, u.columns, given)
+}
+
+/**
+ * The fact that a question asks for, without its views. A slide keeps the question, so that it has the number of the
+ * new data later. The same question and model give the same fact again.
+ */
+export function factOf(question: string, atlas: Atlas): Fact | undefined {
+  const { full } = atlas
+  return full.memo('fact ' + question, () => {
+    const { words, u } = understand(question, full)
+    const names = new Set(u.names.flatMap((n) => n.at))
+    const plain = words.map((w, i) => (names.has(i) ? '-' : w.text)).join(' ')
+    const found = lacksIn(plain, u.ideas, full) ? undefined : factFor(question, words, u, full)
+    if (!found) return undefined
+    const { sure: _, ...fact } = found
+    return fact
+  })
+}
+
 /** Find the views that answer a question in the words of a person. Without a model, it looks at the words only. */
 export function ask(question: string, atlas?: Atlas, options: AskOptions = {}): Asked {
   const limit = options.limit ?? 5
@@ -417,11 +451,8 @@ export function ask(question: string, atlas?: Atlas, options: AskOptions = {}): 
   const unknown = atlas ? strange(words, u) : []
   if (!u.names.length) u.missing = unknown.find((x) => about(question, x))
   // The filter tells which capabilities a question like `only the weak ones of Anna` wants.
-  const filter = atlas && !u.ideas.has('fail') ? wordsToFilter(question, atlas) : undefined
-  const fact =
-    atlas && !filter && !lacks && !unknown.length
-      ? factIn(question, u.ideas, u.names, u.columns, atlas)
-      : undefined
+  const fact = atlas && !lacks ? factFor(question, words, u, atlas) : undefined
+  const filter = atlas && !u.ideas.has('fail') && !fact?.sure ? wordsToFilter(question, atlas) : undefined
   const every = ranked(question, topic, u, !!filter, options.family)
   const isReady = (view: View) => !atlas || support(atlas, view).ready
   const together = togetherFor(
@@ -467,9 +498,10 @@ export function ask(question: string, atlas?: Atlas, options: AskOptions = {}): 
       used,
       atlas,
     ),
-    ...(unknown.length && { unknown }),
+    // A fact that has all words of the question knows them all.
+    ...(unknown.length && !fact?.sure && { unknown }),
     ...(lacks && { lacks }),
-    ...(fact && { fact }),
+    ...(fact && { fact: { text: fact.text, nodes: fact.nodes, proof: fact.proof, look: fact.look } }),
     answers: answers.slice(0, Math.max(limit, together.length)),
     ...(together.length && { together: together.map((x) => x.view.id) }),
   }
