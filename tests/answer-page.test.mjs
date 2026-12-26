@@ -71,7 +71,10 @@ test('an opened part has the numbers of the sender in the page, or its picture i
   const atlas = createAtlas(bank)
   const size = { width: 1000, height: 592, uid: 'x' }
   const written = (scene) => [...toSvg(scene).matchAll(/<(?:text|tspan)[^>]*>([^<]+)/g)].map((m) => m[1])
-  const told = (scene, slide) => [scene.findings.map((f) => f.text), slide?.beyond ?? []].flat().sort()
+  // The page shows the sentence of the sender about the new columns, and not the one of its file.
+  const own = (f, slide) => !(slide?.beyond?.startsWith('Only in') && f.text.startsWith('Only in'))
+  const told = (scene, slide) =>
+    [scene.findings.filter((f) => own(f, slide)).map((f) => f.text), slide?.beyond ?? []].flat().sort()
   const owners = new Set([...atlas.sets.values()].flatMap((s) => s.items.map((i) => i.name)))
   // The numbers of these pictures follow links out of the part. The others have the same numbers without them.
   const follows = ['shockwave', 'outage', 'compass', 'iceberg', 'clockwork', 'autumn', 'arrivals', 'ascent']
@@ -118,6 +121,18 @@ test('an opened part has the numbers of the sender in the page, or its picture i
       }
     }
   assert.ok(seen > 240 && shorter < 6, `${seen} pictures, ${shorter} with a shorter legend`)
+})
+
+test('the page of a redline names the new columns of the sender, and not only the ones in its file', () => {
+  const box = (id, more = {}) => ({ id, name: `Box ${id}`, ...more })
+  const model = {
+    capabilities: [box('a', { cost: 1, risk: 2, size: 3, age: 4, score: 5 }), box('b')],
+    baseline: { capabilities: [box('a')] },
+  }
+  const page = deckPage(kit, model, deck(slide('redline')))
+  const { slides, model: file } = inside(page)
+  assert.equal(slides[0].beyond, 'Only in this version: Cost, Risk, Size and 2 more.')
+  assert.ok(!JSON.stringify(file).includes('score'))
 })
 
 test('a column that no slide uses is not in the file, and what is in it has a name', () => {

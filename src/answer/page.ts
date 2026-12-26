@@ -120,6 +120,8 @@ const proofOf = ({ how, columns, rows, more }: Proof): PageProof => ({
 const patterned = new Set(['ladders', 'jigsaw'])
 /** This sentence counts links that a file with one part does not have. The picture shows none of them. */
 const leaves = / links? goe?s? between .* and the rest of the model\. This picture does not show /
+/** This sentence names the columns that the earlier version does not have, and a file has only some of them. */
+const fresh = /^Only in this version: /
 /** The most rows of a list with marked capabilities. The page counts the others. */
 const most = 60
 
@@ -266,7 +268,11 @@ export function compose(
     // The headline can count what the filter finds. Then the list of the marked capabilities is its proof.
     const counts = found?.of && bare(foundLine(found, first[i].atlas).text) === bare(s.headline)
     const best = counts ? undefined : (mine ?? told ?? lines[0])
-    const beyond = first[i].findings.find((f) => leaves.test(f.text))?.text
+    const lacks = (f: { text: string }) =>
+      leaves.test(f.text)
+        ? !scene.findings.some((x) => leaves.test(x.text))
+        : fresh.test(f.text) && !scene.findings.some((x) => x.text === f.text)
+    const beyond = first[i].findings.find(lacks)?.text
     return {
       id: s.id,
       view: view.id,
@@ -278,7 +284,7 @@ export function compose(
       doubts: doubts(scene.atlas, view, scene.support),
       nodes: (mine ?? told)?.nodes ?? (counts ? found.ids : []),
       ...(first[i].description !== scene.description && { about: first[i].description }),
-      ...(beyond && !scene.findings.some((f) => leaves.test(f.text)) && { beyond }),
+      ...(beyond && { beyond }),
       look: { ...look, focus: look.focus ?? null },
       ...(s.look.finding !== undefined && {
         marks: told?.nodes ?? [],

@@ -46,7 +46,10 @@ export interface PageSlide {
    * the file does not have, such as the kinds of facts without a tray in the jigsaw.
    */
   about?: string
-  /** What the picture says about the links that leave the part in the file. The file does not have those links. */
+  /**
+   * A sentence of the picture of the sender about data that is not in the file: the links that leave its part, or
+   * the names of all new columns.
+   */
   beyond?: string
 }
 export interface PageData {
@@ -312,11 +315,16 @@ export function read(data: PageData, load: Load): void {
     return b
   }
 
+  /** The file has only some of the new columns, so its own sentence about them has a number that is too small. */
+  const fresh = 'Only in this version: '
+  const known = ({ findings }: Scene, { beyond }: PageSlide) =>
+    findings.filter((f) => !(beyond?.startsWith(fresh) && f.text.startsWith(fresh)))
+
   /** The findings of the picture as it is now. */
   function tell(scene: Scene | null) {
     const { texts } = now!
     const own = kind !== 'views' && !!texts?.length && !different
-    const findings = own ? [] : (scene?.findings ?? []).filter((f) => different || !repeats(f.text, now!))
+    const findings = own ? [] : (scene ? known(scene, now!) : []).filter((f) => different || !repeats(f.text, now!))
     if (!own && !different && now!.beyond) findings.push({ text: now!.beyond, nodes: [] })
     get('findings-title').textContent = different ? 'What the picture says now' : 'What the data says'
     get('findings-title').hidden = !own && !findings.length
@@ -699,7 +707,7 @@ export function read(data: PageData, load: Load): void {
     return {
       ...scene,
       ...(s.about !== undefined && { description: s.about }),
-      ...(s.beyond && { findings: [...scene.findings, { text: s.beyond, nodes: [] }] }),
+      ...(s.beyond && { findings: [...known(scene, s), { text: s.beyond, nodes: [] }] }),
     }
   }
   addEventListener('beforeprint', () => {
