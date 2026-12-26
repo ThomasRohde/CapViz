@@ -235,7 +235,7 @@ export function say(c: Context, all: Kinds, chosen: Fact | undefined) {
   c.findings.splice(4)
 }
 
-function sentences(c: Context, { facts, bare, absent }: Kinds, chosen: Fact | undefined) {
+function sentences(c: Context, { facts, bare, texts, absent }: Kinds, chosen: Fact | undefined) {
   const only = chosen ?? (facts.length === 1 ? facts[0] : undefined)
   const all = allLowest(c)
   const total = all.length
@@ -248,7 +248,7 @@ function sentences(c: Context, { facts, bare, absent }: Kinds, chosen: Fact | un
   if (bare) {
     c.find(
       part +
-        ' has only the names of its ' +
+        (texts ? ' has only names and texts for its ' : ' has only the names of its ') +
         capabilities(total) +
         '. Give each one an owner and a maturity first: most views need them.',
       c.atlas.domains,
