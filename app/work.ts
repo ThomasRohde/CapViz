@@ -741,7 +741,8 @@ export class Work {
   /** Keep a version, but not two times the same one. */
   private async once(name: string, model: ModelInput, extra: Card['extra']) {
     for (const v of (await this.versions()).slice(0, 4))
-      if (v.why === 'update' && same(await this.body(v.id), model)) return v
+      if (v.why === 'update' && same(v.extra ?? {}, extra ?? {}) && same(await this.body(v.id), model))
+        return v
     return this.record(this.id, name, 'update', model, undefined, Date.now(), extra)
   }
 

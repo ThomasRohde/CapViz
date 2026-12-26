@@ -809,6 +809,27 @@ try {
       await until(p, async (way) => window.atlasApp.work.card.plan?.answers.cost === way, plan.answers.cost)
       await stays(p, 'Saved in the file')
     }
+    // Only what stands beside the model is different. Each state is still a version.
+    await p.evaluate(() => window.atlasApp.work.extra.set('ignore', ['mine']))
+    await p.waitForTimeout(1500)
+    await stays(p, 'Saved in the file')
+    const [equal, link] = await p.evaluate(async () => {
+      const h = await (await navigator.storage.getDirectory()).getFileHandle('c.capviz.json')
+      const { atlas, ...model } = JSON.parse(await (await h.getFile()).text())
+      return [model, atlas]
+    })
+    assert.deepEqual(link.extra.ignore, ['mine'])
+    link.trail.splice(-1, 1, 'w-0a0b0c0d0f09')
+    link.extra.ignore = ['theirs']
+    await put(p, 'c.capviz.json', JSON.stringify({ ...equal, atlas: link }))
+    await look(p)
+    await p.waitForSelector('.two[open]')
+    await p.click('text=Use mine')
+    const beside = await until(p, async () => {
+      const all = (await window.atlasApp.work.versions()).flatMap((v) => v.extra?.ignore ?? [])
+      return all.length > 1 && all
+    })
+    assert.deepEqual(beside.sort(), ['mine', 'theirs'])
     await c.close()
   }
 
