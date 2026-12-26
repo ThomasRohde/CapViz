@@ -1213,7 +1213,7 @@ test('the last level can have any heading, and a date, a number or a person is n
   const { asked } = await read(rows)
   assert.equal(
     asked['level:which'].text,
-    'CapViz does not know the heading Detail. It reads the column as level 5',
+    'CapViz does not know the heading Detail. CapViz reads it as level 5',
   )
   const [five, four] = asked['level:which'].choices
   assert.deepEqual([five.gives, four.gives], ['60 capabilities on 5 levels', '44 capabilities on 4 levels'])
@@ -1268,4 +1268,55 @@ test('persons are no level, also below headings that CapViz does not know', asyn
   const theme = await read(sheet('Map', [['Theme', 'Capability', 'Maturity', 'Cost', 'Owner'], ...rows]))
   assert.deepEqual(paths(theme.model).slice(0, 4), places)
   assert.deepEqual(asks(theme.reading), ['level:which'])
+})
+
+test('a pasted outline keeps all names, also names such as Risk, Cost and People', async () => {
+  const of = async (text) => {
+    const { model, reading } = await openFile(text)
+    return { names: flat(model).map((n) => n.depth + n.name), reading }
+  }
+  const outline =
+    'Sales\n  Pricing\n  Quotes\nFinance\n  Accounting\n  Risk\nOperations\n  Planning\n  Delivery'
+  const want = ['1Sales', '2Pricing', '2Quotes', '1Finance', '2Accounting', '2Risk', '1Operations']
+  assert.deepEqual((await of(outline)).names, [...want, '2Planning', '2Delivery'])
+  assert.deepEqual((await of(outline.replaceAll('  ', '\t'))).names, [...want, '2Planning', '2Delivery'])
+  for (const word of ['Risk', 'Cost', 'People', 'Systems', 'Budget', 'Goals', 'Maturity']) {
+    // At the start, in the middle and at the end, with and without levels.
+    for (const lines of [
+      [word, '  Hiring', '  Payroll', 'Finance', '  Tax'],
+      ['Finance', '  Tax', word, '  Hiring'],
+      ['Finance', '  Tax', 'Sales', `  ${word}`],
+      ['Finance', `  ${word}`, '    Tax', '    Audit', 'Sales', '  Quotes'],
+    ])
+      assert.deepEqual(
+        (await of(lines.join('\n'))).names.map((n) => n.slice(1)),
+        lines.map((l) => l.trim()),
+        lines.join('|'),
+      )
+    const flatList = await of(['Pricing', 'Quotes', word, 'Planning', 'Delivery'].join('\n'))
+    assert.equal(flatList.names.length, 5, word)
+    // Two columns without headings, and the first word of the list comes again.
+    const two = await of(`${word}\tTax\n${word}\tAudit\nSales\tPricing\nSales\tQuotes`)
+    assert.deepEqual(two.names, ['1' + word, '2Tax', '2Audit', '1Sales', '2Pricing', '2Quotes'], word)
+  }
+  // It can also be headings. Then a person must tell.
+  const unclear = await of('Risk\tCost\nSales\tPricing\nFinance\tTax')
+  assert.ok(asks(unclear.reading).includes('rows:heading'))
+})
+
+test('a title above the headings is no part of the list, and all other rows above them are told', async () => {
+  const list = [
+    ['Domain', 'Capability', 'Cost'],
+    ['Sales', 'Pricing', 3],
+    ['Sales', 'Quotes', 4],
+  ]
+  const titled = await read(sheet('Map', [['Our map'], ['Version 3'], [], ...list]))
+  assert.equal(titled.model.name, 'Our map')
+  assert.deepEqual(titled.reading.questions, [])
+  const single = await read(sheet('Map', [['Our map'], [], ['Capability'], ['Pricing'], ['Quotes']]))
+  assert.deepEqual(paths(single.model), ['Pricing', 'Quotes'])
+  const more = await read(sheet('Map', [['Finance', 'Tax', 5], ['Finance', 'Audit', 6], ...list]))
+  assert.equal(more.asked['rows:notes'].count, 2)
+  assert.match(more.asked['rows:notes'].text, /^2 rows are above or below the list/)
+  assert.equal(more.asked['rows:notes'].examples[0].from, 'Finance, Tax, 5')
 })

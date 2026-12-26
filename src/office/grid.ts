@@ -17,11 +17,22 @@ export const tooLarge = (name: string) =>
 export const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 const weights = { level: 4, parent: 3, id: 1, needs: 2, measure: 2, set: 2 }
 
+/** The most rows with a title and notes above the names of the columns. */
+const notes = 4
+
 /** The row that has the names of the columns. There can be a title and notes above it. */
-export function findHeader({ rows }: Sheet): { row: number; score: number } {
+export function findHeader({ rows, indents }: Sheet): { row: number; score: number } {
   let best = { row: -1, score: -1 }
   const limit = Math.min(rows.length, 60)
   const sizes: number[] = []
+  // A word that stands two times in its column is a name of the list, and not a title or a heading.
+  const seen = new Set<string>()
+  const twice = new Set<string>()
+  const key = (c: string, x: number) => (/\p{L}/u.test(c) ? x + '\n' + oneLine(c) : '')
+  for (const r of rows.slice(0, limit))
+    r.forEach((c, x) => void (seen.has(key(c, x)) ? twice : seen).add(key(c, x)))
+  twice.delete('')
+  let data = false
   for (let y = 0; y < limit; y++) {
     const cells = rows[y].map(oneLine).filter(Boolean)
     if (!cells.length) continue
@@ -29,6 +40,13 @@ export function findHeader({ rows }: Sheet): { row: number; score: number } {
     const full = sizes.filter((n) => n > 1 && n >= cells.length * 0.8).length
     sizes.push(cells.length)
     const kinds = cells.map((c) => (/;|^\S*\d/.test(c) ? undefined : columnKind(c)))
+    // `Risk` alone, below other names, is a capability. The same is true for `Finance | Risk` below `Sales | Prices`.
+    const above = sizes.length - 1
+    const alone = cells.length === 1
+    const inside = data
+    data ||= cells.length > 1 && rows[y].some((c, x) => twice.has(key(c, x)))
+    if (above && !kinds.includes('level') && (alone || full || inside)) continue
+    if (above && alone && (above > notes || sizes.some((n) => n > 1) || indents?.[y])) continue
     // A wide sheet can have many words that are usual for a column, so each kind counts only some times.
     const known = (Object.keys(weights) as (keyof typeof weights)[]).reduce(
       (a, k) => a + weights[k] * Math.min(5, kinds.filter((own) => own === k).length),
@@ -69,7 +87,7 @@ export interface Table {
   named: boolean
   /** True when no word in the row with the names is usual for a column, so it can also be data. */
   unsure: boolean
-  /** Rows that are not data: notes below the list, and the names of the columns again. */
+  /** Rows that are not data: rows above the list, notes below it, and the names of the columns again. */
   left: { row: number; text: string }[]
 }
 
@@ -173,11 +191,38 @@ export function tableOf(sheet: Sheet, data = false): Table | undefined {
   const full = sheet.rows.findIndex((r) => r.some(Boolean))
   const cellsBelow = (y: number) => sheet.rows.slice(y + 1, y + 2000).filter((r) => r.some(Boolean))
   // Rows without names: the first row looks like the ones below it.
-  const known = sheet.rows[found].some((c) => isHeading(oneLine(c)))
-  const named = !data && (known || !looksLikeData(sheet.rows[full], cellsBelow(full)))
+  const heading = sheet.rows[found].map(oneLine).filter(Boolean)
+  const alone = heading.length === 1
+  const own = sheet.rows[found].map((c) => columnKind(oneLine(c)))
+  // `Assets | Networks` can be headings, or two capabilities. When `Assets` comes again below, it is a capability.
+  const sure = own.some((k) => k === 'level' || k === 'id' || k === 'parent')
+  const below = (x: number) => cellsBelow(found).flatMap((r) => r[x] || [])
+  const again =
+    !sure &&
+    !alone &&
+    found === full &&
+    cellsBelow(found).some(
+      (r) =>
+        r.some((c, x) => c && c === sheet.rows[found][x]) && r.join('\n') !== sheet.rows[found].join('\n'),
+    )
+  const known = alone
+    ? own.includes('level')
+    : heading.some(isHeading) &&
+      (sure ||
+        own.some((k, x) => k === 'measure' && below(x).some((c) => /\d/.test(c))) ||
+        !own.some((k) => k === 'measure' || k === 'set'))
+  // One word above steps to the right, or above lines with spaces before them, is the first name of the tree.
+  const deeper = (y: number) => (sheet.indents?.[y] ?? 0) > (sheet.indents?.[found] ?? 0)
+  const under = sheet.rows.flatMap((r, y) => (y > found && r.some(Boolean) ? [y] : []))
+  const first = sheet.rows[found].findIndex(Boolean)
+  const top =
+    alone &&
+    !known &&
+    (under.some((y) => !sheet.rows[y][first]) || (deeper(under[0]) && under.some((y) => !deeper(y))))
+  const named = !data && !top && !again && (known || !looksLikeData(sheet.rows[full], cellsBelow(full)))
   if (!named) found = full
   const heads = named ? namesOf(sheet, found) : undefined
-  const first = heads?.first ?? found
+  const start = heads?.first ?? found
   const last = heads?.last ?? found - 1
   const width = heads?.width ?? sheet.rows.reduce((a, r) => Math.max(a, r.length), 0)
   const raw = heads?.names ?? Array.from({ length: width }, () => '')
@@ -204,6 +249,13 @@ export function tableOf(sheet: Sheet, data = false): Table | undefined {
     for (let y = m.top + 1; y <= bottom; y++) if (filled[y]) lines[y][m.left] ||= value
   }
   const left: Table['left'] = []
+  // A title is one cell, and some notes can stand below it. All other rows above the names can be a part of the list.
+  const above = sheet.rows.flatMap((r, row) => {
+    const cells = r.filter(Boolean)
+    return row < start && cells.length ? [{ row, cells }] : []
+  })
+  if (above.length > notes || above.some((r) => r.cells.length > Math.max(2, heading.length / 2)))
+    left.push(...above.map(({ row, cells }) => ({ row, text: cells.slice(0, 3).join(', ') })))
   const rows: { row: number; cells: string[] }[] = []
   for (let row = last + 1; row < lines.length; row++) {
     const cells = lines[row]
@@ -242,10 +294,7 @@ export function tableOf(sheet: Sheet, data = false): Table | undefined {
     seen.add(name)
     names.push(name)
   }
-  const title = sheet.rows
-    .slice(0, first)
-    .map((r) => r.filter(Boolean))
-    .find((r) => r.length === 1 && r[0].length <= 80)?.[0]
+  const title = above.find((r) => r.cells.length === 1 && r.cells[0].length <= 80)?.cells[0]
   return {
     sheet,
     names,

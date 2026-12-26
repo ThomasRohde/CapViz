@@ -171,7 +171,7 @@ export function tellRows({
         id: 'rows:notes',
         sheet,
         weight: 'tell',
-        text: `${many(table.left.length, 'row is', 'rows are')} a note or a heading again, and not a capability`,
+        text: `${many(table.left.length, 'row is', 'rows are')} above or below the list, or ${table.left.length === 1 ? 'has' : 'have'} the headings again. CapViz does not read ${table.left.length === 1 ? 'it' : 'them'} as capabilities`,
         examples: table.left.slice(0, 5).map((r) => ({ from: cut(r.text), where: 'Row ' + (r.row + 1) })),
         count: table.left.length,
         choices: [{ id: 'skip', label: 'Leave them out' }],

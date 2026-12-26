@@ -177,7 +177,11 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
         ' no result in the file. Open the workbook in Excel and save it again',
     })
   if (!table.named && !ask.list.some((q) => q.id === 'rows:heading'))
-    say('The first row looks like data, so the columns have the names Column 1, Column 2 and so on')
+    say(
+      table.names.length === 1
+        ? 'The list has no heading, so CapViz reads the first row as a capability'
+        : 'The first row looks like data, so the columns have the names Column 1, Column 2 and so on',
+    )
 
   const wishes = own(plan.columns, main.name)
   const rowCount = table.lines.length

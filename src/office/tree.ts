@@ -262,13 +262,16 @@ function askLevels(
       id: 'level:which',
       sheet,
       column: unknown[0],
-      weight: sure ? 'tell' : 'ask',
+      weight: sure || (!table.named && !free) ? 'tell' : 'ask',
       text:
-        `CapViz does not know the ${unknown.length === 1 ? 'heading' : 'headings'} ${heads(unknown)}. It reads ` +
+        (table.named
+          ? `CapViz does not know the ${unknown.length === 1 ? 'heading' : 'headings'} ${heads(unknown)}`
+          : 'The columns have no headings') +
+        '. CapViz reads ' +
         (levels.length === 1
-          ? 'the column as the names of the capabilities'
+          ? heads(levels) + ' as the names of the capabilities'
           : sure
-            ? 'the column as level ' + levels.length
+            ? `it as level ${levels.length}`
             : heads(levels) + ' as the levels of the map'),
       examples: levels.map((n) => ({ from: cut(n, 30), to: listed(words(n).map((w) => cut(w, 30))) })),
       count: levels.length,
