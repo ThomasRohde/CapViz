@@ -26,6 +26,36 @@ export interface Item {
   stay?: boolean
 }
 
+let down = false
+for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'pointermove'] as const)
+  addEventListener(
+    type,
+    (e) => {
+      if (type === 'pointerdown') down = true
+      else if (type !== 'pointermove' || !e.buttons) down = false
+    },
+    { capture: true, passive: true },
+  )
+
+/**
+ * Do this when no button and no finger is down. On macOS and Linux, the right button asks for the menu when it goes
+ * down, and some versions of Chrome close a menu that opens before the button goes up.
+ */
+export function released(run: () => void) {
+  if (!down) return run()
+  const stop = new AbortController()
+  for (const type of ['pointerup', 'pointercancel', 'pointermove'])
+    addEventListener(
+      type,
+      () => {
+        if (down) return
+        stop.abort()
+        setTimeout(run)
+      },
+      { capture: true, signal: stop.signal },
+    )
+}
+
 /** A box in front of the page that closes with Escape or a click beside it. */
 function pop(box: HTMLElement, at: DOMRect | { x: number; y: number }, back: () => void) {
   box.popover = 'auto'

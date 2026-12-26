@@ -58,7 +58,7 @@ import {
   writeCells,
 } from './editor-paste.js'
 import type { Pasted } from './editor-paste.js'
-import { ask, marked, menu, panel, Suggest } from './editor-parts.js'
+import { ask, marked, menu, panel, released, Suggest } from './editor-parts.js'
 import type { Item } from './editor-parts.js'
 import type { Work } from './work.js'
 
@@ -1773,11 +1773,11 @@ export class Editor {
     e.preventDefault()
     this.finish()
     const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined
-    if (head) return this.headMenu(this.columns.find((c) => c.key === col)!, at)
+    if (head) return released(() => this.headMenu(this.columns.find((c) => c.key === col)!, at))
     if (id === null) return
     if (!this.picked.has(id)) this.to(id, col)
     else if (col !== this.col && this.picked.size === 1) this.to(id, col)
-    this.rowMenu(at ?? this.at()!.getBoundingClientRect(), col === 'name')
+    released(() => this.rowMenu(at ?? this.at()!.getBoundingClientRect(), col === 'name'))
   }
 
   // Write in a cell ----------------------------------------------------------------------------------

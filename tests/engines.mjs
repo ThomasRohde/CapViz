@@ -107,6 +107,20 @@ async function check(name, base) {
     )
     await b.run(() => void window.atlasApp.view().zoomReset())
 
+    // The right button opens the menu of a row in the table, and the menu stays when the button goes up.
+    await b.run(() => document.querySelector('#table-open').click())
+    await b.wait(() => !!document.querySelector('.ed-row [data-col="name"] .ed-name'))
+    await b.click(...(await middle('.ed-row[data-id] .ed-name')), 2)
+    await b.wait(() => !!document.querySelector('.ed-menu'))
+    await new Promise((done) => setTimeout(done, 300))
+    assert.match(
+      (await b.run(() => document.querySelector('.ed-menu')?.textContent)) ?? '',
+      /Move to…/,
+      name + ' closed the menu of a row',
+    )
+    await b.keys(escape)
+    await b.wait(() => !document.querySelector('.ed-menu'))
+
     // A menu keeps the colours of a dark view.
     await open('?view=shockwave')
     const menu = await b.run(() => {
