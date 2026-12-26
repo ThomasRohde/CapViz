@@ -1622,3 +1622,84 @@ test('a merge keeps a new capability above all others, and also when a person ta
   const value = { roots: [{ id: 'a', name: 'Sales', cost: 5 }, flat.roots[1]] }
   assert.deepEqual(roots(flat, value, grouped), [{ ...grouped.roots[0], children: value.roots }])
 })
+
+test('a merge of two full states does not take one attribute for another because of its words', () => {
+  const state = (key, value) => ({
+    measures: { [key]: { label: 'Rating' } },
+    roots: [{ id: 'a', name: 'Sales', [key]: value }],
+  })
+  const { model, conflicts } = mergeModels(state('x', 1), state('x', 1), state('y', 2))
+  assert.deepEqual(
+    [model.roots, model.measures, conflicts],
+    [state('y', 2).roots, { y: { label: 'Rating' } }, []],
+  )
+})
+
+test('an owner who goes to another capability keeps the id and the colour, in each order', () => {
+  const roots = ['a', 'b', 'c'].map((id) => ({ id, name: 'Capability ' + id }))
+  const state = (...on) => ({
+    roots,
+    sets: {
+      units: {
+        role: 'units',
+        items: [
+          { id: 'person-1', name: 'Alice', color: '#ff0000', capabilities: [on[0]] },
+          { id: 'person-2', name: 'Bo', color: '#00ff00', capabilities: [on[1]] },
+        ],
+      },
+    },
+  })
+  for (const [from, to] of [
+    [state('a', 'c'), state('b', 'c')],
+    [state('b', 'c'), state('a', 'c')],
+    [state('a', 'b'), state('b', 'a')],
+    [state('a', 'b'), state('c', 'a')],
+  ]) {
+    const { model, conflicts } = mergeModels(from, from, to)
+    assert.deepEqual([model.sets, conflicts], [to.sets, []])
+  }
+  // An owner without a capability still goes away.
+  const none = applyEdits(state('a', 'b'), [{ do: 'list', set: 'units', id: 'a', names: [] }])
+  assert.deepEqual(
+    none.sets.units.items.map((i) => i.name),
+    ['Bo'],
+  )
+})
+
+test('one person changes a step, and the other one takes it away: a decision', () => {
+  const state = (capabilities) => ({
+    roots: [
+      { id: 'a', name: 'Sales' },
+      { id: 'b', name: 'Risk' },
+    ],
+    sets: { systems: { role: 'systems', items: [{ id: 's', name: 'SAP', capabilities }] } },
+  })
+  const [old, edited, gone] = [
+    state([{ capability: 'a', cost: 10 }, 'b']),
+    state([{ capability: 'a', cost: 20 }, 'b']),
+    state(['b']),
+  ]
+  for (const [mine, theirs] of [
+    [edited, gone],
+    [gone, edited],
+  ]) {
+    const { model, conflicts } = mergeModels(old, mine, theirs)
+    assert.equal(conflicts.length, 1)
+    assert.deepEqual(model.sets, mine.sets, 'the own state stays until the person decides')
+  }
+  const { model, conflicts } = mergeModels(old, old, gone)
+  assert.deepEqual([model.sets, conflicts], [gone.sets, []])
+})
+
+test('two persons give the same group another order: a decision, but not when only one did', () => {
+  const state = (...ids) => ({ roots: ids.map((id) => ({ id, name: 'Capability ' + id })) })
+  const order = (...three) => {
+    const { model, conflicts } = mergeModels(...three)
+    return [model.roots.map((r) => r.id).join(''), conflicts.map((c) => c.kind)]
+  }
+  const [abc, bac, acb] = [state('a', 'b', 'c'), state('b', 'a', 'c'), state('a', 'c', 'b')]
+  assert.deepEqual(order(abc, bac, acb), ['bac', ['order']])
+  assert.deepEqual(order(abc, abc, acb), ['acb', []])
+  assert.deepEqual(order(abc, acb, abc), ['acb', []])
+  assert.deepEqual(order(abc, acb, acb), ['acb', []])
+})

@@ -132,6 +132,11 @@ export class SetEdit {
   private readonly words = new Map<string, Set<Slot>>()
   private readonly ids = new Map<string | undefined, Set<Slot>>()
   private readonly names = new Map<string | undefined, Set<Slot>>()
+  /**
+   * Items that are only a name and lost their last capability. They go at the end, because a later edit can give them
+   * another one, and then they keep their id and their colour.
+   */
+  private readonly empty = new Set<Slot>()
   changed: boolean
 
   constructor(
@@ -149,9 +154,11 @@ export class SetEdit {
     put(this.ids, it.id, s)
     put(this.names, it.name, s)
     s.places.forEach((c, i) => this.note(target(c), s, i))
+    return s
   }
   private leave(s: Slot) {
     this.slots[s.order] = null
+    this.empty.delete(s)
     this.changed = true
     this.words.get(s.word)?.delete(s)
     this.ids.get(s.item.id)?.delete(s)
@@ -180,7 +187,7 @@ export class SetEdit {
     }
     this.at.get(id)!.delete(s)
     s.changed = this.changed = true
-    if (!s.left && s.bare) this.leave(s)
+    if (!s.left && s.bare) this.empty.add(s)
   }
 
   remove(id: string) {
@@ -218,6 +225,7 @@ export class SetEdit {
         this.note(id, s, s.places.push(id) - 1)
         s.left++
         s.changed = true
+        this.empty.delete(s)
       }
     for (const name of wanted.values()) {
       let key = slug(name)
@@ -230,13 +238,16 @@ export class SetEdit {
     const s = this.first(this.ids.get(which), this.names.get(which))
     if (!s) return false
     const old = s.done()
+    const gone = this.empty.has(s)
     this.leave(s)
     if (!values) return true
     const next = patch(old, values)
     if (!next.name) next.name = old.name
     const twin = next.name && this.first(this.words.get(word(next.name)))
-    if (!twin) {
-      this.enter(next, s.order)
+    if (!twin || this.empty.has(twin)) {
+      if (twin) this.leave(twin)
+      const slot = this.enter(next, s.order)
+      if (gone && slot.bare) this.empty.add(slot)
       return true
     }
     const other = twin.done()
@@ -255,7 +266,7 @@ export class SetEdit {
     return new SetEdit(patch(this.set, rest), items ?? this.items(), true)
   }
   private items() {
-    return this.slots.flatMap((s) => (s ? [s.done()] : []))
+    return this.slots.flatMap((s) => (s && !this.empty.has(s) ? [s.done()] : []))
   }
   done(): SetInput {
     return this.changed ? { ...this.set, items: this.items() } : this.set

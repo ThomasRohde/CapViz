@@ -705,7 +705,8 @@ class Planner {
       },
     ]
     let left = open
-    for (const find of steps)
+    // Two states of one model have the same names for the same things. Equal words are then another attribute.
+    for (const find of options.exact ? steps.slice(0, 1) : steps)
       left = left.filter((k) => {
         const m = find(k)
         if (m === undefined || used.has(m)) return true
@@ -1422,7 +1423,9 @@ class Planner {
         if (now.length < 2 || now.every((id, i) => id === file[i])) continue
         const b = old?.byId.get(m.id) ?? (m === top.mine ? old?.top : undefined)
         const last = b?.children.map((c) => c.id).filter((id) => known.has(id))
-        const by = !last || last.length < now.length || last.join('\n') === now.join('\n') ? 'file' : 'you'
+        const was = last && last.length === now.length ? last.join('\n') : undefined
+        const by =
+          was === undefined || was === now.join('\n') ? 'file' : was === file.join('\n') ? 'you' : 'both'
         this.push(
           {
             key: key('order', m.id),
@@ -2172,8 +2175,18 @@ class Planner {
       const m = now.get(id),
         f = next.get(id),
         o = old.get(id)
-      if (m === undefined) return o === undefined ? f : undefined
-      if (f === undefined) return !this.spoken(id) || o === undefined ? m : undefined
+      // One side took it away. That is a decision when the other side gave it another value.
+      if (m === undefined) {
+        if (o === undefined) return f
+        if (f === undefined || sameValue(f, o)) return undefined
+        clash = true
+        return f
+      }
+      if (f === undefined) {
+        if (!this.spoken(id) || o === undefined) return m
+        if (!sameValue(m, o)) clash = true
+        return undefined
+      }
       if (sameValue(m, f) || sameValue(f, o)) return m
       if (!sameValue(m, o)) clash = true
       return f
