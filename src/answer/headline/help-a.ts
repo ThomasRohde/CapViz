@@ -1,27 +1,15 @@
 import type { Atlas } from '../../model/atlas.js'
+import { bandOf } from '../../model/bands.js'
+import { groupCount, groupWords, isDeep, levelName, shownCount } from '../../model/count.js'
 import type { ItemSet, Node } from '../../model/types.js'
 import { lower } from '../../views/parts.js'
-import { Data } from '../../views/view.js'
+import { Data, are, limitText } from '../../views/view.js'
 import type { Bound } from '../../views/view.js'
 import { say } from '../tell.js'
 import type { Telling } from '../tell.js'
 import type { Headline, ProofRow } from '../types.js'
-import {
-  all as allOf,
-  capital,
-  flat as isFlat,
-  isCombined,
-  leafNoun,
-  listed,
-  nameOf,
-  none as noneOf,
-  openedOf,
-  part as partOf,
-  room,
-  rowId,
-  rowName,
-  topNoun,
-} from './words.js'
+import { all as allOf, listed, nameOf, none as noneOf, openedOf, room, rowId, rowName } from './words.js'
+import type { Noun } from './words.js'
 
 // Helpers for the headlines of the families overview, quality and strategy.
 
@@ -66,11 +54,8 @@ export function share(part: number, all: number) {
   // 39 of 200 is 19.5%, but the computer can have 19.4999. Excel says 20%.
   return Math.round(p + 1e-9) + '%'
 }
-/** The same, but near the middle a reader wants to read "half". */
-export function half(part: number, all: number) {
-  const p = part / all
-  return p >= 0.5 - 1e-9 && p < 0.515 ? 'half' : p >= 0.485 && p < 0.5 ? 'almost half' : share(part, all)
-}
+/** The same, but a reader wants to read "half" for 50%. */
+export const half = (part: number, all: number) => share(part, all).replace(/^50%$/, 'half')
 /** A number for a cell of a proof, without the noise of the computer. */
 export const cell = (v: number | undefined) => (v === undefined ? undefined : Number(v.toPrecision(12)))
 /** A number that CapViz made, such as a mean or a percentage: two decimals are enough to make it again. */
@@ -86,6 +71,32 @@ export const same = (x: number, y: number) => Math.abs(x - y) < 1e-9
 
 const filled = (v: unknown) => v !== undefined && v !== null && v !== ''
 
+/** The words for the largest parts of the picture: domains, or what an opened capability has inside. */
+export function topNoun(atlas: Atlas): Noun {
+  const inside = atlas.domains.filter((d) => d.children.length || atlas.below(d)).length
+  if (!inside) return leafNoun(atlas)
+  if (atlas.options.focus === undefined) return ['domain', 'domains']
+  return !isDeep(atlas) && inside === atlas.domains.length ? ['group', 'groups'] : ['part', 'parts']
+}
+/** The words for the capabilities of the picture, with their level when a reader needs it. */
+export function leafNoun(atlas: Atlas): Noun {
+  const level = levelName(atlas)
+  const end = level && ' ' + level
+  return ['capability' + end, 'capabilities' + end]
+}
+/** The words for the groups of the picture, with their level in a model with many of them. */
+export function groupNoun(atlas: Atlas): Noun {
+  const [one, many] = groupWords(atlas)
+  const end = / at level \d+$/.exec(groupCount(atlas))?.[0] ?? ''
+  return [one + end, many + end]
+}
+/** `6 of 87 capabilities`, `6 of the 90 capabilities at level 2`, `all 24 groups`, or `the only group`. */
+export function partOf(n: number, all: number, noun: Noun) {
+  if (n >= all) return all < 2 ? 'the only ' + noun[0] : allOf(all, noun)
+  if (!n) return noneOf(all, noun)
+  return `${whole(n)} of ${/ at /.test(noun[1]) ? 'the ' : ''}${whole(all)} ${noun[1]}`
+}
+
 /** The capabilities at one level of the model, with their values at this level and the words for them. */
 export class Stock extends Data {
   readonly leaves: readonly Node[]
@@ -95,19 +106,27 @@ export class Stock extends Data {
   readonly drawn: boolean
   /** True when the picture shows a deeper level than this one. */
   readonly above: boolean
-  /** The word for one of them, and for more. */
+  /** The word for one of them, and for more: "capabilities at level 2". */
   readonly one: string
   readonly many: string
+  /** The level alone, when a reader needs it: "at level 2". */
+  readonly level: string
 
   constructor(t: Telling, atlas: Atlas) {
-    super(atlas, t.view, t.encoding)
+    super(atlas, t.view, t.encoding, t.limits)
     this.leaves = atlas.leaves
     this.drawn = atlas === t.atlas
-    this.combined = isCombined(atlas)
+    this.combined = atlas.leaves.some((l) => atlas.below(l) > 0)
     this.above = !this.drawn && (atlas.options.level ?? Infinity) < (t.atlas.options.level ?? Infinity)
     const [one, many] = leafNoun(atlas)
     this.one = one
     this.many = many
+    this.level = levelName(atlas)
+  }
+
+  /** The level before the sentence. It is for a sentence about a name, where the count does not fit. */
+  before(sentence: string) {
+    return this.level ? `${this.level}, ${sentence}` : sentence
   }
 
   /** The name of a measure in a sentence. A value that CapViz made from others says so. */
@@ -133,19 +152,14 @@ export class Stock extends Data {
       return value === undefined ? [] : [{ node, value }]
     })
   }
-  /** "87 capabilities", or "1 capability". */
+  /** "87 capabilities", "1 capability" or "90 capabilities at level 2". */
   count(n: number) {
-    return whole(n) + ' ' + (n === 1 ? this.one : this.many)
+    return shownCount(this.atlas, n)
   }
   /** `19 of 87 capabilities`, `all 87 capabilities`, `none of the 87 capabilities`, and the verbs that fit. */
   part(n: number, all: number, extra = all < this.leaves.length ? ' with a value' : '') {
     const noun = [this.one, this.many] as const
-    const text =
-      n === 0
-        ? 'none of the ' + this.count(all)
-        : n < all && extra
-          ? whole(n) + ' of the ' + this.count(all)
-          : partOf(n, all, noun)
+    const text = n && n < all && extra ? whole(n) + ' of the ' + this.count(all) : partOf(n, all, noun)
     const single = n === 1 || n === 0
     return {
       text: text + extra,
@@ -155,9 +169,10 @@ export class Stock extends Data {
       their: single ? 'its' : 'their',
     }
   }
-  /** "of 87 capabilities", or "of the 60 capabilities with a value". */
+  /** "of 87 capabilities", "of the 90 capabilities at level 2", or "of the 60 capabilities with a value". */
   among(all: number) {
-    return all < this.leaves.length ? `of the ${this.count(all)} with a value` : `of ${this.count(all)}`
+    const lost = all < this.leaves.length
+    return `of ${lost || this.level ? 'the ' : ''}${this.count(all)}${lost ? ' with a value' : ''}`
   }
   /**
    * What a reader must know about the values: how many are missing, that the picture shows a higher level, and
@@ -188,6 +203,10 @@ export class Stock extends Data {
           (lost === 1 ? 'it is' : 'they are') +
           ' not in this number.',
       )
+    else if (this.repeats(m))
+      out.push(
+        `The model has the ${lower(m.label)} only at a higher level. Each one inside has the value of that level.`,
+      )
     if (divided(this, m))
       out.push(
         'The model has the ' +
@@ -202,19 +221,20 @@ export class Stock extends Data {
     this.told.set(m.id, text)
     return text
   }
+  /** True when no capability at this level has a value of its own, and each one repeats that of a higher level. */
+  private repeats(m: Bound) {
+    if (m.measure.type === 'number' && m.measure.aggregate === 'sum') return false
+    const { atlas } = this
+    return atlas.deepest({ measure: m.id }) < Math.min(atlas.options.level ?? Infinity, atlas.levels.length)
+  }
   /** What the levels of the model and of the picture do with the numbers. */
   private levels(t: Telling) {
     const out: string[] = []
     const { level } = this.atlas.options
-    if (this.combined && !openedOf(this.atlas) && !/ \d+$/.test(this.many))
-      out.push(`${capital(this.many)} are level ${level} of the model.`)
     if (this.combined && this.leaves.some((l) => l.depth < level! && !l.children.length))
       out.push('A branch that ends at a higher level counts with its last capability.')
     if (!this.drawn && !this.above) {
-      const { leaves, one, many } = new Stock(t, t.atlas)
-      out.push(
-        `The picture combines them into ${whole(leaves.length)} ${leaves.length === 1 ? one : many}.`,
-      )
+      out.push(`The picture combines them into ${shownCount(t.atlas)}.`)
     }
     return out
   }
@@ -231,14 +251,10 @@ export function divided(s: Data, m: Bound) {
 }
 
 export const drawn = (t: Telling) => new Stock(t, t.atlas)
-/**
- * The deepest level that has its own values for all these channels. A reader counts capabilities there. Below it, a
- * capability only repeats the value of its parent. It is never above the picture.
- */
-export function last(t: Telling, ...keys: string[]) {
+/** The level where the values of each of these channels end. */
+function ends(t: Telling, keys: readonly string[]) {
   const { atlas } = t
-  const { levels } = atlas
-  const deep = keys.flatMap((key) => {
+  return keys.flatMap((key) => {
     const id = t.encoding[key]
     if (id === 'links') return atlas.deepest({ links: true })
     if (typeof id !== 'string') return []
@@ -246,8 +262,13 @@ export function last(t: Telling, ...keys: string[]) {
       ? atlas.deepest({ set: id })
       : atlas.deepest({ measure: id })
   })
-  return at(t, Math.min(...deep, levels.length))
 }
+/** The last level that has a value for one of these channels, as in the views. It is never above the picture. */
+export const last = (t: Telling, ...keys: string[]) =>
+  at(t, Math.min(Math.max(1, ...ends(t, keys)), t.atlas.levels.length))
+/** The last level that has own values for all these channels. Below it, a capability only repeats one of them. */
+export const lastOwn = (t: Telling, ...keys: string[]) =>
+  at(t, Math.min(...ends(t, keys), t.atlas.levels.length))
 /**
  * The level where the model gives an amount, when the picture goes deeper. There, CapViz only divides the amount
  * of a parent, so a sentence about the largest ones would be about numbers that nobody gave.
@@ -290,7 +311,62 @@ export const none = (n: number, things: string) => noneOf(n, [things, things])
 /** The word for the parts of the top level, such as "domain". A model with one level has only capabilities. */
 export const tops = (t: Data) => topNoun(t.atlas)
 /** True when each part of the top level is one capability, so that the parts say nothing new. */
-export const flat = (t: Data) => isFlat(t.atlas)
+export const flat = (t: Data) => t.atlas.domains.every((d) => !d.children.length)
+
+/** The capabilities in the worst band, when the model or the person gave limits for red, amber and green. */
+export function worstBand(s: Stock, m: Bound) {
+  const { bands } = m
+  const known = bands ? s.known(m) : []
+  const band = bands?.find((b) => b.worst)
+  if (!bands || !band || !known.length) return undefined
+  // The bad end can be the high one, such as for a risk.
+  const high = band.from !== undefined
+  const bad = known
+    .filter((x) => bandOf(bands, x.value) === band)
+    .sort((x, y) => (high ? y.value - x.value : x.value - y.value) || x.node.index - y.node.index)
+  /** "maturity below 2", or "mean maturity below 2" for capabilities that stand for others. */
+  const rule = s.label(m) + ' ' + limitText(band, m)
+  return { bands, band, known, bad, rule, high }
+}
+/** How many are red, with the limits and the names of the person: "57 of 87 capabilities are red: maturity below 2". */
+export function inBand(t: Telling, s: Stock, m: Bound): Draft | undefined {
+  const found = worstBand(s, m)
+  if (!found) return undefined
+  const { bands, bad, known, rule } = found
+  const p = s.part(bad.length, known.length)
+  const one = bad.length < 2 && (bad.length === 0 || known.length > 1)
+  const be = are(one || known.length === 1 ? 1 : 2, bands)
+  return {
+    text:
+      bad.length === 1 && known.length > 1
+        ? [
+            (name) => `${name(bad[0].node)} is the only one ${s.among(known.length)} that ${be}: ${rule}`,
+            () => `${p.text} ${be}: ${rule}`,
+          ]
+        : [() => `${p.text} ${be}: ${rule}`, () => `${p.text} ${be}`],
+    nodes: bad.map((x) => x.node),
+    how:
+      `The limits of the ${lower(m.label)}: ` +
+      bands
+        .map(
+          (b) =>
+            `${b.label} is ${limitText(b, m)} (${whole(known.filter((x) => bandOf(bands, x.value) === b).length)})`,
+        )
+        .join('; ') +
+      '.' +
+      s.notes(t, m),
+    columns: [s.head(m)],
+    rows: (bad.length ? bad : known).map((x) => ({ node: x.node, values: [cell(x.value)] })),
+  }
+}
+/** The same for the last level that has values, and then for the picture when it shows a higher one. */
+export function inBands(t: Telling, key: string): (Draft | undefined)[] {
+  const m = t.maybe(key)
+  if (!m?.bands) return []
+  const deep = last(t, key)
+  const now = drawn(t)
+  return [inBand(t, deep, deep.measure(key)), deep.drawn ? undefined : inBand(t, now, now.measure(key))]
+}
 
 /** How a sentence calls a capability. */
 export interface Names {

@@ -4,6 +4,7 @@ import { alike, kin } from '../../views/spectrum-order.js'
 import { border, lower } from '../../views/parts.js'
 import type { Bound } from '../../views/view.js'
 import type { Teller, Telling } from '../tell.js'
+import { allLevels, isDeep } from '../../model/count.js'
 import {
   amount,
   at,
@@ -13,10 +14,12 @@ import {
   drawn,
   every,
   flat,
+  inBands,
   itemsOf,
   last,
   limit,
   none,
+  lastOwn,
   same,
   share,
   step,
@@ -33,7 +36,8 @@ import { capital, join, openedOf, plain } from './words.js'
 
 /** The part with the most capabilities. `all` counts those at each level, also those that are not visible. */
 function largest(t: Telling, all: boolean): Draft | undefined {
-  const { atlas } = t
+  // A smaller model counts only its lowest level. When the picture hides that level, the count is for all of them.
+  const atlas = all ? t.atlas : allLevels(t.atlas)
   const { domains } = atlas
   if (domains.length < 2 || domains.every((d) => !atlas.size(d))) return undefined
   const inside = (d: Node) => (all ? atlas.size(d) : d.leaves.length)
@@ -42,7 +46,7 @@ function largest(t: Telling, all: boolean): Draft | undefined {
   const [, parts] = tops(t)
   const n = whole(domains.length)
   const end = whole(value) + ' of ' + whole(total) + ' capabilities'
-  const on = all ? ' on all levels' : ''
+  const on = all && !isDeep(atlas) ? ' on all levels' : ''
   return {
     text:
       most.length === domains.length
@@ -114,11 +118,18 @@ function totals(t: Telling, all: boolean): Draft {
   }
 }
 
-/** The capabilities with the lowest value, or how many have the same value. */
+/**
+ * The capabilities with the lowest value, or how many have the same value. With own limits, the bad end can be the
+ * high one.
+ */
 function lowest(t: Telling, s: Stock, m: Bound): Draft | undefined {
-  const list = s.known(m).sort((x, y) => x.value - y.value || x.node.index - y.node.index)
+  const high = m.bands && m.bands.length > 1 && m.bands[m.bands.length - 1].worst
+  const list = s
+    .known(m)
+    .sort((x, y) => (high ? y.value - x.value : x.value - y.value) || x.node.index - y.node.index)
   if (list.length < 2) return undefined
   const label = s.label(m)
+  const end = high ? 'highest' : 'lowest'
   const low = list.filter((x) => same(x.value, list[0].value))
   const nodes = low.map((x) => x.node)
   const value = amount(m, low[0].value)
@@ -131,14 +142,14 @@ function lowest(t: Telling, s: Stock, m: Bound): Draft | undefined {
       ? () => `${p.text} have the same ${label}, ${value}`
       : low.length < 4
         ? [
-            (name) => `${name.list(nodes)} ${have} the lowest ${label}${of}: ${value}`,
-            (name) => `${name.list(nodes)} ${have} the lowest ${label}: ${value}`,
-            () => `${p.text} ${p.have} the lowest ${label}: ${value}`,
+            (name) => `${name.list(nodes)} ${have} the ${end} ${label}${of}: ${value}`,
+            (name) => s.before(`${name.list(nodes)} ${have} the ${end} ${label}: ${value}`),
+            () => `${p.text} ${p.have} the ${end} ${label}: ${value}`,
           ]
-        : () => `${p.text} ${p.have} the lowest ${label}, ${value}`,
+        : () => `${p.text} ${p.have} the ${end} ${label}, ${value}`,
     nodes: all ? [] : nodes,
     how:
-      `The ${label} of each ${s.one}, the lowest one first. ${s.count(low.length)} ${p.have} the value ${value}.` +
+      `The ${label} of each ${s.one}, the ${end} one first. ${s.count(low.length)} ${p.have} the value ${value}.` +
       s.notes(t, m),
     columns: [s.head(m)],
     rows: list.map((x) => ({ node: x.node, values: [cell(x.value)] })),
@@ -166,17 +177,28 @@ function usual(t: Telling, s: Stock, m: Bound): Draft | undefined {
   }
 }
 
+/** Do the texts of the picture count the capabilities at all levels, or only those at the lowest one? */
+const allCount = ({ atlas }: Telling) => atlas.nodes.length < atlas.total || atlas.levels.length > 3
+
 const map: Teller = (t) => {
-  const all = t.atlas.nodes.length < t.atlas.total && t.combined
+  const all = allCount(t)
   const m = t.maybe('color')
   const deep = last(t, 'color')
+  const now = drawn(t)
   const about = (s: Stock) =>
     !m || m.measure.type === 'date'
       ? undefined
       : m.measure.type === 'category'
         ? usual(t, s, m)
-        : lowest(t, s, m)
-  return drafts(t, [largest(t, all), about(deep), !deep.drawn && about(drawn(t)), totals(t, all)])
+        : lowest(t, s, s.measure('color'))
+  // A picture with a measure as its colour answers with that measure, and the names in the picture come first.
+  return drafts(t, [
+    ...inBands(t, 'color').slice(0, 1),
+    about(now),
+    !deep.drawn && about(deep),
+    largest(t, all),
+    totals(t, all),
+  ])
 }
 
 const deep: Teller = (t) => {
@@ -186,6 +208,7 @@ const deep: Teller = (t) => {
   const each = Array.from({ length: levels }, (_, i) => full.nodes.filter((n) => n.depth === i + 1).length)
   const { value, all } = top(each, (n) => n)
   return drafts(t, [
+    ...inBands(t, 'color').slice(0, 1),
     totals(t, true),
     largest(t, true),
     levels > 3 &&
@@ -200,6 +223,13 @@ const deep: Teller = (t) => {
   ])
 }
 
+/** The gap from which the picture marks a word. */
+function borderOf(t: Telling) {
+  const now = t.measure('now'),
+    target = t.measure('target')
+  const gaps = t.atlas.leaves.map((l) => (target.of(l) ?? NaN) - (now.of(l) ?? NaN)).filter((v) => v > 0)
+  return border(gaps, (now.high - now.low) / 2)
+}
 /** The capabilities that are important and far from their target, in the way that the word map marks them. */
 function urgent(t: Telling, s: Stock, again = false): Draft | undefined {
   const size = s.maybe('size'),
@@ -213,7 +243,8 @@ function urgent(t: Telling, s: Stock, again = false): Draft | undefined {
   })
   const gaps = all.map((x) => x.gap).filter((v) => v > 0)
   if (!gaps.length) return undefined
-  const line = border(gaps, (now.high - now.low) / 2)
+  // The border of the picture, also for the level that it does not show.
+  const line = borderOf(t)
   // The shortest number that divides the gaps in the same way as the border of the picture.
   const wide = clean(Math.max(-Infinity, ...all.map((x) => x.gap).filter((v) => v < line - 1e-9)), line)
   const from = size.low + 0.75 * (size.high - size.low)
@@ -238,11 +269,16 @@ function urgent(t: Telling, s: Stock, again = false): Draft | undefined {
                 all.length === 1
                   ? `${name(nodes[0])} is important and ${step(now, both[0].gap)} below its target`
                   : `${s.among(all.length)}, only ${name(nodes[0])} is both important and ${step(now, both[0].gap)} below target`,
+              (name) =>
+                s.before(
+                  `only ${name(nodes[0])} is both important and ${step(now, both[0].gap)} below target`,
+                ),
               (name) => `${name(nodes[0])} is important and ${step(now, both[0].gap)} below its target`,
             ]
           : [
               () => `${p.text} are important and ${far}`,
               () => `${whole(both.length)} important ${s.many} are ${far}`,
+              () => `${p.text} are important and far below their target`,
             ],
     nodes,
     how:
@@ -271,7 +307,11 @@ const wordmap: Teller = (t) => {
         list.length === 1 && deep.leaves.length > 1
           ? (name) =>
               `${name(list[0].node)} has the highest ${deep.label(m)} ${deep.among(deep.known(m).length)}: ${limit(m, m.high)}`
-          : () => `${p.text} ${p.have} the highest ${deep.label(m)}, ${limit(m, m.high)}`,
+          : [
+              () => `${p.text} ${p.have} the highest ${deep.label(m)}, ${limit(m, m.high)}`,
+              () =>
+                `${deep.count(list.length)} ${p.have} the highest ${deep.label(m)}, ${limit(m, m.high)}`,
+            ],
       nodes: list.map((x) => x.node),
       how: `The ${deep.label(m)} goes from ${limit(m, m.low)} to ${limit(m, m.high)}.` + deep.notes(t, m),
       columns: [deep.head(m)],
@@ -282,7 +322,7 @@ const wordmap: Teller = (t) => {
     urgent(t, s),
     !s.drawn && urgent(t, drawn(t), true),
     size?.measure.aggregate === 'mean' && highest(),
-    totals(t, t.combined),
+    totals(t, allCount(t)),
   ])
 }
 
@@ -290,9 +330,9 @@ const withNodes = (s: Stock, id: string) => s.atlas.sets.get(id)?.items.filter((
 
 const periodic: Teller = (t) => {
   const set = t.set('products')
-  const s = last(t, 'products')
+  const s = lastOwn(t, 'products')
   const items = set ? withNodes(s, set.id) : []
-  if (!set || !items.length) return drafts(t, [totals(t, t.combined)])
+  if (!set || !items.length) return drafts(t, [totals(t, allCount(t))])
   const item = items.find((i) => i.id === t.setting('product')) ?? items[0]
   const uses = new Map<Node, Item[]>()
   for (const i of items) for (const n of i.nodes) uses.set(n, [...(uses.get(n) ?? []), i])
@@ -344,7 +384,9 @@ const periodic: Teller = (t) => {
             : () => `${s.part(most.length, s.leaves.length).text} are in ${every(items.length, things)}`
           : most.length < 4
             ? (name) =>
-                `${name.list(most)} ${most.length === 1 ? 'is' : 'are'} in the most ${things}: ${often.value} of ${n}`
+                s.before(
+                  `${name.list(most)} ${most.length === 1 ? 'is' : 'are'} in the most ${things}: ${often.value} of ${n}`,
+                )
             : () =>
                 `${s.part(most.length, s.leaves.length).text} are in ${often.value} of ${n} ${things}, and none is in more`,
       nodes: most,
@@ -373,7 +415,7 @@ const owned = (set: ItemSet) => /owner/i.test(set.label)
 
 const patchwork: Teller = (t) => {
   const set = t.set('units')!
-  const s = last(t, 'units')
+  const s = lastOwn(t, 'units')
   const items = s.atlas.sets.get(set.id)!.items
   const busy = withNodes(s, set.id)
   const things = itemsOf(set)
@@ -502,7 +544,7 @@ const constellations: Teller = (t) => {
         .filter((x) => (x.a === n && wide.includes(x.b)) || (x.b === n && wide.includes(x.a)))
         .map((x) => x.weight),
     )
-  const weights = `A connection of two ${s.many} is a link between them, or a journey, product, programme or system that has both.`
+  const weights = `A tie of two ${s.many} is a link between them, or a journey, product, programme or system that has both.`
   const source =
     weights +
     ' Its strength is the sum of these: 1 for a link of usual weight, and 1 divided by the number of the others for each item, so an item with few of them counts more.'
@@ -524,8 +566,8 @@ const constellations: Teller = (t) => {
               `${s.count(wide.length)} from ${from.size === domains ? every(domains, parts) : `${from.size} of the ${domains} ${parts}`} work closely together`,
           ],
       nodes: wide,
-      how: `CapViz puts ${s.many} together when they have more connections with each other than with the rest. Of these sets, this one is from the most ${parts}. ${source}`,
-      columns: [capital(part), 'Strength of its connections with the others here'],
+      how: `CapViz puts ${s.many} together when they have more ties with each other than with the rest. Of these sets, this one is from the most ${parts}. ${source}`,
+      columns: [capital(part), 'Strength of its ties with the others here'],
       rows: wide
         .map((node) => ({ node, values: [node.domain.name, cell(own(node))] }))
         .sort((x, y) => (y.values[1] as number) - (x.values[1] as number)),
@@ -535,12 +577,12 @@ const constellations: Teller = (t) => {
       cross.length < ties.length && {
         text: [
           () =>
-            `${share(strength(cross), strength(ties))} of all connections between ${s.many} cross a ${part} border, weighted by strength`,
+            `${share(strength(cross), strength(ties))} of all ties between ${s.many} cross the border between two ${parts}, by strength`,
           () =>
-            `${share(strength(cross), strength(ties))} of all connections cross a ${part} border, weighted by strength`,
+            `${share(strength(cross), strength(ties))} of all ties cross the border between two ${parts}, by strength`,
         ],
-        how: `The strength of the connections between two ${parts} is ${share(strength(cross), strength(ties))} of the strength of all of them. ${source}`,
-        columns: ['Connections', 'Strength'],
+        how: `The strength of the ties between two ${parts} is ${share(strength(cross), strength(ties))} of the strength of all of them. ${source}`,
+        columns: ['Ties', 'Strength'],
         rows: [
           { name: `Between two ${parts}`, values: [cross.length, cell(strength(cross))] },
           {
@@ -552,14 +594,18 @@ const constellations: Teller = (t) => {
     !flat(t) &&
       cross.length > 0 &&
       cross.length === ties.length && {
-        text: () => `every connection between two ${s.many} crosses a ${part} border`,
+        text: () => `each tie between two ${s.many} crosses the border between two ${parts}`,
         how: source,
-        columns: ['Connections'],
+        columns: ['Ties'],
         rows: [{ name: `Between two ${parts}`, values: [ties.length] }],
       },
     strong?.all.length === 1 && {
       text: (name) =>
-        `${name(strong.all[0].a)} and ${name(strong.all[0].b)} are the most connected pair${flat(t) ? '' : ` across a ${part} border`}`,
+        s.before(
+          flat(t)
+            ? `${name(strong.all[0].a)} and ${name(strong.all[0].b)} have the strongest tie`
+            : `the strongest tie between two ${parts} joins ${name(strong.all[0].a)} and ${name(strong.all[0].b)}`,
+        ),
       nodes: [strong.all[0].a, strong.all[0].b],
       how: `Each row is a pair${flat(t) ? '' : ` from two ${parts}`}, the strongest one first. ${source}`,
       columns: ['Together with', 'Strength', 'Items that have both'],
@@ -568,7 +614,7 @@ const constellations: Teller = (t) => {
         .map((x) => ({ node: x.a, values: [x.b.name, cell(x.weight), x.items.length] })),
     },
     free.length > 0 && {
-      text: () => `${p.text} ${p.have} no connection to another one`,
+      text: () => `${p.text} ${p.have} no tie to another one`,
       nodes: free,
       how: weights,
       rows: free.map((node) => ({ node, values: [] })),

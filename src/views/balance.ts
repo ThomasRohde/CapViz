@@ -28,7 +28,7 @@ const weightsOf = (data: Data, m: Bound): Weight[] =>
     .sort((a, b) => b.value - a.value || a.node.index - b.node.index)
 
 /** The number of capabilities on the left side that brings the beam nearest to level. */
-function levelAt(list: readonly Weight[]): number {
+export function levelAt(list: readonly Weight[]): number {
   const half = totalOf(list) / 2
   let best = 1,
     least = Infinity
