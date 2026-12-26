@@ -730,7 +730,7 @@ test('a page with only a list has no name and no value of the other capabilities
     assert.ok(found.ids.length > 1 && found.ids.length <= 60, `${name}: ${found.ids.length}`)
     const list = deck(slide('map', { where }))
     const page = deckPage(kit, atlas, list, { share: 'only' })
-    const { model, slides } = inside(page)
+    const { model, options, slides } = inside(page)
     const few = new Set(found.ids)
     const around = new Set(found.ids.map((id) => atlas.find(id).domain.name))
     assert.deepEqual(
@@ -747,8 +747,8 @@ test('a page with only a list has no name and no value of the other capabilities
       page.holds.says,
       new RegExp(`^This file has only the ${found.ids.length} capabilities of the list`),
     )
-    // The picture has the same boxes and the same values as the one from all of the model.
-    const small = createAtlas(model, { root: true })
+    // The picture has the same boxes, values and colours as the one from all of the model.
+    const small = createAtlas(model, options)
     const all = onlyScene(atlas, slides[0].marked, { width: 1000, height: 592 })
     const own = onlyScene(small, slides[0].marked, { width: 1000, height: 592 })
     const texts = ({ marks }) =>
@@ -756,6 +756,8 @@ test('a page with only a list has no name and no value of the other capabilities
         .replace(/<[^>]*>/g, ' ')
         .replace(/\s+/g, ' ')
     assert.equal(texts(own), texts(all), name)
+    const colors = ({ marks }) => toSvg({ ...own, marks }).match(/ (?:fill|stroke)="[^"]*"/g)
+    assert.deepEqual(colors(own), colors(all), name)
     // Without this choice, the file has all names, as before.
     assert.equal(names(inside(deckPage(kit, atlas, list)).model.roots).length, atlas.total, name)
   }

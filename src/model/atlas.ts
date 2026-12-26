@@ -46,6 +46,11 @@ export interface AtlasOptions {
   root?: boolean
   /** The date of today, such as `2026-12-26`. A model without `asOf` counts its ages from this date. */
   now?: string
+  /**
+   * The places of some domains in the list of colours, by id. A model with only a part of another one keeps the colours
+   * of that one.
+   */
+  tones?: Readonly<Record<string, number>>
 }
 
 /** The value of today and the target of a node, from the same parts. */
@@ -555,7 +560,7 @@ export class Atlas {
     // A domain that is itself a leaf has its index among the leaves, but its colour is that of a domain.
     this.domains.forEach((d, i) => {
       if (d.children.length) d.index = i
-      d.tone = i
+      d.tone = this.options.tones?.[d.id] ?? i
     })
     for (const n of [...this.nodes, ...this.groups]) n.tone = n.domain.tone
   }

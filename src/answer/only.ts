@@ -103,9 +103,9 @@ function small(part: Atlas, ids: readonly string[]): Atlas {
             ],
     ),
   }
-  made = createAtlas(model, { root: true, now: day })
   // Each domain keeps the colour that it has in the complete map.
-  for (const n of [...made.nodes, ...made.groups]) n.tone = part.find(n.domain.id)?.tone ?? n.tone
+  const tones = Object.fromEntries([...by].flatMap(([d, own]) => (own.length ? [[d.id, d.tone]] : [])))
+  made = createAtlas(model, { root: true, now: day, tones })
   all.set(key, made)
   return made
 }

@@ -189,12 +189,13 @@ export function compose(
   /** All of the model, or one part of it, and how a page draws a picture from it. */
   const fileOf = (part?: string) => {
     const model = share(from, used, part)
-    const { focus: open, root } = from.options
+    const { focus: open, root, tones } = from.options
     // The columns with dates are perhaps not in the file, and the same programmes must have ended in it.
     const now = isDate(model.asOf) ? undefined : dayOf(given)
     const options: AtlasOptions = {
       ...(part ? { focus: part, root: true } : { ...(root && { root }), ...(open && { focus: open }) }),
       ...(now && { now }),
+      ...(tones && { tones }),
     }
     const atlas = createAtlas(model, options)
     const sight = (s: Shot, i: number) => {
