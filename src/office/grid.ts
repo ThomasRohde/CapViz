@@ -39,7 +39,10 @@ export function findHeader({ rows, indents }: Sheet): { row: number; score: numb
     // The names stand above the data. A row with as many cells above it is probably a part of the data.
     const full = sizes.filter((n) => n > 1 && n >= cells.length * 0.8).length
     sizes.push(cells.length)
-    const kinds = cells.map((c) => (/;|^\S*\d/.test(c) ? undefined : columnKind(c)))
+    // `L2` alone can be the level of a row. `L1 | L2` are the names of two levels.
+    const steps = cells.filter((c) => /^\p{L}+\d$/u.test(c) && columnKind(c) === 'level')
+    const levels = new Set(steps).size > 1 ? steps : []
+    const kinds = cells.map((c) => (/;|^\S*\d/.test(c) && !levels.includes(c) ? undefined : columnKind(c)))
     // `Risk` alone, below other names, is a capability. The same is true for `Finance | Risk` below `Sales | Prices`.
     const above = sizes.length - 1
     const alone = cells.length === 1

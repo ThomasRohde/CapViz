@@ -130,6 +130,7 @@ export function planOf(reading: Reading): ReadingPlan {
       (q) =>
         mine(q) &&
         ((q.column === name && (kind(q) === 'level:use' || q.choices.some((c) => c.id === 'words'))) ||
+          (kind(q) === 'marks:use' && q.examples.some((e) => e.from === name)) ||
           (kind(q) === 'links:direction' && (use === 'from' || use === 'to'))),
     )
     if (other) continue

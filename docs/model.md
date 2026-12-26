@@ -311,6 +311,7 @@ CapViz also reads the other visible sheets, and connects them with the map. The 
 | One row for each application, project or team, and a column with its capabilities | A [set](#sets). The other columns become its start, its end, its state, and attributes of each item |
 | One row for each pair of an application and a capability | A set. A second sheet with only the applications gives their names and details |
 | A matrix with an `x` where a row and a column meet | A set, or links when both sides are capabilities |
+| Only a matrix, and no other list of capabilities | The capabilities, and a set. CapViz asks if each column is an item or a value such as yes or no |
 | Two columns with capabilities, such as `From` and `To`, or `Capability` and `Depends on` | [Links](#links). A column with hours or days is the delay |
 | One row for each capability, with more values | More attributes |
 | A list of choices, or only text | Nothing. The reading tells that CapViz skips the sheet |

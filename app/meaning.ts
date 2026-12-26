@@ -251,6 +251,7 @@ export function withAnswer(plan: ReadingPlan, q: Question, choice: string): Read
   if (kind === 'links:direction')
     for (const [name, w] of Object.entries(columns ?? {}))
       if (w.use === 'from' || w.use === 'to') delete columns[name]
+  if (kind === 'marks:use') for (const e of q.examples) delete columns?.[e.from]
   if (q.column && (kind === 'level:use' || q.choices.some((c) => c.id === 'words')))
     delete columns?.[q.column]
   next.answers[q.id] = choice

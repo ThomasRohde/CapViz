@@ -13,7 +13,7 @@ import type { Numbers, Outline, Place } from './outline.js'
 import { sameKey } from './persons.js'
 import { cut, listed, many, number } from './questions.js'
 import type { Questions } from './questions.js'
-import { hint, noMark, roleOfSheet, Side } from './shape.js'
+import { hint, isMarked, roleOfSheet, Side, yes } from './shape.js'
 import type { Named, Shape } from './shape.js'
 import { describe, tellEmpty } from './tell.js'
 import { totalOf } from './tree.js'
@@ -370,7 +370,7 @@ export function connect(given: Joining) {
         table.lines.forEach((line, y) => {
           for (const x of shape.marks) {
             const head = outline.find(table.headings[x].text)
-            if (!isMarked(line, x) || head.length !== 1) continue
+            if (!isMarked(line.cells[x]) || head.length !== 1) continue
             for (const own of placed[y]) turned ? add(own, head[0], y) : add(head[0], own, y)
           }
         })
@@ -401,7 +401,7 @@ export function connect(given: Joining) {
         const made = itemOf(group, table.headings[x].text)
         mine.add(made)
         table.lines.forEach((line, y) => {
-          if (isMarked(line, x)) for (const p of placed[y]) made.on.set(p.id, markOf(line, x))
+          if (isMarked(line.cells[x])) for (const p of placed[y]) made.on.set(p.id, markOf(line, x))
         })
       }
     } else {
@@ -464,9 +464,8 @@ export function connect(given: Joining) {
         for (const p of placed[y]) made.on.set(p.id, own)
         if (shape.heads)
           for (const x of shape.marks) {
-            const head = outline.find(table.headings[x].text)
-            if (isMarked(table.lines[y], x))
-              for (const p of head.slice(0, 1)) made.on.set(p.id, markOf(table.lines[y], x))
+            const head = isMarked(table.lines[y].cells[x]) && headOf(table, x)
+            if (head) made.on.set(head.id, markOf(table.lines[y], x))
           }
       })
     }
@@ -498,6 +497,12 @@ export function connect(given: Joining) {
         (alone ? `. ${many(alone, 'of them has', 'of them have')} no capability` : ''),
       { set: group.id },
     )
+  }
+
+  /** The capability at the top of a column. Two capabilities with one name stand there in the order of the map. */
+  const headOf = ({ headings }: Table, x: number): Place | undefined => {
+    const found = outline.find(headings[x].text)
+    return found[headings.slice(0, x).filter((h) => h.text === headings[x].text).length] ?? found[0]
   }
 
   const later: Side[] = []
@@ -593,13 +598,8 @@ const namesOf = (c: Column) => [
   ...new Set(c.values.flatMap((v) => (v === undefined ? [] : String(v).split('; ')))),
 ]
 
-const isMarked = (line: Line, x: number) => {
-  const text = line.cells[x]
-  return !!text && !isEmpty(text) && !noMark.test(text)
-}
 /** The mark itself, when it says more than yes, such as `R` or `2`. */
-const markOf = (line: Line, x: number): Values =>
-  /^(?:x|✓|✔|☑|●|•|■|yes|ja|y|j|1|true)$/i.test(line.cells[x]) ? {} : { mark: line.cells[x] }
+const markOf = (line: Line, x: number): Values => (yes.test(line.cells[x]) ? {} : { mark: line.cells[x] })
 
 /** The items of a set, each with its own id. */
 function itemsOf(group: Group): ItemInput[] {
@@ -775,7 +775,7 @@ function direction(
   const one = from ? cut(table.names[shape.from[0]]) : 'a column'
   const two = from ? cut(table.names[shape.capability[0][0]]) : 'its row'
   const y = placed.findIndex((p, i) => p.length && (!from || from[i].some((n) => n.places.length)))
-  const x = shape.marks.find((m) => y >= 0 && isMarked(table.lines[y], m))
+  const x = shape.marks.find((m) => y >= 0 && isMarked(table.lines[y].cells[m]))
   const [a, b] = [
     from ? from[y]?.[0]?.places[0]?.name : x === undefined ? undefined : table.headings[x].text,
     placed[y]?.[0]?.name,

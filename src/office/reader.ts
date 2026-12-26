@@ -1,4 +1,4 @@
-import { fromTable, slug } from '../model/table.js'
+import { columnKind, fromTable, slug } from '../model/table.js'
 import type { KnownColumns, Row, TableNotes, TableOptions } from '../model/table.js'
 import type { ColumnReading, Reading, ReadingPlan, SheetReading, SheetUse } from '../model/reading.js'
 import { ModelError } from '../model/types.js'
@@ -13,9 +13,11 @@ import type { Table } from './grid.js'
 import { Outline, repeatsTree, testOf } from './outline.js'
 import type { Numbers } from './outline.js'
 import { cut, listed, many, Questions } from './questions.js'
+import { isMarked, matrixOf, roleOfSheet, yes } from './shape.js'
 import { describe, finish, tellEmpty, tellIds, tellRows } from './tell.js'
 import { treeOf } from './tree.js'
 import type { Tree } from './tree.js'
+import { headingOf } from './units.js'
 import type { Sheet } from './xlsx.js'
 
 export interface ReadOptions extends TableOptions, TableNotes {
@@ -46,8 +48,41 @@ export function bestSheet(sheets: readonly Sheet[]): { name: string; score: numb
   }
   return best
 }
-/** The name of this sheet. */
-export const findSheet = (sheets: readonly Sheet[]) => bestSheet(sheets)?.name
+/** The name of the sheet with the capabilities. A matrix names them too, but the list itself tells more about them. */
+export function findSheet(sheets: readonly Sheet[]): string | undefined {
+  const best = bestSheet(sheets)?.name
+  const found = sheets.find((s) => s.name === best)
+  const matrix = found && tableOf(found)
+  if (!matrix || !matrixOf(matrix).length) return best
+  const lists = sheets.filter((s) => {
+    const other = s === found ? undefined : tableOf(s)
+    return other && !matrixOf(other).length && namesAll(other, matrix)
+  })
+  return bestSheet(lists)?.name ?? best
+}
+
+/** The different names in a column. */
+const namesOn = ({ lines }: Table, x: number) => {
+  const names = lines.flatMap((l) => plain(l.cells[x]) || [])
+  return { count: names.length, all: new Set(names) }
+}
+
+/** True when a list has a row for each capability of a matrix, and also the names above it. */
+function namesAll(list: Table, matrix: Table): boolean {
+  const marks = matrixOf(matrix)
+  const own = matrix.names.map((_, x) => x).filter((x) => !marks.includes(x))
+  const names = own.map((x) => namesOn(matrix, x).all).sort((a, b) => b.size - a.size)
+  const above = own
+    .filter((x) => columnKind(matrix.names[x]) === 'level')
+    .map((x) => namesOn(matrix, x).all)
+  const columns = list.names.map((_, x) => namesOn(list, x))
+  const has = (want: ReadonlySet<string>, once = false) =>
+    columns.some(
+      ({ count, all }) =>
+        [...want].filter((n) => all.has(n)).length >= want.size * 0.6 && (!once || all.size >= count * 0.8),
+    )
+  return has(names[0], true) && above.every((n) => has(n))
+}
 
 /** Two sheets with the same columns. */
 const sameColumns = (a: Table, b: Table) => {
@@ -246,7 +281,16 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
   const columns: Column[] = []
   const readings: ColumnReading[] = []
   const about = (x: number) => describe(table!, x, main!.name)
+  const crossed = matrixOf(table).filter(
+    (x) => !tree.uses.has(table!.names[x]) && (own(wishes, table!.names[x])?.use ?? 'mark') === 'mark',
+  )
+  const marks = crossed.length > 2 ? itemsOfMarks(scope, crossed) : undefined
+  if (marks) reader.keep(marks.key)
   table.names.forEach((n, x) => {
+    if (marks && crossed.includes(x)) {
+      readings.push({ ...about(x), use: 'mark', says: 'one item' })
+      return
+    }
     const place = tree.uses.get(n)
     if (place) {
       readings.push({ ...about(x), ...place, says: treeSays(place.use, place.level, tree) })
@@ -261,6 +305,7 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
     columns.push(column)
     readings.push(about(x) as ColumnReading)
   })
+  if (marks) columns.push(marks)
   rowsOfOne({ ask, outline }, '', table, tree.ids, columns, sum)
   settleRoles(columns, scope, wishes as Record<string, Wish> | undefined)
 
@@ -377,6 +422,51 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
     model: { ...model, ...(told.length ? { issues: told } : {}) } as ModelInput,
     reading,
     sheet: main.name,
+  }
+}
+
+/** The columns with only marks, when each of them is an item, such as an application, and not a value. */
+function itemsOfMarks({ table, ask }: Scope, marks: readonly number[]): Column | undefined {
+  const { name } = table.sheet
+  const names = marks.map((x) => table.headings[x].text)
+  const cells = table.lines.map((l) => marks.flatMap((x, k) => (isMarked(l.cells[x]) ? names[k] : [])))
+  // In `R` and `A`, the mark says more than a list of names can keep.
+  if (table.lines.some((l) => marks.some((x) => isMarked(l.cells[x]) && !yes.test(l.cells[x]))))
+    return undefined
+  const role = roleOfSheet(name)
+  const links = cells.reduce((a, c) => a + c.length, 0)
+  const chosen = ask.add(
+    {
+      id: 'marks:use',
+      sheet: name || undefined,
+      weight: 'ask',
+      text: `${many(marks.length, 'column has', 'columns have')} only marks, such as ${listed(names, 2)}`,
+      examples: marks.map((x) => ({ from: table.names[x] })),
+      count: marks.length,
+      choices: [
+        {
+          id: 'items',
+          label: 'Each column is an item, such as an application',
+          gives: `${many(marks.length, 'item')}, on ${many(links, 'capability', 'capabilities')}`,
+        },
+        { id: 'values', label: 'Each column is a value of the capabilities, such as yes or no' },
+      ],
+    },
+    role || /matri|mapping|cross/i.test(name) || marks.length > 5 ? 'items' : 'values',
+  )
+  if (chosen !== 'items') return undefined
+  let key = name || 'Items'
+  for (let k = 2; table.names.includes(key); k++) key = (name || 'Items') + ' ' + k
+  return {
+    name: key,
+    heading: headingOf(key),
+    x: -1,
+    key,
+    use: 'items',
+    ...(role ? { role } : {}),
+    list: { id: slug(key), label: key, ...(role ? { role } : {}) },
+    values: cells.map((c) => c.join('; ') || undefined),
+    says: many(marks.length, 'item'),
   }
 }
 

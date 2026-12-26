@@ -783,6 +783,87 @@ test('a matrix with marks, with the capabilities at the top or at the side', asy
   )
 })
 
+test('a matrix with the names of the levels is not the list of the capabilities', async () => {
+  const places = [
+    ['Retail', 'Planning'],
+    ['Retail', 'Pricing'],
+    ['Wholesale', 'Planning'],
+    ['Wholesale', 'Contracts'],
+    ['Shared', 'Payroll'],
+  ]
+  const marks = (sign) => [
+    [sign, null, null, sign],
+    [null, sign, null, null],
+    [sign, null, null, null],
+    [null, sign, sign, null],
+    [null, null, null, sign],
+  ]
+  const apps = ['Heron', 'Falcon', 'Plover', 'Raven']
+  const matrix = (name, heads, sign) =>
+    sheet(name, [[...heads, ...apps], ...places.map((p, i) => [...p, ...marks(sign)[i]])])
+  const list = (heads, more) => sheet('Overview', [heads, ...places.map((p, i) => [...p, more[i]])])
+  const items = (model) => {
+    const [set] = Object.values(model.sets).filter((s) => s.role !== 'units')
+    return names(set)
+      .map(([name, on]) => [name, on.length])
+      .sort()
+  }
+  const want = [
+    ['Falcon', 2],
+    ['Heron', 2],
+    ['Plover', 1],
+    ['Raven', 2],
+  ]
+  const [apart, land] = [
+    matrix('App matrix', ['Domain', 'Capability'], 'X'),
+    ['Ann Lee', 'Bo Kim', 'Cy Fox'],
+  ]
+  for (const sheets of [
+    [list(['L1', 'L2', 'Maturity'], [2, 3, 1, 4, 2]), apart],
+    [matrix('Landscape', ['Domain', 'Capability'], '●'), list(['L1', 'L2', 'Owner'], [...land, ...land])],
+    [
+      matrix('Ark2', ['Omr\u00e5de', 'Evne'], 1),
+      list(['Omr\u00e5de', 'Evne', 'Modenhed'], [2, 3, 1, 4, 2]),
+    ],
+  ]) {
+    const { model, reading } = await read(sheets)
+    assert.deepEqual(items(model), want)
+    assert.equal(leaves(model).length, 5)
+    assert.equal(reading.sheets.find((s) => s.use === 'capabilities').name, 'Overview')
+    assert.deepEqual(asks(reading), [])
+    // The same result when a person says it.
+    const plan = { sheets: { [sheets.find((s) => s.name !== 'Overview').name]: 'items' } }
+    assert.deepEqual(items((await read(sheets, { plan })).model), want)
+  }
+  // The matrix is all that there is.
+  const alone = await read(apart)
+  assert.deepEqual(asks(alone.reading), ['marks:use'])
+  assert.deepEqual([items(alone.model), alone.model.sets['app-matrix'].role], [want, 'systems'])
+  assert.equal(alone.reading.columns.find((c) => c.name === 'Heron').use, 'mark')
+  const answers = { 'marks:use': 'values' }
+  const flags = await read(apart, { plan: { ...planOf(alone.reading), answers } })
+  assert.deepEqual([flags.model.sets, leaves(flags.model)[0].Heron], [undefined, 'X'])
+  assert.deepEqual(items((await read(apart, { plan: planOf(alone.reading) })).model), want)
+})
+
+test('a list of applications with marks about each of them is no matrix', async () => {
+  const { model } = await read([
+    map,
+    sheet('Applications', [
+      ['Application', 'Supports', 'Cloud', 'Critical', 'Personal data'],
+      ['CoreX', 'Cards; Transfers', 'x', null, 'x'],
+      ['LoanY', 'Mortgages', null, 'x', null],
+      ['Guard', 'Cards; Fraud', 'x', null, null],
+    ]),
+  ])
+  assert.deepEqual(names(model.sets.applications), [
+    ['CoreX', ['1.1', '1.2']],
+    ['LoanY', ['2.1']],
+    ['Guard', ['1.1', '3.2']],
+  ])
+  assert.equal(model.sets.applications.items[1].Critical, 'x')
+})
+
 test('one row for each pair, with the names of the applications on another sheet', async () => {
   const { model, reading } = await read([
     map,
