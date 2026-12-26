@@ -358,12 +358,15 @@ const mobile: Teller = (t) => {
 
 const sealevel: Teller = (t) => {
   const level = Number(t.setting('level'))
-  /** The level as the picture writes it, when a reader who counts with it gets the same number. */
-  const written = (m: Bound, all: readonly { value: number }[]) => {
-    const short = Number(level.toFixed(1))
-    const same = all.every((x) => x.value > level === x.value > short)
-    return limit(m, same ? short : level)
-  }
+  const s = last(t, 'value'),
+    now = drawn(t)
+  const m = s.measure('value')
+  // The level as the picture writes it, when a reader who counts with it gets the same numbers.
+  const short = Number(level.toFixed(1))
+  const same = [...s.known(m), ...now.known(now.measure('value'))].every(
+    (x) => x.value > level === x.value > short,
+  )
+  const market = limit(m, same ? short : level)
   const about = (s: Stock): Draft | undefined => {
     const m = s.measure('value')
     const all = s.known(m).sort((x, y) => y.value - x.value || x.node.index - y.node.index)
@@ -373,14 +376,11 @@ const sealevel: Teller = (t) => {
       return {
         text: (name) => `${name(all[0].node)} has ${a(s.label(m))} of ${amount(m, all[0].value)}`,
         nodes: [all[0].node],
-        how:
-          `The value in the model. The level of the market in the picture is ${limit(m, level)}.` +
-          s.notes(t, m),
+        how: `The value in the model. The level of the market in the picture is ${market}.` + s.notes(t, m),
         columns: [s.head(m)],
         rows: [{ node: all[0].node, values: [cell(all[0].value)] }],
       }
     const p = s.part(dry.length, all.length)
-    const market = written(m, all)
     return {
       text: () => `${p.text} ${p.have} ${a(s.label(m))} above ${market}`,
       nodes: dry.map((x) => x.node),
@@ -391,9 +391,6 @@ const sealevel: Teller = (t) => {
       rows: (dry.length ? dry : all).map((x) => ({ node: x.node, values: [cell(x.value)] })),
     }
   }
-  const s = last(t, 'value'),
-    now = drawn(t)
-  const m = s.measure('value')
   const all = s.known(m).sort((x, y) => y.value - x.value || x.node.index - y.node.index)
   if (!all.length) return []
   const high = top(all, (x) => x.value)
@@ -433,12 +430,12 @@ const sealevel: Teller = (t) => {
       lost.length < domains.length && {
         text:
           lost.length === 1
-            ? (name) => `no ${s.one} in ${name(lost[0].d)} has ${a(s.label(m))} above ${written(m, all)}`
+            ? (name) => `no ${s.one} in ${name(lost[0].d)} has ${a(s.label(m))} above ${market}`
             : () =>
-                `${whole(lost.length)} of ${whole(domains.length)} ${parts} have no ${s.one} with ${a(s.label(m))} above ${written(m, all)}`,
+                `${whole(lost.length)} of ${whole(domains.length)} ${parts} have no ${s.one} with ${a(s.label(m))} above ${market}`,
         nodes: lost.map((x) => x.d),
         how:
-          `The ${s.many} in each of the ${parts} with ${a(s.label(m))} above ${written(m, all)}, the level of the market in the picture.` +
+          `The ${s.many} in each of the ${parts} with ${a(s.label(m))} above ${market}, the level of the market in the picture.` +
           s.notes(t, m),
         columns: ['Above the market', capital(s.many)],
         rows: [...domains]
