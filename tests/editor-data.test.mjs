@@ -497,6 +497,14 @@ test('a copy has the state from the moment of the copy, also when the row change
             { id: 'o2', name: 'Bo', capabilities: ['b'] },
           ],
         },
+        journeys: { items: [{ id: 'j', name: 'Buy', capabilities: ['b', { capability: 'a', cost: 10 }] }] },
+        // Two systems have one name.
+        systems: {
+          items: [
+            { id: 's1', name: 'CRM', capabilities: ['b'] },
+            { id: 's2', name: 'CRM', capabilities: ['a', 'a1'] },
+          ],
+        },
       },
       roots: [
         {
@@ -546,12 +554,42 @@ test('a copy has the state from the moment of the copy, also when the row change
   // The row went away.
   const gone = paste({ do: 'remove', id: 'a' })
   assert.deepEqual([gone.values, gone.owners, gone.needs], [first, ['Anna'], ['Beta (4 h)']])
+  // Also when no set has it.
+  const plain = new Sheet(
+    createAtlas({
+      sets: { owners: { items: [{ name: 'Bo', capabilities: ['y'] }] } },
+      roots: [
+        { id: 'x', name: 'Xenon', cost: 3 },
+        { id: 'y', name: 'Yttrium' },
+      ],
+    }),
+  )
+  const without = after(plain, [{ do: 'remove', id: 'x' }])
+  const made = data.copies(without, ['x'], null, 1, plain)
+  assert.equal(after(without, made.edits).node(made.ids[0]).data.cost, 3)
   // The other end of its link went away, so the link has no place.
   assert.deepEqual(paste({ do: 'remove', id: 'b' }).needs, [])
   // An owner with a new name is the same owner.
   const renamed = paste({ do: 'item', set: 'owners', item: 'o1', values: { name: 'Anna Berg' } })
   assert.deepEqual(renamed.owners, ['Anna Berg'])
   assert.equal(renamed.now.atlas.input.sets.owners.items.length, 2)
+  // The values of a place come from the moment of the copy, and each system is the correct one.
+  const places = (made, set) => made.now.atlas.input.sets[set].items.map((x) => x.capabilities)
+  const other = paste(
+    {
+      do: 'define',
+      set: 'journeys',
+      values: { items: [{ id: 'j', name: 'Buy', capabilities: ['b', { capability: 'a', cost: 20 }] }] },
+    },
+    { do: 'list', set: 'systems', id: 'a1', names: [] },
+  )
+  assert.deepEqual(places(other, 'journeys'), [
+    ['b', { capability: 'a', cost: 20 }, { capability: 'a-copy', cost: 10 }],
+  ])
+  assert.deepEqual(places(other, 'systems'), [['b'], ['a', 'a-copy', 'a1-copy']])
+  // An owner that nobody has any more comes back with the copy.
+  const alone = paste({ do: 'list', set: 'owners', id: 'a', names: [] })
+  assert.deepEqual(places(alone, 'owners'), [['b'], ['a-copy']])
   // A column with another unit has other numbers now, and a column that went away does not come back.
   const unit = paste(
     { do: 'measure', id: 'cost', values: { unit: 'EUR k' } },
