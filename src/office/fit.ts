@@ -57,7 +57,7 @@ const rules: Readonly<Record<string, Rule>> = {
   arrivals: { sizes: [0.84] },
   balance: { sizes: [0.72, 0.65] },
   bedrock: { wide: [1.08, 1] },
-  circuit: { most: 40, sizes: [0.84, 0.72] },
+  circuit: { most: 40, sizes: [0.84, 0.72], keep: true, grow: true },
   chains: { keep: true, trim: 7.5, grow: true, wide: [1] },
   clockwork: { wide: [0.8] },
   compass: { wide: [1, 0.84, 0.72] },
@@ -168,7 +168,10 @@ export function faultOf(r: Reading, scene: Scene): number {
   return r.lack * 2 + Math.max(0, r.cut - free) + (r.names < wanted ? 20 : 0)
 }
 
-/** The drawing without its texts below a size. A number, and the name of a capability or of an item, stay. */
+/**
+ * The drawing without its texts below a size. A number, and the name of a capability or of an item, stay. A name that
+ * is cut on more than its last line goes, because `Paym… proce…` tells a board nothing.
+ */
 function trimmed(scene: Scene, points: number, least: number): Scene {
   const known = namesOf(scene.atlas)
   const visit = (mark: Mark, scale: number): Mark | undefined => {
@@ -178,6 +181,7 @@ function trimmed(scene: Scene, points: number, least: number): Scene {
     if (mark.tag === 'text') {
       const small = Number(mark.attrs['font-size'] ?? 13) * scale * points < least - near
       const text = wordsOf(mark)
+      if (/…\s*\p{L}/u.test(text)) return undefined
       return small && /\p{L}/u.test(text) && !known.has(tight(text)) ? undefined : mark
     }
     return {
@@ -364,7 +368,7 @@ export function slideScene(
         ...(!rule.keep && { minText: ((leastName - near) * size) / point }),
       })
       const points = pointsOf(raw, place)
-      const less = rule.trim ? trimmed(raw, points, rule.trim) : raw
+      const less = trimmed(raw, points, rule.trim ?? 0)
       const scene = rule.grow ? grown(less, points) : less
       const fault = faultOf(readingOf(scene, points), scene) + (rule.grow ? 2 * clashesIn(scene) : 0)
       if (!here || fault < here.fault) here = { scene, fault }

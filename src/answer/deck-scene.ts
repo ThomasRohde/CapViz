@@ -6,6 +6,7 @@ import { screenSize, slideSize } from '../office/size.js'
 import { drawView, stillGuide } from '../scene/frame.js'
 import type { Scene } from '../scene/frame.js'
 import { random } from '../scene/geometry.js'
+import type { Mark } from '../scene/node.js'
 import type { ThemeInput } from '../scene/theme.js'
 import { viewOf } from '../views/index.js'
 import { support } from '../views/view.js'
@@ -164,6 +165,28 @@ export const sentenceFor = (part: Atlas, { view, params, encode, detail, finding
     ? undefined
     : sentenceOf(drawView(part, viewOf(view), { ...screenSize, params, encode, detail, uid: 'x' }), finding)
 
+/** The numbers of a text, without the number of a level. */
+const numbersOf = (text: string) =>
+  new Set(text.replace(/\blevel \d+/g, '').match(/\d+(?:[.,]\d+)*/g) ?? [])
+
+/**
+ * The headlines for a picture of a higher level. The first one can count at the lowest level, when the picture has
+ * large numbers of its own level: `26 are ready` next to `2 can start now`. Then the sentence with the numbers of the
+ * picture is first.
+ */
+function agreeing(list: readonly Headline[], scene: Scene): readonly Headline[] {
+  const { level } = scene.atlas.options
+  if (level === undefined || list.length < 2) return list
+  const words = (marks: readonly (Mark | string)[]): string =>
+    marks.map((m) => (typeof m === 'string' ? m + ' ' : words(m.children))).join('')
+  const drawn = numbersOf(words(scene.marks))
+  const seen = (h: Headline) => [...numbersOf(h.text)].filter((n) => drawn.has(n)).length
+  const [first] = list
+  if (first.text.includes(`at level ${level}`)) return list
+  const best = list.find((h) => h.text.includes(`at level ${level}`) && seen(h) > seen(first))
+  return best ? [best, ...list.filter((h) => h !== best)] : list
+}
+
 function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
   const { full } = atlas
   const pictures = kept.get(full) ?? new Map<string, Drawn>()
@@ -193,7 +216,7 @@ function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
       headlines: [
         ...(told ? [told] : []),
         ...(found?.of ? [foundLine(found, scene.atlas)] : []),
-        ...headlines(scene),
+        ...agreeing(headlines(scene), scene),
       ],
       found: found?.of ? found : undefined,
     }
