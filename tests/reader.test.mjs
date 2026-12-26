@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
 import { createAtlas, fromWorkbook, openFile, planOf, toWorkbookBytes } from '../dist/capviz.js'
+import { readZip, writeZip } from '../dist/office/zip.js'
 
 const file = async (name) => new Uint8Array(await readFile(new URL('./files/' + name, import.meta.url)))
 const truth = JSON.parse(await readFile(new URL('./files/bank-truth.json', import.meta.url), 'utf8'))
@@ -1462,4 +1463,64 @@ test('the number of a row on a second sheet is no item', async () => {
     ]),
   ])
   assert.equal(apps.reading.sheets[1].use, 'items')
+})
+
+test('a hidden sheet with the capabilities is the first question', async () => {
+  const names = ['Sales', 'Legal', 'Finance', 'People']
+  const list = [
+    ['ID', 'Domain', 'Capability', 'Owner', 'Cost'],
+    ...Array.from({ length: 24 }, (_, i) => [
+      'C' + i,
+      names[(i >> 3) & 3],
+      `Do ${i}`,
+      ['Ann', 'Bo', 'Cy'][i % 3],
+      100 + i,
+    ]),
+  ]
+  const projects = [
+    ['Project', 'Start', 'End', 'Capability ID'],
+    ...Array.from({ length: 9 }, (_, i) => [
+      'Plan ' + i,
+      `2026-0${i + 1}-01`,
+      `2027-0${i + 1}-15`,
+      'C' + i,
+    ]),
+  ]
+  const sheets = [sheet('Projects', projects), sheet('Our model', list, { concealed: true })]
+  const { model, reading } = await read(sheets)
+  assert.equal(leaves(model).length, 24)
+  assert.equal(reading.questions[0].id, 'sheets:hidden')
+  assert.match(reading.questions[0].text, /^Excel hides the sheet Our model/)
+  assert.equal(model.sets.projects.items.length, 9)
+  // The next month reads it too, and a person can say no. Then a date is still no level.
+  const next = await read(sheets, { plan: planOf(reading) })
+  assert.equal(leaves(next.model).length, 24)
+  const no = await read(sheets, { plan: { answers: { 'sheets:hidden': 'visible' } } })
+  assert.deepEqual(paths(no.model).slice(0, 2), ['Plan 0', 'Plan 1'])
+  assert.equal(flat(no.model).length, 9)
+  assert.deepEqual(
+    no.reading.sheets.map((s) => [s.name, !!s.hidden]),
+    [
+      ['Projects', false],
+      ['Our model', true],
+    ],
+  )
+  // The same in a file of Excel.
+  const zip = readZip(await file('bank-november.xlsx'))
+  const parts = await Promise.all(
+    [...zip].map(async ([name, part]) => ({
+      name,
+      data:
+        name === 'xl/workbook.xml'
+          ? new TextDecoder()
+              .decode(await part.read())
+              .replace(/<sheet [^>]*name="Capability model"[^>]*>/, (tag) =>
+                tag.replace(/ state="\w*"/, '').replace('<sheet', '<sheet state="hidden"'),
+              )
+          : await part.read(),
+    })),
+  )
+  const book = await openFile(await writeZip(parts))
+  assert.equal(book.reading.questions[0].id, 'sheets:hidden')
+  assert.equal(flat(book.model).length, 3073)
 })

@@ -476,16 +476,17 @@ export function fitBelow(
   return new Set(found.map((f) => f.path + '\n' + f.name)).size <= names * 1.5 ? 'sure' : 'maybe'
 }
 
+/** The names of a domain stand together and come again. The names of the persons at the left of it do not. */
+function inBlocks(rows: readonly Row[], c: string): boolean {
+  const cells = rows.flatMap((r) => (r[c] === undefined ? [] : [String(r[c])]))
+  const own = new Set(cells).size
+  return own < cells.length && cells.filter((v, i) => v !== cells[i - 1]).length <= own * 1.2
+}
+
 /** The levels of a table when no heading names one: from the left, as long as the names stand in one place each. */
 function guessLevels(rows: readonly Row[], columns: readonly string[]): string[] {
-  const names = columns.filter((c) => mayBeLevel(rows, c))
-  const cellsOf = (c: string) => rows.flatMap((r) => (r[c] === undefined ? [] : [String(r[c])]))
-  // The names of a domain stand together. The names of the persons at the left of it do not.
-  const start = names.findIndex((c) => {
-    const cells = cellsOf(c)
-    const own = new Set(cells).size
-    return own < cells.length && cells.filter((v, i) => v !== cells[i - 1]).length <= own * 1.2
-  })
+  const names = [...columns]
+  const start = names.findIndex((c) => inBlocks(rows, c))
   const levels = names.splice(0, Math.max(0, start) + 1).slice(-1)
   for (const c of names) {
     if (levels.length === 5) break
@@ -535,13 +536,22 @@ export function detectColumns(rows: readonly Row[]): TableOptions {
       // `Theme` at the left of `Capability`, with the same word in the rows of one part, is the level above it.
       const left = columns[columns.indexOf(levels[0]) - 1]
       if (levels.length === 1 && left && !notLevel(left)) {
-        const [upper] = guessLevels(rows, [left])
-        if (upper && repeats(rows, [upper]) && fitBelow(rows, [upper], levels[0]) === 'sure')
-          levels = [upper, ...levels]
+        if (hasNames(rows, left) && inBlocks(rows, left) && fitBelow(rows, [left], levels[0]) === 'sure')
+          levels = [left, ...levels]
       }
     }
   }
-  if (!levels.length) levels = guessLevels(rows, columns)
+  if (!levels.length)
+    levels = guessLevels(
+      rows,
+      columns.filter((c) => mayBeLevel(rows, c)),
+    )
+  // A list of projects or systems can be the only list that there is.
+  if (!levels.length)
+    levels = guessLevels(
+      rows,
+      columns.filter((c) => hasNames(rows, c)),
+    )
   if (!levels.length) levels = columns.filter((c) => typeof rows[0][c] === 'string').slice(0, 3)
   // The next column can be one more level, also when only some branches have it.
   for (;;) {
