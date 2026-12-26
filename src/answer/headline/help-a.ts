@@ -326,7 +326,7 @@ export function worstBand(s: Stock, m: Bound) {
     .filter((x) => bandOf(bands, x.value) === band)
     .sort((x, y) => (high ? y.value - x.value : x.value - y.value) || x.node.index - y.node.index)
   /** "maturity below 2", or "mean maturity below 2" for capabilities that stand for others. */
-  const rule = s.label(m) + ' ' + limitText(band, m)
+  const rule = s.label(m) + (high ? ' of ' : ' ') + limitText(band, m)
   return { bands, band, known, bad, rule, high }
 }
 /** How many are red, with the limits and the names of the person: "57 of 87 capabilities are red: maturity below 2". */
@@ -376,6 +376,8 @@ export function moneyInBand(t: Telling, s: Stock, m: Bound, tone: Bound): Draft 
     text: [
       () => `${part} of the ${what} is in the ${some} that ${be}: ${rule}`,
       () => `${part} of the ${what} is in ${s.many} that ${be}: ${rule}`,
+      () => `${part} of the ${what} is in the ${some} with ${a(rule)}`,
+      () => `${part} of the ${what} is in ${s.many} with ${a(rule)}`,
       () => `${part} of the ${what} is in ${s.many} that ${be}`,
     ],
     nodes: bad.map((x) => x.node),

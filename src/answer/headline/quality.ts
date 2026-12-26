@@ -127,7 +127,8 @@ const iris: Teller = (t) => {
   const short = (v: number) => Number(v.toFixed(now.high - now.low <= 10 ? 2 : 0))
   const average =
     meanNow === undefined || meanGoal === undefined ? 0 : cell(short(meanGoal) - short(meanNow))!
-  const text = (m: Bound, v: number) => limit(m, short(v))
+  const text = (m: Bound, v: number) =>
+    limit(m, short(v)).replace(exact(short(v)), v.toFixed(now.high - now.low <= 10 ? 2 : 0))
   const worst = domains.length > 1 && !flat(t) ? top(domains, (x) => x.gap) : undefined
   const which = `the ${lower(target.label)} minus the ${s.label(now)}`
   return drafts(t, [
@@ -402,14 +403,21 @@ const fog: Teller = (t) => {
         ? `${months(good)} old or more, or without a date`
         : `${months(good)} old or more`
   const [, parts] = tops(t)
-  const domains = s.atlas.domains
+  // The least certain domain is the one of the picture, so its values are those that the picture shows.
+  const shown = drawn(t)
+  const [value2, age2] = [shown.measure('value'), shown.measure('assessed')]
+  const domains = t.atlas.domains
     .map((d) => {
-      const own = all.filter((x) => x.node.domain === d)
-      return { d, own: own.length, fresh: own.filter((x) => !x.old).length }
+      const own = shown.known(value2, d.leaves)
+      const fresh = own.filter(({ node }) => {
+        const v = age2.of(node)
+        return v !== undefined && clear(v)
+      })
+      return { d, own: own.length, fresh: fresh.length, part: fresh.length / d.leaves.length }
     })
     .filter((x) => x.own)
-    .sort((x, y) => x.fresh / x.own - y.fresh / y.own)
-  const least = domains.length > 1 && !flat(t) ? top(domains, (x) => -x.fresh / x.own) : undefined
+    .sort((x, y) => x.part - y.part)
+  const least = domains.length > 1 && !flat(t) ? top(domains, (x) => -x.part) : undefined
   const oldest = old.filter((x) => x.age !== undefined)
   const first = oldest.length ? top(oldest, (x) => x.age!) : undefined
   return drafts(t, [
@@ -436,14 +444,22 @@ const fog: Teller = (t) => {
       least.all.length === 1 &&
       old.length > 0 &&
       least.all[0].fresh < least.all[0].own && {
-        text: [`${label} values`, 'values'].map(
-          (values) => (name: Names) =>
-            `${when}${least.all[0].fresh ? (2 * least.all[0].fresh < least.all[0].own ? 'only ' : '') + whole(least.all[0].fresh) : 'none'} of the ${whole(least.all[0].own)} ${values} in ${name(least.all[0].d)} ${plus ? 'will be' : least.all[0].fresh > 1 ? 'are' : 'is'} less than ${months(good)} old`,
-        ),
+        text: [`${label} values`, 'values'].map((values) => (name: Names) => {
+          const { d, own, fresh } = least.all[0]
+          const level = shown.level && ' ' + shown.level
+          const count = (2 * fresh < own && fresh ? 'only ' : '') + (fresh ? whole(fresh) : 'none')
+          const verb = plus ? 'will be' : fresh > 1 ? 'are' : 'is'
+          return `${when}${count} of the ${whole(own)} ${values}${level} in ${name(d)} ${verb} ${shown.combined ? 'on average ' : ''}less than ${months(good)} old`
+        }),
+        brief: (name) => {
+          const { d, own, fresh } = least.all[0]
+          const level = shown.level && ' ' + shown.level
+          return `${when}${fresh ? 'only ' + whole(fresh) : 'none'} of the ${whole(own)} values${level} in ${name(d)} ${plus ? 'will be' : fresh > 1 ? 'are' : 'is'} still good`
+        },
         nodes: [least.all[0].d],
         how:
-          `For each of the ${parts}, the values that are less than ${months(good)} old, divided by all its values.` +
-          s.notes(t, m),
+          `For each of the ${parts}, the values that are less than ${months(good)} old, divided by all its values. Such a value is still good.` +
+          shown.notes(t, value2),
         columns: [`Less than ${months(good)} old`, 'All values', 'Part (%)'],
         rows: domains.map((x) => ({ node: x.d, values: [x.fresh, x.own, percentOf(x.fresh, x.own)] })),
       },
@@ -481,7 +497,7 @@ const ladders: Teller = (t) => {
       : [{ strong: l.to, weak: l.from }]
   })
   const [strong, weak] = nodes(/ is strong at /)
-  const [hub, ...high] = nodes(/ stronger capabilities need /)
+  const [hub, ...high] = nodes(/ stronger capabilities( at [^.]+)? need /)
   const [lifted] = nodes(/^The longest ladder takes /)
   const needs = `A dependency is a link in the model: one ${s.one} needs another one. In ${whole(falls.length)} of ${whole(t.links.length)}, the one that is needed has a lower ${label}.`
   const pair = (x: { strong: Node; weak: Node }) => ({
@@ -549,10 +565,12 @@ const ladders: Teller = (t) => {
     },
     work.size > 0 &&
       low.length > 1 && {
-        text: () =>
-          busy.length === low.length
-            ? `a programme works on each of the ${deep.count(low.length)} below target`
-            : `a programme works on ${busy.length ? whole(busy.length) : 'none'} of the ${deep.count(low.length)} below target`,
+        text: () => {
+          const end = deep.level && ' ' + deep.level
+          return busy.length === low.length
+            ? `a programme works on each of the ${whole(low.length)} capabilities below target${end}`
+            : `a programme works on ${busy.length ? whole(busy.length) : 'none'} of the ${whole(low.length)} capabilities below target${end}`
+        },
         nodes: busy.map((x) => x.node),
         how:
           `${deep.count(low.length)} have a ${deep.label(deep.measure('level'))} below the target, and ${whole(busy.length)} of them are in ${set!.label}.` +

@@ -316,10 +316,11 @@ const jugglers: Teller = (t) => {
     if (!worst || worst.weak.length < 2 || worst.part <= usual.part * 1.15) return undefined
     if (next && Math.abs(next.part - worst.part) < 1e-9) return undefined
     const is = rule.one === rule.many ? 'a ' + rule.text : 'a ' + rule.one
-    const own = `${percentText(worst.part)} of the capabilities of ${plain(worst.l.item.name)} have ${is}`
+    const own = `${percentText(worst.part)} of the capabilities of ${plain(worst.l.item.name)} have ${is}${rule.one === rule.many ? '' : ' to the target'}`
     return {
       text: [
         () => s.before(`${own}, and ${percentText(usual.part)} of all capabilities`),
+        () => s.before(`${own}, and ${percentText(usual.part)} of all`),
         () => s.before(own),
       ],
       nodes: nodes(worst.weak),
@@ -727,7 +728,8 @@ const jigsaw: Teller = (t) => {
     hole(worst.all[0]),
     kindsGone,
     important(),
-    {
+    // In a large model, the first sentence has no room for it.
+    s.level !== '' && {
       text: () => `${g.text} ${g.have} ${every}`,
       nodes: [...good],
       how,
