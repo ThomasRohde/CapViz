@@ -126,7 +126,7 @@
     "benchmark:r6": "npm run build && node tools/run6.mjs && node tools/run6-plates.mjs",
     "review:r6": "npm run verify:r6 && node tools/score-six.mjs && node tools/score-six.mjs --new",
     "review:r6:render": "npm run verify:r6 && node tools/probe-six.mjs && node tools/blind-six.mjs && node tools/blind-six.mjs --new",
-    "test:browser": "npm run build && node tests/browser.mjs && node tests/atlas.mjs && node tests/atlas-own.mjs && node tests/atlas-editor.mjs && node tests/atlas-check.mjs && node tests/atlas-update.mjs && node tests/atlas-shelf.mjs && node tests/atlas-safe.mjs && node tests/large.mjs && node tests/command-page.mjs && node tests/answer-page.mjs && node tests/answers-ask.mjs && node tests/answers-ways.mjs && node tests/answers-deck.mjs",
+    "test:browser": "npm run build && node tests/browser.mjs && node tests/atlas.mjs && node tests/atlas-own.mjs && node tests/atlas-same.mjs && node tests/atlas-only.mjs && node tests/atlas-editor.mjs && node tests/atlas-check.mjs && node tests/atlas-update.mjs && node tests/atlas-shelf.mjs && node tests/atlas-safe.mjs && node tests/large.mjs && node tests/command-page.mjs && node tests/answer-page.mjs && node tests/answers-ask.mjs && node tests/answers-ways.mjs && node tests/answers-deck.mjs",
     "test:engines": "npm run build && node tests/engines.mjs",
     "screenshots": "npm run build && node tests/browser.mjs --docs",
     "test:package": "npm run build && node tools/package-check.mjs",
