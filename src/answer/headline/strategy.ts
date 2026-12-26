@@ -761,6 +761,7 @@ const orchard: Teller = (t) => {
   const hard = top(all, (x) => x.effort)
   const [far] = hard.all
   const nodes = picks.map((x) => x.node)
+  const gives = [part(picks), part(picks).replace(/ of the effort$/, ' of effort')]
   return drafts(t, [
     picks.length > 0 &&
       pays(picks) &&
@@ -774,8 +775,14 @@ const orchard: Teller = (t) => {
                   s.before(
                     `start with ${name(nodes[0])} and ${word(nodes.length - 1)} more: ${part(picks)}`,
                   ),
-                (name) =>
-                  s.before(`${name(nodes[0])} and ${whole(nodes.length - 1)} more give ${part(picks)}`),
+                // The last sentence of a deck says what to do, so it starts with a verb, also when it must be short.
+                ...gives.map(
+                  (text) => (name: Names) =>
+                    s.before(`improve ${name(nodes[0])} and ${whole(nodes.length - 1)} more: ${text}`),
+                ),
+                ...gives.map(
+                  (text) => () => s.before(`improve ${whole(picks.length)} capabilities: ${text}`),
+                ),
                 () => s.before(`${whole(picks.length)} improvements give ${part(picks)}`),
               ],
         nodes,

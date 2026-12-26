@@ -430,7 +430,7 @@ export interface Draft {
 
 // A sentence can start with a name, and a name keeps its first letter.
 const starts =
-  /^(a|across|almost|an|at|all|both|by|each|every|four|five|half|in|less|level|more|neither|no|nobody|none|of|on|one|only|start|the|three|two|weighted) /
+  /^(a|across|almost|an|at|all|both|by|each|every|four|five|half|improve|in|less|level|more|neither|no|nobody|none|of|on|one|only|start|the|three|two|weighted) /
 
 /**
  * Make a headline. In an opened capability it says so, because a reader who sees only the sentence thinks of the

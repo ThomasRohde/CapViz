@@ -458,7 +458,9 @@ const first = {
       h.text,
       `${a >= 0.5 && a < 0.515 && !h.text.includes(percent(a, 1)) ? 'half' : percent(a, 1)} of the estimated value`,
     )
-    has(h.text, `for ${percent(b, 1)} of the effort`)
+    assert.ok(
+      [`for ${percent(b)} of the effort`, `for ${percent(b)} of effort`].some((x) => h.text.includes(x)),
+    )
     const others = / and (\w+) (others?|more)/.exec(h.text)
     if (others) assert.ok([word(some.length - 1), String(some.length - 1)].includes(others[1]))
   },
