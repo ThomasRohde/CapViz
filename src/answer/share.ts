@@ -263,7 +263,7 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
   const { id, name, source, asOf, asOfKind } = model
   // A part of the model can lose the latest date of the month, so the page gets the day itself.
   const month = asOf && isMonth(asOf) ? asOf : undefined
-  const day = (asOf && !month ? asOf : used && today(full, used, month)) || month
+  const day = month ? ((used && lastIn(full, used, month)) ?? month) : (asOf ?? (used && today(full, used)))
   // A part keeps the numbers of its levels, so `at level 3` stays true.
   const lost = model.levelsAbove
   // The part itself is the top of the file, so only the levels above it are lost.
@@ -290,6 +290,17 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
 }
 const parts = new Set(['roots', 'capabilities', 'tree', 'measures', 'links', 'sets', 'baseline', 'issues'])
 
+/** The latest date in one month. The page needs it when a picture counts an age. */
+function lastIn({ measures, nodes }: Atlas, used: Used, month: string): string | undefined {
+  const dates = [...measures.values()].filter((m) => m.type === 'date')
+  if (!dates.some((m) => used.measures.has(m.id))) return undefined
+  const all = dates.flatMap((m) => nodes.map((n) => n.data[m.id]))
+  return all
+    .filter((v): v is string => typeof v === 'string' && v.startsWith(month))
+    .sort((a, b) => toMonths(a) - toMonths(b))
+    .at(-1)
+}
+
 /** The columns of an earlier version that these columns came from: the same id, or the same label. */
 function names<T extends { id: string; label: string }>(
   old: ReadonlyMap<string, T>,
@@ -303,15 +314,13 @@ function names<T extends { id: string; label: string }>(
 }
 
 /** An age counts from the latest date of the model. The column with this date is perhaps not in the file. */
-function today(atlas: Atlas, used: Used, month = ''): string | undefined {
+function today(atlas: Atlas, used: Used): string | undefined {
   const dates = [...atlas.measures.values()].filter((m) => m.type === 'date')
-  if ((used.dated && !month) || !dates.some((m) => used.measures.has(m.id))) return undefined
+  if (used.dated || !dates.some((m) => used.measures.has(m.id))) return undefined
   const all = dates.flatMap((m) =>
-    atlas.nodes
-      .map((n) => n.data[m.id])
-      .filter((v): v is string => typeof v === 'string' && v.startsWith(month)),
+    atlas.nodes.map((n) => n.data[m.id]).filter((v): v is string => typeof v === 'string'),
   )
-  return all.length ? all.reduce((a, b) => (toMonths(b) > toMonths(a) ? b : a)) : undefined
+  return all.reduce((a, b) => (toMonths(b) > toMonths(a) ? b : a))
 }
 
 const itemWords = { dates: ['start', 'end'], layers: ['layer'], states: ['state'], moods: ['mood'] }
