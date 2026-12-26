@@ -470,7 +470,11 @@ work.watch(() => {
   if (state.model !== work.id && work.adopted) {
     state.model = work.id
     address()
-    toast('This is now your own copy of the sample' + (store.lasting ? '. Atlas keeps your changes' : ''))
+    toast(
+      work.adopted === 'deleted'
+        ? 'Another tab deleted this model. With your change, it is a new model in this browser'
+        : 'This is now your own copy of the sample' + (store.lasting ? '. Atlas keeps your changes' : ''),
+    )
   }
   // Another model is only half open now. Its bar comes with its view.
   if (state.model !== work.id) return
@@ -625,7 +629,7 @@ function bar() {
   get('own-open').textContent = work.card ? 'Update' : 'Use your data'
   get('model-state').textContent = !work.card
     ? 'Sample'
-    : work.state === 'failed' || !store.lasting
+    : work.state === 'failed' || work.lost || !store.lasting
       ? 'Not saved'
       : work.state === 'later'
         ? 'Saving'

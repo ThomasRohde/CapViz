@@ -466,6 +466,55 @@ try {
   assert.equal(await nameOf(tab, 'pricing'), 'In a hurry')
   await tab.close()
 
+  // One tab deletes a model for ever, and another tab still shows it. Only a change there makes a new model of it.
+  const models = () =>
+    page.evaluate(async () => (await window.atlasApp.work.list()).map((c) => [c.id, c.name]))
+  const known = await models()
+  const fresh = async () => (await models()).filter(([id]) => !known.some(([old]) => old === id))
+  for (const way of ['wait', 'close']) {
+    const lost = await page.evaluate(async () => {
+      const { work } = window.atlasApp
+      const { id, name } = await work.copy(work.id)
+      return { id, name }
+    })
+    const late = await open(one, '?view=map&model=' + lost.id)
+    await saved(late)
+    assert.deepEqual(await fresh(), [[lost.id, lost.name]])
+    await page.evaluate((id) => window.atlasApp.work.bin(id, true), lost.id)
+    await shelf(page)
+    await page.click('.sh-bin summary')
+    await page.click('.sh-bin li >> text=Delete')
+    await page.click('.sh-bin .risk')
+    await page.waitForSelector('.sh-said >> text=is deleted')
+    await page.keyboard.press('Escape')
+    await shows(late, 'Another tab deleted this model')
+    await stays(late, 'Not saved')
+    // Another view is no change of the model, so nothing comes back.
+    await late.evaluate(() => window.atlasApp.work.memo({ last: 'view=territory' }))
+    await late.evaluate(() => window.atlasApp.work.flush())
+    assert.deepEqual(await fresh(), [])
+    assert.equal(await page.evaluate((id) => window.atlasApp.work.find(id), lost.id), null)
+    await rename(late, 'pricing', 'After the deletion')
+    if (way === 'wait') {
+      await late.waitForFunction((id) => !location.href.includes(id), lost.id)
+      await stays(late, 'Saved')
+      await late.waitForSelector('text=Another tab deleted this model. It is', { state: 'hidden' })
+    }
+    await late.reload()
+    await ready(late)
+    // The first page has the only new model, also when the other page closed too fast.
+    await late.evaluate(() => window.atlasApp.work.list())
+    const [[id, name], ...more] = await fresh()
+    assert.deepEqual([name, more], [lost.name, []])
+    assert.notEqual(id, lost.id)
+    if (way === 'wait') assert.equal(await nameOf(late, 'pricing'), 'After the deletion')
+    await late.goto(base + '?view=map&model=' + id)
+    await ready(late)
+    assert.equal(await nameOf(late, 'pricing'), 'After the deletion')
+    await late.close()
+    known.push([id, name])
+  }
+
   // 6. A model in a file, and two computers ---------------------------------------------------------
   const other = await computer()
   /** What OneDrive does: bring the file to the other computer. */
@@ -852,8 +901,9 @@ try {
     // Atlas writes the file a second after a change, and later on a slow computer.
     const written = async (fits) => {
       for (const end = Date.now() + 10_000; ; await p.waitForTimeout(100)) {
-        const { atlas, ...model } = await inside()
-        if (fits(atlas)) return [model, atlas]
+        // A file that changes while the browser reads it is an error.
+        const { atlas, ...model } = (await inside().catch(() => null)) ?? {}
+        if (atlas && fits(atlas)) return [model, atlas]
         assert.ok(Date.now() < end, 'The file did not get this: ' + fits)
       }
     }
@@ -877,19 +927,79 @@ try {
       const { work } = window.atlasApp
       const v = (await work.versions())[0]
       window.back = await work.dropVersion(v)
-      return { id: v.id.split('.')[0], name: v.name }
+      return { id: v.id.split('.')[0], at: v.at }
     })
-    await written((x) => x.dropped.includes(back.id))
+    // Atlas can write the file one time between the removal and the news about it.
+    await written((x) => x.dropped.includes(back.id) && !x.versions.some((v) => v.id === back.id))
     await stays(p, 'Saved in the file')
     await p.evaluate(() => window.back())
-    const [, after] = await written((x) => x.versions.some((v) => v.name === back.name))
+    const [, after] = await written((x) => x.versions.some((v) => v.at === back.at))
     await stays(p, 'Saved in the file')
     assert.ok(after.dropped.includes(back.id))
     assert.ok(!after.versions.some((v) => v.id === back.id))
-    assert.ok(after.versions.some((v) => v.name === back.name))
+    // A version of a conflict has all that stood beside its model, so what it does not have goes away too.
+    const extra = () => p.evaluate(() => window.atlasApp.work.card.extra)
+    const does = (what) => p.evaluate((w) => window.atlasApp.work[w](), what)
+    const deck = { slides: ['one'] }
+    await p.evaluate(async (deck) => {
+      const { work } = window.atlasApp
+      work.extra.set('deck', deck)
+      const v = (await work.versions()).find((v) => v.extra?.ignore?.[0] === 'theirs')
+      await work.restore(v)
+    }, deck)
+    assert.deepEqual(await extra(), { ignore: ['theirs'] })
+    await does('undo')
+    assert.deepEqual(await extra(), { ignore: ['mine'], deck })
+    await does('redo')
+    assert.deepEqual(await extra(), { ignore: ['theirs'] })
+    await does('undo')
+    // Also from the version that Atlas kept before it.
+    const kept = await p.evaluate(async () => (await window.atlasApp.work.versions())[0])
+    assert.match(kept.name, /^Before I went back to The state in/)
+    assert.deepEqual([kept.extra, !!kept.plan], [{ ignore: ['mine'], deck }, true])
+    // The undo of a change from the file also brings back what stood beside the model. What the user did after it stays.
+    const [now, facts] = await written((x) => x.extra?.deck)
+    await stays(p, 'Saved in the file')
+    const sent = structuredClone(now)
+    flat(sent.roots).find((x) => x.id === 'pricing').name = 'From the file'
+    facts.trail.push('w-0a0b0c0d0f0a')
+    facts.extra = { ignore: ['file'] }
+    const old = await p.evaluate(() => window.atlasApp.work.card.plan)
+    facts.plan = { ...old, answers: { ...old.answers, cost: 'file' } }
+    await put(p, 'c.capviz.json', JSON.stringify({ ...sent, atlas: facts }))
+    await look(p)
+    await named(p, 'pricing', 'From the file')
+    assert.deepEqual(await extra(), { ignore: ['file'] })
+    await p.evaluate(() => window.atlasApp.work.extra.set('later', 1))
+    await does('undo')
+    assert.deepEqual(await extra(), { ignore: ['mine'], deck, later: 1 })
+    assert.deepEqual(await p.evaluate(() => window.atlasApp.work.card.plan), old)
+    await does('redo')
+    assert.deepEqual(await extra(), { ignore: ['file'], later: 1 })
+    await does('undo')
+    await written((x) => x.extra?.later && x.extra.deck && x.extra.ignore[0] === 'mine')
+    await stays(p, 'Saved in the file')
+    // The user changes something while Atlas makes the text of the file, and then takes it back.
+    await p.evaluate(() => {
+      const { work } = window.atlasApp
+      const Real = window.CompressionStream
+      window.CompressionStream = class extends Real {
+        constructor(format) {
+          super(format)
+          window.CompressionStream = Real
+          work.extra.set('ignore', ['during'])
+        }
+      }
+      work.extra.set('ignore', ['before'])
+    })
+    await written((x) => x.extra?.ignore[0] !== 'mine')
+    await p.evaluate(() => window.atlasApp.work.extra.set('ignore', ['before']))
+    await stays(p, 'Saving')
+    await stays(p, 'Saved in the file')
+    const [, last] = await written((x) => x.extra.ignore[0] === 'before')
     // The file has no way to read the next file any more, so Atlas forgets it too.
     assert.ok(await p.evaluate(() => window.atlasApp.work.card.plan))
-    const { plan: _, ...bare } = after
+    const { plan: _, ...bare } = last
     bare.trail.push('w-0a0b0c0d0f10')
     await put(p, 'c.capviz.json', JSON.stringify({ ...equal, atlas: bare }))
     await look(p)
@@ -901,7 +1011,7 @@ try {
     await put(p, 'c.capviz.json', JSON.stringify(only))
     await look(p)
     await named(p, 'pricing', 'Only the model')
-    assert.deepEqual(await p.evaluate(() => window.atlasApp.work.extra.get('ignore')), ['mine'])
+    assert.deepEqual(await p.evaluate(() => window.atlasApp.work.extra.get('ignore')), ['before'])
     await c.close()
   }
 
