@@ -63,7 +63,7 @@ function poster(
 ) {
   const part = partFor(atlas, look)
   const few = pictureOf(atlas, look).found
-  const paint = (options: Parameters<typeof draw>[2]) =>
+  const paint = (options: NonNullable<Parameters<typeof draw>[2]>) =>
     few && isOnly(look, few) ? onlyScene(part, few, options) : draw(part, look.view, options)
   return paint({
     theme: style.theme,
