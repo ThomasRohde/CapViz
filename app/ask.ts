@@ -5,7 +5,7 @@ import { el, get, plural } from './dom.js'
 import { headline, promise } from './headline.js'
 import { filtering } from './list.js'
 import { painted } from './slides.js'
-import { orders } from './stage.js'
+import { answers, orders } from './stage.js'
 import type { Stage } from './stage.js'
 import { ideas, load, Thinker } from './think.js'
 import type { Message, Reply, Short } from './think.js'
@@ -168,6 +168,8 @@ class Asking {
   /** The worker finds the answers and draws them, so that the page stays quick with a large model. */
   private brain() {
     if (this.send) return
+    // An answer needs its rows and its marks in the page too.
+    void answers()
     const waiting: Message[] = []
     /** Some browsers and some pages do not permit a worker. Then the page does the work in idle moments. */
     const here = async () => {

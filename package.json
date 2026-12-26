@@ -79,6 +79,10 @@
       "types": "./dist/answers.d.ts",
       "import": "./dist/answers.js"
     },
+    "./headlines": {
+      "types": "./dist/answer/headline.d.ts",
+      "import": "./dist/answer/headline.js"
+    },
     "./views/*": {
       "types": "./dist/views/*.d.ts",
       "import": "./dist/views/*.js"

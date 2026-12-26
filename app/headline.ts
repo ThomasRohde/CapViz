@@ -2,7 +2,7 @@ import type { Scene } from '@trohde/capviz'
 import type { Checked, Claim, Headline } from '@trohde/capviz/answers'
 import { el, get } from './dom.js'
 import { foundBy, rows, sourceOf } from './proof.js'
-import { answers } from './stage.js'
+import { answers, answersNow } from './stage.js'
 import type { Stage } from './stage.js'
 
 type Library = Awaited<ReturnType<typeof answers>>
@@ -38,7 +38,12 @@ const verdicts = {
 
 /** The answer above the picture. A person can take another one, write an own one, and see where it comes from. */
 class Heading {
-  private library!: Library
+  /** Only the headlines. This part is small, so the first page has its headline soon. */
+  private light!: typeof import('@trohde/capviz/headlines')
+  /** The rest of the answers. A filter, own words and the rows need it. */
+  private get library(): Library {
+    return answersNow()!
+  }
   private readonly box = get('answer')
   private readonly text = el('span', { id: 'headline', title: 'Change this headline' })
   private readonly mark = el('button', { type: 'button', class: 'mark', hidden: true })
@@ -91,11 +96,12 @@ class Heading {
       this.model = stage.work.id
     })
     this.why.addEventListener('click', () =>
-      this.rows.kind === 'proof' ? this.rows.close() : this.prove(),
+      this.rows.kind === 'proof' ? this.rows.close() : void answers().then(() => this.prove()),
     )
-    this.change.addEventListener('click', () => this.write())
-    this.text.addEventListener('click', () => getSelection()?.isCollapsed !== false && this.write())
-    this.mark.addEventListener('click', () => this.write())
+    const write = () => void answers().then(() => this.write())
+    this.change.addEventListener('click', write)
+    this.text.addEventListener('click', () => getSelection()?.isCollapsed !== false && write())
+    this.mark.addEventListener('click', write)
     this.rows.closed(() => {
       this.why.setAttribute('aria-pressed', 'false')
       this.stage.highlight(null)
@@ -115,8 +121,8 @@ class Heading {
       this.fold()
       this.hear()
     })
-    void answers().then((library) => {
-      this.library = library
+    void import('@trohde/capviz/headlines').then((light) => {
+      this.light = light
       this.show()
       let width = 0
       new ResizeObserver(() => {
@@ -132,7 +138,7 @@ class Heading {
   /** A slider draws many times. With a large model, the sentence waits for the end of the movement. */
   private hear() {
     clearTimeout(this.timer)
-    if (!this.library || this.stage.scene === this.scene) return
+    if (!this.light || this.stage.scene === this.scene) return
     if (this.cost < 12) this.show()
     else this.timer = window.setTimeout(() => this.show(), 90)
   }
@@ -181,7 +187,13 @@ class Heading {
 
   /** What this picture tells. With a filter, the best sentence tells what the filter finds. */
   private told(scene: Scene) {
-    const { headlines, foundLine } = this.library
+    const { headlines } = this.light
+    if (!this.stage.look.where) return headlines(scene)
+    if (!answersNow()) {
+      void answers().then(() => this.show())
+      return headlines(scene)
+    }
+    const { foundLine } = this.library
     const found = foundBy(this.library, this.stage, true)
     return found ? [foundLine(found, scene.atlas), ...headlines(scene)] : headlines(scene)
   }
@@ -197,7 +209,8 @@ class Heading {
         ? choice.own!
         : (told?.text ?? scene.view.question)
     now = { headline: scene ? text : '', own }
-    const checked = own ? this.library.checkHeadline(text, scene) : undefined
+    if (own && !answersNow()) void answers().then(() => this.draw())
+    const checked = own ? answersNow()?.checkHeadline(text, scene) : undefined
     this.text.replaceChildren(...(checked ? marked(text, checked.claims) : [text]))
     this.mark.hidden = !checked
     if (checked) {

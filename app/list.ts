@@ -2,7 +2,7 @@ import type { Atlas } from '@trohde/capviz'
 import type { Condition, Found } from '@trohde/capviz/answers'
 import { el, plural } from './dom.js'
 import { foundBy, rows, sourceOf } from './proof.js'
-import { answers } from './stage.js'
+import { answers, answersNow } from './stage.js'
 import type { Stage } from './stage.js'
 
 type Library = Awaited<ReturnType<typeof answers>>
@@ -132,7 +132,10 @@ const textOf = (c: Condition) => c.column + c.sign + c.value
 
 /** The conditions above the picture, the menu to change them, and the list of what they find. */
 class Filtering {
-  private library!: Library
+  /** It is there when the picture has a filter. */
+  private get library(): Library {
+    return answersNow()!
+  }
   private readonly bar = el('div', {
     class: 'filter',
     id: 'filter',
@@ -172,10 +175,7 @@ class Filtering {
     })
     stage.marked(() => this.look())
     stage.on(() => this.look())
-    void answers().then((library) => {
-      this.library = library
-      this.look()
-    })
+    this.look()
   }
 
   /** The next picture has a filter, and a person wants its list too. */
@@ -191,14 +191,17 @@ class Filtering {
       return
     }
     if (this.menu) return this.shut()
-    this.edit()
+    void answers().then(() => this.edit())
   }
 
   /** The picture changed. The filter can be another one, or the data can. */
   private look() {
-    if (!this.library) return
     const { atlas, look } = this.stage
     const where = look.where ?? ''
+    if (!answersNow()) {
+      if (where) void answers().then(() => this.look())
+      return
+    }
     if (this.seen?.atlas === atlas && this.seen.where === where) {
       if (this.found) this.lost()
       if (!this.wanted) return
