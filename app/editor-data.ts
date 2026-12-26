@@ -1172,16 +1172,12 @@ export function copies(
   const used = new Set(taken)
   const made: string[] = []
   const twin = new Map<string, string>()
-  const sets = Object.keys(sheet.atlas.input.sets ?? {})
   const visit = (n: CapabilityNode): { id: string; name: string } => {
     let id = n.id + '-copy'
     for (let i = 2; used.has(id); i++) id = n.id + '-copy-' + i
     used.add(id)
     twin.set(n.id, id)
-    for (const set of sets) {
-      const names = sheet.names(set, n.id)
-      if (names.length) edits.push({ do: 'list', set, id, names })
-    }
+    edits.push({ do: 'places', id, of: n.id })
     const { children: _, ...data } = n.data as { children?: unknown }
     return { ...data, name: n.name, id, ...(n.children.length ? { children: n.children.map(visit) } : {}) }
   }
@@ -1190,8 +1186,10 @@ export function copies(
     made.push(capability.id)
     return { do: 'add', capability, parent, at: at + i }
   })
+  // A link to a capability that the model does not have, or to itself, says nothing. It stays only at the original.
+  const real = (id: string) => sheet.order.has(id)
   for (const { from, to, ...values } of sheet.atlas.input.links ?? [])
-    if (twin.has(from) || twin.has(to))
+    if ((twin.has(from) || twin.has(to)) && real(from) && real(to) && from !== to)
       edits.push({ do: 'link', from: twin.get(from) ?? from, to: twin.get(to) ?? to, values })
   return { edits: [...adds, ...edits], ids: made }
 }

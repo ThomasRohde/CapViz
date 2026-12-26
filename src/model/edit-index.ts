@@ -207,6 +207,22 @@ export class SetEdit {
       s.changed = this.changed = true
     }
   }
+  /** `to` gets the places of `id` too, with the values of each one, but not in an item that it has already. */
+  copy(id: string, to: string) {
+    for (const [s, places] of [...(this.at.get(id) ?? [])]) {
+      if (this.at.get(to)?.has(s)) continue
+      for (const i of [...places]) {
+        const c = s.places[i]
+        this.note(
+          to,
+          s,
+          s.places.push(typeof c === 'string' ? to : { ...(c as StepInput), capability: to }) - 1,
+        )
+        s.left++
+      }
+      s.changed = this.changed = true
+    }
+  }
   /** Give a capability these items, and no others. */
   list(id: string, names: readonly string[]) {
     this.changed = true

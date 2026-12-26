@@ -37,6 +37,11 @@ export type Edit =
   /** The items of one capability in a set, by their names. For example, all its owners. */
   | { do: 'list'; set: string; id: string; names: readonly string[] }
   /**
+   * A capability also gets the places of the capability `of` in all sets, with the values of each place, such as a
+   * stage. It is for a copy: names alone do not tell which one of two items with the same name it is.
+   */
+  | { do: 'places'; id: string; of: string }
+  /**
    * Change an item of a set, such as its name or its colour. `item` is its id, or its name. A new name that exists
    * makes one item of two. With `apart`, they stay two items with the same name.
    */
@@ -336,6 +341,11 @@ class Editor {
         if (!s) this.sets.set(e.set, (s = new SetEdit({ items: [] }, [], true)))
         return s.list(e.id, e.names)
       }
+      case 'places':
+        this.find(e.id)
+        this.find(e.of)
+        for (const set of this.sets.keys()) this.open(set)?.copy(e.of, e.id)
+        return
       case 'item':
         if (!this.open(e.set)?.item(e.item, e.values, e.apart))
           throw new ModelError('unknown-item', 'The set ' + e.set + ' has no item ' + e.item, e.item)

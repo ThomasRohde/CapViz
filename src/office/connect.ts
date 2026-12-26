@@ -61,11 +61,11 @@ export function lookupWords(sheets: readonly Sheet[]): ReadonlySet<string> {
 const properties: readonly [string, RegExp][] = [
   [
     'end',
-    /^(end|finish|until|retire|expir|sunset|slut|ende\b|bis\b|udløb|(to|til)( (date|dato|year|år))?$)|\bend(s| date| of)?\b|end of|go-?live|\b(valid|active|in use|gyldig|gültig) (to|until|til|bis)$/i,
+    /^(end|finish|until|retire|expir|sunset|slut|ende\b|bis\b|udløb|(to|til)( (date|dato|year|år|quarter|kvartal|month|måned))?$)|\bend(s| date| of)?\b|end of|go-?live|\b(valid|active|in use|gyldig|gültig) (to|until|til|bis)$/i,
   ],
   [
     'start',
-    /^(start|begin|from|since|introduced|live|beginn|fra\b|von\b)|\bstart\b|\b(valid|active|in use|gyldig|gültig) (from|since|fra|von|ab)$/i,
+    /^(start|begin|from|since|introduced|live|kick-?off|beginn|fra\b|von\b)|\bstart\b|\b(valid|active|in use|gyldig|gültig) (from|since|fra|von|ab)$/i,
   ],
   [
     'state',
@@ -77,7 +77,7 @@ const properties: readonly [string, RegExp][] = [
 const propertyOf = (heading: string) => properties.find(([, words]) => words.test(heading))?.[0] ?? ''
 /** A date with such a heading is probably the end, when no other column has it. */
 const ready =
-  /deadline|\bdue\b|complet|deliver|\bdone\b|\bclosed?\b|\bready\b|færdig|afslut|lever|fertig|abschluss/i
+  /deadline|\bdue\b|complet|deliver|\bdone\b|\bclosed?\b|\bready\b|roll-?out|færdig|afslut|lever|fertig|abschluss/i
 /** A date of this kind is about the row, and it is never the end. */
 const looked = /review|updat|check|approv|assess|audit|patch|\blast\b|created|godkendt|revider|geprüft/i
 const delays = /delay|hours?|stops?|timer|stunden|minutes|days|lag\b/i
