@@ -55,7 +55,7 @@
 
 ## `patchwork`: Patchwork
 
-**Who does this work, and how many times?** Each patch is a capability. Each colour is a unit that does the work. A plain patch has one owner. A patch with many triangles shows the same work in many units.
+**Who does this work, and how many times?** Each patch is a capability. Each colour is a unit that does the work. A plain patch has one owner. A patch with many triangles has many units.
 
 - **For whom.** For the people who design an operating model. Use it in the meeting that decides which unit does what.
 - **Needs.** Units: a set of `units`, `systems` or `products`.

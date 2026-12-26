@@ -56,7 +56,7 @@
 
 ## `ladders`: Snakes and ladders
 
-**What can pull us down, and what lifts us up?** The weakest capability is first. A snake goes from a strong capability down to a weak one that it needs. Thick snakes are worse. A ladder goes up to a target, with a programme if the model has any.
+**What can pull us down, and what lifts us up?** The weakest capability is first. A snake goes from a strong capability down to a weak one that it needs. Thick snakes are worse. A ladder goes up to where the programmes bring a capability. Without any programme, it goes up to the target.
 
 - **For whom.** For a review of the maturity and the change plan together. Use it to ask if a programme works on the weak capability below each strong one.
 - **Needs.** Place on the board: `maturity`. Snakes: links.

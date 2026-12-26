@@ -21,6 +21,7 @@ Id: `map`
 | `color` | Colour | a value for each capability with the role `maturity`, `risk`, `importance` | no |
 | `list` | Second line | a set | no |
 
+- Parameter `shows`: Colour shows.
 - Parameter `marks`: Marks.
 
 ### Deep map
@@ -65,7 +66,7 @@ Id: `periodic`
 
 ### Patchwork
 
-**Who does this work, and how many times?** Each patch is a capability. Each colour is a unit that does the work. A plain patch has one owner. A patch with many triangles shows the same work in many units.
+**Who does this work, and how many times?** Each patch is a capability. Each colour is a unit that does the work. A plain patch has one owner. A patch with many triangles has many units.
 
 ![Patchwork](images/patchwork.webp)
 
@@ -199,7 +200,7 @@ Id: `fog`
 
 ### Snakes and ladders
 
-**What can pull us down, and what lifts us up?** The weakest capability is first. A snake goes from a strong capability down to a weak one that it needs. Thick snakes are worse. A ladder goes up to a target, with a programme if the model has any.
+**What can pull us down, and what lifts us up?** The weakest capability is first. A snake goes from a strong capability down to a weak one that it needs. Thick snakes are worse. A ladder goes up to where the programmes bring a capability. Without any programme, it goes up to the target.
 
 ![Snakes and ladders](images/ladders.webp)
 
