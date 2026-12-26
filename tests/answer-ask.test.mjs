@@ -19,7 +19,7 @@ async function model(id = 'retail-bank') {
 const bank = await model()
 
 // The questions of people, with all views that are a good answer. The file tells which ones CapViz used for its words.
-const { questions, more, fresh, none } = read('tests/files/questions.json')
+const { questions, more, fresh, seven, later, none } = read('tests/files/questions.json')
 async function rate(list) {
   let first = 0
   let three = 0
@@ -36,6 +36,8 @@ for (const [name, list, first, three] of [
   ['the half that nobody looked at', questions.filter((_, i) => i % 2), 0.88, 0.95],
   ['questions in a free language', more, 0.92, 0.98],
   ['new questions', fresh, 0.77, 0.88],
+  ['the seven views of December 2026', seven, 0.93, 0.97],
+  ['the seven views again, in other words', later, 0.85, 0.95],
 ])
   test(`a question of a person finds its view: ${name}`, async () => {
     const [one, some] = await rate(list)
@@ -168,6 +170,8 @@ test('a question for one number gets this number first, and it is the true one',
     'What does Payments need?',
     'Where does the money go?',
     'What is our plan?',
+    'What are we spending all this money on?',
+    'What is the cheapest way to become better?',
   ])
     assert.equal(ask(question, bank).fact, undefined, question)
 })

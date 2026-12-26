@@ -113,7 +113,7 @@ const ideas = {
   weak: `weak weakness weaknesses bad badly poor poorly worst worse low lowest immature struggle little lag lagging mediocre underperform underperforming inadequate shaky deficient lousy terrible unhealthy red`,
   good: `maturity maturities mature good well strong strongest quality performance perform score =rating =ratings skilled better
     best strength strengths healthy health excellent competent advanced green rank ranking rated status professional`,
-  goal: `target goal ambition gap aim objective desired success vision aspiration shortfall promise promised commitment lacking lack`,
+  goal: `target goal okr okrs kpi ambition gap aim objective desired success vision aspiration shortfall promise promised commitment lacking lack`,
   far: `far distance reach reached`,
   matter: `important importance strategic strategy strategies strategically matter priority priorities critical key
     essential crucial vital core flagship jewel significant mission`,
@@ -125,7 +125,7 @@ const ideas = {
   base: `foundation stand carry carried support underneath rest underpin beneath underlying`,
   staff: `staff people =employees fte headcount workforce colleagues personnel worker`,
   need: `depend dependent dependency need needed connection connected relation relationship rely reliance link linked
-    upstream downstream interface interfaces supplier require supply interact feed input output`,
+    upstream downstream interface interfaces supplier require supply interact feed input output traffic`,
   rival: `market competitor competition competitive compete rival rivals unique uniqueness differentiate differentiation
     peers industry advantage ahead commodity startup fintech outperform benchmark peer disruptor imitate copy distinctive distinguish overtake outpace envy edge`,
   change: `=changed difference version previous compare compared diff delta added removed add remove earlier deleted delete modified modify edited renamed evolve evolved history`,
@@ -135,7 +135,7 @@ const ideas = {
   time: `when time month quarter year week season timeline date deadline late soon long day hour future schedule scheduled calendar tomorrow weekend duration`,
   late: `late delay delayed overdue slip slipping missed`,
   slow: `slow slowly bureaucracy faster speed lengthy turnaround`,
-  busy: `=unfair =unfairly unevenly =juggle =juggles busy busiest load capacity peak overloaded overload workload quiet pressure stretched seasonal bandwidth strained stress stressed overworked understaffed burnout occupied occupancy utilisation spare exhausted`,
+  busy: `=fair =fairly =unfair =unfairly unevenly =juggle =juggles busy busiest load capacity peak overloaded overload workload quiet pressure stretched seasonal bandwidth strained stress stressed overworked understaffed burnout occupied occupancy utilisation spare exhausted`,
   release: `release deploy deployment migration migrate rollout launch cutover window freeze upgrade install switchover maintenance`,
   plan: `plan planned planning roadmap path route way schedule milestone`,
   same: `same duplicate duplicated duplication overlap overlapping double twice redundant redundancy similar shared
@@ -224,10 +224,10 @@ const signs: Readonly<Record<string, string>> = {
   ascent: 'order improve 5, order goal 3, order 1.5, goal plan 4, plan 1.5',
   tenants:
     'system 2, system same 5, system busy 6, system nobody 5, system made 2, system need 1, system most 1',
-  jugglers: 'who busy 6, who most 3, who nobody 5, who weak 3, who 1.5, busy 1',
+  jugglers: 'who busy 6, who busy weak 4, who most 3, who nobody 5, who weak 3, who 1.5, busy 1',
   stadium: 'focus 6, weak matter 3, weak most 2, weak 1, order 1.5, order improve 2',
   jigsaw: 'holes 6, holes old 2, weak nobody 1',
-  chains: 'goal trouble 6, goal weak 4, goal need 5, goal fail 4, goal 1.5',
+  chains: 'goal trouble 6, goal weak 4, goal need 5, goal need weak 4, goal fail 4, goal 1.5',
   freight: 'need 3, need everything 3, need show 2, need who 3, need split 2',
   regatta:
     'goal plan 6, goal time 4, goal project 4, goal order 3, goal change 4, plan 1.5, project time 1',
@@ -271,7 +271,41 @@ const together: readonly (readonly [RegExp, string])[] = [
   [/\bwhere (?:do|should|must|can) (?:i|we) (?:start|begin|look first)\b/gi, ' need attention first '],
   [/\b(?:awake|sleep) at night\b|\blose sleep\b/gi, ' attention trouble '],
   [/\bcloser look\b|\blook at first\b/gi, ' attention '],
+  [/\bcarr(?:y|ies) too many\b/gi, ' overloaded owner '],
+  [
+    /\b(?:one|a single) (?:person|manager|owner|team|department)\b(?=.*\b(?:too|hold\w*|carr\w*|depend\w*)\b)/gi,
+    ' overloaded owner ',
+  ],
+  [/\bwho has (?:the )?(?:longest|biggest|largest|most)\b/gi, ' owner with most '],
+  [/\b(?:can|could|may) (?:only|just) (?:fix|do|improve|fund|repair|choose)\b/gi, ' shortlist fix first '],
+  [/\bfrom one (?:domain|part|group|area) to (?:an)?other\b/gi, ' across the boundaries '],
+  [/\bmore than (?:they|he|she) can\b/gi, ' overloaded owner '],
+  [/\b(?:talk about|discuss|decide|look at|speak about) first\b/gi, ' attention first '],
+  [
+    /\bwho (?:still )?(?:has|have|needs?|must|should)(?: still)? (?:to )?(?:send|give|fill|enter|deliver)\b/gi,
+    ' owner incomplete data ',
+  ],
+  [/\bwhat (?:has to|must|needs to) be (?:true|in place|ready|there)\b/gi, ' depends '],
   [/\btoo (?:much|many)\b/gi, ' overload '],
+  // A person who leaves takes the knowledge with him, so the question is who has the most.
+  [/\bwho (?:would|will|do) (?:we|you|i) miss\b/gi, ' overloaded owner '],
+  [
+    /\b(?:if|when) (?:an? |the |one |our )?(?:he|she|they|who|owner|manager|person|leader|lead)s? (?:left|leaves?|quits?|resigns?|retires?)\b/gi,
+    ' overloaded owner ',
+  ],
+  // `Who delivers to whom?` asks for the arrows between the parts.
+  [
+    /\bwho (?:delivers?|gives?|supplies|provides?|passes|sends|feeds?|works?)(?: \p{L}+){0,2} (?:to|for|with) (?:whom|who)\b/giu,
+    ' who needs who ',
+  ],
+  // The way from today to the target.
+  [/\b(?:between|from) (?:today|now|here) (?:and|to)\b/gi, ' plan time '],
+  [/\bhow (?:do|can|will|should) we (?:get|come|arrive) (?:to|at|there)\b/gi, ' plan time '],
+  [/\bwhere (?:will|do) we (?:stand|end up|land|be) (?=after|when|at the end|by|in)/gi, ' target plan '],
+  [
+    /\b(?:ahead|behind|further|better off) (?=(?:of|than) (?:last|the previous) (?:year|quarter|month)\b)/gi,
+    ' target changed ',
+  ],
   [/\bso long\b|\btoo long\b|\bslow\w* down\b|\b(?:los\w+|wast\w+) time\b/gi, ' slow '],
   [/\b(?:start|beginning|end) to (?:end|finish)\b/gi, ' end to end process '],
   [/\bworks? again\b|\bback to normal\b|\bup and running\b/gi, ' recovery '],

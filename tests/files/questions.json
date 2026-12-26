@@ -5,6 +5,7 @@
     "`more`: written after the first tuning, in a more free language, and then used for tuning.",
     "`fresh`: written last, and never used for tuning. This set tells best how well it works for a new question.",
     "`seven`: written for the seven views of December 2026, before the first look at their words. The even ones were used for tuning, and the odd ones are a check.",
+    "`later`: 28 more for the same seven views, written before the tuning with `seven`. Before each change the first answer was correct for 19 of them, and 25 had it in the first three. Then they were used for tuning, so no question of these files is new to the words.",
     "`none`: questions that no view answers. The even ones were used for tuning."
   ],
   "questions": [
@@ -1052,5 +1053,41 @@
       "views": ["regatta", "arrivals"]
     },
     { "who": "manager", "ask": "Are we ahead of last year?", "views": ["regatta", "redline"] }
+  ],
+  "later": [
+    { "ask": "Which applications do too many jobs at once?", "views": ["tenants", "bedrock"] },
+    { "ask": "Is there a platform that nobody uses?", "views": ["tenants"] },
+    { "ask": "Which software is used by only one part of the business?", "views": ["tenants", "bedrock"] },
+    {
+      "ask": "Where would one application take the most capabilities with it?",
+      "views": ["tenants", "outage", "bedrock", "shockwave"]
+    },
+    { "ask": "Is one person holding too much of the bank together?", "views": ["jugglers"] },
+    { "ask": "Which team should give some of its work away?", "views": ["jugglers", "patchwork"] },
+    { "ask": "Who has the longest list of capabilities?", "views": ["jugglers", "patchwork"] },
+    { "ask": "Does any manager have more than they can handle?", "views": ["jugglers"] },
+    { "ask": "What should the board talk about first?", "views": ["stadium", "eyes", "iceberg"] },
+    { "ask": "Which ten capabilities deserve our attention?", "views": ["stadium"] },
+    { "ask": "What are the most urgent weak spots?", "views": ["stadium", "fortress", "iris"] },
+    { "ask": "If we can only fix five things, which five?", "views": ["stadium", "orchard", "ascent"] },
+    { "ask": "How complete is our data?", "views": ["jigsaw", "fog"] },
+    { "ask": "Which fields are still empty?", "views": ["jigsaw"] },
+    { "ask": "Who still has to send us their scores?", "views": ["jigsaw", "fog"] },
+    { "ask": "Can I trust that every capability has an owner and a score?", "views": ["jigsaw", "fog"] },
+    { "ask": "Which strategic objectives stand on shaky capabilities?", "views": ["chains"] },
+    { "ask": "Will a weak capability stop us from reaching our objectives?", "views": ["chains"] },
+    { "ask": "What has to be true for our growth goal to succeed?", "views": ["chains"] },
+    { "ask": "Which capability can break the most goals?", "views": ["chains"] },
+    { "ask": "Which domains rely on each other the most?", "views": ["freight", "contact"] },
+    {
+      "ask": "How heavy is the traffic between Payments and the rest?",
+      "views": ["freight", "contact", "compass"]
+    },
+    { "ask": "Show who needs whom across the domains", "views": ["freight", "contact"] },
+    { "ask": "Where do most links cross from one domain to another?", "views": ["freight", "contact"] },
+    { "ask": "How far will our projects bring us this year?", "views": ["regatta", "arrivals", "iris"] },
+    { "ask": "Which domain reaches its target last?", "views": ["regatta", "arrivals"] },
+    { "ask": "Are we moving towards the target or away from it?", "views": ["regatta", "redline", "iris"] },
+    { "ask": "Show our progress from last year to next year", "views": ["regatta", "redline"] }
   ]
 }

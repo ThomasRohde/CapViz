@@ -17,6 +17,8 @@ const mean = (list: readonly number[]) => list.reduce((a, b) => a + b, 0) / list
 
 /** What the question is about: the complete model, one part of it, or the capabilities of an owner or a system. */
 interface Whole {
+  /** How many of the capabilities also belong to another one of the same kind, such as two products. */
+  shared?: number
   /** `Payments`, or nothing for the complete model. */
   name?: string
   leaves: readonly Node[]
@@ -35,7 +37,11 @@ function wholeOf(names: readonly Match[], atlas: Atlas): Whole | undefined {
     .get(is.set.id)
     ?.items.filter((i: Item) => i.name === is.item.name || one.spellings.includes(i.name))
   const leaves = [...new Set(items?.flatMap((i) => i.nodes))]
-  return leaves.length ? { name: is.item.name, leaves } : undefined
+  const set = atlas.sets.get(is.set.id)
+  const shared = leaves.filter(
+    (l) => (set?.items.filter((i) => i.nodes.includes(l)).length ?? 0) > 1,
+  ).length
+  return leaves.length ? { name: is.item.name, leaves, shared } : undefined
 }
 
 /** How many capabilities have no value. A sum or a mean without them is not the complete truth. */
@@ -84,7 +90,10 @@ function valueFact(atlas: Atlas, m: Measure, whole: Whole): Headline | undefined
         (sum
           ? `This is the sum of the ${label(m)} of ${many(values.length, 'capability', 'capabilities')}${of}${level}.`
           : `This is the mean of ${many(values.length, 'capability', 'capabilities')}${of}${level}. The scale goes from ${number(m.domain[0])} to ${number(m.domain[1])}.`) +
-        missing(leaves, values.length),
+        missing(leaves, values.length) +
+        (sum && whole.shared
+          ? ` Others use ${number(whole.shared)} of these capabilities also, so this is not the cost of ${name} alone.`
+          : ''),
       columns: rows.length
         ? [m.label + (m.unit && ` (${m.unit})`), ...(sum && total ? ['Part (%)'] : [])]
         : [],
@@ -126,6 +135,10 @@ const average = /\b(?:average|mean|overall)\b|^\s*how (?:mature|good|strong) (?:
 /** `What is our maturity?` wants the mean, because a model has no other one number for it. */
 const state =
   /^\s*what(?: is|'s) (?:our|the)(?: current| own)? (?:maturity|target)(?: (?:of|in) [^?]+)?\??\s*$/i
+/** `What does Payments cost?`, `What do we spend on Payments?`, and for the complete model `What is our run cost?`. */
+const price = /^\s*what (?:does|do|is|are) /i
+const bill =
+  /^\s*what (?:is|are) (?:our|the)(?: \w+){0,2} (?:costs?|spend|spending|budget)(?: \d{4})?\??\s*$/i
 /** `Which owner has the highest total cost?` wants a name, and not a number. */
 const others =
   /\b(?:which|who|where|why|per|by|each|every|most|least|highest|lowest|largest|biggest|top|compare\w*|if|below|above|without|no|than|weak|old|need|needs)\b/i
@@ -203,7 +216,7 @@ export function factIn(
   }
   const sums = named.filter((c): c is Measure => measures.includes(c as Measure))
   const cost = ideas.has('money') ? role('cost') : undefined
-  if (total.test(question) || (/^\s*what (?:does|do|is|are) /i.test(question) && ideas.has('money'))) {
+  if (total.test(question) || (ideas.has('money') && (names.length ? price : bill).test(question))) {
     const m = sums.find((x) => x.aggregate === 'sum') ?? cost
     const whole = m?.aggregate === 'sum' ? wholeOf(names, atlas) : undefined
     if (whole) return valueFact(atlas, m!, whole)
