@@ -1021,7 +1021,8 @@ interface Entry {
 }
 /** One entry of a cell, such as `Core banking` or `Payment initiation (4 h)`. */
 function entry(text: string): Entry {
-  const m = /^(.*?)\s*\((\d+(?:[.,]\d+)?)\s*([a-z]*)\)$/i.exec(text)
+  // Most entries have no number, and the search for one costs time in a long cell.
+  const m = text.endsWith(')') && /^(.*?)\s*\((\d+(?:[.,]\d+)?)\s*([a-z]*)\)$/i.exec(text)
   if (!m) return { name: text }
   const unit = m[3].toLowerCase()
   const hours = unit.startsWith('d') ? 24 : unit.startsWith('w') ? 168 : unit.startsWith('m') ? 1 / 60 : 1

@@ -8,10 +8,10 @@ import type {
   SavedDeck,
   SlideReview,
 } from '@trohde/capviz/answers'
-import { el, get, hush, light, plural, put, save, toast } from './dom.js'
+import { el, get, hush, light, painted, plural, put, save, toast } from './dom.js'
 import { actions, fileScene } from './share.js'
 import type { Shared } from './share.js'
-import { painted, slideNow } from './slides.js'
+import { slideNow } from './slides.js'
 import type { Slides } from './slides.js'
 import { answers } from './stage.js'
 import type { Stage } from './stage.js'

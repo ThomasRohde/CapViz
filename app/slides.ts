@@ -1,6 +1,7 @@
 import { slideSize, viewOf } from '@trohde/capviz'
 import type { Atlas, DrawOptions, Scene } from '@trohde/capviz'
 import type { Care, DeckSlide, Look, Paper, SavedDeck, SlideReview } from '@trohde/capviz/answers'
+import { painted } from './dom.js'
 import { current } from './headline.js'
 import { answers, completed } from './stage.js'
 import type { Stage } from './stage.js'
@@ -10,8 +11,6 @@ export const idle: (f: () => void) => void =
   'requestIdleCallback' in window
     ? (f) => void requestIdleCallback(f, { timeout: 800 })
     : (f) => void setTimeout(f, 40)
-/** Let the browser draw the page before the next piece of work. */
-export const painted = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)))
 
 export const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
