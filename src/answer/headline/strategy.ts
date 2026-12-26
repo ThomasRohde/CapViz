@@ -1,5 +1,5 @@
 import type { Node } from '../../model/types.js'
-import { lowestIn } from '../../model/count.js'
+import { allLevels } from '../../model/count.js'
 import { levelAt } from '../../views/balance.js'
 import { floorOf } from '../../views/fortress.js'
 import { brief } from '../../views/fortress-names.js'
@@ -12,6 +12,7 @@ import {
   amount,
   amountName,
   amounts,
+  at,
   cell,
   divided,
   drafts,
@@ -275,33 +276,48 @@ const mobile: Teller = (t) => {
   const all = amounts(s, m)
   const { domains } = s.atlas
   if (!all || domains.length < 2) return []
-  // The same share as in the picture. Each capability at the lowest level counts once, and one without an
-  // importance has the mean of its group.
-  const typical = (nodes: readonly Node[]) => {
-    const own = nodes.flatMap((l) => weight.of(l) ?? [])
-    return own.length ? mean(own) : undefined
+  // The same share as in the picture. The importance comes from the capabilities at the lowest level, each one counts
+  // once, and one without an importance has the mean of its group.
+  const full = allLevels(t.atlas)
+  const inside = (d: Node) => full.find(d.id)?.leaves ?? []
+  const means = new Map<Node | undefined, number | undefined>()
+  const typical = (nodes: readonly Node[], key?: Node) => {
+    if (!means.has(key)) {
+      const own = nodes.flatMap((l) => weight.of(l) ?? [])
+      means.set(key, own.length ? mean(own) : undefined)
+    }
+    return means.get(key)
   }
   const own = (l: Node) =>
-    weight.of(l) ?? typical(l.group.leaves) ?? typical(l.domain.leaves) ?? typical(s.leaves) ?? 0
-  const fair = (nodes: readonly Node[]) =>
-    sum(nodes.map((l) => Math.max(0.05, own(l)) * lowestIn(t.atlas, l)))
-  const even = fair(s.leaves)
+    weight.of(l) ??
+    typical(l.group.leaves, l.group) ??
+    typical(l.domain.leaves, l.domain) ??
+    typical(full.leaves) ??
+    0
+  const fair = (nodes: readonly Node[]) => sum(nodes.map((l) => Math.max(0.05, own(l))))
+  const even = fair(full.leaves)
+  // Only a domain with both values can get more or less than its importance.
+  const has = (d: Node, m: Bound) => d.leaves.some((l) => m.of(l) !== undefined)
   const list = domains
+    .filter((d) => has(d, m) && has(d, weight))
     .map((d) => ({
       d,
       load: sum(d.leaves.map((l) => m.of(l) ?? 0)) / all.total,
-      fair: fair(d.leaves) / even,
+      fair: fair(inside(d)) / even,
     }))
     .map((x) => ({ ...x, more: x.load - x.fair }))
     .sort((x, y) => y.more - x.more)
+  if (list.length < 2) return []
   const what = amountName(s, m)
   const [, parts] = tops(t)
   const name2 = lower(weight.label)
-  const holes = s.leaves.length - s.known(weight).length
+  const deep = at(t, t.atlas.levels.length)
+  const holes = deep.leaves.length - deep.known(weight).length
+  const both = list.length < domains.length ? ' with both values' : ''
   const how =
     `The ${what} of each of the ${parts}, divided by the total of ${amount(m, all.total)}. The ${name2} is the sum for all its capabilities at the lowest level, divided by the sum for the full picture, which is ${whole(even)}.` +
     (holes
-      ? ` ${whole(holes)} ${holes === 1 ? s.one + ' has' : s.many + ' have'} no ${name2}, and ${holes === 1 ? 'it counts' : 'they count'} as the mean of the group.`
+      ? ` ${whole(holes)} ${holes === 1 ? deep.one + ' has' : deep.many + ' have'} no ${name2}, and ${holes === 1 ? 'it counts' : 'they count'} as the mean of the group.`
       : '') +
     s.notes(t, m)
   const columns = [
@@ -342,7 +358,7 @@ const mobile: Teller = (t) => {
     low.more < -0.02 && about(low, [...list].reverse()),
     far.length > 1 && {
       text: () =>
-        `the ${what} matches the ${name2} in ${near ? `${2 * near < list.length ? 'only ' : ''}${whole(near)} of ${whole(list.length)} ${parts}` : none(list.length, parts)}`,
+        `the ${what} matches the ${name2} in ${near ? `${2 * near < list.length ? 'only ' : ''}${whole(near)} of ${both && 'the '}${whole(list.length)} ${parts}${both}` : none(list.length, parts + both)}`,
       nodes: far.map((x) => x.d),
       how: how + ' They match when the two parts differ by 2 points or less.',
       columns,
@@ -351,8 +367,8 @@ const mobile: Teller = (t) => {
     !(high.more > 0.02 || low.more < -0.02) && {
       text: [
         () =>
-          `the ${what} follows the ${name2} in ${every(list.length, parts)}, within ${points || 1} ${points > 1 ? 'points' : 'point'}`,
-        () => `the ${what} follows the ${name2} in ${every(list.length, parts)}`,
+          `the ${what} follows the ${name2} in ${every(list.length, parts + both)}, within ${points || 1} ${points > 1 ? 'points' : 'point'}`,
+        () => `the ${what} follows the ${name2} in ${every(list.length, parts + both)}`,
       ],
       how,
       columns,

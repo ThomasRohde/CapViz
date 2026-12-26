@@ -58,6 +58,7 @@ function largest(t: Telling, all: boolean): Draft | undefined {
         : most.length === 1
           ? [
               (name) => `${name(most[0])} is the largest of ${n} ${parts}, with ${end}${on}`,
+              (name) => `${name(most[0])} is the largest of ${n} ${parts}: ${end}${on}`,
               (name) => `${name(most[0])} is the largest of ${n} ${parts}, with ${end}`,
             ]
           : most.length < 4

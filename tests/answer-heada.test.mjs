@@ -368,26 +368,42 @@ const first = {
     has(h.text, percent(sum(weak.map((x) => x[0])), total))
     assert.equal(size(h), weak.length)
   },
-  mobile(p, s, h) {
+  mobile(p, s, h, { full }) {
     const [m, weight] = [using(p, s, 'size'), using(p, s, 'weight')]
-    const load = (l) => p.amount(l, m.key) ?? 0
     // One without an importance has the mean of its group, and then of its domain.
-    const usual = (nodes) => mean(nodes.flatMap((l) => p.value(l, weight.key) ?? []))
+    const usual = (nodes) => mean(nodes.flatMap((l) => full.value(l, weight.key) ?? []))
     const near = (l) =>
-      [p.inside(p.group(l)), p.leaves.filter((x) => p.domain(x) === p.domain(l)), p.leaves]
+      [
+        full.inside(full.group(l)),
+        full.leaves.filter((x) => full.domain(x) === full.domain(l)),
+        full.leaves,
+      ]
         .map(usual)
         .find((v) => !Number.isNaN(v)) ?? 0
     // Each capability at the lowest level counts one time, so a large group weighs more.
-    const fair = (l) => Math.max(0.05, p.value(l, weight.key) ?? near(l)) * p.lowest(l).length
-    const of = (d, f) => sum(p.leaves.filter((l) => p.domain(l) === d).map(f)) / sum(p.leaves.map(f))
+    const load = new Map(full.leaves.map((l) => [l, full.amount(l, m.key)]))
+    const fair = new Map(full.leaves.map((l) => [l, Math.max(0.05, full.value(l, weight.key) ?? near(l))]))
+    const of = (list, by) => sum(list.map((l) => by.get(l) ?? 0)) / sum([...by.values()].map((v) => v ?? 0))
+    // A domain without one of the two values says nothing about the money and the importance.
+    const all = full.domains.flatMap((d) => {
+      const own = full.leaves.filter((l) => full.domain(l) === d)
+      return own.some((l) => load.get(l) !== undefined) &&
+        own.some((l) => full.value(l, weight.key) !== undefined)
+        ? [{ d, a: of(own, load), b: of(own, fair) }]
+        : []
+    })
+    const matches = / matches the .* in (?:only )?(\d+) of (?:the )?(\d+) /.exec(h.text)
+    if (matches) {
+      const close = all.filter((x) => Math.abs(x.a - x.b) <= 0.02).length
+      assert.deepEqual([Number(matches[1]), Number(matches[2])], [close, all.length])
+      return true
+    }
     if (!/% .*%/.test(h.text)) return
-    const all = p.domains.map((d) => [d, of(d, load), of(d, fair)])
-    const [d, a, b] = all.find((x) => x[0].id === h.nodes[0])
+    const { a, b } = all.find((x) => x.d.id === h.nodes[0])
     has(h.text, `${percent(a, 1)} of the`)
     has(h.text, `${percent(b, 1)} of the`)
-    const more = all.map((x) => x[1] - x[2])
+    const more = all.map((x) => x.a - x.b)
     assert.ok(same(a - b, a > b ? top(more) : least(more)))
-    assert.ok(d)
   },
   sealevel(p, s, h) {
     const m = using(p, s, 'value')
@@ -422,7 +438,12 @@ const first = {
     const floor = Number(/ is ([\d.]+)\D* or more, and /.exec(h.proof.how)?.[1])
     if (!floor) return
     const important = p.leaves.filter((l) => p.value(l, value.key) >= floor - 1e-6)
-    const open = important.filter((l) => p.value(l, wall.key) < Number(s.values.limit))
+    // The lowest level has its own usual limit when the picture shows a higher one. It gives 10 of them at most.
+    const own = /The limit is (-?[\d.,]+)/.exec(h.proof.how)?.[1]
+    const line = own === undefined ? Number(s.values.limit) : Number(own.replaceAll(',', ''))
+    const open = important.filter((l) => p.value(l, wall.key) < line)
+    if (line !== Number(s.values.limit))
+      assert.ok(p.leaves.length > s.atlas.leaves.length && open.length <= 10)
     if (p.leaves.length > 1)
       has(
         h.proof.how,
@@ -741,7 +762,7 @@ function check(model, name, options = {}, atlas = new Atlas(model), ids = mine) 
           /\blevel \d|at the lowest level|on \d levels|of [\d,]+ capabilities( each)?$/i,
           at2,
         )
-      if (i && !every[id]) continue
+      if (i && !every[id] && id !== 'mobile') continue
       const level = named(h.text)
       const plain = level
         ? at(level + full.root)
@@ -1023,6 +1044,7 @@ test('the headline about the picture has the numbers of a finding', () => {
     'jigsaw',
     'territory',
   ]
+  agree.push('patchwork', 'wordmap', 'iris', 'fog', 'circuit', 'constellations', 'spectrum')
   agree.push('relief', 'mobile', 'sealevel', 'receipt', 'fortress', 'orchard', 'autumn', 'balance')
   const wrong = []
   let tested = 0
