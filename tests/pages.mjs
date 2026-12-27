@@ -19,6 +19,8 @@ const server = remote
     })
 let b
 const issues = []
+/** The files that each page still waits for. */
+const waiting = new WeakMap()
 
 // A page that reports each error, each missing file and each request to another host.
 async function tab(base, options = {}) {
@@ -31,6 +33,10 @@ async function tab(base, options = {}) {
     if (e.message.startsWith('ResizeObserver loop')) return
     issues.push(`${page.url()} ${e.name}: ${e.message}\n${e.stack}`)
   })
+  const files = new Set()
+  waiting.set(page, files)
+  page.on('request', (r) => files.add(r))
+  for (const end of ['requestfinished', 'requestfailed']) page.on(end, (r) => files.delete(r))
   page.on('response', (r) => {
     if (r.status() >= 400) issues.push(r.status() + ' ' + r.url())
   })
@@ -38,6 +44,17 @@ async function tab(base, options = {}) {
     if (r.url().startsWith('http') && !r.url().startsWith(base)) issues.push('Outside project: ' + r.url())
   })
   return page
+}
+/** Why a page can stand still: a file that does not come, a script that does not end, or no new frame. */
+async function stateOf(page) {
+  const files = [...(waiting.get(page) ?? [])].map((r) => r.url())
+  const soon = (work) =>
+    Promise.race([work.catch((e) => e.message), new Promise((done) => setTimeout(done, 3000, 'no answer'))])
+  const script = await soon(page.evaluate(() => 'answers, ' + document.readyState))
+  const frame = await soon(
+    page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done('comes')))),
+  )
+  return `${page.url()}: script ${script}, frame ${frame}, waits for ${files.length} files ${files.slice(0, 5).join(' ')}`
 }
 async function ready(page, base) {
   await page.goto(base)
@@ -717,11 +734,13 @@ try {
     } catch (error) {
       failed.push(name)
       console.error(`FAILED ${name} in ${engine}\n`, error)
+      if (issues.length) console.error(issues.join('\n'))
       mkdirSync('.tmp/faults', { recursive: true })
       for (const [i, page] of b
         .contexts()
         .flatMap((c) => c.pages())
         .entries()) {
+        console.error(await stateOf(page))
         await page.screenshot({ path: `.tmp/faults/${engine}-${name}-${i + 1}.png` }).catch(() => {})
         await page.context().close()
       }

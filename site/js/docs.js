@@ -52,10 +52,10 @@ function mark() {
 addEventListener('scroll', mark, { passive: true })
 mark()
 
-// An example starts when the reader comes near it.
+// An example starts when the reader comes near it. The search does not wait for the examples, and without them their
+// still pictures stay.
 const benches = document.querySelectorAll('.bench')
-if (benches.length) {
-  const { live } = await import('./docs-live.js')
+function examples({ live }) {
   const near = new IntersectionObserver(
     (entries) => {
       for (const e of entries)
@@ -68,6 +68,7 @@ if (benches.length) {
   )
   for (const b of benches) near.observe(b)
 }
+if (benches.length) import('./docs-live.js').then(examples, () => {})
 
 // The search -------------------------------------------------------------------------------------
 
