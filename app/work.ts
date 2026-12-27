@@ -765,10 +765,16 @@ export class Work {
     // A version that one of the tabs removed stays away.
     const dropped = [...new Set([...(card.dropped ?? []), ...(other.dropped ?? [])])]
     Object.assign(card, { rev: other.rev, wrote: other.wrote, dropped })
-    if (!model && same(theirs, this.model)) {
+    // A change that came during this look, such as a new slide, goes the long way: both sides come together.
+    if (!model && same(theirs, this.model) && !(this.card === card && this.waiting === 'model')) {
       // Only the cards are different. The view is a fact of this tab, and all other facts are the newer ones.
       const { last, opened, against } = card
       Object.assign(card, other, { last, opened, against, dropped })
+      if (this.card === card) {
+        this.common = { model: this.model, extra: together(other) }
+        // The other facts, such as the deck, are on the screen too.
+        this.tell()
+      }
       return this.write(card, null)
     }
     if (this.card !== card || !theirs) {

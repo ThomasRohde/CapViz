@@ -74,6 +74,47 @@ try {
     await c.close()
   }
 
+  // The other tab still has to store its last view when the news about a new slide comes. With `own`, a change of its own
+  // comes too, while it reads what the first tab wrote.
+  const busyTab = async (own = false) => {
+    const c = await context()
+    const a = await open(c, 'view=map&theme=light')
+    await add(a, 'iris')
+    await a.evaluate(() => window.atlasApp.work.flush())
+    const id = await a.evaluate(() => window.atlasApp.work.id)
+    const other = await open(c, `model=${id}&view=map&theme=light`)
+    await has(other, 'iris')
+    await show(a, 'territory')
+    await other.evaluate((own) => {
+      const { work } = window.atlasApp
+      const { get } = IDBObjectStore.prototype
+      let left = own
+      new BroadcastChannel('capviz-atlas').onmessage = ({ data }) => {
+        if (data.what === 'model') work.memo({ opened: Date.now() })
+        IDBObjectStore.prototype.get = function (id) {
+          // Nothing waits now, so the write of the last view found what the first tab wrote.
+          if (left && this.name === 'models' && !work.waiting) {
+            left = false
+            work.extra.set('own', 'Mine')
+          }
+          return get.call(this, id)
+        }
+      }
+    }, own)
+    await a.click('#deck-add')
+    await a.waitForSelector('#deck-add.in')
+    await a.evaluate(() => window.atlasApp.work.flush())
+    await has(other, 'iris,territory')
+    const mine = (page) => page.evaluate(() => window.atlasApp.work.extra.get('own'))
+    assert.equal(await mine(other), own ? 'Mine' : undefined)
+    await add(other, 'spread')
+    await other.evaluate(() => window.atlasApp.work.flush())
+    await has(a, 'iris,territory,spread')
+    assert.equal(await mine(a), own ? 'Mine' : undefined)
+    await c.close()
+  }
+  const busyWithOwn = () => busyTab(true)
+
   const newData = async () => {
     const c = await context()
     const page = await open(c, 'view=map&theme=light')
@@ -257,7 +298,17 @@ try {
     await c.close()
   }
 
-  const all = { twoTabs, newData, slowLibrary, newDeck, damaged, noStore, wrongPicture }
+  const all = {
+    twoTabs,
+    busyTab,
+    busyWithOwn,
+    newData,
+    slowLibrary,
+    newDeck,
+    damaged,
+    noStore,
+    wrongPicture,
+  }
   const only = process.argv[2]
   const list = Object.entries(all).filter(([name]) => !only || name === only)
   // Each part has its own computer, so two of them run at the same time.
@@ -277,7 +328,7 @@ try {
   }
   await Promise.all([run(), run()])
   assert.deepEqual(errors, [])
-  console.log('A deck stays complete, true and in its place: seven parts pass')
+  console.log('A deck stays complete, true and in its place: nine parts pass')
 } finally {
   await b?.close()
   server.kill()
