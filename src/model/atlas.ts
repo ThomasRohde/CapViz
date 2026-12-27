@@ -328,7 +328,14 @@ interface Base {
   made: Map<string, Atlas>
 }
 
-const keyOf = (o: AtlasOptions) => JSON.stringify([o.focus ?? null, o.level ?? 0, !!o.root, o.now ?? ''])
+const keyOf = (o: AtlasOptions) =>
+  JSON.stringify([
+    o.focus ?? null,
+    o.level ?? 0,
+    !!o.root,
+    o.now ?? '',
+    Object.entries(o.tones ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)),
+  ])
 
 function baseOf(input: AtlasInput): Base {
   const { model, roots: list } = rootsOf(input)

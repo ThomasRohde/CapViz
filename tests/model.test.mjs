@@ -24,6 +24,17 @@ test('an atlas accepts each form of input and does not change it', () => {
   }
 })
 
+test('a change of the places in the list of colours gives another atlas', () => {
+  const atlas = createAtlas({ name: 'Two', roots: ['a', 'b'].map((id) => ({ id, name: id })) })
+  const placed = (a) => a.domains.map((d) => d.tone)
+  const other = atlas.with({ tones: { b: 5, a: 3 } })
+  assert.deepEqual(placed(atlas), [0, 1])
+  assert.deepEqual(placed(other), [3, 5])
+  assert.equal(atlas.with({ tones: { a: 3, b: 5 } }), other)
+  assert.deepEqual(placed(other.with({ focus: 'a' }).full), [3, 5])
+  assert.equal(other.with({ tones: undefined }), atlas)
+})
+
 test('names are sufficient', () => {
   const atlas = createAtlas([
     { name: 'Sales', children: [{ name: 'Pricing' }, { name: 'Orders' }] },
