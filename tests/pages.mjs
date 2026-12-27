@@ -652,6 +652,8 @@ async function others(base) {
   await page.waitForSelector('#paneA .scene svg')
   await page.click('a.brand')
   assert.equal(page.url(), base)
+  // Firefox reports an error for each view that still loads when the page goes away.
+  await page.waitForSelector('html[data-ready]', { state: 'attached' })
   await page.goto(base + 'research/gallery/')
   const broken = await page.evaluate(async () => {
     const paths = new Set([...document.links].map((a) => a.href.split('#')[0].split('?')[0]))
