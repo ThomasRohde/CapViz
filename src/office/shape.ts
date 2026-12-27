@@ -259,6 +259,13 @@ export class Side {
     }
     free = free.filter((x) => !marks.includes(x) && !fits.has(x))
 
+    // `Domain | Capability`, and the map has only the domains. The rows are about other capabilities, not about a domain.
+    const strangers = free.some((x) => hint.test(table.headings[x].text) && this.texts(x).all.length > 2)
+    const isUpper = (x: number) =>
+      columnKind(table.names[x]) === 'level' && !hint.test(table.headings[x].text)
+    if (!wish && !this.plan && !marks.length && strangers && fits.size && [...fits.keys()].every(isUpper))
+      return none
+
     // The two sides of a link.
     const both = [...fits.keys()]
     let [from, to] = [given('from'), given('to')]

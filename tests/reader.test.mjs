@@ -1125,6 +1125,45 @@ test('facts with other names for the domains stay facts, and CapViz asks which s
   }
 })
 
+test('a plan keeps what it says about the values when another sheet becomes the map', async () => {
+  // The facts become the map. Their cost stays out, as the person said.
+  const facts = factsOf(([d, , c]) => ['Group ' + d, c])
+  const skip = { Domain: { use: 'text' }, Capability: { use: 'capability' }, Cost: { use: 'skip' } }
+  const up = await read([deepMap, facts], {
+    plan: { columns: { Facts: skip }, answers: { 'sheets:map': 'facts' } },
+  })
+  assert.deepEqual(
+    tops(up.model),
+    areas.map((d) => 'Group ' + d),
+  )
+  assert.equal(sum(flat(up.model), 'Cost'), 0)
+  assert.equal(leaves(up.model).filter((n) => n.Maturity).length, 18)
+
+  // The map becomes facts, with a tree from a name and a parent, or from levels. Its names are now capabilities.
+  const list = sheet('List', [
+    ['Name', 'Parent', 'Cost'],
+    ...areas.map((d) => ['Group ' + d, '', '']),
+    ...works.map(([d, , c], i) => [c, 'Group ' + d, i + 1]),
+  ])
+  const named = { Name: { use: 'name' }, Parent: { use: 'parent' }, Cost: { use: 'number', role: 'cost' } }
+  const levels = {
+    Domain: { use: 'level', level: 1 },
+    Capability: { use: 'level', level: 2 },
+    Cost: { use: 'number', role: 'cost' },
+  }
+  for (const [other, columns] of [
+    [list, named],
+    [facts, levels],
+  ]) {
+    const down = await read([other, flatMap], {
+      plan: { columns: { [other.name]: columns }, answers: { 'sheets:map': 'map' } },
+    })
+    assert.deepEqual(tops(down.model), areas, other.name)
+    assert.equal(sum(leaves(down.model), 'Cost'), 171, other.name)
+    assert.equal(down.model.sets, undefined, other.name)
+  }
+})
+
 test('two capabilities with one name do not make a list of items from facts with other domains', async () => {
   const map = sheet('Map', [...flatMap.rows, ['Sales', 'Reporting'], ['Finance', 'Reporting']])
   const facts = factsOf(([d, , c]) => ['Group ' + d, c])
@@ -1153,6 +1192,32 @@ test('two sheets with a part of the same capabilities: CapViz asks, and no value
       // The domain has no value of its own on the sheet.
       for (const r of model.roots) assert.equal(r.Cost, undefined)
     }
+})
+
+test('a sheet with other capabilities in the same domains says nothing about these domains', async () => {
+  const words = ['Aim', 'Bid', 'Buy', 'Dig', 'Eat', 'Fix']
+  const rows = areas.flatMap((d, i) =>
+    words.map((w, j) => [d, w + ' ' + d.slice(1), (j % 5) + 1, i + j + 1]),
+  )
+  const facts = sheet('Facts', [['Domain', 'Capability', 'Maturity', 'Cost'], ...rows])
+  for (const sheets of [
+    [flatMap, facts],
+    [facts, flatMap],
+    [deepMap, facts],
+  ]) {
+    const { model, reading, asked } = await read(sheets)
+    const [main, other] = ['capabilities', 'skip'].map(
+      (use) => reading.sheets.find((s) => s.use === use).name,
+    )
+    const id = other.toLowerCase() + '.sheet:open'
+    assert.deepEqual(asks(reading), [id])
+    assert.equal(
+      asked[id].text,
+      `CapViz cannot connect the sheet ${other}. The names in Capability are not in the map`,
+    )
+    // The cost is on the capabilities of the facts, or nowhere.
+    assert.equal(sum(flat(model), 'Cost'), main === 'Facts' ? sum(leaves(model), 'Cost') : 0)
+  }
 })
 
 test('a tidy workbook with a map and facts gets no question about the map', async () => {

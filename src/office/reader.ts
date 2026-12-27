@@ -1,6 +1,13 @@
 import { codeOf, columnKind, fromTable, slug, upper as upperCode } from '../model/table.js'
 import type { KnownColumns, Row, TableNotes, TableOptions } from '../model/table.js'
-import type { ColumnReading, Reading, ReadingPlan, SheetReading, SheetUse } from '../model/reading.js'
+import type {
+  ColumnReading,
+  ColumnUse,
+  Reading,
+  ReadingPlan,
+  SheetReading,
+  SheetUse,
+} from '../model/reading.js'
 import { ModelError } from '../model/types.js'
 import type { Issue, MeasureInput, ModelInput } from '../model/types.js'
 import { plain } from '../model/words.js'
@@ -177,16 +184,28 @@ const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T
   record && Object.hasOwn(record, key) ? record[key] : undefined
 
 type Columns = NonNullable<ReadingPlan['columns']>
-/** The columns of the map in a plan. When the sheet was no map in that plan, they say nothing about its tree. */
-const asMap = (columns: Columns[string] | undefined) =>
-  Object.values(columns ?? {}).some((w) => ['capability', 'from', 'to'].includes(w.use))
-    ? undefined
-    : columns
-/** The columns of another sheet in a plan. When that sheet was the map, its levels say nothing here. */
-const asFacts = (columns: Columns[string]) =>
-  Object.fromEntries(
-    Object.entries(columns).filter(([, w]) => !['level', 'parent', 'outline'].includes(w.use)),
-  )
+const some = (columns: Columns[string], ...uses: readonly ColumnUse[]) =>
+  Object.values(columns).some((w) => uses.includes(w.use))
+/** The decisions about a sheet, without those about some of its columns. */
+const without = (columns: Columns[string], drop: (name: string, use: ColumnUse) => boolean) =>
+  Object.fromEntries(Object.entries(columns).filter(([n, w]) => !drop(n, w.use)))
+
+/**
+ * What a plan says about the columns of the map. When the sheet only named capabilities in that plan, its columns with
+ * the names had another use, and CapViz finds the tree again. The decisions about the other columns stay.
+ */
+function asMap(columns: Columns[string] | undefined) {
+  if (!columns || !some(columns, 'capability', 'from', 'to')) return columns
+  const tree = (n: string) => ['level', 'id', 'parent'].includes(columnKind(n) ?? '')
+  return without(columns, (n, use) => tree(n) || ['capability', 'from', 'to', 'name', 'id'].includes(use))
+}
+
+/** What a plan says about the columns of another sheet. When that sheet was the map, its names are now capabilities. */
+function asFacts(columns: Columns[string], use: SheetUse | undefined) {
+  const flat = !use && some(columns, 'name') && !some(columns, 'capability', 'from', 'to', 'mark')
+  if (!flat && !some(columns, 'level', 'parent', 'outline')) return columns
+  return without(columns, (_, u) => ['level', 'parent', 'outline', 'name', 'id'].includes(u))
+}
 
 /**
  * Read all sheets of a workbook, or one table of text, as a model. It also tells what CapViz understood, and it asks
@@ -305,7 +324,7 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
   // Only now it is clear which sheet is the map.
   const map = main.name
   const planned = Object.entries(plan.columns ?? {}).map(
-    ([n, c]) => [n, n === map ? (asMap(c) ?? {}) : asFacts(c)] as const,
+    ([n, c]) => [n, n === map ? (asMap(c) ?? {}) : asFacts(c, useOf(n))] as const,
   )
   const columnPlan: Columns = Object.fromEntries(planned)
   const wishes = own(columnPlan, map)
