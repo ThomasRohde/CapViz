@@ -1262,6 +1262,8 @@ test('a cell with more than one capability shows that a sheet is a list, and not
       ['; ', 0.5],
     ])
       for (const turned of [false, true]) {
+        // A function can also be a level, and a comma can be a part of one name.
+        if (item === 'Function' && between === ', ') continue
         const told = [item, JSON.stringify(between), more, turned].join(' ')
         const sheets = [flatMap, list(item, between, more)]
         const { model, reading } = await read(turned ? sheets.reverse() : sheets)
@@ -1286,13 +1288,31 @@ test('a cell with more than one capability shows that a sheet is a list, and not
     ]),
   ])
   const facts = sheet('Facts', [['Capability', 'Maturity'], ...names.map((c, i) => [c, (i % 5) + 1])])
+  // The names of the map have a comma, or its rows are groups, and another sheet has each part as a capability.
+  const pairs = (between, area = (d) => d) =>
+    sheet('Sheet2', [
+      ['Domain', 'Capability', 'Maturity', 'Owner'],
+      ...works
+        .filter((_, i) => i % 2 === 0)
+        .map(([d, , c], i) => [area(d), c + between + names[i * 2 + 1], (i % 5) + 1, 'Unit ' + (i % 2)]),
+    ])
   for (const [map, other] of [
     [needs, facts],
     [joined, flatMap],
-  ]) {
-    const { reading } = await read([other, map])
-    assert.equal(reading.sheets.find((s) => s.use === 'capabilities').name, 'Sheet2')
-  }
+    [pairs(', '), flatMap],
+    [pairs('; '), flatMap],
+    [pairs(', ', (d) => 'Group ' + d), flatMap],
+  ])
+    for (const sheets of [
+      [other, map],
+      [map, other],
+    ]) {
+      const { model, reading } = await read(sheets)
+      assert.equal(reading.sheets.find((s) => s.use === 'capabilities').name, 'Sheet2')
+      // Each value of the map is there, or a question tells that a sheet has no place.
+      assert.equal(leaves(model).length, map.rows.length - 1)
+      if (map !== needs) assert.deepEqual(asks(reading).slice(0, 1), ['map.sheet:open'])
+    }
 })
 
 test('a former map with other capabilities gives no values to the domains', async () => {

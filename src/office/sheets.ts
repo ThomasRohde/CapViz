@@ -1,5 +1,15 @@
 import type { ReadingPlan, SheetUse } from '../model/reading.js'
-import { codeOf, columnKind, depthOf, setRole, slug, upper } from '../model/table.js'
+import {
+  codeOf,
+  columnKind,
+  comment,
+  depthOf,
+  ident,
+  personal,
+  setRole,
+  slug,
+  upper,
+} from '../model/table.js'
 import type { TableOptions } from '../model/table.js'
 import { ModelError } from '../model/types.js'
 import type { CapabilityInput } from '../model/types.js'
@@ -173,8 +183,30 @@ const canBeMap = (table: Table) =>
   table.names.some((n) => columnKind(n) === 'level') &&
   !matrixOf(table).length
 
-/** What stands between two names in one cell. */
+/** What stands between two names in one cell. A comma can also be a part of one name. */
 const between = /[;\n|•,]/
+
+/**
+ * True when a sheet with more than one capability in a cell of column `x` has a row for each item: `System | Capability`.
+ * In `Domain | Capability`, such a cell can also be the name of one capability, so that sheet can be the map.
+ */
+function rowsAreItems({ headings, names, lines }: Table, x: number, known: ReadonlySet<string>): boolean {
+  const levels = names.flatMap((n, i) =>
+    columnKind(n) === 'level' && !bareName.test(headings[i].base) ? [i] : [],
+  )
+  const sure = lines.filter((l) => /[;\n|•]/.test(l.cells[x])).length > 1
+  return headings.some(({ base }, i) => {
+    const cells = lines.flatMap((l) => plain(l.cells[i]) || [])
+    const all = new Set(cells)
+    if (i === x || cells.length < lines.length * 0.8 || all.size < cells.length * 0.8) return false
+    // `Function | Capability`: a level, or a list of functions that the map does not have.
+    if (levels.includes(i))
+      return sure && !/dom[aäæe]/i.test(base) && ![...all].some((name) => known.has(name))
+    if (personal.test(base) || comment.test(base) || ident.test(base)) return false
+    if ((levels.length > 1 || !sure) && i > Math.min(...levels)) return false
+    return bareName.test(base) || !!setRole(base) || (i < x && cells.every((t) => /\p{L}/u.test(t)))
+  })
+}
 
 /**
  * True for a list of items such as `System | Capability | Cost`, when a cell has more than one capability of another
@@ -183,34 +215,34 @@ const between = /[;\n|•,]/
 export function listsNames(main: Sheet, sheets: readonly Sheet[], options: TableOptions): boolean {
   const table = tableOf(main)
   if (!table) return false
-  const levels = table.names.flatMap((n, x) => (columnKind(n) === 'level' ? [x] : []))
-  const columns = levels
-    .map((x) => [...new Set(table.lines.map((l) => l.cells[x]).filter(Boolean))])
-    .filter((cells) => cells.filter((t) => between.test(t)).length > 1)
+  const columns = table.names
+    .flatMap((n, x) => (columnKind(n) === 'level' ? [x] : []))
+    .map((x) => ({ x, cells: [...new Set(table.lines.map((l) => l.cells[x]).filter(Boolean))] }))
+    .filter(({ cells }) => cells.filter((t) => between.test(t)).length > 1)
   if (!columns.length) return false
-  // `Area | Capabilities` can be a small map, with a row for each area. Then a flat list has only facts.
-  const depth = levels.length - Number(isItems(table))
+  const depth = table.names.filter(
+    (n, x) => columnKind(n) === 'level' && !bareName.test(table.headings[x].base),
+  ).length
   return sheets.some((s) => {
     const other = s === main || s.concealed ? undefined : tableOf(s)
     if (!other?.lines.length || !canBeMap(other)) return false
     // Many names have a comma of their own, so a quick look comes first.
     const names = new Set(
       other.names.flatMap((n, x) =>
-        ['level', 'id'].includes(columnKind(n) ?? '')
-          ? other.lines.map((l) => plain(l.cells[x] ?? ''))
-          : [],
+        ['level', 'id'].includes(columnKind(n) ?? '') ? other.lines.map((l) => plain(l.cells[x])) : [],
       ),
     )
     const lists = (t: string) => t.split(between).filter((part) => names.has(plain(part))).length > 1
-    if (!columns.some((cells) => cells.some(lists))) return false
-    const { tree } = partOf(s, false, options, undefined)
+    const able = columns.filter(({ x, cells }) => cells.some(lists) && rowsAreItems(table, x, names))
+    const tree = able.length ? partOf(s, false, options, undefined).tree : undefined
+    // `Area | Capabilities` can be a small map, with a row for each area. Then a flat list has only facts.
     if (!tree || tree.levels.length < depth) return false
     const outline = new Outline(tree)
-    return columns.some((cells) => {
+    return able.some(({ cells }) => {
       const known = cells
         .map((t) => outline.tokens(t))
-        .filter((names) => names.length && names.every((n) => n.places.length))
-      return known.length >= cells.length / 2 && known.filter((names) => names.length > 1).length > 1
+        .filter((all) => all.length && all.every((n) => n.places.length))
+      return known.length >= cells.length / 2 && known.filter((all) => all.length > 1).length > 1
     })
   })
 }
