@@ -6,6 +6,7 @@ import type { FitOptions, Fitted } from '../scene/text.js'
 import { alive } from './alive.js'
 import { isWhole } from './chains-model.js'
 import type { Repair } from './chains-model.js'
+import { signOf } from './chains-plan.js'
 import type { Deck, Hung, Plan } from './chains-plan.js'
 import { disc, front, side } from './chains-steel.js'
 import type { Tones } from './chains-steel.js'
@@ -82,8 +83,8 @@ export interface Signs {
 /** The beam at the top, with one trolley for each chain. The words have the part above the trolleys. */
 export function beamOf(c: Context, p: Plan, d: Deck, t: Tones, signs: Signs) {
   const { x, y, width, height } = d.beam
-  const lip = 5,
-    sign = 22
+  const { size, high: sign } = signOf(c.text.floor)
+  const lip = 5
   const marks: Child[] = [
     rect(x, y, width, height, { fill: t.iron.base }),
     rect(x, y, width, lip, { fill: t.iron.light }),
@@ -101,8 +102,7 @@ export function beamOf(c: Context, p: Plan, d: Deck, t: Tones, signs: Signs) {
         fill: t.iron.dark,
       }),
     )
-  const size = 14,
-    base = y + lip + sign / 2 + size * 0.36
+  const base = y + lip + sign / 2 + size * 0.36
   const wideOf = (s: string) => c.text.width(s, size, 700)
   const bold = { 'font-weight': 700 }
   const from = d.hung[0].x - w * 1.35
@@ -234,16 +234,17 @@ export function quayOf(c: Context, p: Plan, t: Tones, board: Board): Child[] {
   const soft = mix(ink, t.quay, 0.24)
   const { columns, width: w, height: h } = p.cells
   const place = (i: number) => ({ x: 14 + (i % columns) * w, y: y + 19 + Math.floor(i / columns) * h })
+  const { size, small } = signOf(c.text.floor)
   const pair = (at: number, top: number, room: number, title: string, note: string) => [
-    c.label(at, top + 14, c.text.cut(title, 14, room, 700), 14, { 'font-weight': 700, fill: ink }),
-    c.label(at, top + 32, c.text.cut(note, 12.5, room), 12.5, { fill: soft }),
+    c.label(at, top + size, c.text.cut(title, size, room, 700), size, { 'font-weight': 700, fill: ink }),
+    c.label(at, top + size + small * 1.44, c.text.cut(note, small, room), small, { fill: soft }),
   ]
   const note =
-    board.notes.find((s) => c.text.width(s, 12.5) <= w - 18) ?? board.notes[board.notes.length - 1]
+    board.notes.find((s) => c.text.width(s, small) <= w - 18) ?? board.notes[board.notes.length - 1]
   const cells: Child[] = [pair(place(0).x, place(0).y, w - 18, board.title, note)]
   board.steps.forEach(({ repair, done, text }, i) => {
     const b = place(i + 1)
-    const r = 11
+    const r = 0.786 * size
     cells.push(
       g(
         { 'data-set': 'repairs=' + (done ? i : i + 1) },
@@ -251,14 +252,14 @@ export function quayOf(c: Context, p: Plan, t: Tones, board: Board): Child[] {
           rx: 4,
           fill: done ? mix(t.quay, t.fresh.base, 0.4) : t.quay,
         }),
-        disc(c, b.x + r, b.y + 16, r, String(i + 1), done ? t.fresh.base : numberFill(c)),
+        disc(c, b.x + r, b.y + size * 0.64 + 7, r, String(i + 1), done ? t.fresh.base : numberFill(c)),
         g(
           { 'data-cap': repair.part.node.id },
           pair(
             b.x + 2 * r + 8,
             b.y,
             w - 2 * r - 26,
-            c.title(repair.part.own, 14, w - 2 * r - 26, 700),
+            c.title(repair.part.own, size, w - 2 * r - 26, 700),
             text,
           ),
         ),

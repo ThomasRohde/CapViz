@@ -114,7 +114,7 @@ export function drawGuests(c: Context, t: Tones, guests: readonly Guest[], o: Ou
   const head = tall ? big * 0.95 : big * 0.78 + Math.max(small ? 8.5 : 11, big * 0.155) * 3.4 + 8
   const top = tall ? box.y + box.height + 14 + head : 0
   const high = c.height - top
-  const least = Math.max(small ? 8.5 : 11, c.text.floor)
+  const least = Math.max(small ? 8.5 : 11, c.text.floor, c.smallest)
   const roomOf = () => (tall ? wide - 34 - 52 * s : wide - 54 * s)
   const titleOf = (f: number) => f * 1.7
   const step = (f: number) => f * 1.62 + 3

@@ -513,7 +513,10 @@ try {
     const [[id, name], ...more] = await fresh()
     assert.deepEqual([name, more], [lost.name, []])
     assert.notEqual(id, lost.id)
-    if (way === 'wait') assert.equal(await nameOf(late, 'pricing'), 'After the deletion')
+    // The address of a page that closed too fast still names the deleted model. It opens the new one.
+    assert.equal(await nameOf(late, 'pricing'), 'After the deletion')
+    assert.equal(await late.evaluate(() => window.atlasApp.work.id), id)
+    await late.waitForFunction((id) => location.href.includes(id), id)
     await late.goto(base + '?view=map&model=' + id)
     await ready(late)
     assert.equal(await nameOf(late, 'pricing'), 'After the deletion')

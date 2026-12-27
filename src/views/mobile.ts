@@ -4,7 +4,7 @@ import type { Mark } from '../scene/node.js'
 import { blob, clamp, draw, random, range, shared, sum } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import type { Node } from '../model/types.js'
-import { halo, known, lower, rowsOf } from './parts.js'
+import { belowZero, halo, known, lower, rowsOf } from './parts.js'
 import { shareLacking } from './unknown.js'
 import { decimal, defineView } from './view.js'
 import type { Bound } from './view.js'
@@ -346,7 +346,8 @@ export const mobile = defineView({
     const text = (v: number) => Math.round(v * 100) + '%'
     const high1 = diff[0],
       low1 = diff[diff.length - 1]
-    if (high1?.more > 0.02)
+    const debt = belowZero(full.leaves, size)
+    if (high1?.more > 0.02 && !debt)
       c.find(
         high1.d.name +
           ' gets more than its importance: ' +
@@ -358,7 +359,7 @@ export const mobile = defineView({
           ' of the importance.',
         [high1.d],
       )
-    if (low1?.more < -0.02)
+    if (low1?.more < -0.02 && !debt)
       c.find(
         low1.d.name +
           ' gets less: ' +

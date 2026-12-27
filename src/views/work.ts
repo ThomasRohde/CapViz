@@ -13,6 +13,12 @@ import { decimal } from './view.js'
 
 const eps = 1e-9
 
+/** The target of a measure, when that measure is what a capability is now. */
+export function targetFor(atlas: Atlas, now: Measure | undefined): Measure | undefined {
+  if (now?.role !== 'maturity' || now.type !== 'number') return undefined
+  return [...atlas.measures.values()].find((t) => t.role === 'target' && t.type === 'number' && t.coverage)
+}
+
 /**
  * True when a programme has ended on the date of the model. One that ends on this day has ended, as the support of a
  * system has. Without an end or without that date, nobody knows, so it still counts. A month without a day lasts to
@@ -22,6 +28,15 @@ export function isOver(atlas: Atlas, set: ItemSet, item: Item): boolean {
   const today = set.dated ? atlas.today() : 0
   if (!today || item.end === undefined) return false
   return lastDay(item) <= today + eps
+}
+
+/**
+ * True when there is a day on which all of them run. Programmes in one quarter are often not at the same time: one can
+ * end before another one starts.
+ */
+export function runAtOnce(items: readonly Item[]): boolean {
+  const last = (i: Item) => i.end! + (/^\d{4}-\d{2}$/.test(String(i.data.end)) ? 1 - eps : 0)
+  return Math.max(...items.map((i) => i.start!)) <= Math.min(...items.map(last))
 }
 
 /** The programmes that change something in the picture: those that still work or start later, and those that ended. */

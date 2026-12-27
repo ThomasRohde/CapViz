@@ -17,7 +17,7 @@ import {
   yardOf,
 } from './chains-model.js'
 import type { Chain, Part, Repair, Yard } from './chains-model.js'
-import { planOf } from './chains-plan.js'
+import { beamGap, planOf, signOf } from './chains-plan.js'
 import type { Hung, Plan } from './chains-plan.js'
 import { backdrop, beamOf, loadOf, numberFill, percent, quayOf, ropes, sizeOf } from './chains-scene.js'
 import type { Board, Signs } from './chains-scene.js'
@@ -269,7 +269,7 @@ function chainOf(hand: Hand, h: Hung): Child[] {
 
 const smallOf = ({ c, p }: Hand) => Math.max(p.text * 0.87, 10.5, c.text.floor)
 /** The radius of the disc with the place in the list of repairs. */
-const discOf = (p: Plan) => p.text * 0.7
+const discOf = (p: Plan) => p.text * 0.75
 const indentOf = ({ p, numbers }: Hand, part: Part) => (numbers.has(part.id) ? 2 * discOf(p) + 5 : 0)
 
 /** The value and the target, such as "2.5 of 4.5". All links have this form. */
@@ -314,7 +314,11 @@ function nameOf(hand: Hand, h: Hung, { part, link, weak, fixed }: Drawn, first: 
   const indent = indentOf(hand, part)
   const strong = c.tone(fixed ? t.fresh.base : t.rust.base)
   const small = smallOf(hand)
-  const big = first && part.strength !== undefined ? Math.min(30, p.text * 2) : 0
+  const large = Math.min(30, p.text * 2)
+  const tall = 2 * (p.text + 1) * 1.05
+  // In a low picture, the large number would stand on the beam. Then the first link has its strength after its value.
+  const high = p.pitch + p.thick + beamGap - 4 >= large * 0.95 + tall + small * 1.25
+  const big = first && high && part.strength !== undefined ? large : 0
   const room = p.pitch - small * 1.25 - (first ? 0 : 3)
   const name = c.name(part.own, {
     width: p.room - indent,
@@ -327,14 +331,14 @@ function nameOf(hand: Hand, h: Hung, { part, link, weak, fixed }: Drawn, first: 
   })
   const mid = (link.top + link.bottom) / 2
   // The large numbers of all chains stand on one line, with room for two lines of a name.
-  const total = big * 0.95 + (first ? 2 * (p.text + 1) * 1.05 : name.height) + small * 1.25
+  const total = big * 0.95 + (big ? tall : name.height) + small * 1.25
   const top = first ? Math.min(mid - total / 2, link.bottom - total - 2) : mid - total / 2
   const y = top + big * 0.95
   const fill = weak || fixed ? strong : c.ink
   const edge = halo(c.ground, 3)
   const wide = p.room - indent
   // A narrow place has only the values. The thickness and the order show the rest.
-  const texts = valuesOf(hand, part, first)
+  const texts = valuesOf(hand, part, big > 0)
   const value = fixed
     ? 'repaired'
     : (texts.find((s) => c.text.width(s, small) <= wide) ?? texts[texts.length - 1])
@@ -430,7 +434,7 @@ function boardOf(
     : percent(last.floor)
   const who = (one ? 'The ' : 'Weakest ') + noun
   // In a narrow drawing, the first cell also has the result.
-  const wide = c.width >= (repairs.length + 2) * 190
+  const wide = c.width >= (repairs.length + 2) * (13.6 * signOf(c.text.floor).size)
   const [a, b] = [percent(floor), percent(last.floor)]
   const now = ' now: ' + a
   const all = steps === repairs.length

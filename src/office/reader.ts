@@ -11,6 +11,7 @@ import type {
 import { ModelError } from '../model/types.js'
 import type { Issue, MeasureInput, ModelInput } from '../model/types.js'
 import { plain } from '../model/words.js'
+import { withoutUnseen } from './unseen.js'
 import { amountOf } from './amounts.js'
 import { Reader, settleRoles } from './columns.js'
 import type { Column, Scope, Wish } from './columns.js'
@@ -225,7 +226,8 @@ function asFacts(
  */
 export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
   const { sheet: wish, plan = {}, note, columns: hear, placed: _, ...rest } = options
-  let [sheets, hidden] = [given, options.hidden ?? []]
+  const { sheets: clean, issues: unseen } = withoutUnseen(given)
+  let [sheets, hidden] = [clean, options.hidden ?? []]
   const { name, ...tableOptions } = rest
   const ask = new Questions(plan.answers)
   const useOf = (s: string): SheetUse | undefined => own(plan.sheets, s)
@@ -314,7 +316,7 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
   main = family.main
   table = family.table
 
-  const issues: Issue[] = []
+  const issues: Issue[] = [...unseen]
   const say =
     note ?? ((message: string) => void issues.push({ code: 'sheet-value', severity: 'warning', message }))
   if (main.empty)
@@ -419,6 +421,7 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
     { ...tree.options, name: name ?? table.title, note: say, ...(hear ? { columns: hear } : {}) },
     known,
   )
+  if (table.asOf && model.asOf === undefined) model = { ...model, asOf: table.asOf }
   tellRows({ ask, table, totals, outline, columns, test, readTotal, rowCount, say })
   tellIds(ask, model.issues ?? [], outline, main.name)
   tellEmpty(ask, scope.empty, main.name)

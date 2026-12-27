@@ -62,11 +62,20 @@ export const garden = defineView({
     const hills = night ? ['#17332A', '#1D3F33', '#234A3C'] : ['#CADFCB', '#B9D3BB', '#A9C8AD']
     const stem = night ? '#5E9A72' : '#3C6B4A',
       leaf = night ? '#4A8160' : '#5B8E62'
+    // All names of domains have one size: in one line, or in two lines when one line is too short.
+    const sizeFor = (lines: number) => {
+      const max = 17 * Math.min(1.15, s)
+      const room = { width: step * 1.24 - 8, height: Math.max(32 * s + 6, 25), max, min: 9.5, weight: 700 }
+      const all = groups.map((q) => c.text.place(c.names(q.domain), { ...room, lines }))
+      return Math.min(max, ...all.map((p) => (p.cut ? 9.5 : p.size)))
+    }
+    const double = alone && sizeFor(1) < 11
+    const sizeAlone = alone ? sizeFor(double ? 2 : 1) : 0
     const pad = 80
     const weakest = new Map<string, number>()
     const scores: { group: (typeof groups)[number]; mean: number }[] = []
     rows.forEach((row, ri) => {
-      const base = (ri + 1) * high - 44 * s
+      const base = (ri + 1) * high - (double ? 56 : 44) * s
       const x1 = c.width + pad
       const w = x1 + pad
       const bottom = ri === rows.length - 1 ? c.height + 200 : (ri + 1) * high + 12
@@ -118,10 +127,10 @@ export const garden = defineView({
           const name = c.text.place(alone ? c.names(group.domain) : group.short, {
             width: step * (alone ? 1.24 : 1) - 8,
             height: Math.max(32 * s + 6, 25),
-            max: (alone ? 17 : 14.5) * Math.min(1.15, s),
+            max: alone ? sizeAlone : 14.5 * Math.min(1.15, s),
             min: 9.5,
             weight: alone ? 700 : 600,
-            lines: alone ? 1 : 2,
+            lines: alone && !double ? 1 : 2,
           })
           const low = aspects.filter((_, i) => values[i] === lo)
           const ly = base - 24 * s
@@ -197,7 +206,7 @@ export const garden = defineView({
               low.length > 0 &&
               c.label(
                 cx0,
-                base + 5 * s + name.size * 2.3,
+                base + 5 * s + name.size * 2.3 + (name.lines.length - 1) * name.leading,
                 c.text.cut(
                   list(low.map((a) => a.label)) + ' ' + decimal(low[0].of(group)!),
                   name.size * 0.86,

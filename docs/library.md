@@ -71,10 +71,11 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 | `highlightColor` | A ring in this colour round each capability of `highlight` |
 | `rest` | How much of the other capabilities stays with a `highlight`, from 0 to 1. The default is 0.16 |
 | `controls` | `true` shows form controls for the parameters |
-| `tooltip` | `all` adds each value and list of the capability, such as its owner. `false` shows none. Or give a function that returns a text or an element. CapViz never reads a text as HTML |
+| `tooltip` | `all` adds each value and list of the capability, such as its owner. `false` shows none. Or give a function that returns a text or an element, or `undefined` for the tooltip of `all`. CapViz never reads a text as HTML |
 | `interactive` | `false` gives a picture without a tooltip, a selection or keys |
 | `zoom` | `false` switches off the zoom of the wheel, the keys and the double click. With `wheel`, the wheel zooms without the Ctrl key. Use that when the view fills the window |
 | `alive` | `false` stops the slow movement that some views have when nobody touches them, such as clouds and gears. This movement shows no data. CapViz also stops it when the computer asks for less motion |
+| `sketch` | Your own function in place of `draw`, with the atlas, the view and the options. With `drawSlide` inside it, the page shows the same picture as a PowerPoint file |
 | `path` | `false` hides the line above a large model with the path and the levels |
 | `motion` | The time of a movement in milliseconds. 0 is no movement. CapViz also obeys the setting for less motion of the computer |
 | `fit` | `width` keeps the shape of the view. `box` also fills the height of the element, up to 3.5 times the width |
@@ -359,6 +360,8 @@ import { rank } from '@trohde/capviz'
 const [worst] = rank(atlas, { hours: 8, coldStart: 4 }) // { id, name, loss, others, breaches, peak, … }
 const systems = rank(atlas, { of: 'systems', by: 'others' })
 ```
+
+`by` is the number that decides: `loss` (the hours down, multiplied by the importance), `hours`, `others` or `breaches`. The [outage](views.md#outage), the headlines and `capviz rank` use `hours` for a failure of 8 hours.
 
 The simulation always uses all levels of the model, also when the atlas shows only some of them. For the invented bank with 3,073 capabilities, one run took about 10 ms, and `rank` 0.5 to 2 seconds. The [outage](views.md#outage) shows a simulation as a picture.
 
@@ -717,6 +720,7 @@ Keep the same set of props from one render to the next, because React needs a li
 |---|---|
 | `@trohde/capviz` | Everything on this page, and the layout engine |
 | `@trohde/capviz/base` | The same without the list of views, and without the files of Excel, ArchiMate and PowerPoint. For [a page with one or two views](#only-the-views-that-you-use) |
+| `@trohde/capviz/answers` | Questions in plain words, headlines with their rows, the check of a headline, decks for one question, and a page to send. [A recipe](recipes.md#from-excel-to-a-powerpoint-deck) shows how to use it |
 | `@trohde/capviz/views/iris` | One view, with its id as the name. The [page about the views](views.md) has all ids |
 | `@trohde/capviz/engine` | The [layout engine](api.md) alone, without types of the browser |
 | `@trohde/capviz/fonts.css` | The two fonts |

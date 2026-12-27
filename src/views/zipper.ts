@@ -111,7 +111,7 @@ export const zipper = defineView({
     )
     if (rh < 14) c.enlarge = 14 / rh
     // Three numbers with their words, beside each other.
-    const count = Math.min(14.5, Math.max(9.5, c.width / 80))
+    const count = Math.max(Math.min(14.5, Math.max(9.5, c.width / 80)), c.smallest)
     const wordW = mixed
       ? 3 * (c.text.width(choices.list.length + '', count, 700) + c.text.width(' theirs', count, 700))
       : Math.min(150, c.width * 0.12)

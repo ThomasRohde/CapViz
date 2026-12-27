@@ -229,7 +229,9 @@ test('the redline shows the values that changed', () => {
 test('the title of a poster is complete, and a picture has no work for a mouse', () => {
   const title = 'Half of the money goes to three areas, and the warehouse is weak'
   const svg = toSvg(draw(all['retail-bank'], 'compass', { frame: 'poster', title }))
-  assert.ok(svg.includes(title))
+  // A long title goes on in a second line.
+  const lines = [...svg.matchAll(/<text[^>]*font-weight="700"[^>]*>([^<]+)</g)].map((m) => m[1])
+  assert.ok(lines.join(' ').includes(title), lines.join(' '))
   assert.doesNotMatch(svg, /Select a/)
   assert.match(viewOf('compass').guide, /Select a/)
 })

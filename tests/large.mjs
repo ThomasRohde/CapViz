@@ -88,8 +88,13 @@ try {
   // The search finds a capability of the last level and shows it.
   await page.keyboard.press('/')
   await page.keyboard.type('retail card settlement')
-  assert.match(await page.locator('#find li').first().innerText(), /Level 5.*Payments \/ Card payments/s)
+  assert.match(
+    await page.locator('.ask-row.name').first().innerText(),
+    /Level 5.*Payments \/ Card payments/s,
+  )
   await page.keyboard.press('Enter')
+  // The list goes away in one frame, and the picture starts in the next one.
+  await page.waitForFunction(() => window.atlasApp.view().selected)
   await still()
   const found = await page.evaluate(() => window.atlasApp.view().selected)
   assert.ok(await page.locator('#stage-a .cv-rings [vector-effect]').count(), 'no ring for ' + found)

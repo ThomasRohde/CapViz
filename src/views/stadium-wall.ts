@@ -9,8 +9,16 @@ import { drawn, levelOf } from './stadium-words.js'
 import { decimal } from './view.js'
 import type { Context } from './view.js'
 
-/** The names of the domains on the outer wall. Each word is straight, so that it stays sharp. */
-export function signs(c: Context, plan: Arena, blocks: readonly Crowd[], look: Look): Child[] {
+/**
+ * The names of the domains on the outer wall. Each word is straight, so that it stays sharp. `counted` is true when the
+ * wall also has the numbers, because a small picture has no room for them and the legend must not explain them then.
+ */
+export function signs(
+  c: Context,
+  plan: Arena,
+  blocks: readonly Crowd[],
+  look: Look,
+): { marks: Child[]; counted: boolean } {
   const { oval, depth, ring } = plan
   const out = depth + ring * 0.57,
     edge = depth + ring * 0.06
@@ -25,7 +33,9 @@ export function signs(c: Context, plan: Arena, blocks: readonly Crowd[], look: L
     const bad = known ? decimal(seats.filter((s) => s.bad).length) : ''
     return [{ domain, from, to, middle: start + long / 2, long: long - 12, bad }]
   })
-  const most = clamp(ring * 0.5, 10, 16)
+  // On a slide, the words of the wall are as large as each other name, or a name of one word goes away there.
+  const { floor } = c.text
+  const most = Math.max(clamp(ring * 0.5, 10, 16), floor)
   const both = (s: (typeof list)[number], size: number) =>
     s.long - size * 1.7 - c.text.width(s.bad, size, 700)
   /** The largest size at which almost all names fit in the room that they have. */
@@ -38,12 +48,16 @@ export function signs(c: Context, plan: Arena, blocks: readonly Crowd[], look: L
     }
     return undefined
   }
-  const full = fitting(Math.min(most, 12), both)
-  const size = full ?? fitting(10.5, (s) => s.long) ?? Math.min(most, 10.5)
-  return list.map((s) => {
+  const full = fitting(Math.min(most, Math.max(12, floor)), both)
+  const least = Math.max(10.5, floor)
+  const size = full ?? fitting(least, (s) => s.long) ?? Math.min(most, least)
+  let counted = false
+  const marks = list.map((s) => {
     const { domain, middle } = s
     const whole = c.names(domain).find((w) => c.text.width(w, size, 700) <= both(s, size))
     const name = (full && whole) || c.title(domain, size, s.long, 700)
+    const bad = full && whole ? s.bad : ''
+    counted ||= plated(bad)
     const { x, y } = oval.spot(out, oval.at(out, middle))
     const start = oval.length(edge, s.from),
       round = oval.length(edge, 8)
@@ -59,10 +73,13 @@ export function signs(c: Context, plan: Arena, blocks: readonly Crowd[], look: L
       }),
       // A few letters of a name say nothing.
       (name.length > 5 || c.names(domain).includes(name)) &&
-        words(c, plan, out, middle, name, full && whole ? s.bad : '', size, look),
+        words(c, plan, out, middle, name, bad, size, look),
     )
   })
+  return { marks, counted }
 }
+/** A zero is not a problem, so it has no plate. */
+const plated = (number: string) => number !== '' && number !== '0'
 
 /** Words along a line behind the seats, with their middle at `middle`. The number has the colour of the corner. */
 function words(
@@ -96,8 +113,7 @@ function words(
       ') rotate(' +
       (p.turn + way * 90).toFixed(1) +
       ')'
-    // A zero is not a problem, so it has no plate.
-    const plate = number !== '' && i === list.length - 1 && number !== '0'
+    const plate = plated(number) && i === list.length - 1
     return [
       ...(plate
         ? [

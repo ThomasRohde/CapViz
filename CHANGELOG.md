@@ -13,16 +13,39 @@ Atlas is now a place to keep your model, and not only to look at it. There are n
 - **Keep it.** Atlas stores all your models in the browser, with versions that you can compare and go back to. A model can also live in a file that two computers use, and you can download a backup.
 - **Start one.** From an example of your line of business, from a list of names, or empty.
 - **Know its date.** Each model has the date of its values. Projects that ended and old values count from it.
+- **Send what you see.** The slide, the deck and the page have the headline, the level, the capability and the filter of the screen. A list of up to 60 capabilities has [its own map](docs/atlas.md#questions-and-answers) with only these.
+- **No wait.** From level 2 to 2,230 boxes takes half a second, and not six.
+
+**From a question to a slide**
+
+- **Ask in your own words.** Type a question in [Atlas](docs/atlas.md#questions-and-answers) or give it to [`capviz answer`](docs/cli.md#ask-a-question): "Which domain has the lowest maturity?", "the weak and important ones of Anna", "What stops if payments fail?". You get one sentence with the number, the picture that shows it, and the rows behind it. A total keeps each condition of the question. You can compare two sides ("Does Payments cost more than Risk and Finance together?"), use a name or the average as the limit ("Which domains are weaker than Payments?") and ask about a part of a part. When two capabilities have the same name, CapViz asks which one you want. A question can also leave something out: "What do we spend outside Payments?". When it cannot use a word, or the data has no answer, it says so and gives no number. When a picture is only near to your question, a line tells which words it does not use.
+- **Ask about your own lists.** "Who sponsors the baggage hall project and when is it done?", "Which vendor makes BagTrace?", "What is our worst risk?", "Which projects are finished already?" and "Which capabilities have the risk Ransomware attack?" read the columns of your sheets. What is over counts to the day of your data.
+- **Each view has a headline.** It is true for the level that you see, and its numbers come from the same function as the picture. "See the rows" opens the capabilities behind it, and you can copy them or save them as Excel.
+- **Your own headline.** Write it, and CapViz compares its numbers and names with the data. It stays with your model, also after new data, and goes into its file and its backup. When CapViz says something else for this picture now, your headline gets the word **Look**.
+- **One slide with one click.** The title is the answer, all text has 10 points or more, and the shapes and the notes are there to edit. When the names of a level have no room, the slide shows a higher level, and CapViz tells you before. When the title has the numbers of another level than the picture, the slide says that too. It can use the template of your company.
+- **A deck for one question.** Choose "Where should we invest?" or write your own question. Atlas and [`capviz deck`](docs/cli.md#make-a-deck) choose the pictures, put them in an order and write the headlines. The first page has one answer above its facts. The deck starts with its answer in one or two sentences, and only one slide tells where to start. With the data of next month, the same deck shows which headlines changed, with before and now, and which names behind a headline are new or gone.
+- **A page to send.** One file with the picture, its headline and its rows. It opens without an account and without a network, sends nothing, and has only the columns that it shows. For a short list, it can leave out all other capabilities.
 
 **The library**
 
+- The new entry [`@trohde/capviz/answers`](docs/recipes.md#from-excel-to-a-powerpoint-deck) has `ask`, `headlines`, `checkHeadline`, `find`, `planDeck`, `reviewDeck`, `deckBytes` and `deckPage`, for your own app.
+- `ask` now answers a question that a pivot table answers: the largest, the smallest, the total, the mean, a limit, a date or two things side by side, for domains, levels, owners, projects, applications and their vendors. `Asked.fact` has the sentence, all rows and [the picture that shows it](docs/recipes.md). A `DeckSlide` with `asked` keeps the question, so the slide has the number of the new data. A cost of a shared capability is in equal parts everywhere.
 - [`planUpdate`, `applyPlan`, `nextBase`, `mergeModels`](docs/library.md#update-a-model-from-a-newer-file) bring a newer file into a model. `applyEdits` changes a model with data, and `checkModel` finds what is wrong in it.
 - `openFile` gives [a `reading`](docs/model.md#the-reading-and-its-questions): what CapViz understood in each sheet and column, and its questions. Give your answers in `plan`.
+- `onlyScene` draws the map with only the capabilities of a filter, `careOf` tells what a person cannot read on a slide, and `reviewDeck` has the state `look` for a title in your own words when the number of CapViz is different now.
 - `modelCount` gives the size of a model in words. `createAtlas` has the option `now` for a model without a date.
+
+**The command line**
+
+- **The page of `draw` has only the columns that its views use**, as the page of `answer` and `deck`. The message names each column that can have names of people. `--all-columns` puts all of them in.
+- **A saved deck** shows what CapViz said before and says now also under your own words, and tells when it was made for a different model.
+- A CSV file starts no formula in Excel, a control character in a name stops nothing, an error names the damaged file, and the title above the list is the name of the model.
 
 **When you update**
 
 - CapViz reads a workbook with more care, so the result of the same file can change. `Low`, `Medium` and `High` become 1, 2 and 3, the forms of one name become one owner, and a row with a total is not a capability any more. Give `plan` to keep another reading.
+
+- The worst single point of failure is the one with the most hours down in all, in the pictures, the answers, the decks and `capviz rank`. A failure takes 8 hours there. `rank` of the library keeps its defaults: 24 hours, and the hours multiplied by the importance. It has the new order `by: 'hours'`.
 
 **New views**
 
@@ -95,6 +118,8 @@ Atlas is now a place to keep your model, and not only to look at it. There are n
 - [Cell division](docs/views.md#cell-division) takes a third of the time in a model with some hundreds of capabilities.
 - With more than 40 domains, the legend does not list them all, and the names in [Territory](docs/views.md#territory-map) no longer stand on top of each other.
 - On the wall map, a domain with nothing inside has the colour of its value.
+- [Autumn](docs/views.md#autumn) stopped the page for a model with fewer than 20 capabilities in a low place, because its search for names had no end.
+- After a second drawing of the same model, [Eyes in the dark](docs/views.md#eyes-in-the-dark) told a wrong number for the programmes without room, such as 61 other capabilities in place of 12.
 
 ## 1.5.0 (2026-12-24)
 

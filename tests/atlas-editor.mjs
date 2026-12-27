@@ -33,7 +33,8 @@ try {
     await page.waitForSelector('#stage-a svg')
     if (model) {
       await page.evaluate((m) => window.atlasApp.work.create(m), model)
-      await page.goto(base + '?model=own')
+      // The plain address opens the last model of the user.
+      await page.goto(base)
       await page.waitForSelector('#stage-a svg')
     }
     await page.evaluate(() => document.getElementById('table-open').click())

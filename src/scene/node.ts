@@ -1,3 +1,5 @@
+import { visible } from '../model/words.js'
+
 export type Attrs = Record<string, string | number | undefined | null | false>
 /** One SVG element. Text children are plain strings and are always escaped. */
 export interface Mark {
@@ -34,12 +36,7 @@ export const n = (v: number) => {
   return String(Object.is(r, -0) ? 0 : r)
 }
 export const escape = (s: string) =>
-  s
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
+  visible(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 export const attrText = (v: string | number) => (typeof v === 'number' ? n(v) : v)
 

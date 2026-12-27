@@ -116,21 +116,22 @@ try {
   await page.unroute('**/models/*.json')
   await page.keyboard.press('/')
   await page.keyboard.type('sanctions')
+  await page.waitForSelector('.ask-row[data-find=sanctions][aria-selected=true]')
   await page.keyboard.press('Enter')
   assert.match(await text('#notes h2.name'), /Sanctions/)
   assert.equal(at('select'), 'sanctions')
-  assert.ok(
-    await page.evaluate(() => !!document.activeElement.closest('#stage-a')),
-    'the keys work after Find',
-  )
-
   // The key that chooses a capability does not press the button that opened the search.
   await page.focus('#own-open')
   await page.keyboard.press('/')
   await page.keyboard.type('pricing')
   await page.keyboard.press('Enter')
-  assert.match(await text('#notes h2.name'), /pricing/i)
+  // The list closes first, and the capability comes with the next picture of the screen.
+  await page.waitForFunction(() => /pricing/i.test(document.querySelector('#notes h2.name')?.textContent))
   assert.equal(await page.locator('dialog[open]').count(), 0)
+  assert.ok(
+    await page.evaluate(() => !!document.activeElement.closest('#stage-a')),
+    'the keys work after Find',
+  )
 
   // The panel at the right: small numbers, the date of a group, and a text that belongs to a capability above.
   await page.evaluate(() =>
@@ -203,9 +204,10 @@ try {
   assert.equal(await deep.locator('#notes .fact', { hasText: 'Last assessment' }).count(), 0)
   await deep.keyboard.press('/')
   await deep.keyboard.type('identity and access')
+  await deep.waitForSelector('.ask-row[data-find="11.5.1"][aria-selected=true]')
   await deep.keyboard.press('Enter')
   // The group that was selected is not visible now, and that does not clear the new selection.
-  assert.equal(new URL(deep.url()).searchParams.get('select'), '11.5.1')
+  await deep.waitForFunction(() => new URL(location.href).searchParams.get('select') === '11.5.1')
   assert.equal(await deep.textContent('#notes h2.name'), 'Identity and access')
   // Two quick steps up are two steps, also while the picture moves.
   await deep.evaluate(() => window.atlasApp.view().open('11.5'))
@@ -217,11 +219,17 @@ try {
   await deep.close()
 
   // Two views share the selection.
+  await page.click('#more-open')
   await page.click('#compare')
   await page.waitForSelector('#stage-b svg')
+  // Both views have the same half of the page.
+  const halves = await page.evaluate(() =>
+    ['#stage-a', '#stage-b', '.plate'].map((q) => document.querySelector(q).getBoundingClientRect().width),
+  )
+  assert.ok(Math.abs(halves[0] - halves[1]) < 2 && halves[0] > 0.42 * halves[2], halves.join())
   await page.click('#stage-b [data-cap="pricing"]')
   assert.equal(at('select'), 'pricing')
-  await page.click('#compare')
+  await page.click('.second-pick button')
   assert.equal(at('with'), null)
 
   // A change in the table changes the picture.
@@ -268,6 +276,7 @@ try {
   assert.ok(slide.has('ppt/media/image1.svg') && !slide.has('ppt/slides/slide2.xml'))
   // A first slide, and one for each view. This takes about 9 seconds on a computer with 4 cores.
   const deck = readZip(await download('deck', 60_000))
+  // On its slide, the map has the names of all 87 capabilities, so no domain needs a slide of its own.
   const last = 1 + (await page.evaluate(() => window.atlasApp.views.length))
   assert.ok(deck.has(`ppt/slides/slide${last}.xml`) && !deck.has(`ppt/slides/slide${last + 1}.xml`))
   assert.ok(deck.has('ppt/media/image23.png') || deck.has('ppt/media/image22.png'))

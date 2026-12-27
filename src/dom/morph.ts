@@ -29,6 +29,14 @@ const shapesOf = (svg: SVGSVGElement) => {
   }
   return list
 }
+
+const marks = (svg: SVGSVGElement) => svg.querySelectorAll('.cv-figure [data-mark]').length
+/**
+ * A browser moves some hundred shapes well. With thousands it stands still for seconds, and nobody can follow so many
+ * boxes. Then the next picture is there at once.
+ */
+export const canMove = (before: SVGSVGElement, after: SVGSVGElement) => marks(before) + marks(after) <= 1200
+
 const byId = (list: readonly Shape[]) => {
   const map = new Map<string, Shape[]>()
   for (const s of list) map.set(s.id, [...(map.get(s.id) ?? []), s])
@@ -141,8 +149,7 @@ export function movement(
       ),
     )
 
-  // First read all places, and then start all movements. After each start, the browser must work out the
-  // styles again before it can give a place.
+  // Read all places first. A new animation between two readings makes the browser do the complete layout again.
   const starts: (() => void)[] = []
   const moving = new Set<Element>()
   for (const s of news) {

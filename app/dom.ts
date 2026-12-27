@@ -23,6 +23,11 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return e
 }
 
+/** Give an element new children. The rules are the same as for `el`. */
+export function put(box: HTMLElement, ...children: Child[]) {
+  box.replaceChildren(...el('div', {}, ...children).childNodes)
+}
+
 export function get<T extends HTMLElement = HTMLElement>(id: string): T {
   return document.getElementById(id) as T
 }
@@ -37,6 +42,9 @@ export function toast(text: string, stay = false) {
   if (stay) return
   timer = window.setTimeout(() => t.classList.remove('show'), Math.max(2600, text.length * 60))
 }
+
+/** Take a sentence away that has `stay`. */
+export const hush = () => get('toast').classList.remove('show')
 
 export function save(name: string, content: Blob) {
   const url = URL.createObjectURL(content)

@@ -46,26 +46,20 @@ try {
     assert.deepEqual(await sentences.allTextContents(), ['All', 'One'])
     await page.close()
   }
-  // With one view, there is nothing to choose. The values of a capability are one movement away.
-  const one = join(folder, 'one.html')
-  spawnSync(process.execPath, [
-    'dist/bin/capviz.mjs',
-    'draw',
-    'sample:retail-bank',
-    '--view',
-    'map',
-    '--out',
-    one,
-  ])
-  {
+  // With one view, there is nothing to choose. The values of a capability are one movement away: the ones that the
+  // view uses, and with --all-columns also the others.
+  for (const more of [[], ['--all-columns']]) {
+    const one = join(folder, 'one.html')
+    const draw = ['dist/bin/capviz.mjs', 'draw', 'sample:retail-bank', '--view', 'map', '--out', one]
+    spawnSync(process.execPath, [...draw, ...more])
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } })
     await page.goto(pathToFileURL(one).href)
     await page.waitForSelector('#map svg text')
     assert.equal(await page.locator('#views').isVisible(), false)
     await page.locator('#map [data-cap="payment-processing"]').first().hover()
-    await page.waitForFunction(() =>
-      /Yearly spend[^]*Maturity|Maturity[^]*Yearly spend/.test(document.body.innerText),
-    )
+    await page.waitForFunction(() => /Payment processing[^]*Maturity/.test(document.body.innerText))
+    const values = await page.evaluate(() => document.body.innerText)
+    assert.equal(/Yearly spend/.test(values), more.length > 0)
     await page.close()
   }
 

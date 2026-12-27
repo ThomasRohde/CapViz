@@ -176,9 +176,10 @@ try {
   await choose(page, () => page.click('text=Keep each form'))
   await choose(page, () => column(page, 'Last reviewed').selectOption({ label: 'Another date' }))
   await page.fill('#own .own-name input', 'My bank')
-  // The file does not tell from when its values are, so today is the first answer.
+  // The line below the title says `Version November 2026`.
   const from = page.locator('#own .as-of input')
-  assert.equal(await from.inputValue(), await work(page, () => new Date().toLocaleDateString('sv')))
+  assert.equal(await from.inputValue(), '2026-11-30')
+  assert.equal(await text(page, '#own .as-of-note'), 'The sheet has this date')
   await from.fill('2026-11-30')
   await page.keyboard.press('Control+Enter')
   await page.waitForFunction(() => !document.querySelector('#own').open)
@@ -200,7 +201,8 @@ try {
   assert.match(await text(page, '.up-list'), /bank-november\.xlsx of 30 November 2026/)
   assert.equal(
     await page.locator('#update .as-of input').inputValue(),
-    await work(page, () => new Date().toLocaleDateString('sv')),
+    // `Version December 2026`: the last day of the month, or today when the month has not ended.
+    await work(page, () => [new Date().toLocaleDateString('sv'), '2026-12-31'].sort()[0]),
   )
   await page.keyboard.press('Escape')
   // The other way: the file as a new model, with the decisions of the last one.

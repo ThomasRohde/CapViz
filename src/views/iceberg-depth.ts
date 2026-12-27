@@ -15,7 +15,7 @@ export interface Depths extends Pick<Real, 'parts' | 'home' | 'hidden' | 'level'
   rule: string
   /** The parts for which the model does not say if the customer sees them. They are not below the water. */
   unknown: ReadonlySet<Node>
-  /** The number of links to the nearest part that the customer sees. */
+  /** The number of links to the nearest part above the water. */
   steps: ReadonlyMap<Node, number>
 }
 
@@ -103,9 +103,82 @@ function trail(node: Node | null | undefined): Node[] {
  * The person who looks at the ice, in the words of the model. A measure with the label "Seen by the
  * patient" gives "the patient".
  */
-export function viewer(data: Data) {
+function viewer(data: Data) {
   const word = /\bby (?:the |an? |our )?(\w+)$/i.exec(seenOf(data)?.label ?? '')?.[1]
   return 'the ' + (word?.toLowerCase() ?? 'customer')
+}
+
+/** The words for the ice above and below the water. */
+export interface Sight {
+  /** False when the model does not say what the customer sees. */
+  seen: boolean
+  title: string
+  /** Under the title, when the title does not say it. */
+  rule?: string
+  /** After a number of capabilities above the water: "54 capabilities that the customer sees". */
+  top: string
+  /** After an amount below the water: "87% of the cost is in work that the customer does not see". */
+  inWork: string
+  /** After a number of capabilities below the water. */
+  behind: string
+  /** A sentence about some capabilities above the water. */
+  above: (names: string, size: number) => string
+  /** A sentence about some capabilities below the water. */
+  under: (names: string, size: number) => string
+  /** The end of a path through the links. */
+  goal: string
+  /** The label in a tooltip. */
+  note: string
+  unsure: (size: number) => string
+}
+
+/** Only a model with the visibility, or with journeys, can say something about the customer. */
+export function sightOf(data: Data): Sight {
+  const { rule } = depthsOf(data)
+  const are = (size: number) => (size === 1 ? 'is' : 'are')
+  const it = (size: number) => (size === 1 ? 'it' : 'them')
+  if (/^Visib/.test(rule)) {
+    const who = viewer(data)
+    return {
+      seen: true,
+      title: `What ${who} sees`,
+      rule,
+      top: `that ${who} sees`,
+      inWork: `in work that ${who} does not see`,
+      behind: `that ${who} does not see`,
+      above: (names) => `${who} sees ${names}`,
+      under: (names) => `${who} does not see ${names}`,
+      goal: who,
+      note: 'Seen by ' + who,
+      unsure: (size) => `it is not known if ${who} sees ${it(size)}`,
+    }
+  }
+  if (/^The first step/.test(rule))
+    return {
+      seen: false,
+      title: rule,
+      top: 'at the start of a journey',
+      inWork: 'in work that is not at the start of a journey',
+      behind: 'not at the start of a journey',
+      above: (names, size) => `${names} ${are(size)} at the start of a journey`,
+      under: (names, size) => `${names} ${are(size)} not at the start of a journey`,
+      goal: 'the start of a journey',
+      note: 'At the start of a journey',
+      unsure: (size) => `it is not known if a journey starts with ${it(size)}`,
+    }
+  return {
+    seen: false,
+    title: 'The top of the ice',
+    rule,
+    top: 'that no other one needs',
+    inWork: 'in capabilities that other capabilities need',
+    behind: 'that others need',
+    above: (names) => `no other capability needs ${names}`,
+    under: (names) => `other capabilities need ${names}`,
+    goal: 'the top of the ice',
+    note: 'At the top of the ice',
+    unsure: (size) => `it is not known if ${size === 1 ? 'it is' : 'they are'} at the top of the ice`,
+  }
 }
 
 /** The parts below the water that some parts above the water need, over any number of links. */

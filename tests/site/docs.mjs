@@ -140,6 +140,19 @@ async function links({ base, tab }) {
 
 async function search({ base, tab, ready }) {
   const page = await tab(base, { viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
+  // The live examples come late on a slow network, and the search does not wait for them.
+  let send
+  const late = new Promise((done) => (send = done))
+  await page.route('**/docs-live.js', async (route) => {
+    await late
+    await route.continue()
+  })
+  await page.goto(base + 'docs/', { waitUntil: 'commit' })
+  await page.locator('.seek input').fill('maturity')
+  await page.locator('.hits a').first().waitFor()
+  assert.equal(await page.locator('.bench[data-state="ready"]').count(), 0)
+  send()
+  await page.locator('.bench[data-state="ready"]').first().waitFor({ state: 'attached' })
   await ready(page, base + 'docs/')
   await page.keyboard.press('/')
   await page.keyboard.type('maturity')

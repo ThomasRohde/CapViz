@@ -9,10 +9,15 @@ import type {
   ModelInput,
   Opened,
   SetInput,
+  Sheet,
 } from '../capviz.js'
+import { columnsOf, measureOf, roleWord, setOf } from '../answer/filter-columns.js'
+import { tableOf } from '../office/grid.js'
 import type { Input } from './args.js'
 import { reading } from './args.js'
 import { Fail, exits, host, listed, many, meant, near, plain, run, some } from './kit.js'
+
+export { columnsOf, measureOf, setOf }
 
 /** A model from a file, and what a person must know about how it was read. */
 export interface Source {
@@ -52,11 +57,13 @@ function sentences({ sheets, sheet }: Opened): string[] {
 
 /** The name that a person wrote above the list. Without it, the name of the file is the name of the model. */
 function heading({ sheets, sheet }: Opened): string | undefined {
-  const rows = sheets?.find((s) => s.name === sheet)?.rows ?? []
+  const rows = sheets?.find((s) => s.name === (sheet ?? ''))?.rows ?? []
   const top = rows.map((r) => r.filter((v) => v.trim())).find((r) => r.length)
   const text =
     top?.length === 1 && rows.some((r) => r.filter((v) => v.trim()).length > 1) ? top[0].trim() : ''
-  return text.length > 3 && text.length <= 60 && !/[:.!?]/.test(text) ? text : undefined
+  // `Universal bank: business capability model` is a title, and `Contact: Ann` is a note.
+  const note = /[.!?]/.test(text) || (text.includes(':') && !/capabilit|\bmap\b|kapabilitet/i.test(text))
+  return text.length > 3 && text.length <= 80 && !note ? text : undefined
 }
 
 export const samples = () =>
@@ -74,7 +81,7 @@ export function sampleOf(id: string): string {
   return host().texts[path]
 }
 
-function bytesOf(file: string): Uint8Array {
+export function bytesOf(file: string): Uint8Array {
   const [, sample] = /^sample:(.*)$/.exec(file) ?? []
   if (sample !== undefined) return new TextEncoder().encode(sampleOf(sample))
   if (file === '-') return readFileSync(0)
@@ -136,20 +143,25 @@ const lists: Readonly<Record<string, string>> = {
   needs: 'Needs',
 }
 
-/** The role that a word means: `owner` and `owners` are `units`, and `spend` is `cost`. */
-function roleWord(word: string): string | undefined {
-  if (Object.hasOwn(lists, word) || Object.hasOwn(measureRoles, word) || word === 'aspect') return word
-  const p = plain(word)
-  return Object.entries({ ...measureRoles, ...setRoles }).find(
-    ([, names]) => names.includes(p) || names.includes(p + 's'),
-  )?.[0]
-}
-
 /** A role and its column. The order is easy to forget, so the other order works too. */
 function roleOf(text: string): [string, string] {
   const [a, b] = pair(text, 'role')
   const [first, second] = [roleWord(a), roleWord(b)]
   return first === undefined && second !== undefined ? [second, a] : [first ?? a, b]
+}
+
+/** A sheet with other names for some columns. The same word in a row of data stays, because it is a value. */
+function renamed(sheet: Sheet, names: ReadonlyMap<string, string>): Sheet {
+  const table = tableOf(sheet)
+  const data = new Set(table?.named ? table.lines.map((l) => l.row) : [])
+  const has = (row: readonly string[]) => row.some((c) => names.has(c.trim()))
+  // When the names of the columns are not clear, they are in the first row that has something in it.
+  const first = sheet.rows.findIndex((r) => r.some(Boolean))
+  const sure = table?.named && sheet.rows.some((r, y) => !data.has(y) && has(r))
+  const rows = sheet.rows.map((r, y) =>
+    (sure ? !data.has(y) : y === first) ? r.map((c) => names.get(c.trim()) ?? c) : r,
+  )
+  return { ...sheet, rows }
 }
 
 /** Read the file, and give columns with lists the name that CapViz knows. */
@@ -178,8 +190,7 @@ async function read(file: string, input: Input, lists: ReadonlyMap<string, strin
   try {
     opened = await openFile(bytes, { ...table, ...(sheet && { sheet }) })
     if (lists.size && opened.sheets) {
-      const known = (cell: string) => lists.get(cell.trim()) ?? cell
-      const sheets = opened.sheets.map((s) => ({ ...s, rows: s.rows.map((r) => r.map(known)) }))
+      const sheets = opened.sheets.map((s) => renamed(s, lists))
       notes.length = 0
       opened = { ...opened, model: await fromWorkbook(sheets, { ...table, sheet: opened.sheet }) }
     }
@@ -190,39 +201,16 @@ async function read(file: string, input: Input, lists: ReadonlyMap<string, strin
 }
 
 /** An error of the library, with the place in the help that explains it. */
-function explained(error: unknown, file: string): unknown {
-  const { code, message } = error as { code?: unknown; message: string }
+export function explained(error: unknown, file: string): unknown {
+  const { code, message: says } = error as { code?: unknown; message: string }
   if (error instanceof Fail || typeof code !== 'string') return error
+  // A command can read a model, a second file and a template, so the message must tell which one is wrong.
+  const named = says.replace(/^(The|This) file\b/, () => file)
+  const message = file === '-' ? says : code === 'unknown-file' ? `${file}: ${says}` : named
   const next = code === 'unknown-sheet' ? [run('inspect', file)] : []
   return new Fail(code, message, [...next, run('help', 'errors')], exits.data)
 }
 
-/** The attribute with this name, label or role. */
-export function measureOf(atlas: Atlas, word: string): Measure | undefined {
-  const all = [...atlas.measures.values()]
-  // CapViz takes the unit out of a name such as `Cost (million euro)`.
-  const p = plain(word.replace(/\s*[([][^()[\]]+[)\]]$/, ''))
-  return (
-    atlas.measures.get(word) ??
-    all.find((m) => plain(m.id) === p || plain(m.label) === p) ??
-    // The column `Cost EUR` has the name `Cost` and the unit `EUR` now. Its name in the file still finds it.
-    all.find((m) => m.unit && [m.id, m.label].some((n) => plain(n + m.unit) === plain(word))) ??
-    all.find((m) => m.role && m.role === roleWord(word))
-  )
-}
-export function setOf(atlas: Atlas, word: string) {
-  const all = [...atlas.sets.values()]
-  const p = plain(word)
-  return (
-    atlas.sets.get(word) ??
-    all.find((s) => plain(s.id) === p || plain(s.label) === p) ??
-    all.find((s) => s.role && s.role === roleWord(word))
-  )
-}
-export const columnsOf = (atlas: Atlas) => [
-  ...[...atlas.measures.values()].map((m) => m.label),
-  ...[...atlas.sets.values()].map((s) => s.label),
-]
 const noColumn = (atlas: Atlas, word: string, words: string[]) =>
   new Fail(
     'unknown-column',
@@ -536,11 +524,17 @@ export async function open(input: Input): Promise<Source> {
   }
 }
 
+/** Stop before the first file when one of them would replace a file that the command reads. */
+export function free(path: string, words: readonly string[], option = '--out') {
+  const full = resolve(path)
+  if (words.some((w) => resolve(w) === full))
+    throw new Fail('same-file', `${path} is a file that this command reads. Give ${option} another name`)
+}
+
 /** Write a file, and tell where it is and how large it is. It never replaces the file that the model came from. */
 export function save(path: string, data: string | Uint8Array, source?: Source) {
   const full = resolve(path)
-  if (source && source.words.some((w) => resolve(w) === full))
-    throw new Fail('same-file', `${path} is a file that this command reads. Give --out another name`)
+  if (source) free(path, source.words)
   try {
     mkdirSync(dirname(full), { recursive: true })
     writeFileSync(full, data)

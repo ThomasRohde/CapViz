@@ -303,8 +303,11 @@ export class Data {
 
   bind(measure: Measure, of = (node: Node) => this.atlas.number(measure, node)): Bound {
     const date = measure.type === 'date'
-    const values = date ? this.atlas.leaves.map((l) => this.atlas.number(measure, l) ?? 0) : []
-    const [low, high] = date ? [0, Math.max(1, ...values)] : measure.domain
+    // The scale of a date is the age in months, up to the oldest one, when the model does not give it.
+    const [low, high] =
+      date && !this.atlas.input.measures?.[measure.id]?.domain
+        ? oldest(this.atlas, measure)
+        : measure.domain
     const unit = date ? 'months' : measure.unit
     const own = measure.type === 'number' || date ? this.limits[measure.id] : undefined
     const read = own && readBands(own, measure.role)
@@ -335,6 +338,12 @@ export class Data {
     }
   }
 }
+
+/** The scale of a date: from now to the oldest one, in months. */
+export const oldest = (atlas: Atlas, measure: Measure): [number, number] => [
+  0,
+  Math.max(1, ...atlas.leaves.map((l) => atlas.number(measure, l) ?? 0)),
+]
 
 /** Facts about the work, which say nothing about how good it is. */
 const separate = new Set(['automation', 'visibility'])
@@ -503,6 +512,8 @@ export class Context extends Data {
   /** Values that the view computes for a capability. The tooltip shows them. */
   readonly notes = new Map<string, [string, string][]>()
   description = ''
+  /** The question of this picture, when its data asks another one than the view. */
+  question = ''
   /**
    * How many times larger the space must be for a clear drawing. A view sets it when its parts do not fit. Then
    * CapViz draws the view again in a larger space, and shows it smaller.
@@ -530,10 +541,12 @@ export class Context extends Data {
     /** A prefix for ids, so that two views can be in one page. */
     readonly uid: string,
     private readonly look: Look = {},
+    /** The smallest text that this reader can see, in the units of the drawing. Zero means each size. */
+    readonly smallest = 0,
   ) {
     super(data.atlas, data.view, data.encoding, data.limits)
     this.window = (data.view.sheet && look.window) || { x: 0, y: 0, width, height }
-    this.text = new TextTools(theme.fonts.label, look.minText)
+    this.text = new TextTools(theme.fonts.label, smallest)
     this.body = new TextTools(theme.fonts.body)
     this.ink = readable(ground, theme.dark ? '#0C1C24' : theme.ink, theme.dark ? theme.ink : '#FFFFFF')
     this.quiet = legible(mix(this.ink, ground, 0.32), ground, this.ink, 4.6)
@@ -716,7 +729,7 @@ export class Context extends Data {
         this.height,
         this.theme.fonts.label.family,
         this.look.names ?? 'full',
-        this.look.minText ?? 0,
+        this.smallest,
         JSON.stringify(this.encoding),
         key,
       ].join('|'),
@@ -787,6 +800,11 @@ export class Context extends Data {
     })
     const none = this.noValue(m.of)
     if (none.length) this.legends.push({ type: 'items', items: none })
+  }
+
+  /** Tell what the picture has no room for. It stands beside the legend, so each file has it. */
+  leftOut(text: string) {
+    this.legends.push({ type: 'items', label: text, items: [] })
   }
 
   // Bands ---------------------------------------------------------------------------------------
@@ -892,7 +910,7 @@ export class Context extends Data {
 export const lower = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s)
 
 /** The limits of a band in words: "below 2", "2 to 3.5" or "3.5 and more". */
-function limitText(band: Band, m: Bound) {
+export function limitText(band: Band, m: Bound) {
   if (band.from === undefined)
     return band.below === undefined ? 'all values' : 'below ' + m.text(band.below)
   return band.below === undefined
@@ -900,7 +918,7 @@ function limitText(band: Band, m: Bound) {
     : decimal(band.from) + ' to ' + m.text(band.below)
 }
 /** "is red", or the label that the model gives: "are in the band Weak". */
-function are(value: number, bands: readonly Band[]) {
+export function are(value: number, bands: readonly Band[]) {
   const { label, named } = bands.find((b) => b.worst)!
   return (value === 1 ? 'is ' : 'are ') + (named ? 'in the band “' + label + '”' : label.toLowerCase())
 }

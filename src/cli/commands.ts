@@ -1,6 +1,8 @@
+import { answer } from './answer.js'
 import type { Command } from './args.js'
 import { compare, rank, simulate } from './ask.js'
 import { views } from './choose.js'
+import { deck } from './deck.js'
 import { convert, draw } from './draw.js'
 import { help, sample, skill } from './learn.js'
 import { find, inspect, query, show, tree } from './read.js'
@@ -13,6 +15,17 @@ const limit = (what: string) => ({
   also: ['top', 'max', 'n'],
 })
 const out = (text: string) => ({ key: 'out', value: 'FILE', text, also: ['output', 'o'] })
+
+const theme = {
+  key: 'theme',
+  value: 'NAME',
+  text: 'light, dark, print, traffic (red for low, green for high), or JSON with your colours: \'{"scale": ["#C0392B", "#27AE60"]}\'',
+}
+const template = {
+  key: 'template',
+  value: 'FILE',
+  text: 'For .pptx: a presentation of your company. The slides get its layouts, colours, fonts and logo',
+}
 
 /** The options of a failure, for `simulate` and `rank`. */
 const failure = [
@@ -123,7 +136,7 @@ export const commands: readonly Command[] = [
         key: 'where',
         value: 'TEST',
         many: true,
-        text: 'A test such as "maturity<3", "owner=Finance", "name~pay" or "cost=" for no value. Two tests: "gap>=1 and importance>=4"',
+        text: 'A test such as "maturity<3", "owner=Finance", "name~pay" or "cost=" for no value. Two tests: "gap>=1 and importance>=4". Words work too: "the weak ones of Finance"',
         also: ['filter'],
       },
       {
@@ -198,9 +211,97 @@ export const commands: readonly Command[] = [
     run: views,
   },
   {
+    name: 'answer',
+    group: 'Ask',
+    summary: 'A question in your words: the answer, its rows and the picture',
+    args: ['FILE', '[QUESTION…]'],
+    reads: true,
+    options: [
+      out(
+        'Also make the file: .pptx (one slide), .html (a live page), .png or .svg. The answer is its title',
+      ),
+      {
+        key: 'title',
+        value: 'TEXT',
+        text: 'Your own headline. CapViz tells when the data says something else',
+      },
+      theme,
+      template,
+      limit('rows'),
+      { key: 'width', value: 'PIXELS', number: true, text: 'The width of a picture. Default: 1440' },
+      { key: 'height', value: 'PIXELS', number: true, text: 'The height of a picture' },
+    ],
+    about: [
+      'It takes the best of all views and gives its headline, where the number comes from, the most important rows, what else the data says, and each doubt.',
+      'A question that chooses capabilities, such as "Which important capabilities are weak?", gives the list, and the picture marks them.',
+      'Each number in the answer comes from the data. So use the headline as it is, or give your own to --title.',
+      'Without a question, it gives questions that this data can answer.',
+    ],
+    examples: [
+      [
+        'answer bank.xlsx "Where do we spend a lot on weak work?" --out answer.pptx',
+        'A slide with the answer',
+      ],
+      [
+        'answer bank.xlsx "What stops if Payments fails for 8 hours?"',
+        'A name and a time go into the picture',
+      ],
+      ['answer bank.xlsx "Which capabilities of Anna Berg are below 3?"', 'A list'],
+    ],
+    see: ['deck', 'views', 'query'],
+    run: answer,
+  },
+  {
+    name: 'deck',
+    group: 'Make',
+    summary: 'A complete deck for one question, with true headlines',
+    args: ['[FILE]', '[QUESTION…]'],
+    reads: true,
+    options: [
+      {
+        key: 'about',
+        value: 'QUESTION',
+        text: 'What the people want to know. Without it, a list of usual reasons',
+        also: ['ask', 'question'],
+      },
+      out('.pptx has slides that you can edit, .html is a page to send'),
+      { key: 'slides', value: 'N', number: true, text: 'The most slides with a picture' },
+      { key: 'title', value: 'TEXT', text: 'The title of the cover' },
+      {
+        key: 'headline',
+        value: 'VIEW=TEXT',
+        many: true,
+        text: 'Your own headline for a slide. CapViz checks it',
+      },
+      { key: 'text', value: 'VIEW=SENTENCE', many: true, text: 'Your own sentence beside a picture' },
+      theme,
+      template,
+      { key: 'save', value: 'FILE.json', text: 'Keep the deck, to make it again with new data' },
+      {
+        key: 'from',
+        value: 'FILE.json',
+        text: 'Make this deck again. It tells what changed in each headline',
+      },
+    ],
+    about: [
+      'One command is enough. It chooses the views, puts them in an order that tells a story, and writes the cover, the answer on one page, the slides and the notes.',
+      'For each slide it prints the headline and its proof, so you know what the deck says and do not need to look at each picture.',
+    ],
+    examples: [
+      ['deck bank.xlsx --about "Where should we invest?" --out board.pptx', 'A deck for the board'],
+      [
+        'deck bank.xlsx --about save --focus Payments --headline relief="Our weak work costs too much" --out board.pptx',
+        'About one domain, with your words',
+      ],
+      ['deck new.xlsx --from deck.json --out board.pptx', 'The deck of last month, with new data'],
+    ],
+    see: ['answer', 'draw'],
+    run: deck,
+  },
+  {
     name: 'draw',
     group: 'Make',
-    summary: 'Draw views: a live page, SVG, PNG or PowerPoint slides',
+    summary: 'Draw views that you choose: a live page, SVG, PNG or slides',
     args: ['FILE'],
     reads: true,
     options: [
@@ -223,32 +324,33 @@ export const commands: readonly Command[] = [
         value: 'N|auto|all',
         text: 'How deep the picture goes. auto keeps the names readable',
       },
-      {
-        key: 'theme',
-        value: 'NAME',
-        text: 'light, dark, print, traffic (red for low, green for high), or JSON with your colours: \'{"scale": ["#C0392B", "#27AE60"]}\'',
-      },
+      theme,
+      template,
       {
         key: 'title',
         value: 'TEXT',
         many: true,
-        text: 'Your title: of the page, the cover of a deck, the one slide or the one picture. For one of more views: --title map="HEADLINE"',
+        text: 'Your title. For one of more views: --title map="HEADLINE". The default title of a slide is its answer',
       },
       {
         key: 'text',
         value: 'SENTENCE',
         many: true,
-        text: 'Your own sentence: under the title of a page, or at the side of a slide in place of the findings. For one of more views: --text map="SENTENCE"',
+        text: 'Your sentence below the title or beside the picture. For one of more views: --text map="SENTENCE"',
       },
       { key: 'poster', text: 'Add the title, the question and the source to a picture' },
-      { key: 'width', value: 'PIXELS', number: true, text: 'The width of a picture. The default is 1440' },
+      { key: 'width', value: 'PIXELS', number: true, text: 'The width of a picture. Default: 1440' },
       { key: 'height', value: 'PIXELS', number: true, text: 'The height of a picture' },
       { key: 'scale', value: 'N', number: true, text: 'Pixels for each unit of a PNG. The default is 2' },
-      { key: 'plain', text: 'A simple SVG for Word, Visio or a drawing tool' },
+      { key: 'plain', text: 'A simple SVG for Word or a drawing tool' },
+      {
+        key: 'all-columns',
+        text: 'All columns in the .html page. The default is those of its views',
+      },
     ],
     about: [
-      'It prints what each view says about the data, also without --out. So look at the text first, and make the file after that.',
-      'The .html page is one file: it has the model, works without a network, and a reader can select, zoom and change settings.',
+      'It prints what each view says about the data, also without --out. So look at the text first.',
+      'The .html page is one file: it has the columns that its views use, works without a network, and a reader can select, zoom and change settings.',
       'A slide has a headline, the picture with parts that you can edit, the findings as text, and speaker notes.',
       'A .png needs Chrome, Edge or Chromium on the computer. If you can see pictures, make one and look at it.',
     ],
@@ -348,19 +450,25 @@ export const commands: readonly Command[] = [
     reads: true,
     options: [
       { key: 'of', value: 'LIST', text: 'What fails: capabilities, or a list such as systems' },
-      { key: 'hours', value: 'HOURS', number: true, text: 'How long each fault lasts. The default is 24' },
+      { key: 'hours', value: 'HOURS', number: true, text: 'How long each fault lasts. The default is 8' },
       {
         key: 'by',
         value: 'KEY',
-        choices: ['loss', 'others', 'breaches'],
-        text: 'What makes a failure bad',
+        choices: ['hours', 'others', 'loss', 'breaches'],
+        text: 'What makes a failure bad. The default is hours',
+      },
+      {
+        key: 'level',
+        value: 'N|all',
+        text: 'The level that fails in turn. Without it, it is the last one with 200 capabilities or fewer',
       },
       ...failure,
       limit('results'),
     ],
     about: [
-      'Each capability fails in turn, alone. loss is the hours down, multiplied by the importance when the model has it.',
-      'others counts the capabilities that stop too. breaches counts those that are down longer than their tolerance.',
+      'Each capability fails in turn, with all that is inside it. The worst one has the most hours down in all, as in the view outage.',
+      'others counts the capabilities that stop too. loss is the hours down, multiplied by the importance when the model has it.',
+      'breaches counts those that are down longer than their tolerance.',
     ],
     examples: [
       ['rank bank.json', 'The worst capabilities'],

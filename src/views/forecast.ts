@@ -573,7 +573,7 @@ function tell(
     const { s, air, period } = all.reduce((a, b) => (b.air.pressure < a.air.pressure ? b : a))
     const equal = all.filter((x) => x.air.pressure - air.pressure < 1e-9).length > 1
     c.find(
-      (equal ? 'One of the strongest storms comes ' : 'The strongest storm comes ') +
+      (equal ? 'One of the strongest storms is ' : 'The strongest storm is ') +
         periods[period].when +
         ', in ' +
         s.node.short +

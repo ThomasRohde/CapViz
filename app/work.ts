@@ -1,6 +1,6 @@
 import { applyEdits, createAtlas, modelCount, withIds } from '@trohde/capviz'
 import type { Atlas, Edit, ModelInput, ReadingPlan } from '@trohde/capviz'
-import { isoDay, today } from './dates.js'
+import { dateOf, today } from './dates.js'
 import { isObject } from './file-format.js'
 import { samples } from './samples.js'
 import {
@@ -81,10 +81,16 @@ export function mergeExtra(
 ): { extra: Record<string, unknown>; both: string[] } {
   const extra: Record<string, unknown> = {}
   const both: string[] = []
+  const ofPicture = 'headlines'
   for (const key of new Set([...Object.keys(mine ?? {}), ...Object.keys(theirs ?? {})])) {
     const [b, m, t] = [base?.[key], mine?.[key], theirs?.[key]]
     const takes = same(m, t) || same(b, t) ? m : same(b, m) ? t : m
     if (takes !== undefined) extra[key] = takes
+    // Each picture has its own headline, so two sides can both have a new one.
+    if (key === ofPicture && isObject(m) && isObject(t)) {
+      extra[key] = mergeExtra(isObject(b) ? b : {}, m, t).extra
+      continue
+    }
     if (!same(m, t) && !same(b, t) && !same(b, m)) both.push(key)
   }
   return { extra, both }
@@ -244,10 +250,14 @@ export class Work {
 
   // Open and make ----------------------------------------------------------------------------------
 
+  /** The model that the home page or an old Atlas handed over. */
+  private handed: string | undefined
+  /** The new id of a model that another tab deleted. A page that closed too fast still has the old one in its address. */
+  private readonly renewed = new Map<string, string>()
   /** What Atlas has to do one time before it looks for a model. */
   private ready() {
     return (this.rescued ??= (async () => {
-      await takeOld((m) => sizeOf(m).words)
+      this.handed = await takeOld((m) => sizeOf(m).words)
       // The first change of a sample can come just before the page closes. Then only its last words know the model.
       for (const { by, card, model } of late.all()) {
         if (!model || (await store.get('cards', card.id))) continue
@@ -266,11 +276,14 @@ export class Work {
       else if (card) here.delete(card.id)
     return [...here.values()].sort((a, b) => b.changed - a.changed)
   }
-  /** The id when there is a model with it. The id `own` is the last model of the user. */
+  /** The id when there is a model with it. The id `own` is the model that the home page hands over. */
   async find(id: string): Promise<string | null> {
     await this.ready()
     if (samples.some((s) => s.id === id) || this.held.has(id)) return id
-    if (id === 'own') return (await this.list())[0]?.id ?? null
+    // The home page hands over a model with this name. In a link of another person, it is not a model of this user.
+    if (id === 'own') return this.handed ?? null
+    const next = this.renewed.get(id)
+    if (next) return next
     const card = await store.get<Card>('cards', id)
     return card && !card.gone ? id : null
   }
@@ -407,7 +420,7 @@ export class Work {
       name: 'First version',
       why: 'import',
       count,
-      asOf: isoDay(model.asOf),
+      asOf: dateOf(model.asOf),
     }
     const all = versions.length ? versions : [[first, await pack(model)] as const]
     await this.fit(() =>
@@ -662,7 +675,9 @@ export class Work {
     const { id } = card
     const now = this.card === card
     this.forget(id)
-    Object.assign(card, { id: newId('m'), made: Date.now(), dropped: undefined, against: undefined })
+    const next = newId('m')
+    this.renewed.set(id, next)
+    Object.assign(card, { id: next, made: Date.now(), dropped: undefined, against: undefined })
     Object.assign(card, { rev: undefined, wrote: undefined })
     if (now) Object.assign(this, { id: card.id, common: null, lost: false, adopted: 'deleted' })
     // The versions from the time after the deletion belong to the new model.
@@ -750,10 +765,16 @@ export class Work {
     // A version that one of the tabs removed stays away.
     const dropped = [...new Set([...(card.dropped ?? []), ...(other.dropped ?? [])])]
     Object.assign(card, { rev: other.rev, wrote: other.wrote, dropped })
-    if (!model && same(theirs, this.model)) {
+    // A change that came during this look, such as a new slide, goes the long way: both sides come together.
+    if (!model && same(theirs, this.model) && !(this.card === card && this.waiting === 'model')) {
       // Only the cards are different. The view is a fact of this tab, and all other facts are the newer ones.
       const { last, opened, against } = card
       Object.assign(card, other, { last, opened, against, dropped })
+      if (this.card === card) {
+        this.common = { model: this.model, extra: together(other) }
+        // The other facts, such as the deck, are on the screen too.
+        this.tell()
+      }
       return this.write(card, null)
     }
     if (this.card !== card || !theirs) {
@@ -888,7 +909,7 @@ export class Work {
       name,
       why,
       count: sizeOf(model, this.card?.root).count,
-      asOf: isoDay(model.asOf),
+      asOf: dateOf(model.asOf),
       note,
     }
     if (facts) Object.assign(v, { extra: facts.extra ?? {} }, facts.plan && { plan: facts.plan })

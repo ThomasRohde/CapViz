@@ -61,7 +61,7 @@ The rules are short. The same input gives the same drawing, so do not use `Math.
 
 ## Change the command line
 
-The help, the check of the options and the table in the guide all come from one list: `src/cli/commands.ts`. After a change of a command, a guide or a skill, run `npm run build && node tools/guide.mjs && npm run build`. The first build gives the guide its table, and the second one puts the guide in the program. `node dist/bin/capviz.mjs` starts it.
+The help, the check of the options and the table in the guide all come from one list: `src/cli/commands.ts`. `src/cli/answer.ts` and `src/cli/deck.ts` are thin: the answers come from `src/answer`. The words that people use for a view are in `site/content/views`. After a change there, run `node tools/words.mjs`, and `node --test tests/answer-ask.test.mjs` tells how many of the 375 questions find their view. Use only the first half of these questions to make it better, so that the other half stays a check. After a change of a command, a guide or a skill, run `npm run build && node tools/guide.mjs && npm run build`. The first build gives the guide its table, and the second one puts the guide in the program. `node dist/bin/capviz.mjs` starts it.
 
 `node tools/program.mjs` puts Node.js in it, and makes one program for your computer in `dist/program`. This needs Node.js 26. With `CAPVIZ_PROGRAM=dist/program/capviz`, `node --test tests/command-line.test.mjs` tests that program. GitHub does this on Windows, Mac and Linux.
 

@@ -1,6 +1,7 @@
 import type { Atlas } from '../model/atlas.js'
 import type { Item, ItemSet, Node } from '../model/types.js'
 import { count } from './view.js'
+import { splitOf } from './work.js'
 import type { Bound, Data } from './view.js'
 
 /** One capability that the author of the model wrote for a goal. It is one link of a chain. */
@@ -123,7 +124,10 @@ export function yardOf(data: Data, set: ItemSet): Yard {
     }
     const items: Yard['items'] = [],
       empty: Item[] = []
+    // Nobody repairs a capability for a project that has ended.
+    const { live } = splitOf(atlas, set)
     for (const item of set.items) {
+      if (live.length && item.nodes.length && !live.includes(item)) continue
       const ids = namedBy(atlas, set, item)
       const found = ids.flatMap((id) => {
         const own = full.find(id)
