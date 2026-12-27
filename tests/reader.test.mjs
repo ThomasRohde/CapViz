@@ -1215,6 +1215,19 @@ test('a list of items below the heading Name stays a list, and does not become t
       assert.equal(items[0].name, 'Thing 0', told)
     }
 
+  // The capability stands before the name.
+  for (const [head, question] of [
+    [['Capability', 'Name', 'Cost', 'Owner'], ['sheets:map']],
+    [['Capability', 'Title', 'Cost', 'Owner'], []],
+  ])
+    for (const turned of [false, true]) {
+      const sheets = [flatMap, list(head, 'Thing')]
+      const { model, reading } = await read(turned ? sheets.reverse() : sheets)
+      assert.deepEqual(tops(model), areas, head.join())
+      assert.equal(flat(model).length, areas.length + 18, head.join())
+      assert.deepEqual(asks(reading), question, head.join())
+    }
+
   // A person can say that a sheet has items, with their name or their ID.
   const facts = factsOf(([d, , c]) => ['Group ' + d, c])
   const items = async (columns) => {
@@ -1224,6 +1237,119 @@ test('a list of items below the heading Name stays a list, and does not become t
   assert.equal(await items(undefined), 0)
   assert.equal(await items({ Domain: { use: 'name' } }), areas.length)
   assert.equal(await items({ Cost: { use: 'id' } }), 18)
+})
+
+test('a cell with more than one capability shows that a sheet is a list, and not the map', async () => {
+  const names = works.map((w) => w[2])
+  const list = (item, between, more = 1) =>
+    sheet('Sheet2', [
+      [item, 'Capability', 'Cost', 'Owner', 'Notes'],
+      ...names
+        .slice(0, 9)
+        .map((c, i) => [
+          'Thing ' + i,
+          i < 9 * more ? c + between + names[i + 9] : c,
+          i + 1,
+          'Unit ' + (i % 2),
+          'Note ' + i,
+        ]),
+    ])
+  for (const item of ['Name', 'System', 'Application name', 'Vendor', 'Function'])
+    for (const [between, more] of [
+      ['; ', 1],
+      [', ', 1],
+      ['\n', 1],
+      ['; ', 0.5],
+    ])
+      for (const turned of [false, true]) {
+        // A function can also be a level, and a comma can be a part of one name.
+        if (item === 'Function' && between === ', ') continue
+        const told = [item, JSON.stringify(between), more, turned].join(' ')
+        const sheets = [flatMap, list(item, between, more)]
+        const { model, reading } = await read(turned ? sheets.reverse() : sheets)
+        assert.deepEqual(tops(model), areas, told)
+        assert.deepEqual(asks(reading), [], told)
+        const { items } = Object.values(model.sets).find((s) => s.items.length === 9)
+        assert.equal(items[0].capabilities.length, 2, told)
+      }
+
+  // A real map can have such cells too: other capabilities in a column, or new names that join two old ones.
+  const needs = sheet('Sheet2', [
+    ['Domain', 'Capability', 'Needs', 'Cost'],
+    ...works.map(([d, , c], i) => [d, c, names[(i + 1) % 18] + '; ' + names[(i + 5) % 18], i + 1]),
+  ])
+  const joined = sheet('Sheet2', [
+    ['Domain', 'Capability', 'Cost', 'Owner'],
+    ...works.map(([d, , c], i) => [
+      d,
+      i < 2 ? c + ', ' + names[i + 9] : 'New ' + c,
+      i + 1,
+      'Unit ' + (i % 2),
+    ]),
+  ])
+  const facts = sheet('Facts', [['Capability', 'Maturity'], ...names.map((c, i) => [c, (i % 5) + 1])])
+  // The names of the map have a comma, or its rows are groups, and another sheet has each part as a capability.
+  const pairs = (between, area = (d) => d) =>
+    sheet('Sheet2', [
+      ['Domain', 'Capability', 'Maturity', 'Owner'],
+      ...works
+        .filter((_, i) => i % 2 === 0)
+        .map(([d, , c], i) => [area(d), c + between + names[i * 2 + 1], (i % 5) + 1, 'Unit ' + (i % 2)]),
+    ])
+  // A key, a text or a place in front of the domain does not make a list of the map.
+  const front = (heading, text) =>
+    sheet('Sheet2', [
+      [heading, 'Domain', 'Capability', 'Cost', 'Owner'],
+      ...works.map(([d, , c], i) => [
+        text(i, c),
+        d,
+        i < 16 ? c : c + '; ' + names[i - 9],
+        i + 1,
+        'Unit ' + (i % 2),
+      ]),
+    ])
+  // A process, a project or a system in front can be the row of a list. With a maturity, CapViz asks, as for a name.
+  for (const [heading, asked] of [
+    ['Maturity', true],
+    ['Importance', true],
+    ['Criticality', false],
+    ['Cost', false],
+  ])
+    for (const item of ['Process', 'Main system', 'Name'])
+      for (const domain of asked ? [true] : [true, false]) {
+        const rows = [
+          [item, ...(domain ? ['Domain'] : []), 'Capability', heading],
+          ...works.map(([d, , c], i) => [
+            'Thing ' + i,
+            ...(domain ? [d] : []),
+            i % 6 ? c : c + '; ' + names[i + 1],
+            (i % 5) + 1,
+          ]),
+        ]
+        const { reading } = await read([sheet('Sheet2', rows), flatMap])
+        assert.equal(asks(reading).length > 0, asked, [item, domain, heading].join(' '))
+      }
+  for (const [map, other] of [
+    [front('Key', (i) => 'CAP-' + (i + 101)), flatMap],
+    [front('Description', (_, c) => 'All the work that we do for ' + c), flatMap],
+    [front('Purpose', (_, c) => 'Have good ' + c), flatMap],
+    [front('Location', (i) => 'Place ' + i), flatMap],
+    [needs, facts],
+    [joined, flatMap],
+    [pairs(', '), flatMap],
+    [pairs('; '), flatMap],
+    [pairs(', ', (d) => 'Group ' + d), flatMap],
+  ])
+    for (const sheets of [
+      [other, map],
+      [map, other],
+    ]) {
+      const { model, reading } = await read(sheets)
+      assert.equal(reading.sheets.find((s) => s.use === 'capabilities').name, 'Sheet2')
+      // Each value of the map is there, or a question tells that a sheet has no place.
+      assert.equal(leaves(model).length, map.rows.length - 1)
+      if (map !== needs) assert.match(asks(reading)[0], /^map\.(sheet:open|names:unknown)$/)
+    }
 })
 
 test('a former map with other capabilities gives no values to the domains', async () => {

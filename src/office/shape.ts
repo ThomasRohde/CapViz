@@ -72,9 +72,11 @@ export const roleOfSheet = (name: string) => {
   return word ? setRole(word) : undefined
 }
 const usual = /^(name|title|titel|navn|bezeichnung|benævnelse|label)$|(name|navn)$/i
+/** A heading for a name, and not for the kind of thing that it names. */
+export const bareName = /^(name|title|titel|navn)$/i
 /** `Name | Capability`: a sheet with a list of items, and the capability of each of them. */
 export const isItems = ({ headings }: Table) => {
-  const item = headings.findIndex(({ base }) => /^(name|title|titel|navn)$/i.test(base))
+  const item = headings.findIndex(({ base }) => bareName.test(base))
   return (
     item >= 0 && headings.some(({ text }, x) => x > item && hint.test(text) && columnKind(text) === 'level')
   )
@@ -271,7 +273,7 @@ export class Side {
     const isUpper = (x: number) =>
       columnKind(table.names[x]) === 'level' &&
       !hint.test(table.headings[x].text) &&
-      !/^(name|title|titel|navn)$/i.test(table.headings[x].base) &&
+      !bareName.test(table.headings[x].base) &&
       !this.wish(x)
     // A person can say which column has the items.
     const told = none.name >= 0 || none.id >= 0

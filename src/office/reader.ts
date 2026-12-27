@@ -22,7 +22,7 @@ import { Outline, repeatsTree, testOf } from './outline.js'
 import type { Numbers } from './outline.js'
 import { cut, listed, many, Questions } from './questions.js'
 import { isMarked, matrixOf, roleOfSheet, yes } from './shape.js'
-import { familyOf, mapOf } from './sheets.js'
+import { familyOf, listsNames, mapOf } from './sheets.js'
 import { describe, finish, tellEmpty, tellIds, tellRows } from './tell.js'
 import { ownColumns, treeOf } from './tree.js'
 import type { Tree } from './tree.js'
@@ -102,7 +102,9 @@ export function findSheet(sheets: readonly Sheet[]): string | undefined {
 /** What a sheet tells about the capabilities: how deep its tree is, one path for each of them, and its other columns. */
 function treeIn(table: Table) {
   const kinds = table.names.map(columnKind)
-  const levels = kinds.flatMap((k, x) => (k === 'level' ? [x] : []))
+  const named = kinds.flatMap((k, x) => (k === 'level' ? [x] : []))
+  // `Capability | Title`: the title tells more about the capability. Alone, it is the name.
+  const levels = named.filter((x) => named.length < 2 || !/^(title|titel)$/i.test(table.headings[x].base))
   const ids = new Set(table.lines.flatMap((l) => l.cells[kinds.indexOf('id')] || []))
   // An ID such as 1.2 gives a tree only when 1 is there too.
   const coded =
@@ -265,12 +267,16 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
     throw new ModelError('unknown-sheet', 'The workbook has no visible sheet with the name ' + wish)
   const open = sheets.filter((s) => useOf(s.name) === undefined || useOf(s.name) === 'capabilities')
   const decided = wish ?? sheets.find((t) => useOf(t.name) === 'capabilities')?.name
-  let main =
-    sheets.find((s) => s.name === decided) ??
-    sheets.find((s) => s.name === findSheet(open.length ? open : sheets))
+  // A sheet with a list of items can have more columns than the map.
+  let able = open.length ? open : sheets
+  let main = sheets.find((s) => s.name === (decided ?? findSheet(able)))
+  while (main && decided === undefined && able.length > 1 && listsNames(main, able, tableOptions)) {
+    able = able.filter((s) => s !== main)
+    main = able.find((s) => s.name === findSheet(able))
+  }
   if (main && decided === undefined)
     main = mapOf(main, {
-      sheets,
+      sheets: able,
       ask,
       useOf,
       options: tableOptions,
