@@ -7,6 +7,7 @@ import {
   ident,
   personal,
   prose,
+  roleWord,
   setRole,
   slug,
   upper,
@@ -207,10 +208,9 @@ function rowsAreItems({ headings, names, lines }: Table, x: number, known: Reado
     if ((levels.length > 1 || !sure) && i > Math.min(...levels)) return false
     if (bareName.test(base) || setRole(base.replace(/[\s_-]*(?:name|navn)$/i, ''))) return true
     // `Vendor | Capability` is a list too. Below a domain, or with a text about each capability, it can be the map.
-    const isText =
-      prose.test(plain(base)) ||
-      lines.filter((l) => l.cells[i].split(/\s+/).length > 5).length > all.size / 2
-    return levels.length < 2 && i < x && columnKind(base) !== 'id' && !isText
+    if (levels.length > 1 || i > x || columnKind(base) === 'id' || prose.test(plain(base))) return false
+    const texts = lines.filter((l) => l.cells[i].split(/\s+/).length > 5).length
+    return texts <= all.size / 2 && cells.every((t) => /\p{L}/u.test(t))
   })
 }
 
@@ -226,6 +226,10 @@ export function listsNames(main: Sheet, sheets: readonly Sheet[], options: Table
     .map((x) => ({ x, cells: [...new Set(table.lines.map((l) => l.cells[x]).filter(Boolean))] }))
     .filter(({ cells }) => cells.filter((t) => between.test(t)).length > 1)
   if (!columns.length) return false
+  // A maturity or an importance tells about capabilities, so this can be the map. Systems have a criticality too.
+  const rated = ({ base }: Table['headings'][number]) =>
+    /^(?:maturity|target|importance)$/.test(roleWord(base) ?? '') && !/[ck]riti[ck]/i.test(base)
+  if (table.headings.some(rated)) return false
   const depth = table.names.filter(
     (n, x) => columnKind(n) === 'level' && !bareName.test(table.headings[x].base),
   ).length

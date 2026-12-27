@@ -1308,6 +1308,27 @@ test('a cell with more than one capability shows that a sheet is a list, and not
         'Unit ' + (i % 2),
       ]),
     ])
+  // A process, a project or a system in front can be the row of a list. With a maturity, CapViz asks, as for a name.
+  for (const [heading, asked] of [
+    ['Maturity', true],
+    ['Importance', true],
+    ['Criticality', false],
+    ['Cost', false],
+  ])
+    for (const item of ['Process', 'Main system', 'Name'])
+      for (const domain of asked ? [true] : [true, false]) {
+        const rows = [
+          [item, ...(domain ? ['Domain'] : []), 'Capability', heading],
+          ...works.map(([d, , c], i) => [
+            'Thing ' + i,
+            ...(domain ? [d] : []),
+            i % 6 ? c : c + '; ' + names[i + 1],
+            (i % 5) + 1,
+          ]),
+        ]
+        const { reading } = await read([sheet('Sheet2', rows), flatMap])
+        assert.equal(asks(reading).length > 0, asked, [item, domain, heading].join(' '))
+      }
   for (const [map, other] of [
     [front('Key', (i) => 'CAP-' + (i + 101)), flatMap],
     [front('Description', (_, c) => 'All the work that we do for ' + c), flatMap],
