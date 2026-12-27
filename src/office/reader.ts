@@ -193,8 +193,7 @@ const asFacts = (columns: Columns[string]) =>
  * where a guess can be wrong.
  */
 export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
-  const { sheet: wish, plan: decisions = {}, note, columns: hear, placed: _, ...rest } = options
-  let plan = decisions
+  const { sheet: wish, plan = {}, note, columns: hear, placed: _, ...rest } = options
   let [sheets, hidden] = [given, options.hidden ?? []]
   const { name, ...tableOptions } = rest
   const ask = new Questions(plan.answers)
@@ -244,11 +243,6 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
       options: tableOptions,
       columns: (n) => asMap(own(plan.columns, n)),
     })
-  const map = main?.name
-  const columnsOf = Object.entries(plan.columns ?? {}).map(
-    ([n, c]) => [n, n === map ? (asMap(c) ?? {}) : asFacts(c)] as const,
-  )
-  plan = { ...plan, columns: Object.fromEntries(columnsOf) }
   let table = main && tableOf(main)
   if (!main || !table || !table.lines.length)
     throw new ModelError(
@@ -283,7 +277,7 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
     wish,
     useOf,
     options: tableOptions,
-    columns: (n) => own(plan.columns, n),
+    columns: (n) => asMap(own(plan.columns, n)),
   })
   const { parts, above, left } = family
   main = family.main
@@ -308,7 +302,13 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
         : 'The first row looks like data, so the columns have the names Column 1, Column 2 and so on',
     )
 
-  const wishes = own(plan.columns, main.name)
+  // Only now it is clear which sheet is the map.
+  const map = main.name
+  const planned = Object.entries(plan.columns ?? {}).map(
+    ([n, c]) => [n, n === map ? (asMap(c) ?? {}) : asFacts(c)] as const,
+  )
+  const columnPlan: Columns = Object.fromEntries(planned)
+  const wishes = own(columnPlan, map)
   const rowCount = table.lines.length
   const { tree, totals } = treeOf({ table, ask, given: tableOptions, plan: wishes, above })
   const outline = new Outline(tree)
@@ -413,7 +413,7 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
   const joined = connect({
     model,
     sheets: others,
-    plan,
+    plan: { ...plan, columns: columnPlan },
     ask,
     say,
     outline,

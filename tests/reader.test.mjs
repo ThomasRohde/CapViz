@@ -1033,6 +1033,36 @@ test('two versions of a list, and a list in parts', async () => {
     plan: { ...planOf(both.reading), answers: { 'sheets:versions': 'capabilities-2025' } },
   })
   near(sum(flat(other.model), 'Cost'), 25.5)
+  // What a person said about the columns of the other version stays, also when the question chooses that version.
+  const things = (name, cost) =>
+    sheet(name, [
+      ['Thing', 'Container', 'Cost'],
+      ['Payments', '', ''],
+      ['Lending', '', ''],
+      ['Cards', 'Payments', cost],
+      ['Transfers', 'Payments', cost],
+      ['Mortgages', 'Lending', cost],
+    ])
+  const columns = { Thing: { use: 'name' }, Container: { use: 'parent' } }
+  for (const [chosen, cost] of [
+    ['things-2025', 3],
+    ['things-2026', 6],
+  ]) {
+    const { model } = await read([things('Things 2025', 1), things('Things 2026', 2)], {
+      plan: {
+        columns: { 'Things 2025': columns, 'Things 2026': columns },
+        answers: { 'sheets:versions': chosen },
+      },
+    })
+    assert.deepEqual(paths(model), [
+      'Payments',
+      'Payments / Cards',
+      'Payments / Transfers',
+      'Lending',
+      'Lending / Mortgages',
+    ])
+    assert.equal(sum(leaves(model), 'Cost'), cost)
+  }
   const part = (name, rows) => sheet(name, [['Level 2', 'Level 3', 'Cost'], ...rows])
   const parts = await read([
     part('Payments', [
