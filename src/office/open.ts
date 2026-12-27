@@ -3,8 +3,10 @@ import { splitText } from '../model/table.js'
 import type { TableNotes, TableOptions } from '../model/table.js'
 import { ModelError } from '../model/types.js'
 import type { ModelInput } from '../model/types.js'
+import { fromCell, visible } from '../model/words.js'
 import { fromArchimate } from './archimate.js'
 import { readSheets } from './reader.js'
+import { unseenIn } from './unseen.js'
 import { openWorkbook } from './xlsx.js'
 import type { Sheet } from './xlsx.js'
 import { xmlText } from './xml.js'
@@ -42,8 +44,14 @@ async function openText(text: string, options: OpenOptions): Promise<Opened> {
     return { model: await fromArchimate(t, { name: options.name, limit }), kind: 'archimate' }
   if (/^[[{]/.test(t)) {
     let data: ModelInput | ModelInput[]
+    const cleaned: string[] = []
+    const seen = (key: string, value: unknown) => {
+      if (typeof value !== 'string' || visible(value) === value) return value
+      if (key === 'name') cleaned.push(visible(value))
+      return visible(value)
+    }
     try {
-      data = JSON.parse(t) as ModelInput | ModelInput[]
+      data = JSON.parse(t, seen) as ModelInput | ModelInput[]
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error)
       throw new ModelError('invalid-json', 'This starts as JSON, but it is not complete: ' + why)
@@ -59,7 +67,11 @@ async function openText(text: string, options: OpenOptions): Promise<Opened> {
     const model = Array.isArray(data)
       ? { roots: data as unknown as NonNullable<ModelInput['roots']> }
       : data
-    return { model: { ...(name ? { name } : {}), ...model }, kind: 'json' }
+    const issues = [...(Array.isArray(model.issues) ? model.issues : []), ...unseenIn(cleaned)]
+    return {
+      model: { ...(name ? { name } : {}), ...model, ...(issues.length && { issues }) },
+      kind: 'json',
+    }
   }
   const sheets = [sheetOf(text.replace(/^\uFEFF?(\s*\n)*/, '').trimEnd())]
   const { model, reading } = readSheets(sheets, { ...table, plan })
@@ -73,7 +85,7 @@ function sheetOf(text: string): Sheet {
     const first = cells.find((c) => c.trim())
     const indent = first ? first.length - first.trimStart().length : 0
     if (indent) indents[y] = indent
-    return cells.map((c) => c.trim())
+    return cells.map((c) => fromCell(c.trim()))
   })
   return { name: '', rows, indents, text: true }
 }

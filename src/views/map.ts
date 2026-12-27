@@ -6,10 +6,11 @@ import { count, decimal, defineView, list, lower } from './view.js'
 import type { Bound, Context, Data, Param } from './view.js'
 import { gapText, roundGap } from './parts.js'
 import type { Paint } from './wall.js'
-import { floorPlan, nameSize, titleSize } from './plan.js'
+import { floorPlan, nameSize, titleIn, titleSize } from './plan.js'
 import type { Place } from './plan.js'
 import { drawWall, isWall, wallFact } from './wall.js'
 import { Marks, markParam } from './marks.js'
+import { targetFor } from './work.js'
 
 export const map = defineView({
   id: 'map',
@@ -139,6 +140,8 @@ export const map = defineView({
         c.find(
           'The ' +
             (high ? 'highest ' : 'lowest ') +
+            // Another one can be lower when some have no value.
+            (known.length < leaves.length ? 'known ' : '') +
             m.label.toLowerCase() +
             ' is ' +
             m.text(end) +
@@ -152,13 +155,7 @@ export const map = defineView({
 })
 
 /** The target of the measure that gives the colour, when that measure is what a capability is now. */
-function targetOf(data: Data): Measure | undefined {
-  const now = data.maybe('color')?.measure
-  if (now?.role !== 'maturity' || now.type !== 'number') return undefined
-  return [...data.atlas.measures.values()].find(
-    (t) => t.role === 'target' && t.type === 'number' && t.coverage,
-  )
-}
+const targetOf = (data: Data) => targetFor(data.atlas, data.maybe('color')?.measure)
 /** The choice between the value of today and its distance to the target. */
 function gapParam(data: Data): Param[] {
   if (!targetOf(data)) return []
@@ -263,7 +260,7 @@ function drawBoxes(
 ): ItemSet | undefined {
   const lists = c.set('list')
   const leafHeight = (c.has('color') ? 48 : 43) + (lists ? 13 : 0) + (marks.any ? 17 : 0)
-  const plan = floorPlan(c, c.width, c.height, { leafHeight, grow: true })
+  const plan = floorPlan(c, c.width, c.height, { leafHeight, grow: true, names: true })
   const s = plan.scale
   const ox = (c.width - plan.width * s) / 2,
     oy = (c.height - plan.height * s) / 2
@@ -277,10 +274,15 @@ function drawBoxes(
   const narrow = Math.min(...plan.places.filter((p) => p.leaf).map((p) => p.width)) - 8
   const tiny = Math.max(small * 0.76, c.text.floor / s, Math.min(small * 0.92, (small * narrow) / wide))
   const room = (p: Place) => ({
-    width: p.width - 10,
+    width: p.width - plan.inset[0],
     height:
-      p.height - 6 - (values ? small : 0) - (second ? small * 1.1 : 0) - (marks.any ? small * 1.4 : 0),
-    min: 10,
+      p.height -
+      plan.inset[1] -
+      (values ? small : 0) -
+      (second ? small * 1.1 : 0) -
+      (marks.any ? small * 1.4 : 0),
+    // In a plan that is drawn large, a long name can be smaller than the others before it loses letters.
+    min: c.text.floor ? Math.min(10, c.text.floor / s) : 10,
     scale: s,
   })
   const size = nameSize(c, plan, 12, (node) => c.names(node), room)
@@ -320,7 +322,8 @@ function drawBoxes(
     const top = p.depth === 1
     const bar = c.bar(node)
     const high = top ? titleSize(c, plan, 12, 14, 18) : titleSize(c, plan, 11, 13, 17)
-    const name = c.title(node, high, w - 18, 600)
+    // On a slide, a title in a narrow box takes the smallest letters before it loses some.
+    const title = titleIn(c, node, high, p, c.text.floor ? c.text.floor / s : high)
     return c.cap(
       node,
       box,
@@ -345,7 +348,7 @@ function drawBoxes(
             'z',
           { fill: bar },
         ),
-      c.label(x + 9, y + plan.title / 2 + high * 0.34, name, high, {
+      c.label(x + title.left, y + plan.title / 2 + title.size * 0.34, title.name, title.size, {
         'font-weight': 600,
         fill: top ? c.on(bar) : c.tone(hue, c.tint(hue, 0.93)),
       }),

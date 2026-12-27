@@ -96,7 +96,12 @@ export const contact = defineView({
     const y0 = headD + waveH + headG + 12
     const s = Math.min(c.width / size, ((c.height - y0) * 2) / size)
     const wide = s * size
-    const x0 = (c.width - wide) / 2
+    // On a wide slide, the list of the strong links stands beside the triangle, and not in a corner that is too small.
+    const aside = c.smallest && c.width - wide > 340 ? Math.min(460, c.width - wide - 40) : 0
+    const x0 = aside ? c.width - wide - 12 : (c.width - wide) / 2
+    const named = domains.every(
+      (d) => !c.smallest || c.text.width(d.short, c.smallest, 700) < d.leaves.length * s - 4,
+    )
     const half = s / 2
     const { links, home, order } = realOf(c)
     const field = c.keep('contact', () => {
@@ -208,11 +213,12 @@ export const contact = defineView({
           { 'data-group': 1 },
           path(tri(a, b), { fill: 'none', stroke: hue, 'stroke-width': 2.8 }),
           rect(x0 + a * s + 1.5, y0 - 9, w - 3, 5.5, { fill: hue }),
-          c.label(x0 + ((a + b) / 2) * s, 13, name.lines[0], name.size, {
-            'text-anchor': 'middle',
-            'font-weight': 700,
-            fill: c.tone(hue),
-          }),
+          named &&
+            c.label(x0 + ((a + b) / 2) * s, 13, name.lines[0], name.size, {
+              'text-anchor': 'middle',
+              'font-weight': 700,
+              fill: c.tone(hue),
+            }),
         ),
       )
     }
@@ -317,12 +323,12 @@ export const contact = defineView({
     // The empty corners below the triangle hold the lists.
     const low = c.height - 26 - pairs.length * 28
     const free = low - y0 - 20 - 0
-    const w = Math.min(320, free - (c.width - wide) / 2 + (c.width - wide) / 2)
+    const w = aside || Math.min(320, free)
     if (w > 170 && pairs.length) {
       const list = panel(
         c,
         0,
-        low,
+        aside ? Math.max(20, (c.height - pairs.length * 28) / 2) : low,
         w,
         'Strong links across a ' + c.top + ' border',
         pairs.map((p, i) => ({
@@ -344,6 +350,7 @@ export const contact = defineView({
       type: 'items',
       items: [{ label: 'Border of a ' + c.top + ' on the traffic line', color: c.ink, shape: 'ring' }],
     })
+    if (!named) c.domainLegend()
     tellSeams(c, seams)
     tellContact(c, contacts)
     c.description =

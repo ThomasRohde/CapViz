@@ -7,7 +7,7 @@ import { groundOf } from '../scene/theme.js'
 import type { Theme } from '../scene/theme.js'
 import { alive } from './alive.js'
 import { lower } from './parts.js'
-import { display, paper, parts, planOf, tall } from './receipt-plan.js'
+import { display, paper, parts, planOf, tall, tinyPlan } from './receipt-plan.js'
 import { paid, slipsOf } from './receipt-slips.js'
 import type { Line, Slip, Slips } from './receipt-slips.js'
 import { count, decimal, defineView, list } from './view.js'
@@ -86,6 +86,9 @@ function widthFor(
   return clamp((wide[Math.floor((wide.length - 1) * part)] ?? 0) + extra, low, high)
 }
 
+/** The size of the small texts at a scale of 1. */
+const small = 11.5
+
 export const receipt = defineView({
   id: 'receipt',
   title: 'Receipt',
@@ -128,9 +131,7 @@ export const receipt = defineView({
     const full = sum(all.map((s) => s.total)) + loose.total
     const share = (v: number) => Math.round((100 * v) / Math.max(full, 1e-9)) + '%'
     // More than eight papers are too small to read, so show the seven that cost the most.
-    const slips = all.length > 8 ? all.slice(0, 7) : all
-    const hidden = all.slice(slips.length)
-    const more = share(sum(hidden.map((s) => s.total))) + ' of the ' + lower(cost.label)
+    let slips = all.length > 8 ? all.slice(0, 7) : all
     // The largest total has at most five digits. More are not true for money that is combined.
     const top = Math.max(loose.total, ...slips.map((s) => s.total))
     const digits = top < 1000 ? 2 : top < 10000 ? 1 : 0
@@ -140,23 +141,33 @@ export const receipt = defineView({
     })
     const money = (v: number) => format.format(v)
 
-    const plan = planOf(
-      c.width,
-      c.height,
-      slips.map((s) => s.lines.length),
-      loose.lines.length,
-      loose.lines.length > 0 || hidden.length > 0,
-      {
-        receipt: widthFor(
-          c,
-          slips.flatMap((s) => s.lines),
-          90,
-          paper.narrow,
-          paper.wide,
-        ),
-        strip: widthFor(c, loose.lines, 74, paper.strip, paper.wide, 0.99),
-      },
-    )
+    // The small texts have 11.5 pixels at a scale of 1.
+    const floor = c.smallest ? c.smallest / small : undefined
+    const planned = (list: readonly Slip[]) =>
+      planOf(
+        c.width,
+        c.height,
+        list.map((s) => s.lines.length),
+        loose.lines.length,
+        loose.lines.length > 0 || list.length < all.length,
+        {
+          receipt: widthFor(
+            c,
+            list.flatMap((s) => s.lines),
+            90,
+            paper.narrow,
+            paper.wide,
+          ),
+          strip: widthFor(c, loose.lines, 74, paper.strip, paper.wide, 0.99),
+        },
+        floor,
+      )
+    let found = planned(slips)
+    // On a slide, fewer receipts with larger letters.
+    while (!found && floor && slips.length > 1) found = planned((slips = slips.slice(0, -1)))
+    const plan = found ?? tinyPlan(c.width, c.height, slips.length)
+    const hidden = all.slice(slips.length)
+    const more = share(sum(hidden.map((s) => s.total))) + ' of the ' + lower(cost.label)
     const k = plan.scale
     const p = paper.line * k
 
@@ -198,7 +209,12 @@ export const receipt = defineView({
       const value = figure(x + width, base, l.amount === undefined ? '–' : money(l.amount), size, 500)
       const amounts = Math.max(value.width, 34 * k)
       const room = roomOf(l, width)
-      const letters = Math.max(Math.min(9.5, 13.4 * k), 9.6 * k, Math.min(large, fitOf(l, width)))
+      const letters = Math.max(
+        Math.min(9.5, 13.4 * k),
+        9.6 * k,
+        c.smallest,
+        Math.min(large, fitOf(l, width)),
+      )
       const marks = [
         l.node &&
           rect(x, y + p / 2 - 4 * k, 8 * k, 8 * k, {
@@ -230,7 +246,7 @@ export const receipt = defineView({
         width,
         height: 30 * k,
         max: 21 * k,
-        min: 10,
+        min: Math.max(10, c.smallest),
         weight: 700,
         lines: 1,
       })
@@ -490,6 +506,8 @@ export const receipt = defineView({
 
     notes(c, cost, users, all, loose)
     c.domainLegend()
+    if (floor && hidden.length)
+      c.leftOut(`The ${slips.length} largest of ${all.length} receipts. ${others}`)
     findings(c, cost, { slips: all, loose, users, parts: some }, share)
     c.description =
       'Till receipts for the ' +

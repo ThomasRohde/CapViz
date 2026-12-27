@@ -466,13 +466,14 @@ export async function withRoom<T>(write: () => Promise<T>, cut: (n: number) => v
 }
 
 /** Atlas before version 1.6 kept one model, in another place. Take it over one time. */
-let old: Promise<void> | null = null
+let old: Promise<string | undefined> | null = null
+/** The answer is the id of the model that came from there. */
 export const takeOld = (size: (m: ModelInput) => string) => (old ??= moveOld(size))
-async function moveOld(size: (m: ModelInput) => string) {
+async function moveOld(size: (m: ModelInput) => string): Promise<string | undefined> {
   const key = 'capviz-atlas-model'
   try {
     const text = localStorage.getItem(key)
-    if (!text) return
+    if (!text) return undefined
     const model = JSON.parse(text) as ModelInput
     const now = Date.now()
     const card: Card = {
@@ -488,7 +489,9 @@ async function moveOld(size: (m: ModelInput) => string) {
       ['models', card.id, model],
     ])
     if (store.lasting) localStorage.removeItem(key)
+    return card.id
   } catch {
     // The old text is not a model, or the browser refuses. Then there is nothing to take over.
+    return undefined
   }
 }

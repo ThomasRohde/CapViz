@@ -1,5 +1,5 @@
 import type { Atlas } from './atlas.js'
-import type { Node } from './types.js'
+import type { ItemSet, Node } from './types.js'
 
 /**
  * The words for a count of capabilities. All texts of CapViz use them, so that one number always stands for one
@@ -14,10 +14,15 @@ import type { Node } from './types.js'
 const number = (v: number) => v.toLocaleString('en-GB')
 const some = (v: number, one: string) => `${number(v)} ${v === 1 ? one : one.replace(/y$/, 'ie') + 's'}`
 
-/** The levels above the top of the picture: those of the opened capability, and those that a part of a model lost. */
-function above(atlas: Atlas): number {
+/**
+ * The levels above the top of the picture: those of the opened capability, and those that a part of a model lost. A
+ * file with a part of a model has the number of levels above its own top names in `levelsAbove`.
+ */
+export function levelsAbove(atlas: Atlas): number {
   const lost = atlas.input.levelsAbove
-  return atlas.trail.length + (typeof lost === 'number' ? lost : 0)
+  if (typeof lost !== 'number') return atlas.trail.length
+  // The only name at the top is not in the picture, but here it is a part of a larger model and not the company.
+  return atlas.trail.length + lost + (atlas.root ? 1 : 0)
 }
 
 /**
@@ -26,7 +31,7 @@ function above(atlas: Atlas): number {
  */
 export function isDeep(atlas: Atlas): boolean {
   const { full } = atlas
-  return above(full) + full.levels.length > 3
+  return levelsAbove(full) + full.levels.length > 3
 }
 
 /** The same part of the model with all its levels. */
@@ -37,7 +42,7 @@ const isHigher = (atlas: Atlas) => (atlas.options.level ?? Infinity) < atlas.lev
 
 /** The first and the last level of the picture, and the last one that is there. The top of the model is level 1. */
 export function levelsOf(atlas: Atlas): { first: number; shown: number; last: number } {
-  const over = above(atlas)
+  const over = levelsAbove(atlas)
   const { length } = atlas.levels
   return {
     first: over + 1,
@@ -54,6 +59,12 @@ export function levelName(atlas: Atlas): string {
 
 /** The same for the middle of a sentence, when the picture hides a level: "each capability at level 2 has a block". */
 export const levelEnd = (atlas: Atlas): string => (isHigher(atlas) ? ' ' + levelName(atlas) : '')
+
+/** `Level 2 of 5` as a label for a picture that hides a level, or nothing. */
+export function levelLabel(atlas: Atlas): string {
+  const { shown, last } = levelsOf(atlas)
+  return shown < last ? `Level ${shown} of ${last}` : ''
+}
 
 /** The level of the picture when it hides one, as a number. */
 export const levelOf = (atlas: Atlas): number | undefined =>
@@ -140,7 +151,7 @@ function groupLevel(atlas: Atlas): string {
   if (!isDeep(atlas)) return ''
   const levels = new Set(atlas.groups.map((g) => (g.implicit ? 0 : g.depth)))
   const [level] = levels
-  return levels.size === 1 && level ? ` at level ${above(atlas) + level}` : ''
+  return levels.size === 1 && level ? ` at level ${levelsAbove(atlas) + level}` : ''
 }
 
 /** What the atlas has as groups: "24 groups", "90 groups at level 2", "12 domains" or "21 domains and groups". */
@@ -165,4 +176,45 @@ export function groupWords(atlas: Atlas): [one: string, more: string] {
   if (!own || inDomain) return ['group', 'groups']
   if (own === groups.length || options.focus !== undefined) return [topLevel, topLevel + 's']
   return [`${topLevel} or group`, `${topLevel}s and groups`]
+}
+
+/**
+ * The capabilities at the lowest level that an item of a set has only because it has a group above them. An owner of
+ * a group goes down to all that is in it, but nobody gave these capabilities that owner. Without a clear list of
+ * names, nobody knows, and then there are none.
+ */
+export function takenFromGroup(atlas: Atlas, set: ItemSet): Node[] {
+  const refs = set.items.flatMap((i): unknown[] =>
+    Array.isArray(i.data.capabilities) ? i.data.capabilities : [],
+  )
+  // The one capability above all others is not a node, but it can have an owner.
+  const { full, root } = atlas
+  const own = new Set(
+    refs.map((r) => (typeof r === 'string' && (full.find(r) ? r : root?.id === r && r)) || ''),
+  )
+  if (!refs.length || own.has('')) return []
+  const { leaves } = allLevels(atlas)
+  const has = new Set(
+    allLevels(atlas)
+      .sets.get(set.id)
+      ?.items.flatMap((i) => i.nodes),
+  )
+  return leaves.filter((l) => has.has(l) && !own.has(l.id))
+}
+
+/**
+ * What the items of a set of owners are called, from the title of the set: `owner` for "Capability owners", `team` for
+ * "Teams", and `unit` for "Organisation units" or for a title that is no English plural.
+ */
+export function unitNoun(set: Pick<ItemSet, 'label'> | undefined): readonly [one: string, more: string] {
+  const [, word = ''] = /(\p{Ll}+)$/u.exec(set?.label.toLowerCase() ?? '') ?? []
+  if (word === 'owner') return ['owner', 'owners']
+  const one = /[^aeiou]ies$/.test(word)
+    ? word.slice(0, -3) + 'y'
+    : /(ch|sh|ss|x)es$/.test(word)
+      ? word.slice(0, -2)
+      : /[^su]s$/.test(word)
+        ? word.slice(0, -1)
+        : ''
+  return one.length > 2 ? [one, word] : ['unit', 'units']
 }

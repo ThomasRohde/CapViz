@@ -90,6 +90,10 @@ button:disabled {
   outline: 3px solid #3d8fd9;
   outline-offset: 2px;
 }
+::placeholder {
+  color: var(--hush);
+  opacity: 1;
+}
 .skip {
   position: fixed;
   z-index: 20;
@@ -357,7 +361,7 @@ h1 {
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
 }
-.stages.two {
+.pair .stages {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .stage {
@@ -373,7 +377,7 @@ h1 {
   border-left: 1px solid var(--rule);
   transition: background-color 0.5s;
 }
-.stages.two #stage-b .inner {
+.pair .stages #stage-b .inner {
   height: calc(100% - 44px);
   margin-top: 44px;
 }
@@ -381,6 +385,20 @@ h1 {
   position: absolute;
   top: 6px;
   left: 14px;
+  display: flex;
+  gap: 4px;
+}
+.second-pick button {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+}
+.second-pick button:hover {
+  background: var(--soft);
 }
 .second-pick select {
   height: 32px;
@@ -427,7 +445,8 @@ h1 {
 .finding:not(:disabled):hover {
   background: var(--soft);
 }
-.finding[aria-pressed='true'] {
+.finding[aria-pressed='true'],
+.finding[aria-pressed='true']:hover {
   background: var(--ink);
   color: var(--ground);
 }
@@ -816,51 +835,56 @@ dialog > .close {
 .fault + .fault {
   margin-top: 6px;
 }
+/* A link to a map that is not in this browser */
+body.away {
+  display: grid;
+  grid-template: 1fr / 1fr;
+  place-items: center;
+  height: auto;
+  min-height: 100vh;
+  padding: 32px 24px;
+  background: var(--page);
+  color: var(--page-ink);
+}
+.away main {
+  max-width: 34em;
+  font-size: 17px;
+  line-height: 1.5;
+}
+.away h1 {
+  margin: 18px 0 14px;
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.away p {
+  margin-bottom: 14px;
+}
+.away-own {
+  color: var(--page-hush);
+}
+.away a {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--page-ink);
+  color: var(--page);
+  font-weight: 600;
+  text-decoration: none;
+}
+.menu-note {
+  padding: 0 10px 8px;
+  color: var(--page-hush);
+  font-size: 13px;
+  line-height: 1.4;
+}
 .fault {
   padding: 10px 14px;
   border-left: 4px solid #d2540c;
   background: var(--page-soft);
   color: var(--page-ink) !important;
-}
-.find {
-  width: min(560px, calc(100vw - 32px));
-  margin-top: 12vh;
-  overflow: hidden;
-}
-.find input {
-  width: 100%;
-  height: 58px;
-  padding: 0 20px;
-  border: 0;
-  border-bottom: 1px solid var(--page-rule);
-  outline: 0;
-  background: none;
-  font-size: 19px;
-}
-.find ul {
-  max-height: 52vh;
-  overflow: auto;
-  padding: 6px;
-}
-.find li button {
-  display: block;
-  width: 100%;
-  padding: 7px 14px;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  text-align: left;
-  font-weight: 600;
-}
-.find li button:hover,
-.find li button:focus {
-  outline: 0;
-  background: var(--page-soft);
-}
-.find li span {
-  display: block;
-  color: var(--page-hush);
-  font: 500 14px/1.3 var(--narrow);
 }
 .code {
   width: min(720px, calc(100vw - 32px));
@@ -895,6 +919,8 @@ dialog > .close {
   z-index: 30;
   left: 50%;
   bottom: 28px;
+  width: max-content;
+  max-width: min(620px, 100vw - 32px);
   padding: 10px 18px;
   border-radius: 8px;
   background: var(--page-ink);
@@ -996,11 +1022,18 @@ dialog > .close {
   .rail-list .locked {
     display: none;
   }
+  /* The name of the model and its main button on one line, and the tools below them. Nothing is outside the screen. */
   .bar {
-    overflow-x: auto;
-    height: 54px;
-    padding: 0 12px;
-    scrollbar-width: none;
+    flex-wrap: wrap;
+    gap: 2px 4px;
+    padding: 8px 12px;
+  }
+  .bar .model {
+    flex: 1 1 calc(100% - 140px);
+    justify-content: flex-start;
+  }
+  .bar button {
+    height: 40px;
   }
   .grow {
     display: none;
@@ -1020,10 +1053,10 @@ dialog > .close {
     height: calc(var(--tall, 74) * 1vw);
     min-height: 300px;
   }
-  .stages.two {
+  .pair .stages {
     grid-template-columns: minmax(0, 1fr);
   }
-  .stages.two .cv-stage {
+  .pair .stages .cv-stage {
     height: calc(var(--tall, 74) * 0.5vw);
   }
   .notes {
@@ -1067,4 +1100,10 @@ dialog > .close {
   border-radius: 7px;
   background: var(--page);
   color: var(--page-ink);
+}
+.as-of-note {
+  font-size: 13px;
+}
+.as-of-note:empty {
+  display: none;
 }

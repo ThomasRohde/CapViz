@@ -678,7 +678,8 @@ export const division = defineView({
     }
     c.add(words)
 
-    c.domainLegend()
+    // On a slide, the picture needs the room of the legend, and each part of the cell has its name.
+    if (!c.smallest) c.domainLegend()
     const ink = c.quiet
     c.legends.push(
       {

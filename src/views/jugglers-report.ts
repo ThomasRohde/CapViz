@@ -1,11 +1,11 @@
-import { groupWords, levelName, shareOf, shownCount } from '../model/count.js'
+import { groupWords, levelName, shareOf, shownCount, takenFromGroup } from '../model/count.js'
 import type { Atlas } from '../model/atlas.js'
 import type { Node } from '../model/types.js'
 import { sum } from '../scene/geometry.js'
 import { adds, countOf, groupsOf, isWhole } from './jugglers-load.js'
 import type { Ball, Load, Loads, Part } from './jugglers-load.js'
 import { loadOf } from './jugglers-plan.js'
-import { lower } from './parts.js'
+import { belowZero, lower } from './parts.js'
 import { count, decimal, list } from './view.js'
 import type { Bound, Context } from './view.js'
 
@@ -132,6 +132,7 @@ export function report(
     ])
 
   const shared = q.parts.filter((p) => p.owners > 1)
+  const taken = takenFromGroup(q.atlas, c.set('units')!)
   const sharedNodes = seen(c, shared)
   /** How one with two owners counts. The money of all owners together must not be more than all of the money. */
   const twice =
@@ -187,6 +188,9 @@ export function report(
               : shareOf(q.atlas, shared.length) + (shared.length === 1 ? ' has' : ' have')) +
             ' more than one.' +
             twice
+          : '') +
+        (taken.length
+          ? ` ${shareOf(q.atlas, taken.length)} ${taken.length === 1 ? 'takes' : 'take'} the one of ${taken.length === 1 ? 'its' : 'their'} group.`
           : ''),
       sharedNodes,
     ])
@@ -208,9 +212,21 @@ export function report(
     ])
   }
 
-  if (money > 0 && q.all.length > 3) {
+  if (
+    money > 0 &&
+    q.all.length > 3 &&
+    !(
+      m &&
+      belowZero(
+        q.parts.map((p) => p.node),
+        m,
+      )
+    )
+  ) {
     // The numbers below the jugglers add up to this part of the money.
     const few: Load[] = []
+    const equal = (x: readonly Load[]) =>
+      q.all.some((l) => !x.includes(l) && Math.abs(l.size - x[x.length - 1].size) < 1e-9)
     let got = 0
     for (const l of [...q.all].sort((a, b) => b.size - a.size)) {
       if (got >= money / 2) break
@@ -228,12 +244,15 @@ export function report(
           (q.parts.every((p) => p.money !== undefined) ? '' : 'known ') +
           thing(m!) +
           here +
-          ': ' +
-          list(
-            few.map((l) => l.item.name),
-            4,
-          ) +
-          '.',
+          // The next one can have the same amount, and then these names are no answer.
+          (few.length < q.all.length && equal(few)
+            ? '.'
+            : ': ' +
+              list(
+                few.map((l) => l.item.name),
+                4,
+              ) +
+              '.'),
         nodes(few.flatMap((l) => l.balls)),
       ])
   }

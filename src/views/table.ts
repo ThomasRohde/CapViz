@@ -1,4 +1,4 @@
-import { levelEnd } from '../model/count.js'
+import { levelEnd, unitNoun } from '../model/count.js'
 import type { Item, Link, Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { circle, g, path, rect } from '../scene/node.js'
@@ -171,7 +171,7 @@ function whoSits(c: Context, t: Tones, item: Item, weight: (l: Node) => number):
   return [
     ...people.filter((p) => !others.has(p)),
     {
-      name: others.size + ' more units',
+      name: others.size + ' more ' + unitNoun(units)[1],
       color: t.plain,
       many: others.size,
       cards: cards.filter((l) => shared.has(l)),
@@ -231,13 +231,14 @@ const noPlace = 'No place at the table'
 /** The places round the table and their names. The table is as large as the names permit. */
 function placesOf(c: Context, p: Plan, id: string, seated: readonly Party[], waits: readonly Late[]) {
   const { s, text, room } = p
-  const note = Math.max(p.small ? 8.5 : 11, 12.5 * s)
+  const note = Math.max(p.small ? 8.5 : 11, 12.5 * s, c.smallest)
+  const min = Math.max(text * 0.8, c.smallest)
   const names = seated.map((q) => {
     const fit = c.text.place(q.name, {
-      width: 92 * s,
-      height: 60 * s,
-      max: text,
-      min: text * 0.8,
+      width: Math.max(92 * s, min * 7),
+      height: Math.max(60 * s, min * 3.6),
+      max: Math.max(text, min),
+      min,
       weight: 700,
       lines: 3,
     })
@@ -313,7 +314,7 @@ function dealt(
   needed: ReadonlySet<Node>,
   owners: Owners,
 ) {
-  const least = Math.max(p.small ? 7.2 : 10, c.text.floor)
+  const least = Math.max(p.small ? 7.2 : 10, c.text.floor, c.smallest)
   const deal = (most: number, from: number, named = true) => {
     const hands = seated.map(({ cards }) => {
       if (cards.length <= most) return { cards, rest: 0 }
@@ -396,7 +397,8 @@ function dealt(
       if (next && (!best || next.cost < best.cost)) best = next
     }
     // On a phone, the cards have no names when a card would lie on another one. A touch shows the name.
-    if (p.small && !(best && best.cost < 30)) best = deal(Infinity, 8.5, false) ?? best
+    // A slide does the same, and its legend tells it.
+    if ((p.small || c.smallest) && !(best && best.cost < 30)) best = deal(Infinity, 8.5, false) ?? best
     return (
       best ?? {
         cost: 0,
@@ -631,7 +633,7 @@ function atDoor(c: Context, t: Tones, p: Plan, waits: readonly Late[]) {
       c.label(
         b.x + (tall ? 45 : 123) * s,
         tall ? b.y + 140 * s : b.y + b.height - 12 * s,
-        'and ' + count(more, 'more unit', 'more units'),
+        'and ' + count(more, ...(unitNoun(c.set('units')).map((n) => 'more ' + n) as [string, string])),
         text * 0.92,
         { 'font-weight': 600, ...halo(t.floor, 5) },
       ),
@@ -756,15 +758,21 @@ export const table = defineView({
       drawCards(c, t, q, deal.hands[i], deal, done, owners)
     })
     const people = peopleOf(seated)
-    drawMat(c, t, p, item, mat, people ? count(people, c.has('units') ? 'unit' : c.top) : '')
+    drawMat(c, t, p, item, mat, people ? count(people, ...nounOf(c)) : '')
     plants(c, t, p, labels, outside.near)
     atDoor(c, t, p, waits)
 
     if (item.nodes.some((l) => owners(l).length > 1))
       c.legends.push({
         type: 'items',
-        items: [{ label: 'Small dot on a card: this unit owns it too', color: c.quiet, shape: 'dot' }],
+        items: [
+          { label: `Small dot on a card: this ${nounOf(c)[0]} has it too`, color: c.quiet, shape: 'dot' },
+        ],
       })
+    if (c.smallest && !(deal.named && deal.hands.some((h) => h.cards.length)))
+      c.leftOut(
+        `The table has no room for the names of its ${count(item.nodes.length, 'capability', 'capabilities')}`,
+      )
     if (guests.length)
       c.legends.push({
         type: 'items',
@@ -794,6 +802,9 @@ export const table = defineView({
   },
 })
 
+/** What the people at the table are called: the word of the owners in this model, or a domain without them. */
+const nounOf = (c: Context): readonly [one: string, more: string] =>
+  c.has('units') ? unitNoun(c.set('units')) : [c.top, c.top + 's']
 /** The number of units or domains at the table. */
 const peopleOf = (seated: readonly Party[]) => sum(seated.map((q) => (sits(q) ? (q.many ?? 1) : 0)))
 
@@ -824,8 +835,7 @@ function findings(
   const people = peopleOf(seated)
   if (isOver(c.atlas, c.set('programmes')!, item))
     c.find(item.name + ' has ended. The table shows who had to be in the room.', item.nodes)
-  if (people)
-    c.find(item.name + ' needs ' + count(people, units ? 'unit' : c.top) + ' at the table.', item.nodes)
+  if (people) c.find(item.name + ' needs ' + count(people, ...nounOf(c)) + ' at the table.', item.nodes)
   const outside = guests.flatMap((q) => q.feels.map((f) => f.node))
   if (guests.length) {
     const size = Math.max(...guests.map((q) => q.feels.length))
@@ -856,7 +866,7 @@ function findings(
   if (waits.length > 2)
     c.find(
       waits.length +
-        ' units have no place at the table, but the change touches what they own: ' +
+        ` ${nounOf(c)[1]} have no place at the table, but the change touches what they own: ` +
         list(waits.map((q) => q.unit.name)) +
         '.',
       [...new Set(waits.flatMap((q) => q.feels))],

@@ -9,6 +9,7 @@ on:
     paths:
       - 'src/**'
       - 'tools/cli.mjs'
+      - 'tools/page-kit.mjs'
       - 'tools/program.mjs'
       - 'tests/command-line.test.mjs'
       - '.github/workflows/program.yml'

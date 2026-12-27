@@ -99,7 +99,7 @@ When a name does not tell the role, or when you want a better label, declare the
 }
 ```
 
-`domain` is the scale, from the lowest value to the highest value. `aggregate` tells how a group gets its value: `mean`, `sum`, `max` or `min`.
+`domain` is the scale, from the lowest value to the highest value. For a date, it is the age in months. `aggregate` tells how a group gets its value: `mean`, `sum`, `max` or `min`.
 
 **Limits for red, amber and green.** `bands` gives a measure your own limits:
 
@@ -131,7 +131,7 @@ The bands are for the numbers that you see. A group with a sum, such as a cost, 
 
 **Times.** The values of `tolerance` and `restart` are in hours. For another unit, write it in `measures`: `"unit": "minutes"`, `"days"` or `"weeks"`.
 
-**Ages.** For a date, CapViz shows the age. It counts back from `asOf`, a date at the top level of the model. An `asOf` with only a month, such as `2026-11`, is the last day of that month. A project and the support of a system have ended on the day in `end`, and an `end` with only a month is also its last day. Without `asOf`, it counts back from the latest date in the data. So the picture does not change when you open it next month. An app in which a person changes the model can give the date of today instead: `createAtlas(model, { now: '2026-12-26' })`.
+**Ages.** For a date, CapViz shows the age. It counts back from `asOf`, a date at the top level of the model. An `asOf` with only a month, such as `2026-11`, is the last day of that month. A project and the support of a system have ended on the day in `end`, and an `end` with only a month is also its last day. Without `asOf`, it counts back from the latest date in the data. So the picture does not change when you open it next month. `asOfKind: 'import'` says that nothing told the date, and that `asOf` is the day of the import. An app in which a person changes the model can give the date of today instead: `createAtlas(model, { now: '2026-12-26' })`.
 
 ## Links
 
@@ -558,6 +558,16 @@ When a file does not open:
 | The file is too large. The sheet … has too many cells | `too-large` | Remove the sheets, columns or pictures that are not necessary |
 | The file is damaged | `broken-zip` | Open it in the program that made it, and save it again. This also helps for `not-a-zip`, `split-zip` and `unknown-zip` |
 
+When a template of your company does not open:
+
+| Message | Code | What to do |
+|---|---|---|
+| The template is not a PowerPoint file | `not-powerpoint` | Give a `.pptx` or a `.potx` file |
+| The template has a password or a protection, or it is an old PowerPoint file (.ppt) | `locked-template` | Save it as `.pptx` or `.potx`, without a password |
+| The template has macros | `macro-template` | Save it as `.potx` or `.pptx`, which have no macros |
+| The template has the strict form of Office | `strict-template` | Save it as a normal PowerPoint presentation (.pptx) |
+| The template has no slide layout | `empty-template` | Open it in PowerPoint, and save it again |
+
 From [`simulate` and `rank`](library.md#simulate-a-failure):
 
 | Message | Code | What to do |
@@ -596,6 +606,7 @@ These are in `issues`, and do not stop a drawing:
 | Cost: 1,200 is read as 1200 | `sheet-value` | Only for a workbook: how CapViz read a value, or why it left it out. Look if it is correct |
 | 48 names in Owner look like 12 names in other forms. CapViz chose: … | `reading` | A [question of the reading](#the-reading-and-its-questions) without an answer. Look if the choice is correct, or give the answer in a plan |
 | … formulas have no result in the file | `no-result` | Open the workbook in Excel and save it again |
+| … has a control character, which no picture can show | `unseen-character` | Only for a file: CapViz takes the character away. Look if the name is correct |
 | … has more than one parent | `two-parents` | The message tells which one CapViz uses. Remove the other relation in your tool |
 | … and … contain each other | `parent-loop` | The message tells which one CapViz uses as the parent |
 | … got a parent from a view | `tree-from-view` | The tree comes from the boxes in a diagram. `tree-from-folder` is the same, with folders |

@@ -93,6 +93,7 @@ export const iris = defineView({
     )
     let a = -Math.PI / 2 + gapAngle / 2
     const names = []
+    const spots: { left: number; width: number; y: number }[] = []
     for (const d of domains) {
       const hue = c.color(d)
       const start = a
@@ -155,10 +156,20 @@ export const iris = defineView({
         ),
       )
       if (!named && !tight) {
-        const [x, y] = polar(cx, cy, R + 18, mid)
+        const [x, above] = polar(cx, cy, R + 18, mid)
+        const side = Math.cos(mid) < -0.2 ? -1 : Math.cos(mid) > 0.2 ? 1 : 0
+        const width = c.text.width(d.short, 14, 700)
+        const left = x + ((side - 1) / 2) * width
+        // At the top and at the bottom, two long names can meet. Then the second one goes away from the circle.
+        const out = above < cy ? -1 : 1
+        let y = above
+        for (const s of spots)
+          if (left < s.left + s.width + 10 && s.left < left + width + 10 && Math.abs(y - s.y) < 16)
+            y = s.y + out * 17
+        spots.push({ left, width, y })
         names.push(
           c.label(x, y + 4, d.short, 14, {
-            'text-anchor': Math.cos(mid) < -0.2 ? 'end' : Math.cos(mid) > 0.2 ? 'start' : 'middle',
+            'text-anchor': side < 0 ? 'end' : side ? 'start' : 'middle',
             'font-weight': 700,
             fill: c.tone(hue),
           }),
@@ -179,7 +190,7 @@ export const iris = defineView({
         'font-weight': 600,
         fill: '#FFFFFF',
       }),
-      c.label(cx, cy + core * 0.42, 'target ' + decimal(meanGoal), Math.max(10, core * 0.19), {
+      c.label(cx, cy + core * 0.42, 'target ' + decimal(meanGoal), Math.max(10, c.smallest, core * 0.19), {
         'text-anchor': 'middle',
         fill: '#C9DAE0',
       }),
@@ -214,7 +225,7 @@ export const iris = defineView({
     c.domainLegend()
     const wide = gaps.filter((q) => q.gap > 0)
     const largest = Math.max(0, ...wide.map((q) => q.gap))
-    // Two decimals on a short scale. The reader can then take one mean from the other, and gets the same number.
+    // Two decimals on a short scale. The difference is rounded at its end, so it can differ from that of the two numbers.
     const text = (v: number) => v.toFixed(high - low <= 10 ? 2 : 0)
     // Two means of different capabilities have no difference that says something.
     const all = allLevels(c.atlas)
@@ -225,7 +236,7 @@ export const iris = defineView({
       c.find(
         `The mean ${lower(now.label)} is ${text(meanNow)}, and the mean target is ${text(meanGoal)}.` +
           (same
-            ? ` The difference is ${text(Math.abs(+text(meanGoal) - +text(meanNow)))}.`
+            ? ` The difference is ${text(Math.abs(meanGoal - meanNow))}.`
             : ' Some capabilities have only one of the two values, so these means are not of the same ones.'),
       )
     if (hot.size)

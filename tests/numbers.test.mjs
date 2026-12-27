@@ -131,10 +131,16 @@ test('a picture hides no weak part of a group, at each level that it can show', 
   const seen = [3, 4, 5].map((level) => says(bank.with({ level }), 'spread'))
   assert.match(seen[0], /wide spread in 72 of the 90 groups/)
   assert.equal(new Set(seen).size, 1)
-  const money = [2, 3, 5].map(
-    (level) => /^\d+% of [^.]*below [\d.]+/.exec(says(bank.with({ level }), 'relief'))[0],
+  // A picture of a higher level tells first what its own blocks have. Then it tells the same as the lowest level.
+  const money = [2, 3, 5].map((level) =>
+    says(bank.with({ level }), 'relief').match(/\d+% of [^.]*below [\d.]+/g),
   )
-  assert.equal(new Set(money).size, 1)
+  assert.deepEqual(
+    money.map((m) => m.length),
+    [2, 2, 2],
+  )
+  assert.match(money[0][0], /in the 51 capabilities at level 2 where the mean maturity is below 3/)
+  assert.equal(new Set(money.map((m) => m.at(-1))).size, 1)
 })
 
 test('nobody says that a system has support when the model does not say it', () => {

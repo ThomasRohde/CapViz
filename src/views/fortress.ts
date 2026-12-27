@@ -95,7 +95,7 @@ export function floorOf(data: Data) {
     const values = data.atlas.leaves.flatMap((l) => m.of(l) ?? []).sort((a, b) => b - a)
     if (values.length < 20 || values.filter((v) => v >= wish).length >= values.length * 0.15) return wish
     // One decimal, so that the words tell the exact border.
-    const step = (m.high - m.low) / 40
+    const step = m.high - m.low < 10 ? 0.1 : (m.high - m.low) / 40
     return Math.floor(values[Math.floor(values.length / 4)] / step + 1e-6) * step
   })
 }
@@ -824,13 +824,15 @@ function report({ c, open, strong }: Field) {
   const floor = floorOf(c)
   const most = value.text(floor) + ' or more'
   // Few means are high, so a higher level can have a limit of its own. Then the sentence names it.
-  const work = floor < highFrom(value) - 1e-6 ? `work with an importance of ${most}` : 'important work'
+  const low = floor < highFrom(value) - 1e-6
+  const all = important(c).filter((l) => lead.of(l) !== undefined).length
+  const work = low ? `work with an importance of ${most}` : 'important work'
   const thin = lower(brief(lead)) + ' below ' + lead.text(c.range('limit'))
   if (open.length) {
     c.find(
       atLevel(
         c.atlas,
-        `A rival can break in at ${count(open.length, 'place')}, where ${work} has a ${thin}. ` +
+        `A rival can break in at ${low && open.length < all ? `${decimal(open.length)} of ${decimal(all)} places` : count(open.length, 'place')}, where ${work} has a ${thin}. ` +
           `${open.length > 1 ? 'The most open one is' : 'It is'} ${open[0].short}: ${facts(c, open[0])}.`,
       ),
       open,
@@ -853,7 +855,7 @@ function report({ c, open, strong }: Field) {
   tellInside(c)
   if (strong.length > 1)
     c.find(
-      'Of the important capabilities, ' +
+      `Of the ${low ? 'most ' : ''}important capabilities, ` +
         list([...new Set(strong.map((l) => l.short))].slice(0, 3)) +
         (new Set(strong.map((l) => l.short)).size > 1
           ? ' have the thickest walls.'

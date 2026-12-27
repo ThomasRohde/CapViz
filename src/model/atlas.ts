@@ -1,6 +1,7 @@
 import { colorOf, readBands } from './bands.js'
 import { guessRole, measureRoles, setRoles } from './roles.js'
 import { ModelError } from './types.js'
+import { visible } from './words.js'
 import type {
   Aggregate,
   AtlasInput,
@@ -19,10 +20,10 @@ import type {
 } from './types.js'
 
 const reserved = new Set(['id', 'name', 'short', 'description', 'children', 'collapsed'])
-const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}(-\d{2})?/.test(v)
-
 /** `2026-11`, without a day. */
-export const isMonth = (v: unknown) => /^\d{4}-\d{2}$/.test(String(v))
+export const isMonth = (v: unknown): v is string => /^\d{4}-\d{2}$/.test(String(v))
+/** `2026-11` or `2026-11-30`, at the start of a text. */
+export const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}(-\d{2})?/.test(v)
 
 /** Months since year 0, with days as a fraction. */
 export function toMonths(date: string) {
@@ -45,6 +46,11 @@ export interface AtlasOptions {
   root?: boolean
   /** The date of today, such as `2026-12-26`. A model without `asOf` counts its ages from this date. */
   now?: string
+  /**
+   * The places of some domains in the list of colours, by id. A model with only a part of another one keeps the colours
+   * of that one.
+   */
+  tones?: Readonly<Record<string, number>>
 }
 
 /** The value of today and the target of a node, from the same parts. */
@@ -100,7 +106,7 @@ function read(roots: readonly CapabilityInput[], issues: Issue[]) {
   const visit = (input: CapabilityInput, parent: Raw | null, path: string): Raw => {
     if (!input || typeof input !== 'object' || Array.isArray(input))
       throw new ModelError('invalid-capability', 'Expected a capability at ' + path)
-    const name = typeof input.name === 'string' ? input.name.trim() : ''
+    const name = typeof input.name === 'string' ? visible(input.name).trim() : ''
     if (!name) throw new ModelError('missing-name', 'The capability at ' + path + ' has no name')
     let id = typeof input.id === 'number' ? String(input.id) : input.id
     if (typeof id !== 'string' || !id.trim()) {
@@ -322,7 +328,14 @@ interface Base {
   made: Map<string, Atlas>
 }
 
-const keyOf = (o: AtlasOptions) => JSON.stringify([o.focus ?? null, o.level ?? 0, !!o.root, o.now ?? ''])
+const keyOf = (o: AtlasOptions) =>
+  JSON.stringify([
+    o.focus ?? null,
+    o.level ?? 0,
+    !!o.root,
+    o.now ?? '',
+    Object.entries(o.tones ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)),
+  ])
 
 function baseOf(input: AtlasInput): Base {
   const { model, roots: list } = rootsOf(input)
@@ -476,7 +489,7 @@ export class Atlas {
       return {
         id: r.id,
         name: r.name,
-        short: typeof short === 'string' && short.trim() ? short.trim() : r.name,
+        short: typeof short === 'string' && short.trim() ? visible(short).trim() : r.name,
         description: typeof r.input.description === 'string' ? r.input.description : undefined,
         depth,
         index: 0,
@@ -554,7 +567,7 @@ export class Atlas {
     // A domain that is itself a leaf has its index among the leaves, but its colour is that of a domain.
     this.domains.forEach((d, i) => {
       if (d.children.length) d.index = i
-      d.tone = i
+      d.tone = this.options.tones?.[d.id] ?? i
     })
     for (const n of [...this.nodes, ...this.groups]) n.tone = n.domain.tone
   }
@@ -1042,7 +1055,7 @@ export class Atlas {
 
   /** A date of a capability in months. From one month to another, both without a day, the age has only full months. */
   private moment(date: string) {
-    const late = isMonth(date) && isMonth(this.given) ? this.today() % 1 : 0
+    const late = isMonth(date) && isMonth(this.given ?? '') ? this.today() % 1 : 0
     return toMonths(date) + late
   }
 
@@ -1054,12 +1067,22 @@ export class Atlas {
   today() {
     return this.memo('today', () => {
       if (this.given) return dayNumber(this.given)
-      let last = 0
+      const day = this.latest()
+      return day ? toMonths(day) : 0
+    })
+  }
+
+  /** The latest date in the data. A root that is not in the picture has one too. */
+  latest(): string | undefined {
+    return this.memo('latest date', () => {
+      let [last, day]: [number, string | undefined] = [0, undefined]
       for (const m of this.measures.values())
         if (m.type === 'date')
-          for (const r of this.raw.values())
-            if (isDate(r.input[m.id])) last = Math.max(last, toMonths(r.input[m.id] as string))
-      return last
+          for (const { input } of this.raw.values()) {
+            const v = input[m.id]
+            if (isDate(v) && toMonths(v) > last) [last, day] = [toMonths(v), v]
+          }
+      return day
     })
   }
 

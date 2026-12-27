@@ -7,7 +7,7 @@ import type { Box, Point, Polygon } from '../scene/geometry.js'
 import { groundOf } from '../scene/theme.js'
 import { boxIn } from '../scene/voronoi.js'
 import { divideLand, island } from './land.js'
-import { lower } from './parts.js'
+import { belowZero, lower } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 
 /** Move boxes that cover each other up and down until they are apart. They stay in the drawing. */
@@ -262,13 +262,22 @@ export const territory = defineView({
       }
       if (side > 0) x = Math.min(x, c.width - w)
       if (side < 0) x = Math.max(x, w)
-      for (const s of spots)
-        if (
-          s.side === side &&
-          Math.abs(s.y - top) < tall + 4 &&
-          (side || Math.abs(s.x - x) < (s.w + w) / 2 + 12)
+      const near = (s: (typeof spots)[number], at = x) =>
+        s.side === side &&
+        Math.abs(s.y - top) < tall + 4 &&
+        (side !== 0 || Math.abs(s.x - at) < (s.w + w) / 2 + 14)
+      // Above and below the land, a name moves to the side of the other one. The edge of the picture is too near.
+      const beside = spots
+        .filter((s) => side === 0 && near(s))
+        .flatMap((s) => [-1, 1].map((k) => s.x + k * ((s.w + w) / 2 + 14)))
+        .filter(
+          (at) => at > w / 2 && at < c.width - w / 2 && !spots.some((s) => s.side === 0 && near(s, at)),
         )
-          top = s.y + (top >= s.y ? 1 : -1) * (tall + 4)
+        .sort((a, b) => Math.abs(a - x) - Math.abs(b - x))[0]
+      if (beside !== undefined) {
+        x = beside
+        for (let i = 0; i < 12 && !free(); i++) top += Math.sign(dy) * 3
+      } else for (const s of spots) if (near(s)) top = s.y + (top >= s.y ? 1 : -1) * (tall + 4)
       top = clamp(top, 0, c.height - tall)
       spots.push({ x, y: top, w, side })
       const anchor = side > 0 ? 'start' : side < 0 ? 'end' : 'middle'
@@ -323,7 +332,8 @@ export const territory = defineView({
         5,
       ) +
       '.'
-    if (leaves.length > 1)
+    const debt = belowZero(leaves, m)
+    if (leaves.length > 1 && !debt)
       c.find(
         c.findings.length ? most : atLevel(c.atlas, most),
         top.map((t) => t.l),
@@ -341,7 +351,7 @@ export const territory = defineView({
     for (const l of leaves) ground.set(l.domain, (ground.get(l.domain) ?? 0) + (m.of(l) ?? 0))
     const [first, second] = [...domains].sort((a, b) => ground.get(b)! - ground.get(a)!)
     const share = part(ground.get(first)!)
-    if (domains.length > 1 && ground.get(first) !== ground.get(second))
+    if (domains.length > 1 && !debt && ground.get(first) !== ground.get(second))
       c.find(`${first.name} is the largest country, with ${share} of the land.`, [first])
     else if (leaves.length === 1) c.find(`${leaves[0].short} has all of the land.`, leaves)
     c.legends.push({

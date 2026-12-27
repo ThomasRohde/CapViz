@@ -1,0 +1,1115 @@
+{
+  "about": [
+    "Questions of real people, with the views that are an acceptable answer. All views stand for the sample retail-bank, or for the sample in `model`.",
+    "`questions`: written before the first look at the words of the views. The even ones (0, 2, 4 ...) were used for tuning. Nobody looked at the odd ones, so they are a check.",
+    "`more`: written after the first tuning, in a more free language, and then used for tuning.",
+    "`fresh`: written last, and never used for tuning. This set tells best how well it works for a new question.",
+    "`seven`: written for the seven views of December 2026, before the first look at their words. The even ones were used for tuning, and the odd ones are a check.",
+    "`later`: 44 more for the same seven views, in other words. At the first look the first answer was correct for 26 of them, and 37 had it in the first three. Then they were used for tuning, so no question of these files is new to the words.",
+    "`none`: questions that no view answers. The even ones were used for tuning."
+  ],
+  "questions": [
+    { "who": "board", "ask": "Where are we weak?", "views": ["iris", "map", "ladders", "stadium"] },
+    {
+      "who": "board",
+      "ask": "What are we spending all this money on?",
+      "views": ["territory", "balance", "receipt"]
+    },
+    {
+      "who": "board",
+      "ask": "Is our money going to the right places?",
+      "views": ["mobile", "relief", "territory"]
+    },
+    {
+      "who": "board",
+      "ask": "What makes us different from our competitors?",
+      "views": ["sealevel", "fortress"]
+    },
+    { "who": "board", "ask": "Can a competitor beat us, and where?", "views": ["fortress", "sealevel"] },
+    {
+      "who": "board",
+      "ask": "Give me the whole business on one page",
+      "views": ["map", "wordmap", "deep"]
+    },
+    { "who": "board", "ask": "What does this company actually do?", "views": ["map", "wordmap", "deep"] },
+    {
+      "who": "board",
+      "ask": "What are our biggest operational risks?",
+      "views": ["outage", "shockwave", "ladders"]
+    },
+    {
+      "who": "board",
+      "ask": "How bad is it if our main system goes down?",
+      "views": ["outage", "shockwave", "bedrock"]
+    },
+    {
+      "who": "board",
+      "ask": "Are we investing in what matters most?",
+      "views": ["mobile", "eyes", "relief"]
+    },
+    {
+      "who": "board",
+      "ask": "When will we be where we want to be?",
+      "views": ["arrivals", "iris", "regatta"]
+    },
+    { "who": "board", "ask": "What happens if we sell a division?", "views": ["division"] },
+    { "who": "board", "ask": "What do we get if we merge with the other bank?", "views": ["zipper"] },
+    {
+      "who": "board",
+      "ask": "Which company has the better capabilities, ours or theirs?",
+      "views": ["zipper"]
+    },
+    {
+      "who": "board",
+      "ask": "How far are we from our goals?",
+      "views": ["iris", "arrivals", "chains", "regatta"]
+    },
+    { "who": "board", "ask": "What has changed since last year?", "views": ["redline"] },
+    { "who": "board", "ask": "What is new compared with the last board meeting?", "views": ["redline"] },
+    {
+      "who": "board",
+      "ask": "Where can we cut cost without hurting the business?",
+      "views": ["autumn", "balance", "relief"]
+    },
+    { "who": "board", "ask": "Are we ready for AI?", "views": ["circuit"] },
+    {
+      "who": "board",
+      "ask": "Which three things should we fix first?",
+      "views": ["ascent", "orchard", "ladders", "stadium"]
+    },
+    { "who": "board", "ask": "Show me where the money goes", "views": ["territory", "balance"] },
+    { "who": "board", "ask": "Who is responsible for what?", "views": ["patchwork", "map", "jugglers"] },
+    {
+      "who": "board",
+      "ask": "Are we good enough at the things that matter?",
+      "views": ["iris", "wordmap", "fortress"]
+    },
+    { "who": "board", "ask": "How much of this data can I believe?", "views": ["fog", "jigsaw"] },
+    {
+      "who": "board",
+      "ask": "Which business areas are too expensive?",
+      "views": ["territory", "relief", "balance"]
+    },
+    { "who": "board", "ask": "What will hurt us in the next six months?", "views": ["forecast"] },
+    {
+      "who": "finance",
+      "ask": "What does a home loan cost us?",
+      "views": ["receipt"],
+      "model": "retail-bank"
+    },
+    { "who": "finance", "ask": "Which capabilities cost the most?", "views": ["balance", "territory"] },
+    { "who": "finance", "ask": "Show spend by domain", "views": ["territory", "balance"] },
+    { "who": "finance", "ask": "What are the top ten cost drivers?", "views": ["balance", "territory"] },
+    { "who": "finance", "ask": "Where do we spend a lot and get little?", "views": ["relief", "mobile"] },
+    { "who": "finance", "ask": "What could we stop doing to save 10 million?", "views": ["autumn"] },
+    { "who": "finance", "ask": "Cost per product", "views": ["receipt"] },
+    { "who": "finance", "ask": "Which products are the most expensive to run?", "views": ["receipt"] },
+    { "who": "finance", "ask": "Are we underfunding our strategic capabilities?", "views": ["mobile"] },
+    { "who": "finance", "ask": "Does our budget match our priorities?", "views": ["mobile"] },
+    { "who": "finance", "ask": "How is the budget divided?", "views": ["territory", "balance"] },
+    { "who": "finance", "ask": "Where is the best return for a small investment?", "views": ["orchard"] },
+    { "who": "finance", "ask": "Any quick wins?", "views": ["orchard", "ascent"] },
+    {
+      "who": "finance",
+      "ask": "Which costs are shared between products?",
+      "views": ["receipt", "periodic"]
+    },
+    {
+      "who": "finance",
+      "ask": "What do we spend on risk and compliance?",
+      "views": ["territory", "balance"],
+      "model": "retail-bank"
+    },
+    { "who": "finance", "ask": "How much money sits in weak capabilities?", "views": ["relief"] },
+    {
+      "who": "finance",
+      "ask": "Is the spending concentrated in a few areas?",
+      "views": ["balance", "territory"]
+    },
+    {
+      "who": "finance",
+      "ask": "Which activities could be dropped because nobody needs them?",
+      "views": ["autumn"]
+    },
+    { "who": "finance", "ask": "What is the cost of each product?", "views": ["receipt"] },
+    {
+      "who": "finance",
+      "ask": "How is our staff distributed over the business?",
+      "views": ["territory", "balance"]
+    },
+    { "who": "finance", "ask": "Where can we save?", "views": ["autumn", "balance", "relief"] },
+    { "who": "finance", "ask": "Where does the IT money go?", "views": ["territory", "balance"] },
+    {
+      "who": "risk",
+      "ask": "What happens if the payment hub is down for 4 hours?",
+      "views": ["outage"],
+      "model": "retail-bank"
+    },
+    {
+      "who": "risk",
+      "ask": "What happens if Payment processing stops?",
+      "views": ["outage", "shockwave"],
+      "model": "retail-bank"
+    },
+    { "who": "risk", "ask": "Which single failure would stop the most?", "views": ["outage", "shockwave"] },
+    {
+      "who": "risk",
+      "ask": "What is our single point of failure?",
+      "views": ["outage", "shockwave", "bedrock"]
+    },
+    {
+      "who": "risk",
+      "ask": "How long can we survive without the data centre?",
+      "views": ["outage", "shockwave"]
+    },
+    {
+      "who": "risk",
+      "ask": "Who is affected when fraud monitoring stops?",
+      "views": ["shockwave", "outage"],
+      "model": "retail-bank"
+    },
+    {
+      "who": "risk",
+      "ask": "If we lose our cloud provider, what stops working?",
+      "views": ["outage", "bedrock", "shockwave"]
+    },
+    { "who": "risk", "ask": "How quickly does a failure spread?", "views": ["shockwave", "outage"] },
+    {
+      "who": "risk",
+      "ask": "Which capabilities go over their impact tolerance in an outage?",
+      "views": ["outage"]
+    },
+    {
+      "who": "risk",
+      "ask": "Which dependencies are critical?",
+      "views": ["contact", "shockwave", "outage", "freight"]
+    },
+    { "who": "risk", "ask": "Where do we have circular dependencies?", "views": ["clockwork"] },
+    { "who": "risk", "ask": "Are there deadlocks in our operating model?", "views": ["clockwork"] },
+    { "who": "risk", "ask": "Which assessments are out of date?", "views": ["fog"] },
+    { "who": "risk", "ask": "When was this last reviewed?", "views": ["fog"] },
+    { "who": "risk", "ask": "How old is this information?", "views": ["fog"] },
+    { "who": "risk", "ask": "Which systems are end of life?", "views": ["bedrock"] },
+    { "who": "risk", "ask": "What runs on old technology?", "views": ["bedrock"] },
+    {
+      "who": "risk",
+      "ask": "Which important things have a weak foundation?",
+      "views": ["ladders", "bedrock"]
+    },
+    { "who": "risk", "ask": "What strong parts depend on weak ones?", "views": ["ladders"] },
+    { "who": "risk", "ask": "Where are we vulnerable to competitors?", "views": ["fortress", "sealevel"] },
+    {
+      "who": "risk",
+      "ask": "What are the knock-on effects of a failure in credit assessment?",
+      "views": ["shockwave", "outage"],
+      "model": "retail-bank"
+    },
+    {
+      "who": "risk",
+      "ask": "Which functions are critical and what do they rely on?",
+      "views": ["outage", "compass", "bedrock"]
+    },
+    {
+      "who": "risk",
+      "ask": "What would a ransomware attack on the loan system do to us?",
+      "views": ["outage", "bedrock", "shockwave"],
+      "model": "retail-bank"
+    },
+    {
+      "who": "risk",
+      "ask": "Which supplier failure hurts most?",
+      "views": ["outage", "bedrock", "shockwave"]
+    },
+    { "who": "architect", "ask": "Show me our capability map", "views": ["map", "deep"] },
+    { "who": "architect", "ask": "Show all levels of the model", "views": ["deep", "map"] },
+    { "who": "architect", "ask": "Business capability model L1 to L3", "views": ["map", "deep"] },
+    { "who": "architect", "ask": "Heat map of maturity", "views": ["map", "spread", "deep"] },
+    {
+      "who": "architect",
+      "ask": "Which applications support which capabilities?",
+      "views": ["bedrock", "patchwork", "spectrum", "tenants"]
+    },
+    { "who": "architect", "ask": "Application landscape", "views": ["bedrock", "tenants"] },
+    { "who": "architect", "ask": "Which systems do the same thing?", "views": ["spectrum", "tenants"] },
+    { "who": "architect", "ask": "Where do we have duplicate work?", "views": ["spectrum", "patchwork"] },
+    {
+      "who": "architect",
+      "ask": "Do two departments do the same job?",
+      "views": ["spectrum", "patchwork"]
+    },
+    {
+      "who": "architect",
+      "ask": "Which capabilities depend on each other?",
+      "views": ["contact", "constellations", "compass", "freight"]
+    },
+    { "who": "architect", "ask": "Dependency matrix", "views": ["contact", "freight"] },
+    {
+      "who": "architect",
+      "ask": "Where would you split the organisation?",
+      "views": ["contact", "division"]
+    },
+    {
+      "who": "architect",
+      "ask": "Which teams should sit together?",
+      "views": ["constellations", "contact"]
+    },
+    {
+      "who": "architect",
+      "ask": "What are the hidden clusters in our model?",
+      "views": ["constellations", "contact"]
+    },
+    {
+      "who": "architect",
+      "ask": "What is connected to customer segmentation?",
+      "views": ["compass"],
+      "model": "retail-bank"
+    },
+    {
+      "who": "architect",
+      "ask": "What does pricing management need to work?",
+      "views": ["compass", "iceberg"],
+      "model": "retail-bank"
+    },
+    {
+      "who": "architect",
+      "ask": "What is upstream and downstream of credit assessment?",
+      "views": ["compass"],
+      "model": "retail-bank"
+    },
+    { "who": "architect", "ask": "What technology do we stand on?", "views": ["bedrock"] },
+    {
+      "who": "architect",
+      "ask": "Which building blocks are reused in many products?",
+      "views": ["periodic"]
+    },
+    {
+      "who": "architect",
+      "ask": "What is the home loan product made of?",
+      "views": ["periodic"],
+      "model": "retail-bank"
+    },
+    {
+      "who": "architect",
+      "ask": "Which capabilities does the everyday account use?",
+      "views": ["periodic", "receipt"],
+      "model": "retail-bank"
+    },
+    {
+      "who": "architect",
+      "ask": "Compare the current model with the previous version",
+      "views": ["redline"]
+    },
+    { "who": "architect", "ask": "What did we add and remove in this release?", "views": ["redline"] },
+    { "who": "architect", "ask": "Where do our projects overlap?", "views": ["loom"] },
+    { "who": "architect", "ask": "Which programmes touch the same capabilities?", "views": ["loom"] },
+    { "who": "architect", "ask": "Is there a project for every gap?", "views": ["eyes", "arrivals"] },
+    { "who": "architect", "ask": "What is not covered by any programme?", "views": ["eyes", "arrivals"] },
+    {
+      "who": "architect",
+      "ask": "Which system carries the most capabilities?",
+      "views": ["bedrock", "tenants"]
+    },
+    {
+      "who": "architect",
+      "ask": "Where can we consolidate applications?",
+      "views": ["spectrum", "bedrock", "tenants"]
+    },
+    {
+      "who": "architect",
+      "ask": "As-is versus target state",
+      "views": ["iris", "arrivals", "redline", "regatta"]
+    },
+    { "who": "architect", "ask": "Value stream view", "views": ["transit"] },
+    {
+      "who": "architect",
+      "ask": "Which capabilities support which value stream?",
+      "views": ["transit", "score"]
+    },
+    {
+      "who": "architect",
+      "ask": "Show the journey of buying a home through the bank",
+      "views": ["transit", "score", "pinball"],
+      "model": "retail-bank"
+    },
+    {
+      "who": "architect",
+      "ask": "End to end process for paying a bill",
+      "views": ["pinball", "transit", "score"],
+      "model": "retail-bank"
+    },
+    {
+      "who": "architect",
+      "ask": "How many handovers are there when a customer joins the bank?",
+      "views": ["pinball"],
+      "model": "retail-bank"
+    },
+    { "who": "architect", "ask": "Where do we have too many handoffs?", "views": ["pinball"] },
+    {
+      "who": "architect",
+      "ask": "How much back office work is behind the customer front?",
+      "views": ["iceberg"]
+    },
+    { "who": "architect", "ask": "What does the customer never see?", "views": ["iceberg"] },
+    { "who": "pmo", "ask": "Which projects run at the same time in the same area?", "views": ["loom"] },
+    { "who": "pmo", "ask": "Are we changing too much at once?", "views": ["loom", "forecast"] },
+    { "who": "pmo", "ask": "When is a good time to release?", "views": ["pulse"] },
+    { "who": "pmo", "ask": "When are we busiest?", "views": ["pulse"] },
+    { "who": "pmo", "ask": "Which month is quiet enough for a migration?", "views": ["pulse"] },
+    { "who": "pmo", "ask": "Where is the capacity problem?", "views": ["pulse", "forecast"] },
+    { "who": "pmo", "ask": "Which teams are overloaded?", "views": ["pulse", "forecast", "jugglers"] },
+    {
+      "who": "pmo",
+      "ask": "Who should I invite to the steering committee of the cloud move?",
+      "views": ["table"],
+      "model": "retail-bank"
+    },
+    {
+      "who": "pmo",
+      "ask": "Who are the stakeholders of digital onboarding?",
+      "views": ["table"],
+      "model": "retail-bank"
+    },
+    {
+      "who": "pmo",
+      "ask": "Which owners are affected by the core banking exit?",
+      "views": ["table"],
+      "model": "retail-bank"
+    },
+    { "who": "pmo", "ask": "When do we reach our target maturity?", "views": ["arrivals", "regatta"] },
+    { "who": "pmo", "ask": "Which improvements come too late?", "views": ["arrivals", "regatta"] },
+    {
+      "who": "pmo",
+      "ask": "What is the roadmap to our target state?",
+      "views": ["arrivals", "ascent", "regatta"]
+    },
+    { "who": "pmo", "ask": "In what order should we improve things?", "views": ["ascent"] },
+    {
+      "who": "pmo",
+      "ask": "What must happen before we can improve credit assessment?",
+      "views": ["ascent"],
+      "model": "retail-bank"
+    },
+    { "who": "pmo", "ask": "What are the prerequisites for better quality?", "views": ["ascent"] },
+    { "who": "pmo", "ask": "Which gaps have no project?", "views": ["eyes"] },
+    { "who": "pmo", "ask": "Which important gaps are ignored?", "views": ["eyes"] },
+    { "who": "pmo", "ask": "What gives the most value for little effort?", "views": ["orchard"] },
+    { "who": "pmo", "ask": "Where do we expect problems next quarter?", "views": ["forecast"] },
+    {
+      "who": "pmo",
+      "ask": "Which areas will be under pressure in the autumn?",
+      "views": ["forecast", "pulse"]
+    },
+    { "who": "pmo", "ask": "How does the programme affect the organisation?", "views": ["table", "loom"] },
+    { "who": "pmo", "ask": "Low-hanging fruit", "views": ["orchard"] },
+    { "who": "cio", "ask": "Which systems are we most dependent on?", "views": ["bedrock", "outage"] },
+    { "who": "cio", "ask": "What can we automate?", "views": ["circuit"] },
+    { "who": "cio", "ask": "Where would a chatbot help?", "views": ["circuit"] },
+    { "who": "cio", "ask": "Where can machine learning replace manual work?", "views": ["circuit"] },
+    { "who": "cio", "ask": "Are our processes mature enough for AI agents?", "views": ["circuit"] },
+    { "who": "cio", "ask": "What must be in place before we use AI?", "views": ["circuit", "ascent"] },
+    { "who": "cio", "ask": "Which legacy systems should we replace first?", "views": ["bedrock"] },
+    { "who": "cio", "ask": "Can we switch off the mainframe?", "views": ["bedrock", "outage"] },
+    {
+      "who": "cio",
+      "ask": "What breaks if we turn off the loan system?",
+      "views": ["outage", "bedrock"],
+      "model": "retail-bank"
+    },
+    {
+      "who": "cio",
+      "ask": "Who uses the risk engine?",
+      "views": ["bedrock", "spectrum", "outage", "tenants"],
+      "model": "retail-bank"
+    },
+    {
+      "who": "cio",
+      "ask": "How good is Technology and data?",
+      "views": ["iris", "map", "garden"],
+      "model": "retail-bank"
+    },
+    {
+      "who": "cio",
+      "ask": "Where are people the bottleneck and where is it technology?",
+      "views": ["garden"]
+    },
+    { "who": "cio", "ask": "Is it people, process or technology that holds us back?", "views": ["garden"] },
+    { "who": "cio", "ask": "What is the weakest aspect in each area?", "views": ["garden"] },
+    { "who": "cio", "ask": "Do we have a skills problem or a system problem?", "views": ["garden"] },
+    { "who": "manager", "ask": "Who owns what?", "views": ["patchwork", "map", "jugglers"] },
+    { "who": "manager", "ask": "Which department does what?", "views": ["patchwork", "map"] },
+    { "who": "manager", "ask": "Which capabilities have more than one owner?", "views": ["patchwork"] },
+    {
+      "who": "manager",
+      "ask": "How is work shared between the departments?",
+      "views": ["patchwork", "spectrum"]
+    },
+    { "who": "manager", "ask": "Is the average hiding something?", "views": ["spread"] },
+    {
+      "who": "manager",
+      "ask": "Which areas have both very good and very bad capabilities?",
+      "views": ["spread"]
+    },
+    { "who": "manager", "ask": "How much do the maturity scores vary in each group?", "views": ["spread"] },
+    { "who": "manager", "ask": "Distribution of maturity", "views": ["spread"] },
+    { "who": "manager", "ask": "Where do teams wait for each other?", "views": ["clockwork", "pinball"] },
+    {
+      "who": "manager",
+      "ask": "Why does it take so long to open an account?",
+      "views": ["pinball", "clockwork", "score"]
+    },
+    {
+      "who": "manager",
+      "ask": "Which departments work together on a home loan?",
+      "views": ["pinball", "score", "transit"],
+      "model": "retail-bank"
+    },
+    {
+      "who": "manager",
+      "ask": "Who does what, and when, when a customer reports a claim?",
+      "views": ["score", "pinball"],
+      "model": "insurer"
+    },
+    { "who": "manager", "ask": "When does each department act in the journey?", "views": ["score"] },
+    {
+      "who": "manager",
+      "ask": "Where do customers get stuck in the journey?",
+      "views": ["transit", "pinball"]
+    },
+    { "who": "manager", "ask": "Which step of the customer journey is weak?", "views": ["transit"] },
+    { "who": "manager", "ask": "Which capability is used by most journeys?", "views": ["transit"] },
+    { "who": "strategy", "ask": "Which of the two companies does this better?", "views": ["zipper"] },
+    { "who": "strategy", "ask": "Which ways of working do we keep after the merger?", "views": ["zipper"] },
+    {
+      "who": "strategy",
+      "ask": "What do we have to separate if we sell the claims unit?",
+      "views": ["division"],
+      "model": "insurer"
+    },
+    {
+      "who": "strategy",
+      "ask": "What happens if we outsource customer service?",
+      "views": ["division", "compass"],
+      "model": "retail-bank"
+    },
+    { "who": "strategy", "ask": "Carve-out of the payments business", "views": ["division"] },
+    { "who": "strategy", "ask": "Where are we ahead of the market?", "views": ["sealevel", "fortress"] },
+    {
+      "who": "strategy",
+      "ask": "Which advantages will disappear when everyone catches up?",
+      "views": ["sealevel"]
+    },
+    { "who": "strategy", "ask": "What is our competitive advantage?", "views": ["sealevel", "fortress"] },
+    {
+      "who": "strategy",
+      "ask": "Where should we invest?",
+      "views": ["orchard", "mobile", "relief", "stadium"]
+    },
+    { "who": "strategy", "ask": "Where are the gaps?", "views": ["iris", "eyes", "orchard"] },
+    { "who": "strategy", "ask": "What are our strategic priorities?", "views": ["wordmap", "mobile"] },
+    { "who": "strategy", "ask": "Explain the company to a new employee", "views": ["map", "wordmap"] },
+    {
+      "who": "strategy",
+      "ask": "Something I can print as a big poster",
+      "views": ["deep", "map", "wordmap"]
+    },
+    { "who": "strategy", "ask": "What could we stop doing?", "views": ["autumn"] },
+    {
+      "who": "strategy",
+      "ask": "Which capabilities are expensive and not important?",
+      "views": ["autumn", "relief", "mobile"]
+    },
+    {
+      "who": "strategy",
+      "ask": "Which things are important but weak?",
+      "views": ["fortress", "iris", "wordmap", "stadium"]
+    },
+    {
+      "who": "strategy",
+      "ask": "Which journeys touch customer onboarding?",
+      "views": ["transit", "compass"]
+    },
+    { "who": "strategy", "ask": "What do our products have in common?", "views": ["periodic", "spectrum"] },
+    {
+      "who": "clinic",
+      "ask": "What happens to the hospital if the patient record is offline for 2 hours?",
+      "views": ["outage"],
+      "model": "city-hospital"
+    },
+    {
+      "who": "clinic",
+      "ask": "Which sites do the same work?",
+      "views": ["spectrum", "patchwork"],
+      "model": "city-hospital"
+    },
+    {
+      "who": "clinic",
+      "ask": "What stops if bed allocation fails?",
+      "views": ["outage", "shockwave"],
+      "model": "city-hospital"
+    },
+    {
+      "who": "clinic",
+      "ask": "Who must be in the room for the new patient record project?",
+      "views": ["table"],
+      "model": "city-hospital"
+    },
+    {
+      "who": "clinic",
+      "ask": "Which part of the hospital costs the most?",
+      "views": ["territory", "balance"],
+      "model": "city-hospital"
+    },
+    {
+      "who": "clinic",
+      "ask": "How does a hip fracture patient move through the hospital?",
+      "views": ["transit", "score", "pinball"],
+      "model": "city-hospital"
+    },
+    {
+      "who": "grid",
+      "ask": "What stops when the control centre is lost for half a day?",
+      "views": ["outage", "shockwave"],
+      "model": "electricity-grid"
+    },
+    {
+      "who": "grid",
+      "ask": "How ready are we to let AI plan the grid?",
+      "views": ["circuit"],
+      "model": "electricity-grid"
+    },
+    {
+      "who": "insurer",
+      "ask": "How long until a claim is hurt when the price engine is gone?",
+      "views": ["outage", "shockwave"],
+      "model": "insurer"
+    },
+    {
+      "who": "insurer",
+      "ask": "How do we compare with the partner insurer?",
+      "views": ["zipper"],
+      "model": "insurer"
+    },
+    {
+      "who": "insurer",
+      "ask": "Which products share the same capabilities?",
+      "views": ["periodic", "spectrum"],
+      "model": "insurer"
+    },
+    {
+      "who": "insurer",
+      "ask": "Where do Storm ready and Fraud models collide?",
+      "views": ["loom"],
+      "model": "insurer"
+    },
+    {
+      "who": "shop",
+      "ask": "What does it cost to sell furniture?",
+      "views": ["receipt"],
+      "model": "online-retailer"
+    },
+    {
+      "who": "shop",
+      "ask": "How good is stock and warehouse compared with the target?",
+      "views": ["iris"],
+      "model": "online-retailer"
+    },
+    { "who": "shop", "ask": "When is the warehouse busy?", "views": ["pulse"], "model": "online-retailer" },
+    {
+      "who": "shop",
+      "ask": "Where will the sale week give us trouble?",
+      "views": ["forecast", "pulse"],
+      "model": "online-retailer"
+    },
+    {
+      "who": "airline",
+      "ask": "Which owner spends the most?",
+      "views": ["patchwork", "territory", "balance", "jugglers"],
+      "model": "airline"
+    },
+    {
+      "who": "airline",
+      "ask": "What needs demand forecasting?",
+      "views": ["compass", "shockwave"],
+      "model": "airline"
+    },
+    {
+      "who": "airline",
+      "ask": "How far is network planning from its target?",
+      "views": ["iris"],
+      "model": "airline"
+    },
+    {
+      "who": "typing",
+      "ask": "What are our most expensve capabilities?",
+      "views": ["balance", "territory"]
+    },
+    { "who": "typing", "ask": "Who is responsable for the work?", "views": ["patchwork", "map"] },
+    {
+      "who": "typing",
+      "ask": "which dependancies are the most critcal",
+      "views": ["contact", "shockwave", "outage"]
+    },
+    {
+      "who": "typing",
+      "ask": "what hapens if the paymnt hub stops",
+      "views": ["outage", "shockwave"],
+      "model": "retail-bank"
+    },
+    { "who": "typing", "ask": "compettitors", "views": ["fortress", "sealevel"] },
+    { "who": "typing", "ask": "how matur are our capabilites", "views": ["map", "iris", "spread"] },
+    { "who": "typing", "ask": "show me the diference with the previos version", "views": ["redline"] },
+    { "who": "typing", "ask": "automatization", "views": ["circuit"] },
+    { "who": "short", "ask": "cost", "views": ["territory", "balance", "receipt"] },
+    { "who": "short", "ask": "gaps?", "views": ["iris", "eyes", "orchard"] },
+    { "who": "short", "ask": "maturity", "views": ["map", "iris", "spread"] },
+    { "who": "short", "ask": "owners", "views": ["patchwork", "map", "jugglers"] },
+    { "who": "short", "ask": "dependencies", "views": ["contact", "compass", "shockwave", "freight"] },
+    { "who": "short", "ask": "AI", "views": ["circuit"] },
+    { "who": "short", "ask": "roadmap", "views": ["arrivals", "ascent", "loom", "regatta"] },
+    { "who": "short", "ask": "merger", "views": ["zipper"] },
+    { "who": "short", "ask": "outage", "views": ["outage", "shockwave"] },
+    { "who": "short", "ask": "budget", "views": ["territory", "mobile", "balance"] },
+    { "who": "short", "ask": "duplicates", "views": ["spectrum", "patchwork", "tenants"] },
+    { "who": "short", "ask": "customer journey", "views": ["transit", "score", "pinball"] },
+    { "who": "short", "ask": "IT systems", "views": ["bedrock", "tenants"] },
+    { "who": "short", "ask": "what if", "views": ["outage", "shockwave"] },
+    { "who": "short", "ask": "strengths and weaknesses", "views": ["iris", "garden", "ladders"] },
+    { "who": "short", "ask": "priorities", "views": ["ascent", "orchard", "wordmap", "stadium"] }
+  ],
+  "more": [
+    { "ask": "How healthy is our organisation overall?", "views": ["iris", "map", "spread"] },
+    {
+      "ask": "Our CFO wants to know which departments eat the most budget",
+      "views": ["territory", "balance", "patchwork"]
+    },
+    { "ask": "I need to show the audit committee which numbers are too old", "views": ["fog"] },
+    { "ask": "Which capabilities would hurt most if they failed?", "views": ["outage", "shockwave"] },
+    { "ask": "Can we live without the mainframe for a day?", "views": ["outage", "bedrock"] },
+    { "ask": "We are buying a smaller competitor, what do we keep?", "views": ["zipper"] },
+    { "ask": "Are two teams building the same thing?", "views": ["spectrum", "patchwork", "loom"] },
+    { "ask": "Where is the money wasted?", "views": ["relief", "autumn", "mobile"] },
+    {
+      "ask": "Give me three things we can improve before summer",
+      "views": ["orchard", "ascent", "stadium"]
+    },
+    {
+      "ask": "Which part of the business is the most fragile?",
+      "views": ["outage", "ladders", "shockwave"]
+    },
+    { "ask": "What should we stop funding?", "views": ["autumn"] },
+    { "ask": "What is our weakest link?", "views": ["ladders", "chains"] },
+    { "ask": "Who else is working on onboarding?", "views": ["loom", "table", "patchwork"] },
+    { "ask": "Which projects will not deliver on time?", "views": ["arrivals"] },
+    { "ask": "Are our projects aimed at the right gaps?", "views": ["eyes"] },
+    { "ask": "How do we compare with the market leader?", "views": ["sealevel", "fortress"] },
+    { "ask": "What would the regulator ask about resilience?", "views": ["outage", "shockwave"] },
+    { "ask": "Which suppliers do we rely on?", "views": ["bedrock", "compass", "outage"] },
+    {
+      "ask": "Is there somebody in charge of each capability?",
+      "views": ["patchwork", "map", "jugglers", "jigsaw"]
+    },
+    {
+      "ask": "Do we spend too much on things that do not matter?",
+      "views": ["mobile", "autumn", "relief"]
+    },
+    { "ask": "How is money allocated against priorities?", "views": ["mobile"] },
+    { "ask": "Which gaps should we close first?", "views": ["ascent", "orchard", "eyes", "stadium"] },
+    { "ask": "Which processes could a robot do?", "views": ["circuit"] },
+    { "ask": "What does the customer actually notice?", "views": ["iceberg"] },
+    { "ask": "How much of our work is internal?", "views": ["iceberg"] },
+    { "ask": "Who has to approve this change?", "views": ["table"] },
+    { "ask": "Which release window is the safest?", "views": ["pulse"] },
+    { "ask": "What did the last reorganisation change?", "views": ["redline"] },
+    { "ask": "Can I see the model from last month next to this one?", "views": ["redline"] },
+    {
+      "ask": "Which teams are most dependent on each other?",
+      "views": ["contact", "constellations", "freight"]
+    },
+    { "ask": "How do we cut the organisation into independent parts?", "views": ["contact", "division"] },
+    { "ask": "Where do we lose time between departments?", "views": ["pinball", "clockwork", "score"] },
+    { "ask": "Too many people are involved in one order", "views": ["pinball"] },
+    { "ask": "What is the longest chain of improvements?", "views": ["ascent"] },
+    { "ask": "Which capability needs the most others?", "views": ["contact", "compass", "shockwave"] },
+    { "ask": "Is our data trustworthy?", "views": ["fog", "jigsaw"] },
+    { "ask": "Which services are unprofitable?", "views": ["receipt"] },
+    { "ask": "What share of the budget goes to the largest areas?", "views": ["balance", "territory"] },
+    { "ask": "Do our best capabilities get the most money?", "views": ["relief", "mobile"] },
+    { "ask": "Which old applications must we retire?", "views": ["bedrock"] },
+    { "ask": "What are the consequences of a cyber attack?", "views": ["outage", "shockwave"] },
+    { "ask": "Will we be overloaded in spring?", "views": ["forecast", "pulse"] },
+    { "ask": "How many programmes hit the same department?", "views": ["loom"] },
+    { "ask": "What are people working on right now?", "views": ["loom"] },
+    { "ask": "What does success look like in two years?", "views": ["iris", "arrivals", "regatta"] },
+    { "ask": "Are the skills there or is it the tools?", "views": ["garden"] },
+    { "ask": "How consistent is our maturity within each domain?", "views": ["spread"] },
+    { "ask": "Tell me in one slide what matters", "views": ["wordmap", "map"] },
+    { "ask": "What are the main components of our products?", "views": ["periodic"] },
+    { "ask": "Which capabilities are commodities?", "views": ["sealevel"] },
+    { "ask": "What would we need to rebuild if we sell the retail arm?", "views": ["division"] },
+    {
+      "ask": "Who touches the customer order from start to end?",
+      "views": ["score", "pinball", "transit"]
+    },
+    { "ask": "Which bottlenecks slow down our customers?", "views": ["transit", "pinball"] },
+    { "ask": "How long until everything works again?", "views": ["outage"] },
+    { "ask": "List every capability in the bank", "views": ["deep", "map"] },
+    { "ask": "Search for a capability in a large model", "views": ["deep"] },
+    { "ask": "Which areas are ahead and which are behind?", "views": ["iris", "map", "spread"] },
+    { "ask": "Where do we get the most bang for the buck?", "views": ["orchard", "relief"] },
+    { "ask": "What improvements have no owner?", "views": ["eyes"] },
+    { "ask": "What blocks what?", "views": ["clockwork", "ascent"] },
+    {
+      "ask": "Which department is responsible for the most capabilities?",
+      "views": ["patchwork", "map", "jugglers"]
+    },
+    { "ask": "Show me the biggest risks to our transformation", "views": ["loom", "forecast", "ladders"] },
+    { "ask": "Where do we depend on a single system?", "views": ["bedrock", "outage"] },
+    { "ask": "How complex are our dependencies?", "views": ["contact", "freight"] },
+    { "ask": "Which capabilities are used by all products?", "views": ["periodic", "transit"] },
+    { "ask": "How much could we save by simplifying?", "views": ["autumn", "spectrum"] },
+    { "ask": "Where are we overinvesting?", "views": ["mobile", "relief"] },
+    { "ask": "Which capabilities get too little money?", "views": ["mobile"] },
+    { "ask": "What will the merger duplicate?", "views": ["zipper", "spectrum"] },
+    { "ask": "When will the gaps be closed?", "views": ["arrivals", "regatta"] },
+    { "ask": "How do the domains work together?", "views": ["contact", "constellations", "freight"] },
+    { "ask": "What does it take to serve one customer?", "views": ["iceberg", "transit"] },
+    { "ask": "Which capabilities have not been assessed this year?", "views": ["fog"] },
+    { "ask": "Is the plan realistic?", "views": ["arrivals", "forecast", "loom", "regatta"] },
+    { "ask": "What do we need to fix to be ready for AI?", "views": ["circuit"] },
+    { "ask": "Why is IT so expensive?", "views": ["iceberg", "territory"] },
+    { "ask": "Which old systems support important capabilities?", "views": ["bedrock"] },
+    { "ask": "Cost versus quality", "views": ["relief"] },
+    { "ask": "Importance versus maturity", "views": ["fortress", "iris", "wordmap"] },
+    { "ask": "Impact versus effort", "views": ["orchard"] }
+  ],
+  "fresh": [
+    { "ask": "Where should the next euro go?", "views": ["orchard", "mobile", "relief"] },
+    { "ask": "I have ten minutes with the CEO, which picture do I show?", "views": ["map", "wordmap"] },
+    { "ask": "Which of our skills would a competitor envy?", "views": ["sealevel", "fortress"] },
+    { "ask": "Our auditors say our assessments are stale, is that true?", "views": ["fog"] },
+    {
+      "ask": "Could a flood in one building take down the whole company?",
+      "views": ["outage", "shockwave"]
+    },
+    { "ask": "How do I explain to a new colleague what we do here?", "views": ["map", "wordmap"] },
+    {
+      "ask": "Which teams will be affected by the new core banking platform?",
+      "views": ["table", "loom", "bedrock"]
+    },
+    {
+      "ask": "Is there a pattern in who works with whom?",
+      "views": ["constellations", "contact", "freight"]
+    },
+    {
+      "ask": "What is the damage if our cloud vendor goes bankrupt?",
+      "views": ["outage", "bedrock", "shockwave"]
+    },
+    {
+      "ask": "How do I split the IT department in two without breaking things?",
+      "views": ["contact", "division"]
+    },
+    {
+      "ask": "Which parts of the company never talk to each other?",
+      "views": ["contact", "constellations"]
+    },
+    { "ask": "Who can sign off a change in pricing?", "views": ["table", "patchwork"] },
+    {
+      "ask": "How many departments does a loan application pass through?",
+      "views": ["pinball", "score", "transit"]
+    },
+    {
+      "ask": "Are we paying twice for the same thing?",
+      "views": ["spectrum", "patchwork", "receipt", "tenants"]
+    },
+    { "ask": "Which tools could we get rid of?", "views": ["spectrum", "bedrock", "autumn", "tenants"] },
+    { "ask": "Is my department better or worse than the others?", "views": ["map", "iris", "spread"] },
+    { "ask": "Which capabilities did we rate too high?", "views": ["fog", "spread"] },
+    {
+      "ask": "What is holding back our digital transformation?",
+      "views": ["garden", "ascent", "ladders", "chains"]
+    },
+    { "ask": "What did we promise to finish this year?", "views": ["arrivals", "loom"] },
+    {
+      "ask": "Do we have enough hands for all these projects in November?",
+      "views": ["forecast", "pulse"]
+    },
+    { "ask": "Which weeks should we avoid for go-live?", "views": ["pulse"] },
+    { "ask": "Show the money behind each product", "views": ["receipt"] },
+    { "ask": "Which products lose money because of shared costs?", "views": ["receipt"] },
+    { "ask": "How much do we spend on keeping the lights on?", "views": ["territory", "balance"] },
+    { "ask": "What is the cheapest way to become better?", "views": ["orchard"] },
+    { "ask": "Where can we shrink the budget by ten percent?", "views": ["autumn", "balance"] },
+    { "ask": "Which capabilities are nice to have?", "views": ["autumn"] },
+    { "ask": "What are the crown jewels of the company?", "views": ["sealevel", "fortress", "wordmap"] },
+    { "ask": "Where will the market overtake us?", "views": ["sealevel", "fortress"] },
+    { "ask": "Could a startup steal our customers?", "views": ["fortress", "sealevel"] },
+    { "ask": "What are we not doing about our weaknesses?", "views": ["eyes"] },
+    { "ask": "Is somebody fixing the data quality problem?", "views": ["eyes", "arrivals", "loom"] },
+    { "ask": "Which problems have nobody's name on them?", "views": ["eyes", "patchwork", "jugglers"] },
+    {
+      "ask": "Are there any surprises hiding behind the green boxes?",
+      "views": ["spread", "fog", "ladders"]
+    },
+    {
+      "ask": "Which weak spots sit under our most important services?",
+      "views": ["ladders", "bedrock", "fortress"]
+    },
+    { "ask": "What is the domino effect of a payroll failure?", "views": ["shockwave", "outage"] },
+    { "ask": "How long before customers notice an outage?", "views": ["shockwave", "outage"] },
+    { "ask": "Can we recover within a day?", "views": ["outage"] },
+    {
+      "ask": "Which capability has the most neighbours?",
+      "views": ["compass", "contact", "constellations"]
+    },
+    { "ask": "What feeds into credit decisions?", "views": ["compass"] },
+    { "ask": "Which teams are stuck because of another team?", "views": ["clockwork", "ascent"] },
+    { "ask": "What do both companies already do well?", "views": ["zipper"] },
+    { "ask": "Which of the two banks has the better risk management?", "views": ["zipper"] },
+    { "ask": "What would stay behind if we spin off the insurance arm?", "views": ["division"] },
+    { "ask": "Is it better to outsource or keep payroll?", "views": ["autumn", "sealevel", "division"] },
+    { "ask": "Which jobs will disappear because of AI?", "views": ["circuit"] },
+    { "ask": "Where is a human still needed?", "views": ["circuit"] },
+    { "ask": "Compare January with today", "views": ["redline"] },
+    { "ask": "Was anything deleted by mistake?", "views": ["redline"] },
+    { "ask": "Did somebody move capabilities to another domain?", "views": ["redline"] },
+    { "ask": "How does an order travel through the company?", "views": ["transit", "pinball", "score"] },
+    { "ask": "Which step do all our customers go through?", "views": ["transit"] },
+    { "ask": "What happens on day one of a new customer?", "views": ["score", "transit"] },
+    { "ask": "Where does the customer have to wait?", "views": ["score", "pinball", "transit"] },
+    { "ask": "What is the invisible work in our bank?", "views": ["iceberg"] },
+    { "ask": "Which support functions exist only for regulators?", "views": ["iceberg"] },
+    { "ask": "Draw the whole hierarchy", "views": ["deep", "map"] },
+    { "ask": "Where in the model do I find cash management?", "views": ["deep", "compass", "map"] },
+    { "ask": "Which applications are close to retirement?", "views": ["bedrock"] },
+    { "ask": "What depends on the data warehouse?", "views": ["bedrock", "outage", "compass"] },
+    { "ask": "How balanced is our portfolio?", "views": ["mobile"] },
+    { "ask": "Which domain has the most capabilities?", "views": ["map", "deep"] },
+    { "ask": "Is the plan too ambitious?", "views": ["forecast", "loom", "arrivals"] },
+    {
+      "ask": "What should be on the roadmap for next year?",
+      "views": ["ascent", "orchard", "eyes", "stadium"]
+    },
+    { "ask": "Why do we need that programme?", "views": ["eyes", "table", "loom"] },
+    { "ask": "Red and green overview per department", "views": ["map", "iris", "patchwork"] },
+    { "ask": "Rank our capabilities from worst to best", "views": ["ladders", "iris", "map", "stadium"] },
+    { "ask": "Maturity per owner", "views": ["patchwork", "map", "iris", "jugglers"] },
+    { "ask": "Complexity", "views": ["contact", "constellations"] },
+    { "ask": "Handovers", "views": ["pinball"] }
+  ],
+  "none": [
+    "What is our revenue?",
+    "Who is the best employee?",
+    "hello",
+    "What is the weather tomorrow?",
+    "How many customers do we have?",
+    "When is the next board meeting?",
+    "What is the share price?",
+    "Tell me a joke",
+    "What are our sales figures for the third quarter?",
+    "thank you",
+    "asdf qwer zxcv",
+    "How do I reset my password?",
+    "Which customers are leaving us?",
+    "What is the capital of France?",
+    "test",
+    "42",
+    "How satisfied are our employees?",
+    "Which bank is the largest in Europe?",
+    "Can you write an email to Anna?",
+    "What is for lunch?",
+    "How much profit did we make last year?",
+    "Who won the football match?",
+    "What is the interest rate of the central bank?",
+    "Please translate this into Danish"
+  ],
+  "seven": [
+    { "who": "cio", "ask": "Which systems do the same job?", "views": ["tenants", "spectrum"] },
+    {
+      "who": "cio",
+      "ask": "How many applications does each capability have?",
+      "views": ["tenants", "bedrock"]
+    },
+    {
+      "who": "architect",
+      "ask": "Where do we have too many applications?",
+      "views": ["tenants", "bedrock", "spectrum"]
+    },
+    {
+      "who": "architect",
+      "ask": "Which capabilities have no system at all?",
+      "views": ["tenants", "jugglers", "jigsaw"]
+    },
+    {
+      "who": "cio",
+      "ask": "Which work runs on five different tools?",
+      "views": ["tenants", "bedrock", "spectrum"]
+    },
+    {
+      "who": "cio",
+      "ask": "Give me a list of the systems behind each capability",
+      "views": ["tenants", "bedrock"]
+    },
+    { "who": "architect", "ask": "Which applications overlap?", "views": ["tenants", "spectrum"] },
+    { "who": "board", "ask": "Who has too much on their plate?", "views": ["jugglers"] },
+    {
+      "who": "manager",
+      "ask": "Which owner has the most to look after?",
+      "views": ["jugglers", "patchwork"]
+    },
+    { "who": "manager", "ask": "What does nobody own?", "views": ["jugglers", "jigsaw", "patchwork"] },
+    {
+      "who": "board",
+      "ask": "Is the work shared fairly between the owners?",
+      "views": ["jugglers", "patchwork"]
+    },
+    { "who": "manager", "ask": "Which manager carries too many weak capabilities?", "views": ["jugglers"] },
+    { "who": "board", "ask": "Who would we miss the most if they left?", "views": ["jugglers"] },
+    { "who": "board", "ask": "Where do I start?", "views": ["stadium", "ascent", "orchard"] },
+    {
+      "who": "board",
+      "ask": "What are the ten things that need our attention most?",
+      "views": ["stadium"]
+    },
+    { "who": "manager", "ask": "Which capabilities are the most urgent?", "views": ["stadium", "ascent"] },
+    {
+      "who": "board",
+      "ask": "What should keep me awake at night?",
+      "views": ["stadium", "outage", "forecast"]
+    },
+    {
+      "who": "manager",
+      "ask": "Give me a shortlist of the worst capabilities",
+      "views": ["stadium", "ladders"]
+    },
+    {
+      "who": "board",
+      "ask": "Out of three thousand capabilities, which ones deserve a closer look?",
+      "views": ["stadium"]
+    },
+    {
+      "who": "manager",
+      "ask": "Which weak capabilities are important and have a large gap?",
+      "views": ["stadium", "fortress", "iris"]
+    },
+    { "who": "architect", "ask": "What do we not know?", "views": ["jigsaw", "fog"] },
+    { "who": "architect", "ask": "Which data is missing?", "views": ["jigsaw"] },
+    { "who": "architect", "ask": "How complete is our model?", "views": ["jigsaw"] },
+    { "who": "architect", "ask": "Where are the blanks in the data?", "views": ["jigsaw"] },
+    { "who": "board", "ask": "How many capabilities have no maturity score?", "views": ["jigsaw"] },
+    { "who": "architect", "ask": "What must we still collect before the workshop?", "views": ["jigsaw"] },
+    { "who": "board", "ask": "Which goal is at risk?", "views": ["chains"] },
+    {
+      "who": "board",
+      "ask": "Can we reach our strategic goals with what we have?",
+      "views": ["chains", "iris", "arrivals"]
+    },
+    { "who": "board", "ask": "Which capability puts our growth objective in danger?", "views": ["chains"] },
+    { "who": "board", "ask": "What do we need for each of our objectives?", "views": ["chains"] },
+    { "who": "manager", "ask": "Which OKR depends on a weak capability?", "views": ["chains"] },
+    { "who": "board", "ask": "Which strategic objective will we miss?", "views": ["chains"] },
+    { "who": "architect", "ask": "Show me a list of all dependencies", "views": ["freight", "contact"] },
+    {
+      "who": "architect",
+      "ask": "Which capability is the most connected?",
+      "views": ["freight", "compass", "contact", "constellations"]
+    },
+    { "who": "cio", "ask": "Which system is most connected?", "views": ["bedrock", "tenants", "jugglers"] },
+    {
+      "who": "architect",
+      "ask": "Give me the dependencies between the domains with their names",
+      "views": ["freight", "contact"]
+    },
+    { "who": "architect", "ask": "Who delivers to whom?", "views": ["freight", "contact"] },
+    { "who": "architect", "ask": "Matrix of who depends on whom", "views": ["freight", "contact"] },
+    {
+      "who": "architect",
+      "ask": "From which domains does Payments get its inputs?",
+      "views": ["freight", "compass", "contact"]
+    },
+    { "who": "board", "ask": "How do we get to the target?", "views": ["regatta", "arrivals", "ascent"] },
+    {
+      "who": "board",
+      "ask": "What are the steps between today and our target?",
+      "views": ["regatta", "arrivals", "ascent"]
+    },
+    {
+      "who": "manager",
+      "ask": "Which domain is furthest behind on its way to the target?",
+      "views": ["regatta", "iris"]
+    },
+    {
+      "who": "board",
+      "ask": "How much closer to the target does each project bring us?",
+      "views": ["regatta", "arrivals"]
+    },
+    {
+      "who": "board",
+      "ask": "Show our progress to the target over time",
+      "views": ["regatta", "arrivals"]
+    },
+    {
+      "who": "board",
+      "ask": "Where will we stand after next year's projects?",
+      "views": ["regatta", "arrivals"]
+    },
+    { "who": "manager", "ask": "Are we ahead of last year?", "views": ["regatta", "redline"] }
+  ],
+  "later": [
+    { "ask": "Which applications do too many jobs at once?", "views": ["tenants", "bedrock"] },
+    { "ask": "Is there a platform that nobody uses?", "views": ["tenants"] },
+    { "ask": "Which software is used by only one part of the business?", "views": ["tenants", "bedrock"] },
+    {
+      "ask": "Where would one application take the most capabilities with it?",
+      "views": ["tenants", "outage", "bedrock", "shockwave"]
+    },
+    { "ask": "Is one person holding too much of the bank together?", "views": ["jugglers"] },
+    { "ask": "Which team should give some of its work away?", "views": ["jugglers", "patchwork"] },
+    { "ask": "Who has the longest list of capabilities?", "views": ["jugglers", "patchwork"] },
+    { "ask": "Does any manager have more than they can handle?", "views": ["jugglers"] },
+    { "ask": "What should the board talk about first?", "views": ["stadium", "eyes", "iceberg"] },
+    { "ask": "Which ten capabilities deserve our attention?", "views": ["stadium"] },
+    { "ask": "What are the most urgent weak spots?", "views": ["stadium", "fortress", "iris"] },
+    { "ask": "If we can only fix five things, which five?", "views": ["stadium", "orchard", "ascent"] },
+    { "ask": "How complete is our data?", "views": ["jigsaw", "fog"] },
+    { "ask": "Which fields are still empty?", "views": ["jigsaw"] },
+    { "ask": "Who still has to send us their scores?", "views": ["jigsaw", "fog"] },
+    { "ask": "Can I trust that every capability has an owner and a score?", "views": ["jigsaw", "fog"] },
+    { "ask": "Which strategic objectives stand on shaky capabilities?", "views": ["chains"] },
+    { "ask": "Will a weak capability stop us from reaching our objectives?", "views": ["chains"] },
+    { "ask": "What has to be true for our growth goal to succeed?", "views": ["chains"] },
+    { "ask": "Which capability can break the most goals?", "views": ["chains"] },
+    { "ask": "Which domains rely on each other the most?", "views": ["freight", "contact"] },
+    {
+      "ask": "How heavy is the traffic between Payments and the rest?",
+      "views": ["freight", "contact", "compass"]
+    },
+    { "ask": "Show who needs whom across the domains", "views": ["freight", "contact"] },
+    { "ask": "Where do most links cross from one domain to another?", "views": ["freight", "contact"] },
+    { "ask": "How far will our projects bring us this year?", "views": ["regatta", "arrivals", "iris"] },
+    { "ask": "Which domain reaches its target last?", "views": ["regatta", "arrivals"] },
+    { "ask": "Are we moving towards the target or away from it?", "views": ["regatta", "redline", "iris"] },
+    { "ask": "Show our progress from last year to next year", "views": ["regatta", "redline"] },
+    { "ask": "Which tools do we use only once?", "views": ["tenants"] },
+    { "ask": "Is our core banking system doing too much?", "views": ["tenants", "bedrock", "outage"] },
+    { "ask": "Which platforms share the most tenants?", "views": ["tenants"] },
+    { "ask": "Are the capabilities divided evenly over the managers?", "views": ["jugglers", "patchwork"] },
+    { "ask": "Who is stretched too thin?", "views": ["jugglers", "pulse"] },
+    { "ask": "Which owner would leave the biggest hole?", "views": ["jugglers", "patchwork"] },
+    {
+      "ask": "Which few things matter and are not good enough?",
+      "views": ["stadium", "iris", "fortress", "mobile"]
+    },
+    { "ask": "Put the most important problems in the middle", "views": ["stadium"] },
+    { "ask": "What is missing from our assessment?", "views": ["jigsaw", "fog"] },
+    { "ask": "Which domain has the poorest data?", "views": ["jigsaw", "fog"] },
+    { "ask": "Which goal is the most exposed?", "views": ["chains"] },
+    { "ask": "What does the digital goal lean on?", "views": ["chains"] },
+    { "ask": "What flows between our domains?", "views": ["freight", "contact"] },
+    {
+      "ask": "Which two domains would be hardest to pull apart?",
+      "views": ["contact", "freight", "division"]
+    },
+    { "ask": "How did we do since last year and what comes next?", "views": ["regatta", "redline"] },
+    { "ask": "Which domain is closest to its finish line?", "views": ["regatta", "arrivals"] }
+  ]
+}

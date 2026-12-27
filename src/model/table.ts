@@ -4,7 +4,7 @@ import { guessRole, setRoles } from './roles.js'
 import { ModelError } from './types.js'
 import type { CapabilityInput, Issue, LinkInput, MeasureInput, ModelInput, SetInput } from './types.js'
 import { Places } from './places.js'
-import { plain, put } from './words.js'
+import { fromCell, plain, put } from './words.js'
 
 export type Row = Record<string, unknown>
 
@@ -57,7 +57,7 @@ export const looksLikeData = (first: readonly string[], below: readonly (readonl
 /** Read comma, semicolon or tab separated text. The first row holds the names of the columns. */
 export function parseTable(text: string, { note }: TableNotes = {}): Row[] {
   const { cells, sep } = splitText(text)
-  const full = cells.map((r) => r.map((v) => v.trim())).filter((r) => r.some(Boolean))
+  const full = cells.map((r) => r.map((v) => fromCell(v.trim()))).filter((r) => r.some(Boolean))
   const first = full[0] ?? []
   let grid = full
   if (full.length > 1 && !first.some(isHeading)) {
@@ -605,13 +605,25 @@ export function readUnits(rows: readonly Row[]) {
   const renamed = new Map<string, string>()
   for (const name of names) {
     const m = /^(.+?)\s*[([]([^()[\]]+)[)\]]$/.exec(name)
-    if (!m || names.includes(m[1]) || Object.hasOwn(measures, m[1]) || m[1] === '__proto__') continue
+    if (!m) continue
+    // `as-is` and `to-be` are no units, so `Maturity (as-is, 1-5)` is the maturity on a scale from 1 to 5.
+    const parts = m[2].split(/\s*[,;]\s*/)
+    const goal = parts.find((p) => /^(?:to[- ]?be|target|future|desired)$/i.test(p))
+    const own = goal ? `${m[1]} (${goal})` : m[1]
+    if (names.includes(own) || Object.hasOwn(measures, own) || own === '__proto__') continue
     const cells = rows.map((r) => r[name]).filter((v) => v !== undefined)
     if (!cells.length || cells.some((v) => typeof v !== 'number')) continue
-    const scale = /^(\d+)\s*(?:-|–|to|\.\.)\s*(\d+)$/.exec(m[2])
-    const domain = scale && [Number(scale[1]), Number(scale[2])]
-    renamed.set(name, m[1])
-    measures[m[1]] = domain && domain[0] < domain[1] ? { domain } : { unit: m[2] }
+    let domain: [number, number] | undefined
+    const unit = parts.filter((p) => {
+      const scale = /^(\d+)\s*(?:-|–|to|\.\.)\s*(\d+)$/.exec(p)
+      if (scale && Number(scale[1]) < Number(scale[2])) {
+        domain = [Number(scale[1]), Number(scale[2])]
+        return false
+      }
+      return p !== goal && !/^(?:as[- ]?is|current|now|today)$/i.test(p)
+    })
+    renamed.set(name, own)
+    measures[own] = { ...(domain && { domain }), ...(unit.length && { unit: unit.join(', ') }) }
   }
   if (!renamed.size) return { rows, measures }
   const rename = (r: Row) => Object.fromEntries(Object.entries(r).map(([k, v]) => [renamed.get(k) ?? k, v]))
@@ -1033,7 +1045,8 @@ interface Entry {
 }
 /** One entry of a cell, such as `Core banking` or `Payment initiation (4 h)`. */
 export function entry(text: string): Entry {
-  const m = /^(.*?)\s*\((\d+(?:[.,]\d+)?)\s*([a-z]*)\)$/i.exec(text)
+  // Most entries have no number, and the search for one costs time in a long cell.
+  const m = text.endsWith(')') && /^(.*?)\s*\((\d+(?:[.,]\d+)?)\s*([a-z]*)\)$/i.exec(text)
   if (!m) return { name: text }
   const unit = m[3].toLowerCase()
   const hours = unit.startsWith('d') ? 24 : unit.startsWith('w') ? 168 : unit.startsWith('m') ? 1 / 60 : 1
