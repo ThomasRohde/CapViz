@@ -389,6 +389,62 @@ test('a tie names the tie, or no winner', () => {
   )
 })
 
+test('the target of a group stays on its scale when most parts have no target', () => {
+  const part = (id, maturity, target) => ({
+    id,
+    name: 'Part ' + id,
+    maturity,
+    ...(target ? { target } : {}),
+  })
+  const others = Array.from({ length: 9 }, (_, i) => part('b' + i, 5))
+  const model = {
+    measures: {
+      maturity: { role: 'maturity', domain: [1, 5] },
+      target: { role: 'target', domain: [1, 5] },
+    },
+    roots: [
+      { id: 'low', name: 'Low', children: [part('a', 1, 5), ...others] },
+      { id: 'all', name: 'All', children: [part('c', 2, 3), part('d', 3, 4)] },
+    ],
+  }
+  const scene = draw(createAtlas(model).with({ level: 1 }), 'iris', { ...size })
+  assert.match(toSvg(scene), />4\.6 to 5</)
+  // The gap is that of the one part with both values, and the reader can see it.
+  assert.deepEqual(scene.notes.get('low'), [['Gap to the target', '4, in 1 of 10 parts']])
+  assert.equal(scene.notes.get('all'), undefined)
+  const [now, target] = ['maturity', 'target'].map((id) => scene.atlas.measures.get(id))
+  assert.deepEqual(scene.atlas.pair(now, target, scene.atlas.find('low')), {
+    now: 1,
+    target: 5,
+    part: [1, 10],
+  })
+})
+
+test('the owners at the round table change when the reader adds the links', () => {
+  const model = {
+    roots: ['a', 'b'].map((id) => ({ id, name: 'Part ' + id })),
+    links: [{ from: 'a', to: 'b' }],
+    sets: {
+      units: {
+        role: 'units',
+        items: [
+          { id: 'one', name: 'One', capabilities: ['a'] },
+          { id: 'two', name: 'Two', capabilities: ['b'] },
+        ],
+      },
+      work: { role: 'programmes', items: [{ id: 'up', name: 'Upgrade', capabilities: ['a'] }] },
+    },
+  }
+  const says = (atlas, encode) =>
+    draw(atlas, 'table', { ...size, ...(encode ? { encode } : {}) })
+      .findings.map((f) => f.text)
+      .join(' ')
+  const atlas = createAtlas(model)
+  assert.doesNotMatch(says(atlas, { links: false }), /Two has no place/)
+  assert.equal(says(atlas), says(createAtlas(model)))
+  assert.match(says(atlas), /Two has no place/)
+})
+
 test('a group with a target for some parts only has the same gap in all views', () => {
   const part = ([id, maturity, target]) => ({
     ...{ id, name: 'Part ' + id, importance: 4, cost: 1 },

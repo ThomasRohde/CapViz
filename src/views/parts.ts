@@ -1,8 +1,10 @@
-import type { Node } from '../model/types.js'
+import type { Atlas } from '../model/atlas.js'
+import { endsSoon, soonMonths, supportOf } from '../model/support.js'
+import type { Item, ItemSet, Node } from '../model/types.js'
 import { line, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { nice } from '../model/atlas.js'
-import { decimal } from './view.js'
+import { count, decimal, list } from './view.js'
 export { lower } from './view.js'
 import type { Bound, Context } from './view.js'
 
@@ -81,10 +83,33 @@ export function panel(
   }
 }
 
+/**
+ * A gap with one decimal. A very small one has two, because a 0 says that the capability is at its target. So all
+ * views count the same ones there.
+ */
+export const roundGap = (gap: number) => (Math.round(gap * 10) || Math.round(gap * 100) / 10 || 0) / 10
+/** The words for such a gap. */
+export const gapText = (gap: number) => (gap && !Math.round(gap * 10) ? gap.toFixed(2) : decimal(gap))
+
 const months =
   'January,February,March,April,May,June,July,August,September,October,November,December'.split(',')
 /** A month in words, such as "December 2026", from the number of months since year 0. */
 export const month = (v: number) => months[Math.floor(v) % 12] + ' ' + Math.floor(v / 12)
+/** The systems that lose support soon, by date: "The support of Core bank ends in January 2027." */
+export function endingText(atlas: Atlas, set: ItemSet, items: readonly Item[]): string | undefined {
+  const soon = items
+    .filter((i) => endsSoon(atlas, set, i) && supportOf(atlas, set, i) === 1)
+    .sort((a, b) => a.end! - b.end!)
+  if (!soon.length) return undefined
+  const when = 'in ' + month(soon[0].end!)
+  if (soon.length === 1) return `The support of ${soon[0].name} ends ${when}.`
+  const first = soon.filter((i) => month(i.end!) === month(soon[0].end!))
+  const names = list(first.map((i) => i.name))
+  return first.length === soon.length
+    ? `The support of ${names} ends ${when}.`
+    : `The support of ${count(soon.length, 'system')} ends within ${soonMonths} months. ` +
+        `The first ${first.length === 1 ? 'one is' : 'ones are'} ${names}, ${when}.`
+}
 export const from = (m: Bound, a: number, b: number) => decimal(a) + ' to ' + m.text(b)
 /**
  * The border of the values that need attention. It is `wish` when some values pass it. If none does,
