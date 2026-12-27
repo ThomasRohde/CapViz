@@ -9,8 +9,10 @@ import type {
   ModelInput,
   Opened,
   SetInput,
+  Sheet,
 } from '../capviz.js'
 import { columnsOf, measureOf, roleWord, setOf } from '../answer/filter-columns.js'
+import { tableOf } from '../office/grid.js'
 import type { Input } from './args.js'
 import { reading } from './args.js'
 import { Fail, exits, host, listed, many, meant, near, plain, run, some } from './kit.js'
@@ -148,6 +150,20 @@ function roleOf(text: string): [string, string] {
   return first === undefined && second !== undefined ? [second, a] : [first ?? a, b]
 }
 
+/** A sheet with other names for some columns. The same word in a row of data stays, because it is a value. */
+function renamed(sheet: Sheet, names: ReadonlyMap<string, string>): Sheet {
+  const table = tableOf(sheet)
+  const data = new Set(table?.named ? table.lines.map((l) => l.row) : [])
+  const has = (row: readonly string[]) => row.some((c) => names.has(c.trim()))
+  // When the names of the columns are not clear, they are in the first row that has something in it.
+  const first = sheet.rows.findIndex((r) => r.some(Boolean))
+  const sure = table?.named && sheet.rows.some((r, y) => !data.has(y) && has(r))
+  const rows = sheet.rows.map((r, y) =>
+    (sure ? !data.has(y) : y === first) ? r.map((c) => names.get(c.trim()) ?? c) : r,
+  )
+  return { ...sheet, rows }
+}
+
 /** Read the file, and give columns with lists the name that CapViz knows. */
 async function read(file: string, input: Input, lists: ReadonlyMap<string, string>) {
   const notes: string[] = []
@@ -174,8 +190,7 @@ async function read(file: string, input: Input, lists: ReadonlyMap<string, strin
   try {
     opened = await openFile(bytes, { ...table, ...(sheet && { sheet }) })
     if (lists.size && opened.sheets) {
-      const known = (cell: string) => lists.get(cell.trim()) ?? cell
-      const sheets = opened.sheets.map((s) => ({ ...s, rows: s.rows.map((r) => r.map(known)) }))
+      const sheets = opened.sheets.map((s) => renamed(s, lists))
       notes.length = 0
       opened = { ...opened, model: await fromWorkbook(sheets, { ...table, sheet: opened.sheet }) }
     }

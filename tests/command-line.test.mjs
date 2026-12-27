@@ -247,6 +247,27 @@ test('inspect tells which column it did not understand', async () => {
   )
 })
 
+test('a role changes the name of a column, and not the same word in a row', async () => {
+  const rows = 'Accountable,Ann,3,Accountable\nBuy,Bo,4,None\nSell,Ann,2,None\n'
+  for (const above of ['', 'Our capabilities,,,\n']) {
+    write('same.csv', above + 'Capability,Accountable,Maturity,Comment\n' + rows)
+    await text('convert', 'same.csv', '--role', 'units=Accountable', '--out', 'same.json')
+    const { roots, sets } = JSON.parse(read('same.json'))
+    assert.deepEqual(
+      roots.map((r) => r.name),
+      ['Accountable', 'Buy', 'Sell'],
+    )
+    assert.equal(roots[0].id, 'accountable')
+    assert.match(JSON.stringify(roots[0]), /"Comment":"Accountable"/i)
+    assert.deepEqual(
+      Object.values(sets)[0]
+        .items.map((i) => i.name)
+        .sort(),
+      ['Ann', 'Bo'],
+    )
+  }
+})
+
 test('query filters, sorts, groups and adds up', async () => {
   const { rows, found } = await json(
     'query',
