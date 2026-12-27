@@ -6,6 +6,7 @@ import {
   depthOf,
   ident,
   personal,
+  prose,
   setRole,
   slug,
   upper,
@@ -204,7 +205,12 @@ function rowsAreItems({ headings, names, lines }: Table, x: number, known: Reado
       return sure && !/dom[aäæe]/i.test(base) && ![...all].some((name) => known.has(name))
     if (personal.test(base) || comment.test(base) || ident.test(base)) return false
     if ((levels.length > 1 || !sure) && i > Math.min(...levels)) return false
-    return bareName.test(base) || !!setRole(base) || (i < x && cells.every((t) => /\p{L}/u.test(t)))
+    if (bareName.test(base) || setRole(base.replace(/[\s_-]*(?:name|navn)$/i, ''))) return true
+    // `Vendor | Capability` is a list too. Below a domain, or with a text about each capability, it can be the map.
+    const isText =
+      prose.test(plain(base)) ||
+      lines.filter((l) => l.cells[i].split(/\s+/).length > 5).length > all.size / 2
+    return levels.length < 2 && i < x && columnKind(base) !== 'id' && !isText
   })
 }
 

@@ -1254,7 +1254,7 @@ test('a cell with more than one capability shows that a sheet is a list, and not
           'Note ' + i,
         ]),
     ])
-  for (const item of ['Name', 'System', 'Function'])
+  for (const item of ['Name', 'System', 'Application name', 'Vendor', 'Function'])
     for (const [between, more] of [
       ['; ', 1],
       [', ', 1],
@@ -1296,7 +1296,23 @@ test('a cell with more than one capability shows that a sheet is a list, and not
         .filter((_, i) => i % 2 === 0)
         .map(([d, , c], i) => [area(d), c + between + names[i * 2 + 1], (i % 5) + 1, 'Unit ' + (i % 2)]),
     ])
+  // A key, a text or a place in front of the domain does not make a list of the map.
+  const front = (heading, text) =>
+    sheet('Sheet2', [
+      [heading, 'Domain', 'Capability', 'Cost', 'Owner'],
+      ...works.map(([d, , c], i) => [
+        text(i, c),
+        d,
+        i < 16 ? c : c + '; ' + names[i - 9],
+        i + 1,
+        'Unit ' + (i % 2),
+      ]),
+    ])
   for (const [map, other] of [
+    [front('Key', (i) => 'CAP-' + (i + 101)), flatMap],
+    [front('Description', (_, c) => 'All the work that we do for ' + c), flatMap],
+    [front('Purpose', (_, c) => 'Have good ' + c), flatMap],
+    [front('Location', (i) => 'Place ' + i), flatMap],
     [needs, facts],
     [joined, flatMap],
     [pairs(', '), flatMap],
@@ -1311,7 +1327,7 @@ test('a cell with more than one capability shows that a sheet is a list, and not
       assert.equal(reading.sheets.find((s) => s.use === 'capabilities').name, 'Sheet2')
       // Each value of the map is there, or a question tells that a sheet has no place.
       assert.equal(leaves(model).length, map.rows.length - 1)
-      if (map !== needs) assert.deepEqual(asks(reading).slice(0, 1), ['map.sheet:open'])
+      if (map !== needs) assert.match(asks(reading)[0], /^map\.(sheet:open|names:unknown)$/)
     }
 })
 
