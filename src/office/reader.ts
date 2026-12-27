@@ -339,7 +339,7 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
   const rowCount = table.lines.length
   const { tree, totals } = treeOf({ table, ask, given: tableOptions, plan: wishes, above })
   const outline = new Outline(tree)
-  const facts = Object.entries(plan.columns ?? {}).filter(([n]) => n !== map)
+  const facts = Object.entries(plan.columns ?? {}).filter(([n, c]) => n !== map && c)
   const columnPlan: Columns = Object.fromEntries(
     facts.map(([n, c]) => {
       const sheet = sheets.find((s) => s.name === n)

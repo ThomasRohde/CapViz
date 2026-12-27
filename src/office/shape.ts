@@ -72,6 +72,13 @@ export const roleOfSheet = (name: string) => {
   return word ? setRole(word) : undefined
 }
 const usual = /^(name|title|titel|navn|bezeichnung|benævnelse|label)$|(name|navn)$/i
+/** `Name | Capability`: a sheet with a list of items, and the capability of each of them. */
+export const isItems = ({ headings }: Table) => {
+  const item = headings.findIndex(({ base }) => /^(name|title|titel|navn)$/i.test(base))
+  return (
+    item >= 0 && headings.some(({ text }, x) => x > item && hint.test(text) && columnKind(text) === 'level')
+  )
+}
 
 /** One of the other sheets, and what its cells mean on the map. */
 export class Side {
@@ -262,8 +269,14 @@ export class Side {
     // `Domain | Capability`, and the map has only the domains. The rows are about other capabilities, not about a domain.
     const strangers = free.some((x) => hint.test(table.headings[x].text) && this.texts(x).all.length > 2)
     const isUpper = (x: number) =>
-      columnKind(table.names[x]) === 'level' && !hint.test(table.headings[x].text) && !this.wish(x)
-    if (!wish && !marks.length && strangers && fits.size && [...fits.keys()].every(isUpper)) return none
+      columnKind(table.names[x]) === 'level' &&
+      !hint.test(table.headings[x].text) &&
+      !/^(name|title|titel|navn)$/i.test(table.headings[x].base) &&
+      !this.wish(x)
+    // A person can say which column has the items.
+    const told = none.name >= 0 || none.id >= 0
+    if (!wish && !told && !marks.length && strangers && fits.size && [...fits.keys()].every(isUpper))
+      return none
 
     // The two sides of a link.
     const both = [...fits.keys()]
@@ -340,10 +353,10 @@ export class Side {
     const unique = once(keysWith(-1))
     const about = name >= 0 ? table.headings[name].base : ''
     // A person can say what all other columns are.
-    const told = all.some(
+    const decided = all.some(
       (x) => this.wish(x) && !['capability', 'from', 'to', 'skip'].includes(this.wish(x)!.use),
     )
-    if (!free.length && !told) return { ...none, capability: groups }
+    if (!free.length && !decided) return { ...none, capability: groups }
     if (name < 0) return values
     // `No | Name | Budget`: the number of a row is no item. The row is about the capability.
     const counted = name === id && this.texts(id).all.every((t) => /^\d+$/.test(t))
@@ -354,7 +367,9 @@ export class Side {
     // `Domain | Capability | Maturity`, with other names for the domains than the map has. An `Area` with only
     // capabilities can be a team.
     const alone = free.length < 2 && groups[0].length < 2 && !/dom[aäæe]/i.test(about)
-    if (single && !role && !alone && columnKind(about) === 'level' && once(keysWith(name))) return values
+    // In `Function | Domain | Cost`, the row is about the function, and the map does not have it.
+    const upper = !told && isUpper(name) && !groups[0].every(isUpper)
+    if (single && !role && !alone && upper && once(keysWith(name))) return values
     return items
   }
 }

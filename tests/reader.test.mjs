@@ -1166,17 +1166,64 @@ test('a plan keeps what it says about the values when another sheet becomes the 
 
 test('a plan for a part of the columns does not change what the other columns are', async () => {
   // `Area` has the teams. This sheet was never the map, so the teams stay items.
-  const teams = sheet('Details', [
-    ['Area', 'Capability', 'Cost'],
-    ...works.map(([, , c], i) => ['Team ' + (i % 4), c, i + 1]),
-  ])
   const plan = { columns: { Details: { Area: { use: 'name' } } } }
-  const { model } = await read([flatMap, teams], { sheet: 'Map', plan })
-  const [{ items }] = Object.values(model.sets ?? { none: { items: [] } })
-  assert.deepEqual(
-    items.map((i) => [i.name, i.capabilities.length]),
-    [0, 1, 2, 3].map((i) => ['Team ' + i, i < 2 ? 5 : 4]),
-  )
+  for (const more of [[], ['Location']]) {
+    const teams = sheet('Details', [
+      ['Area', 'Capability', 'Cost', ...more],
+      ...works.map(([, , c], i) => ['Team ' + (i % 4), c, i + 1, ...more.map(() => 'Site ' + (i % 3))]),
+    ])
+    const { model } = await read([flatMap, teams], { sheet: 'Map', plan })
+    const [{ items }] = Object.values(model.sets ?? { none: { items: [] } })
+    assert.deepEqual(
+      items.map((i) => [i.name, i.capabilities.length]),
+      [0, 1, 2, 3].map((i) => ['Team ' + i, i < 2 ? 5 : 4]),
+    )
+  }
+})
+
+test('a list of items below the heading Name stays a list, and does not become the map', async () => {
+  const list = (head, item) =>
+    sheet('Sheet2', [
+      head,
+      ...works.map(([d, , c], i) => {
+        const row = { Capability: c, Domain: d, Cost: i + 1, Owner: 'Unit ' + (i % 2) }
+        return head.map((h) => row[h] ?? item + ' ' + (i % 7))
+      }),
+    ])
+  const rows = works.map(([d, , c], i) => [d, c, (i % 5) + 1, 'Note ' + i])
+  const map = (n) =>
+    sheet(
+      'Map',
+      [['Domain', 'Capability', 'Maturity', 'Notes'], ...rows].map((r) => r.slice(0, n)),
+    )
+  for (const [columns, head, question] of [
+    [4, ['Name', 'Capability', 'Cost'], []],
+    [4, ['Name', 'Domain', 'Cost'], []],
+    [4, ['Function', 'Domain', 'Cost'], []],
+    // This sheet has more names and more columns than the map.
+    [2, ['Name', 'Capability', 'Cost'], ['sheets:map']],
+    [3, ['Name', 'Capability', 'Cost', 'Owner'], ['sheets:map']],
+  ])
+    for (const turned of [false, true]) {
+      const sheets = [map(columns), list(head, 'Thing')]
+      const { model, reading } = await read(turned ? sheets.reverse() : sheets)
+      const told = [columns, ...head, turned].join(' ')
+      assert.deepEqual(tops(model), areas, told)
+      assert.deepEqual(asks(reading), question, told)
+      assert.equal(sum(flat(model), 'Cost'), 0, told)
+      const { items } = Object.values(model.sets).find((s) => s.items.length === 7)
+      assert.equal(items[0].name, 'Thing 0', told)
+    }
+
+  // A person can say that a sheet has items, with their name or their ID.
+  const facts = factsOf(([d, , c]) => ['Group ' + d, c])
+  const items = async (columns) => {
+    const { model } = await read([flatMap, facts], { sheet: 'Map', plan: { columns: { Facts: columns } } })
+    return Object.values(model.sets ?? {}).flatMap((s) => s.items).length
+  }
+  assert.equal(await items(undefined), 0)
+  assert.equal(await items({ Domain: { use: 'name' } }), areas.length)
+  assert.equal(await items({ Cost: { use: 'id' } }), 18)
 })
 
 test('a former map with other capabilities gives no values to the domains', async () => {

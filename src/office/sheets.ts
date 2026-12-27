@@ -7,7 +7,7 @@ import { plain } from '../model/words.js'
 import { tableOf } from './grid.js'
 import type { Table } from './grid.js'
 import { cut, listed, many, Questions } from './questions.js'
-import { matrixOf, roleOfSheet } from './shape.js'
+import { isItems, matrixOf, roleOfSheet } from './shape.js'
 import { treeOf } from './tree.js'
 import type { Sheet } from './xlsx.js'
 
@@ -155,10 +155,11 @@ const mapWords =
   /\b(?:map|model|tree|hierarchy|structure|taxonomy|kort|karte|modell)\b|capabilit|kapabilit|fähigkeit|förmåg/i
 
 /** A list of applications or projects, with one row for each of them. It can name a domain and a capability too. */
-const hasItems = ({ headings, lines }: Table) =>
-  headings.some(({ base }, x) => {
-    const names = new Set(lines.flatMap((l) => l.cells[x] || []))
-    return !!setRole(base) && names.size > 2 && names.size >= lines.length * 0.9
+const hasItems = (table: Table) =>
+  isItems(table) ||
+  table.headings.some(({ base }, x) => {
+    const names = new Set(table.lines.flatMap((l) => l.cells[x] || []))
+    return !!setRole(base) && names.size > 2 && names.size >= table.lines.length * 0.9
   })
 
 /**
@@ -191,6 +192,8 @@ export function mapOf(
   if (trees.some((t) => sameColumns(table, t))) return main
   const read = (t: Table) => partOf(t.sheet, false, options, columns(t.sheet.name))
   let own: Part | undefined
+  // `Name | Capability | Cost` has more names than the map, but it is a list of items.
+  const items = isItems(table)
   const rivals = trees.flatMap((t) => {
     if (t.unsure || roleOfSheet(t.sheet.name) || !t.names.some((n) => columnKind(n) === 'level')) return []
     if (matrixOf(t).length || hasItems(t)) return []
@@ -209,7 +212,7 @@ export function mapOf(
       ])
       .filter((sides) => sides.every((names) => names.length))
     const moved = both.length > 2 && apart.length > both.length * 0.3
-    return here < 0.8 || moved ? [{ its, here, there, apart: moved ? apart : [] }] : []
+    return here < 0.8 || moved || items ? [{ its, here, there, apart: moved ? apart : [] }] : []
   })
   const [rival] = rivals.sort((a, b) => Math.max(b.here, b.there) - Math.max(a.here, a.there))
   if (!own || !rival) return main
@@ -217,8 +220,9 @@ export function mapOf(
   const deeper = its.levels.length - own.levels.length
   // The deeper tree is the map, and the other sheet has the facts. With the same depth, the names of the sheets tell it.
   const other =
-    there >= 0.5 &&
-    (deeper > 0 || (!deeper && mapWords.test(its.table.sheet.name) && !mapWords.test(main.name)))
+    items ||
+    (there >= 0.5 &&
+      (deeper > 0 || (!deeper && mapWords.test(its.table.sheet.name) && !mapWords.test(main.name))))
   const parts = other ? [its, own] : [own, its]
   // The sides of `apart` are the main sheet and the other one.
   const above = (p: Part) =>
