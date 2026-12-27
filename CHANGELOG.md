@@ -2,7 +2,27 @@
 
 ## Unreleased
 
-There are now 49 views, and all earlier ones are still here. In a large model, they now say on which level a number is.
+Atlas is now a place to keep your model, and not only to look at it. There are now 49 views, and all earlier ones are still here. In a large model, they now say on which level a number is.
+
+**Your model in Atlas**
+
+- **A file as it is.** Atlas reads all sheets of a workbook, with titles, merged cells, totals, codes and amounts in more than one form. It can also read one sheet for each domain, and a matrix with crosses. It shows the tree and asks only when a wrong guess gives a wrong number or a wrong name. [Your data](docs/atlas.md#your-data) tells more.
+- **Change it.** A [grid](docs/atlas.md#change-the-model) beside the view changes names, values, owners, links and the tree, for one row or many, with an undo. It takes a block from Excel, and gives one back.
+- **Check it.** Atlas finds missing values, equal names, one owner in two forms, a cost that is a thousand times too large, old reviews and links in a circle. Many of them have a repair.
+- **Update it.** A [newer file](docs/atlas.md#a-newer-file-of-your-model) shows what is new, gone, renamed, moved and changed before anything happens. Your own changes stay. When the file has another currency, unit or scale, Atlas asks first and converts.
+- **Keep it.** Atlas stores all your models in the browser, with versions that you can compare and go back to. A model can also live in a file that two computers use, and you can download a backup.
+- **Start one.** From an example of your line of business, from a list of names, or empty.
+- **Know its date.** Each model has the date of its values. Projects that ended and old values count from it.
+
+**The library**
+
+- [`planUpdate`, `applyPlan`, `nextBase`, `mergeModels`](docs/library.md#update-a-model-from-a-newer-file) bring a newer file into a model. `applyEdits` changes a model with data, and `checkModel` finds what is wrong in it.
+- `openFile` gives [a `reading`](docs/model.md#the-reading-and-its-questions): what CapViz understood in each sheet and column, and its questions. Give your answers in `plan`.
+- `modelCount` gives the size of a model in words. `createAtlas` has the option `now` for a model without a date.
+
+**When you update**
+
+- CapViz reads a workbook with more care, so the result of the same file can change. `Low`, `Medium` and `High` become 1, 2 and 3, the forms of one name become one owner, and a row with a total is not a capability any more. Give `plan` to keep another reading.
 
 **New views**
 

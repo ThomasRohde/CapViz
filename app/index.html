@@ -11,6 +11,12 @@
     <link rel="icon" href="mark.svg" />
     <link rel="stylesheet" href="../fonts/fonts.css" />
     <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="work.css" />
+    <link rel="stylesheet" href="editor.css" />
+    <link rel="stylesheet" href="check.css" />
+    <link rel="stylesheet" href="own.css" />
+    <link rel="stylesheet" href="update.css" />
+    <link rel="stylesheet" href="shelf.css" />
     <script type="importmap">
       { "imports": { "@trohde/capviz": "../lib/capviz.js" } }
     </script>
@@ -26,24 +32,33 @@
       <div class="rail-list" id="rail"></div>
     </nav>
     <header class="bar">
-      <label class="pick" title="Model"
-        ><span class="hush">Model</span
-        ><select id="model"></select
-      ></label>
+      <button type="button" id="shelf-open" class="model" aria-haspopup="dialog">
+        <b id="model-name"></b><small id="model-state" role="status"></small>
+      </button>
       <button type="button" class="solid" id="own-open">Use your data</button>
+      <span class="hist"
+        ><button type="button" id="undo" aria-label="Undo" disabled>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M8 4 4 8l4 4M4.5 8H12a4 4 0 0 1 0 8H9" />
+          </svg></button
+        ><button type="button" id="redo" aria-label="Redo" disabled>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="m12 4 4 4-4 4M15.5 8H8a4 4 0 0 0 0 8h3" />
+          </svg></button
+      ></span>
       <label class="pick" id="depth-box"
         ><span class="hush">Depth</span
         ><select id="depth"></select
       ></label>
-      <span class="grow"></span>
+      <span class="grow" id="ask-place"></span>
       <button type="button" id="find-open">Find <kbd>/</kbd></button>
-      <button type="button" id="tour-open">Tour</button>
-      <button type="button" id="table-open" aria-pressed="false">Table</button>
+      <button type="button" id="table-open" aria-pressed="false">Edit</button>
       <button type="button" id="compare" aria-pressed="false">Compare</button>
-      <button type="button" id="theme" aria-pressed="false">Dark</button>
+      <span id="deck-place"></span>
       <button type="button" id="share-open" popovertarget="share">Export</button>
-      <button type="button" id="code-open">Code</button>
+      <button type="button" id="more-open" popovertarget="more">More</button>
     </header>
+    <section class="line" id="line" aria-label="Message" hidden></section>
     <main class="plate">
       <div class="head">
         <div class="ask">
@@ -56,8 +71,10 @@
         <section class="stage" id="stage-a" aria-label="View"></section>
         <section class="stage" id="stage-b" aria-label="Second view" hidden></section>
       </div>
-      <section class="table" id="table" aria-label="Table" hidden></section>
     </main>
+    <section class="edit" id="table" aria-label="Editor" hidden></section>
+    <div class="side-tabs" id="side-tabs" role="tablist" aria-label="Beside the editor" hidden></div>
+    <section class="side" id="side" role="tabpanel" hidden></section>
     <aside class="notes" id="notes" aria-label="Notes"></aside>
     <section class="wall" id="wall" aria-label="All views" hidden></section>
     <section class="tour" id="tour" aria-label="Tour" hidden></section>
@@ -78,8 +95,15 @@
       <button type="button" data-file="model">Model as JSON</button>
       <button type="button" data-file="link">Copy the link</button>
     </div>
+    <div id="more" popover class="menu">
+      <button type="button" id="tour-open">Tour</button>
+      <button type="button" id="theme" aria-pressed="false">Dark</button>
+      <button type="button" id="code-open">Code for this view</button>
+    </div>
+    <dialog id="shelf" class="shelf" aria-labelledby="shelf-title"></dialog>
     <dialog id="find" class="find" aria-label="Find a capability"></dialog>
     <dialog id="own" class="own" aria-labelledby="own-title"></dialog>
+    <dialog id="update" class="update" aria-labelledby="update-title"></dialog>
     <dialog id="code" class="code" aria-labelledby="code-title"></dialog>
     <div class="toast" id="toast" role="status"></div>
   </body>

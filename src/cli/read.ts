@@ -231,6 +231,15 @@ function valueOf(atlas: Atlas, m: Measure, node: CapabilityNode): unknown {
   if (m.type === 'category') return m.categories.find((c) => c.value === String(v))?.label ?? String(v)
   return v
 }
+/** The word that the file has for a number, such as `High` for 3. */
+function wordOf(m: Measure, v: unknown): unknown {
+  return (
+    (typeof v === 'number' &&
+      m.type === 'number' &&
+      m.categories.find((c) => c.value === String(v))?.label) ||
+    v
+  )
+}
 const cell = (v: unknown) =>
   v === undefined
     ? ''
@@ -361,7 +370,7 @@ export async function show(input: Input): Promise<Result> {
     const v = valueOf(atlas, m, node)
     return v === undefined
       ? []
-      : [{ id: m.id, label: m.label, role: m.role || undefined, value: v, unit: m.unit }]
+      : [{ id: m.id, label: m.label, role: m.role || undefined, value: wordOf(m, v), unit: m.unit }]
   })
   const partners = atlas.partners(node)
   const ends = (side: 'needs' | 'neededBy') => [...partners[side]].map(([node, hours]) => ({ node, hours }))
@@ -442,6 +451,12 @@ interface Field {
   /** `sum` and `mean` give a line below the rows, and a value for each group. */
   add?: Pick<Measure, 'label' | 'aggregate'>
   of: (node: CapabilityNode) => unknown
+  /** The value as the file has it, when a number stands for a word. */
+  said?: (v: unknown) => unknown
+  /** The number of a word. */
+  read?: (word: string) => number | undefined
+  /** The words with their numbers. */
+  steps?: readonly { value: string; label: string }[]
 }
 
 /** One column of a query: a fact about the tree, an attribute, a set or the gap to the target. */
@@ -463,6 +478,15 @@ function fieldOf(source: Source, word: string): Field {
       key: m.id,
       title: m.label + (m.unit ? ` (${m.unit})` : ''),
       ...(m.type === 'number' && { add: m }),
+      ...(m.type === 'number' &&
+        m.categories.length && {
+          steps: m.categories,
+          said: (v: unknown) => wordOf(m, v),
+          read: (w: string) => {
+            const found = m.categories.find((c) => plain(c.label) === plain(w))
+            return found && Number(found.value)
+          },
+        }),
       of: (n) => valueOf(atlas, m, n),
     }
   const s = setOf(atlas, word)
@@ -507,6 +531,11 @@ function valuesOf(atlas: Atlas, field: Field): string {
   const all = atlas.leaves.flatMap((n) => [field.of(n)].flat()).filter((v) => v !== undefined)
   const numbers = all.filter((v) => typeof v === 'number')
   if (!all.length) return 'no values'
+  if (field.said)
+    return some(
+      [...new Set(all)].sort().map((v) => line(field.said!(v))),
+      10,
+    )
   if (numbers.length === all.length)
     return `${number2(Math.min(...numbers))} to ${number2(Math.max(...numbers))}`
   return some([...new Set(all.map((v) => line(v)))].sort(), 10)
@@ -520,7 +549,7 @@ interface Test {
 function testOf(source: Source, text: string): Test {
   const [, name, sign, said] = /^(.+?)\s*(<=|>=|!=|=|<|>|~)\s*(.*)$/.exec(text) ?? []
   // `owner='Finance'` and `owner=''` are the same as without the quotes, and `(none)` is how an answer writes no value.
-  const wish = said?.replace(/^(['"])(.*)\1$/, '$2').replace(/^\(none\)$/, '')
+  let wish = said?.replace(/^(['"])(.*)\1$/, '$2').replace(/^\(none\)$/, '')
   if (!name)
     throw new Fail(
       'wrong-value',
@@ -528,13 +557,15 @@ function testOf(source: Source, text: string): Test {
       [run('help', 'query')],
     )
   const field = fieldOf(source, name)
+  // `Risk=High` and `Risk=3` are the same, and so are `Risk>=Medium` and `Risk>=2`.
+  wish = String((sign === '~' ? undefined : field.read?.(wish)) ?? wish)
   const w = plain(wish)
   if (sign === '=' || sign === '!=' || sign === '~') {
     const same = (v: unknown) =>
       typeof v === 'number' && wish.trim() !== '' && Number.isFinite(Number(wish))
         ? v === Number(wish)
         : sign === '~'
-          ? plain(String(v)).includes(w)
+          ? plain(String(field.said?.(v) ?? v)).includes(w)
           : plain(String(v)) === w
     const fits = (n: CapabilityNode) => {
       const v = field.of(n)
@@ -557,14 +588,20 @@ function testOf(source: Source, text: string): Test {
       [run('help', 'query')],
       exits.data,
     )
-  const fits = (n: CapabilityNode) => {
-    const v = field.of(n)
+  const fitsValue = (v: unknown) => {
     if (typeof v !== type) return false
     // The first of June is not after 2026-06, so only the same number of letters counts.
     const [a, b] = date ? [(v as string).slice(0, wish.length), wish] : [v as number, Number(wish)]
     return sign === '<' ? a < b : sign === '<=' ? a <= b : sign === '>' ? a > b : a >= b
   }
-  return { field, fits }
+  if (field.steps && !field.steps.some((s) => fitsValue(Number(s.value))))
+    throw new Fail(
+      'wrong-value',
+      `${field.title} has words, and CapViz reads them as numbers: ${listed(field.steps.map((s) => `${s.label} is ${s.value}`))}. No word is ${sign} ${wish}`,
+      [run('help', 'query')],
+      exits.data,
+    )
+  return { field, fits: (n) => fitsValue(field.of(n)) }
 }
 
 export async function query(input: Input): Promise<Result> {
@@ -612,8 +649,8 @@ export async function query(input: Input): Promise<Result> {
     const group = fieldOf(source, by)
     const groups = new Map<string, CapabilityNode[]>()
     for (const n of found)
-      for (const v of [group.of(n) ?? '(none)'].flat())
-        groups.set(cell(v), [...(groups.get(cell(v)) ?? []), n])
+      for (const v of [group.of(n) ?? '(none)'].flat().map((v) => cell(group.said?.(v) ?? v)))
+        groups.set(v, [...(groups.get(v) ?? []), n])
     shared = found.filter((n) => [group.of(n)].flat().length > 1).length
     const add = fields.filter((f) => f.add)
     heads = [
@@ -650,7 +687,11 @@ export async function query(input: Input): Promise<Result> {
     }
   })
   rows.sort((x, y) => orders.reduce((found, order) => found || order(x, y), 0))
-  const shown = rows.slice(0, usualLimit(rows.length))
+  // The sort needs the numbers, and a person reads the words.
+  const worded = fields.filter((f) => f.said && !by)
+  const shown = rows
+    .slice(0, usualLimit(rows.length))
+    .map((r) => ({ ...r, ...Object.fromEntries(worded.map((f) => [f.key, f.said!(r[f.key])])) }))
   const sums = fields.flatMap((f) => {
     if (!f.add) return []
     const [own, all] = [mean(f, found), mean(f, atlas.leaves)]

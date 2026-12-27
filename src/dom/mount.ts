@@ -998,9 +998,13 @@ export class Mounted {
       { passive: false },
     )
     on('keydown', (e) => {
-      // The way up does not wait for the end of a movement, so that two quick steps are two steps.
-      const quick = e.key === 'Backspace' && !e.repeat && !!this.transition && !!this.scene
-      if (!active() && !(quick && this.options.interactive !== false)) return
+      // A key does not wait for the movement. The picture goes to its end at once.
+      if (this.transition && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) {
+        this.transition.finish()
+        this.transition = null
+        this.show()
+      }
+      if (!active()) return
       const ways: Record<string, [number, number]> = {
         ArrowRight: [1, 0],
         ArrowLeft: [-1, 0],

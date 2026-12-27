@@ -38,9 +38,14 @@ export const heads = {
     'Combine',
     'Limit',
     'Names',
+    'Label',
     'Meaning',
   ],
 } as const
+/** The label of a column, from its name in the workbook. The unit or the scale stands behind it. */
+export const labelOf = (column: string) => column.replace(/\s*\([^()]*\)$/, '')
+/** What an item says about itself in the columns of its own, or in no column. All else gets a column too. */
+const known = ['id', 'name', 'capabilities', 'layer', 'state', 'start', 'end', 'color', 'stages', 'mood']
 
 export const workbookType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
@@ -325,9 +330,15 @@ function linesOf(roots: readonly CapabilityInput[]): Line[] {
 /** A name inside a list. A semicolon is the sign between two names. */
 const entry = (name: string) => name.replace(/\s*;\s*/g, ', ')
 
+/** The words of a number, such as `High` for 3. */
+const wordsOf = (m: Measure) =>
+  m.type === 'number'
+    ? new Map(m.categories.map((c) => [c.value, entry(c.label)]))
+    : new Map<string, string>()
+
 function valueCell(m: Measure, v: unknown): Cell {
   if (v === undefined || v === null || v === '') return undefined
-  if (typeof v === 'number') return Number.isFinite(v) ? v : undefined
+  if (typeof v === 'number') return Number.isFinite(v) ? (wordsOf(m).get(String(v)) ?? v) : undefined
   if (m.type === 'date') return dateCell(v)
   if (Array.isArray(v)) return v.map(String).join('; ')
   return typeof v === 'object' ? JSON.stringify(v) : String(v)
@@ -365,7 +376,7 @@ function pagesOf(atlas: Atlas): Page[] {
     .filter((m) => lines.some((l) => l.input[m.id] !== undefined && l.input[m.id] !== null))
     .map((m) => {
       const d = model.measures?.[m.id]?.domain ?? (m.role === 'maturity' ? m.domain : undefined)
-      const scale = !m.unit && m.type === 'number' && d ? `${d[0]}-${d[1]}` : m.unit
+      const scale = !m.unit && m.type === 'number' && d && !wordsOf(m).size ? `${d[0]}-${d[1]}` : m.unit
       return { m, name: unique(m.label + (scale ? ' (' + scale + ')' : '')) }
     })
   const lists = Object.entries(model.sets ?? {})
@@ -440,9 +451,18 @@ function pagesOf(atlas: Atlas): Page[] {
     const pick = (r: Cell[]) => kept.map((x) => r[x])
     if (rows.length) pages.push({ name, head: true, rows: [head(names), ...rows].map(pick) })
   }
+  const others = [
+    ...new Set(
+      lists.flatMap(({ set }) =>
+        set.items.flatMap((i) =>
+          Object.keys(i).filter((k) => !known.includes(k) && ['string', 'number'].includes(typeof i[k])),
+        ),
+      ),
+    ),
+  ].filter((k) => !heads.items.some((h) => h.toLowerCase() === k.toLowerCase()))
   page(
     sheetNames.items,
-    heads.items,
+    [...heads.items, ...others],
     lists.flatMap(({ set, name, nameIn }) => {
       const layers = set.layers ?? []
       const at = (i: ItemInput) => layers.indexOf(i.layer ?? '')
@@ -457,6 +477,7 @@ function pagesOf(atlas: Atlas): Page[] {
           typeof i.start === 'number' ? i.start : dateCell(i.start),
           typeof i.end === 'number' ? i.end : dateCell(i.end),
           i.color,
+          ...others.map((k) => (Object.hasOwn(i, k) ? (i[k] as Value) : undefined)),
         ])
     }),
   )
@@ -526,6 +547,7 @@ function pagesOf(atlas: Atlas): Page[] {
         m.type === 'number' || m.type === 'series' ? m.aggregate : undefined,
         d?.limit,
         names?.length ? names.join('; ') : undefined,
+        labelOf(name) === m.label ? undefined : m.label,
         d?.description,
       ]
     }),

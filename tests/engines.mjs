@@ -22,9 +22,11 @@ const [enter, escape, right] = ['\uE007', '\uE00C', '\uE014']
 async function check(name, base) {
   const b = await engine(name)
   try {
-    const drawn = () => b.wait(() => Boolean(window.atlasApp?.view()?.scene))
+    // A driver can answer while the page before is still there, so that page gets a mark.
+    const drawn = () => b.wait(() => !window.before && Boolean(window.atlasApp?.view()?.scene))
     const open = async (address, width = 1440, height = 900) => {
       await b.size(width, height)
+      await b.run(() => void (window.before = true))
       await b.go(base + 'atlas/' + address)
       await drawn()
       await b.run(() => {
@@ -107,6 +109,25 @@ async function check(name, base) {
     )
     await b.run(() => void window.atlasApp.view().zoomReset())
 
+    // The right button opens the menu of a row in the table, and the menu stays when the button goes up.
+    await b.run(() => document.querySelector('#table-open').click())
+    await b.wait(() => !!document.querySelector('.ed-row [data-col="name"] .ed-name'))
+    await b.run(() =>
+      document
+        .querySelector('.ed-row[data-id] .ed-name')
+        .scrollIntoView({ block: 'center', inline: 'nearest' }),
+    )
+    await b.click(...(await middle('.ed-row[data-id] .ed-name')), 2)
+    await b.wait(() => !!document.querySelector('.ed-menu'))
+    await new Promise((done) => setTimeout(done, 300))
+    assert.match(
+      (await b.run(() => document.querySelector('.ed-menu')?.textContent)) ?? '',
+      /Move to…/,
+      name + ' closed the menu of a row',
+    )
+    await b.keys(escape)
+    await b.wait(() => !document.querySelector('.ed-menu'))
+
     // A menu keeps the colours of a dark view.
     await open('?view=shockwave')
     const menu = await b.run(() => {
@@ -163,8 +184,10 @@ async function check(name, base) {
       const button = [...document.querySelectorAll('dialog[open] button')].find((e) =>
         /Show my map/.test(e.textContent),
       )
-      button?.click()
-      return Boolean(button)
+      // The button is there before Atlas has read the rows.
+      if (!button || button.disabled) return false
+      button.click()
+      return true
     })
     await b.wait(() => window.atlasApp.view().scene?.places.has('fare-management'))
     assert.deepEqual(await b.run(() => window.faults), [])

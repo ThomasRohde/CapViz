@@ -1,9 +1,11 @@
-import { fromTable, parseTable } from '../model/table.js'
+import type { Reading, ReadingPlan } from '../model/reading.js'
+import { splitText } from '../model/table.js'
 import type { TableNotes, TableOptions } from '../model/table.js'
 import { ModelError } from '../model/types.js'
 import type { ModelInput } from '../model/types.js'
 import { fromArchimate } from './archimate.js'
-import { findSheet, fromWorkbook, readWorkbook } from './xlsx.js'
+import { readSheets } from './reader.js'
+import { openWorkbook } from './xlsx.js'
 import type { Sheet } from './xlsx.js'
 import { xmlText } from './xml.js'
 import { isOldOffice, isZip, readZip } from './zip.js'
@@ -12,6 +14,8 @@ import type { ZipOptions } from './zip.js'
 export interface OpenOptions extends TableOptions, TableNotes, ZipOptions {
   /** The name of the sheet in a workbook. Without it, CapViz finds the list of capabilities. */
   sheet?: string
+  /** What a person decided about an earlier version of the file. `planOf` makes it from a reading. */
+  plan?: ReadingPlan
 }
 
 /** A model from a file, and what kind of file it was. */
@@ -20,13 +24,18 @@ export interface Opened {
   kind: 'workbook' | 'archimate' | 'json' | 'table'
   /** The sheet that CapViz read. */
   sheet?: string
-  /** All visible sheets. Give them to `fromWorkbook` to read another one without the file. */
+  /**
+   * All visible sheets, or the rows of a text as one sheet without a name. Give them to `fromWorkbook` with a plan
+   * to read them in another way, without the file.
+   */
   sheets?: Sheet[]
+  /** What CapViz read in a workbook or in rows of text, and what it did not understand. */
+  reading?: Reading
 }
 
 /** Read text as a model: JSON, ArchiMate, or rows with the names of the columns in the first row. */
 async function openText(text: string, options: OpenOptions): Promise<Opened> {
-  const { sheet: _, limit, ...table } = options
+  const { sheet: _, limit, plan, ...table } = options
   const t = text.replace(/^\uFEFF/, '').trim()
   if (!t) throw new ModelError('empty-file', 'The file is empty')
   if (t.startsWith('<'))
@@ -40,12 +49,33 @@ async function openText(text: string, options: OpenOptions): Promise<Opened> {
       throw new ModelError('invalid-json', 'This starts as JSON, but it is not complete: ' + why)
     }
     const { name } = options
+    const list: unknown = Array.isArray(data) ? data : (data.roots ?? data.capabilities)
+    const isObject = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v)
+    if (Array.isArray(list) && list.length && !list.some(isObject))
+      throw new ModelError(
+        'invalid-model',
+        'This JSON has a list, but no capability is in it. A capability has a name, such as {"name": "Booking"}',
+      )
     const model = Array.isArray(data)
       ? { roots: data as unknown as NonNullable<ModelInput['roots']> }
       : data
     return { model: { ...(name ? { name } : {}), ...model }, kind: 'json' }
   }
-  return { model: fromTable(parseTable(t, table), table), kind: 'table' }
+  const sheets = [sheetOf(text.replace(/^\uFEFF?(\s*\n)*/, '').trimEnd())]
+  const { model, reading } = readSheets(sheets, { ...table, plan })
+  return { model, reading, sheets, kind: 'table' }
+}
+
+/** Rows of text as one sheet without a name. The spaces before a name can show its level. */
+function sheetOf(text: string): Sheet {
+  const indents: Record<number, number> = {}
+  const rows = splitText(text).cells.map((cells, y) => {
+    const first = cells.find((c) => c.trim())
+    const indent = first ? first.length - first.trimStart().length : 0
+    if (indent) indents[y] = indent
+    return cells.map((c) => c.trim())
+  })
+  return { name: '', rows, indents, text: true }
 }
 
 /** The first bytes of a picture, a film, a PDF or a program. Text has no zero in it, except in UTF-16. */
@@ -74,11 +104,7 @@ export async function openFile(
       model: await fromArchimate(bytes, { name: options.name, limit: options.limit }),
       kind: 'archimate',
     }
-  if (zip || isOldOffice(bytes)) {
-    const sheets = await readWorkbook(bytes, options)
-    const sheet = options.sheet ?? findSheet(sheets)
-    return { model: await fromWorkbook(sheets, { ...options, sheet }), kind: 'workbook', sheet, sheets }
-  }
+  if (zip || isOldOffice(bytes)) return { ...(await openWorkbook(bytes, options)), kind: 'workbook' }
   if (isBinary(bytes))
     throw new ModelError(
       'unknown-file',

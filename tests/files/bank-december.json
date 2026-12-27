@@ -1,0 +1,501 @@
+{
+  "renamed": [
+    ["11.5.2.3.1", "Digital threat detection operation", "Digital threat detection operation and control"],
+    [
+      "8.5.2.4.3",
+      "Corporate control testing mitigation",
+      "Corporate control testing mitigation and control"
+    ],
+    [
+      "6.7.1.4",
+      "Asset registration exception handling",
+      "Asset registration exception handling and control"
+    ],
+    [
+      "1.1.3.4.1",
+      "Domestic customer research improvement",
+      "Domestic customer research improvement and control"
+    ],
+    ["6.5.3.1.2", "Cross-border prepayment intake", "Cross-border prepayment intake and control"],
+    ["7.6.4.5", "Securitisation quality control", "Securitisation quality control and control"],
+    ["12.5.4.1", "Supplier performance intake", "Supplier performance intake and control"],
+    ["8.2.2.2", "Counterparty credit assessment", "Counterparty credit assessment and control"],
+    ["8.6.3.6", "Model performance reporting", "Model performance reporting and control"],
+    ["12.2.5.2.2", "Business exit planning", "Business exit planning and control"],
+    ["12.1.5.3.2", "Cross-border process improvement administration", "Cross-border control"],
+    ["2.3.3.6", "Car finance retirement", "Car finance retirement and control"],
+    ["5.1.5.6", "Request to pay reporting", "Request to pay reporting and control"],
+    ["3.6.3.1", "Offer approval request intake", "Offer approval request intake and control"],
+    ["9.2.1.4", "Transaction screening monitoring", "Transaction screening monitoring and control"],
+    ["10.4.4.3", "Statistical reports control", "Statistical reports control and control"],
+    ["6.7.1.1", "Asset registration intake", "Asset registration intake and control"],
+    ["1.1.5.2.2", "Business trend scouting planning", "Business trend scouting planning and control"],
+    [
+      "1.4.5.2.2",
+      "Assisted event marketing measurement",
+      "Assisted event marketing measurement and control"
+    ],
+    ["2.3.2.5", "Personal loans review", "Personal loans review and control"],
+    ["3.3.3.1.2", "Assisted working capital advice request intake", "Assisted control"],
+    ["10.7.4.1", "Transfer pricing planning", "Transfer pricing planning and control"],
+    ["8.1.1.4.2", "Assisted risk appetite monitoring", "Assisted risk appetite monitoring and control"],
+    ["6.7.4.5.3", "Partner residual value reporting", "Partner residual value reporting and control"],
+    ["9.6.2.6", "Data subject requests reporting", "Data subject requests reporting and control"],
+    ["6.5.3.3", "Prepayment reconciliation", "Prepayment reconciliation and control"],
+    [
+      "11.8.1.3.3",
+      "Partner machine learning monitoring",
+      "Partner machine learning monitoring and control"
+    ],
+    ["8.2.4.5", "Country exposure reporting", "Country exposure reporting and control"],
+    ["3.4.4.3.1", "Automated philanthropy advice fulfilment", "Automated control"],
+    ["5.3.5.1", "Card disputes intake", "Card disputes intake and control"],
+    ["6.2.4.4", "Decision explanation monitoring", "Decision explanation monitoring and control"],
+    ["11.6.2.1", "Data catalogue definition", "Data catalogue definition and control"],
+    ["1.4.5.3.1", "Retail event marketing improvement", "Retail event marketing improvement and control"],
+    ["11.8.3.2", "Model operations operation", "Model operations operation and control"],
+    [
+      "9.3.2.2.2",
+      "Business name screening limit setting",
+      "Business name screening limit setting and control"
+    ],
+    ["1.3.1.2", "Brand strategy planning", "Brand strategy planning and control"],
+    ["1.6.1.5.2", "Manual customer profile retention", "Manual customer profile retention and control"],
+    ["1.4.2.4", "Content measurement", "Content measurement and control"],
+    ["12.6.1.6", "Legal advice reporting", "Legal advice reporting and control"],
+    ["11.5.2.3.2", "Assisted threat detection operation", "Assisted threat detection operation and control"]
+  ],
+  "rated": [
+    ["9.3.1.4.1", 3, 3.5],
+    ["2.5.4.2", 2, 1.5],
+    ["5.3.3.2", 2.5, 2.0],
+    ["3.6.1.4.2", 2, 2.5],
+    ["10.6.5.1.1", 3.5, 4.0],
+    ["3.4.4.1.2", 4, 4.5],
+    ["9.6.2.3.2", 3, 3.5],
+    ["6.6.4.5.1", 2.5, 3.0],
+    ["9.6.1.6.1", 3, 3.5],
+    ["2.4.3.6.2", 3, 2.5],
+    ["8.5.2.4.2", 4.5, 4.0],
+    ["7.5.1.2.1", 2.5, 3.0],
+    ["1.7.2.5.2", 3.5, 4.0],
+    ["2.5.1.4", 1.5, 2.0],
+    ["2.1.1.2", 3.5, 4.0],
+    ["12.6.3.4.2", 2.5, 2.0],
+    ["2.2.5.4", 3.5, 3.0],
+    ["4.6.2.1", 3.5, 3.0],
+    ["10.3.1.2", 3.5, 4.0],
+    ["8.4.1.5.3", 3.5, 4.0],
+    ["12.1.1.2.1", 4, 4.5],
+    ["9.2.1.1.1", 2.5, 2.0],
+    ["7.2.1.3", 2, 1.5],
+    ["11.3.5.1.2", 2.5, 3.0],
+    ["12.1.4.3", 2.5, 3.0],
+    ["8.3.1.4", 3, 3.5],
+    ["5.2.3.1", 3, 2.5],
+    ["3.2.5.2", 4, 4.5],
+    ["7.4.1.4", 2.5, 3.0],
+    ["8.5.4.5", 3.5, 3.0],
+    ["2.4.1.3", 4, 4.5],
+    ["4.3.4.2.1", 3, 3.5],
+    ["6.3.4.5", 3, 3.5],
+    ["1.4.4.4", 4, 4.5],
+    ["3.4.1.2", 4, 4.5],
+    ["2.7.4.4.3", 3.5, 4.0],
+    ["1.3.2.4", 2.5, 3.0],
+    ["8.6.2.4.2", 4, 4.5],
+    ["7.4.3.3.3", 3.5, 4.0],
+    ["5.6.2.4.1", 2.5, 3.0],
+    ["3.7.2.2.2", 2, 2.5],
+    ["11.2.3.3", 3.5, 4.0],
+    ["2.4.3.3", 2.5, 2.0],
+    ["3.2.4.4.2", 3.5, 3.0],
+    ["1.2.1.2", 2, 1.5],
+    ["11.9.3.2.2", 3, 3.5],
+    ["3.5.1.1", 3, 2.5],
+    ["5.4.2.2", 2, 2.5],
+    ["5.1.5.4", 4, 4.5],
+    ["11.2.1.2", 3.5, 3.0],
+    ["7.2.4.2.1", 2.5, 2.0],
+    ["5.3.3.6", 3, 3.5],
+    ["4.5.2.5", 2, 2.5],
+    ["4.7.3.5", 2.5, 3.0],
+    ["6.7.3.1.1", 3.5, 3.0],
+    ["12.3.2.2.1", 3, 2.5],
+    ["6.5.5.5", 1.5, 2.0],
+    ["9.6.2.1.3", 3, 3.5],
+    ["11.4.2.3.2", 2, 2.5],
+    ["6.4.4.2.2", 2.5, 3.0],
+    ["1.3.3.1", 2.5, 3.0],
+    ["11.9.1.3", 2.5, 3.0],
+    ["4.1.2.2", 3, 3.5],
+    ["12.9.1.4", 4, 3.5],
+    ["8.5.2.3", 3.5, 4.0],
+    ["5.7.4.6", 4, 4.5],
+    ["5.4.4.1.2", 2, 2.5],
+    ["3.3.4.3.3", 3, 2.5],
+    ["8.7.2.2", 3, 3.5],
+    ["4.5.3.2.2", 3.5, 4.0],
+    ["3.8.2.3", 2.5, 3.0],
+    ["7.4.3.1.1", 3, 3.5],
+    ["8.6.2.4.3", 3.5, 3.0],
+    ["12.1.3.1", 3, 2.5],
+    ["5.1.4.1", 3.5, 4.0],
+    ["1.7.3.1", 4, 4.5],
+    ["9.2.2.5.2", 2.5, 3.0],
+    ["8.2.2.4", 3.5, 4.0],
+    ["10.7.2.2.1", 3.5, 3.0],
+    ["2.3.3.2", 3.5, 4.0],
+    ["2.7.4.3.2", 2.5, 3.0],
+    ["10.7.1.4", 3, 3.5],
+    ["4.4.1.1.1", 3, 2.5],
+    ["3.3.1.2.3", 2.5, 3.0],
+    ["6.1.4.2", 3, 3.5],
+    ["4.4.2.1", 3.5, 3.0],
+    ["7.2.1.1", 3.5, 3.0],
+    ["10.1.4.3", 3.5, 4.0],
+    ["2.7.2.1", 2.5, 3.0],
+    ["8.2.3.3", 3, 2.5],
+    ["2.1.2.2", 2.5, 3.0],
+    ["2.6.5.5", 3.5, 3.0],
+    ["3.8.3.3", 2.5, 3.0],
+    ["1.3.1.5", 3.5, 3.0],
+    ["4.6.1.1.1", 3, 2.5],
+    ["9.5.2.2", 2.5, 2.0],
+    ["7.1.3.2", 3, 3.5],
+    ["7.2.3.5.3", 3.5, 4.0],
+    ["7.3.3.4", 3, 3.5],
+    ["11.2.1.3.1", 3.5, 3.0],
+    ["11.7.2.4", 2.5, 2.0],
+    ["8.8.3.2", 3.5, 3.0],
+    ["5.6.4.5", 2.5, 3.0],
+    ["6.6.1.4.1", 2.5, 3.0],
+    ["12.1.1.1", 4, 4.5],
+    ["1.2.5.2", 2.5, 3.0],
+    ["10.7.2.5", 3.5, 4.0],
+    ["5.7.1.2", 3.5, 4.0],
+    ["12.3.2.4", 2.5, 3.0],
+    ["12.4.4.4.1", 2, 1.5],
+    ["11.2.4.4", 4, 4.5],
+    ["5.6.2.4.3", 3, 3.5],
+    ["12.5.1.4", 3.5, 4.0],
+    ["11.8.3.3.2", 3, 3.5],
+    ["11.1.1.1.3", 2.5, 3.0],
+    ["2.5.4.3.2", 1.5, 2.0],
+    ["6.2.1.2.2", 2, 1.5],
+    ["7.7.2.2", 5, 4.5],
+    ["2.4.3.1.1", 3, 3.5],
+    ["1.2.1.5", 2.5, 3.0],
+    ["12.1.2.1", 3, 3.5],
+    ["1.6.2.2.2", 3, 3.5],
+    ["11.9.4.1", 3.5, 4.0],
+    ["1.3.3.2.2", 2, 1.5],
+    ["5.3.3.1.2", 2.5, 3.0],
+    ["1.2.3.3", 2, 1.5],
+    ["6.2.2.4.3", 2.5, 3.0],
+    ["3.5.3.2.2", 2.5, 3.0],
+    ["9.7.2.4", 2, 2.5],
+    ["12.9.2.5.1", 3.5, 3.0],
+    ["7.6.4.4", 3, 3.5],
+    ["3.5.2.1.1", 2.5, 3.0],
+    ["1.7.1.4.1", 3, 3.5],
+    ["11.1.1.3.1", 2, 1.5],
+    ["2.4.4.3", 3, 3.5],
+    ["5.2.3.3", 3, 3.5],
+    ["10.1.3.1", 4, 4.5],
+    ["8.4.1.3", 4, 3.5],
+    ["9.2.5.3.2", 2.5, 3.0],
+    ["12.6.5.4.2", 3.5, 4.0],
+    ["9.5.4.2.1", 2.5, 2.0],
+    ["2.3.5.2.2", 3, 3.5],
+    ["12.7.4.2", 3, 3.5],
+    ["12.3.2.3.3", 3, 3.5],
+    ["12.4.5.1", 4.5, 5],
+    ["9.3.4.2", 2.5, 3.0],
+    ["8.1.3.1.2", 3, 2.5],
+    ["1.7.3.3.3", 4, 3.5],
+    ["2.5.1.2", 1.5, 1],
+    ["8.4.1.4.2", 4, 4.5],
+    ["7.2.4.2.2", 2.5, 2.0],
+    ["2.3.3.3.3", 3, 3.5],
+    ["8.1.3.2.1", 3.5, 4.0],
+    ["1.3.5.5", 2.5, 3.0],
+    ["8.8.3.5", 3, 2.5],
+    ["4.1.4.5", 3, 3.5],
+    ["5.1.3.4", 3.5, 4.0],
+    ["3.8.3.2", 3, 3.5],
+    ["4.3.1.4", 2.5, 3.0],
+    ["5.7.3.2.3", 3.5, 4.0],
+    ["5.5.4.3.2", 2.5, 2.0],
+    ["12.6.2.3.2", 4, 3.5],
+    ["2.3.2.3.2", 2.5, 3.0],
+    ["3.2.4.4.3", 3.5, 4.0],
+    ["4.1.5.3", 3, 3.5],
+    ["6.2.3.4", 2.5, 3.0],
+    ["5.7.2.2", 2.5, 2.0],
+    ["3.6.1.1.1", 2.5, 3.0],
+    ["6.1.2.2", 3, 2.5],
+    ["7.5.5.4.3", 2.5, 3.0],
+    ["10.7.3.4", 4, 3.5],
+    ["11.3.6.2.2", 2.5, 2.0],
+    ["11.2.3.5.2", 3.5, 4.0],
+    ["9.6.2.3.1", 3, 3.5],
+    ["6.7.2.3.1", 3, 3.5],
+    ["2.7.3.4", 3, 3.5],
+    ["3.2.3.3", 3.5, 4.0],
+    ["7.4.3.1.3", 3, 3.5],
+    ["8.3.4.6", 3.5, 3.0],
+    ["6.3.4.4.2", 2.5, 3.0],
+    ["7.4.3.4", 4, 4.5],
+    ["6.3.3.2", 2.5, 2.0],
+    ["10.1.4.1", 3.5, 4.0],
+    ["10.6.1.4", 2.5, 3.0],
+    ["10.4.1.3.1", 4, 4.5],
+    ["8.1.1.2", 3, 2.5],
+    ["8.5.1.2", 4, 4.5],
+    ["1.6.3.1", 3, 3.5],
+    ["6.5.4.5", 2, 2.5],
+    ["12.9.1.2", 3.5, 4.0],
+    ["6.6.5.6.2", 3, 3.5],
+    ["7.1.1.1", 3, 2.5],
+    ["4.4.1.1.2", 2.5, 2.0],
+    ["12.6.2.2.2", 4, 4.5],
+    ["3.4.2.2", 4, 4.5],
+    ["8.7.4.3", 3, 2.5],
+    ["10.6.2.4.1", 3.5, 4.0],
+    ["2.5.4.6", 1.5, 1],
+    ["2.3.3.1.3", 2.5, 3.0],
+    ["5.4.4.1.3", 2.5, 3.0]
+  ],
+  "removed": [
+    ["1.1.3.2.1", "Domestic customer research delivery"],
+    ["11.5.4.2.3", "Corporate security awareness operation"],
+    ["12.2.2.2.2", "Business recruitment planning"],
+    ["2.4.1.5", "Mutual funds retirement"],
+    ["2.4.2.3", "Model portfolios approval"],
+    ["3.2.1.2", "First home advice eligibility check"],
+    ["4.3.4.4.2", "Manual video meetings quality control"],
+    ["4.6.1.2.1", "Automated complaint registration eligibility check"],
+    ["5.6.2.1.3", "Corporate scheme compliance intake"],
+    ["6.6.3.2", "Payment plans validation"],
+    ["6.7.2.4", "Lease billing reporting"],
+    ["7.2.3.5.1", "Retail trade settlement reporting"],
+    ["7.2.4.4", "Margin calls exception handling"],
+    ["8.1.3.1.3", "Corporate risk policy identification"],
+    ["9.3.2.4.2", "Manual name screening mitigation"]
+  ],
+  "added": [
+    [
+      "NEW-01",
+      "Corporate services / Strategy and transformation / Programme portfolio / AI assistance for programme portfolio"
+    ],
+    ["NEW-02", "Technology and data / Software delivery / Requirements / AI assistance for requirements"],
+    ["NEW-03", "Finance and treasury / Tax / Corporate tax / AI assistance for corporate tax"],
+    ["NEW-04", "Finance and treasury / Accounting / Fixed assets / AI assistance for fixed assets"],
+    ["NEW-05", "Customer service / Customer maintenance / Mandates / AI assistance for mandates"],
+    [
+      "NEW-06",
+      "Customer and market / Communication / Internal communication / AI assistance for internal communication"
+    ],
+    [
+      "NEW-07",
+      "Corporate services / Procurement / Supplier performance / AI assistance for supplier performance"
+    ],
+    [
+      "NEW-08",
+      "Compliance and financial crime / Compliance assurance / Compliance training / AI assistance for compliance training"
+    ],
+    [
+      "NEW-09",
+      "Markets and investments / Trade processing / Margin calls / AI assistance for margin calls"
+    ],
+    [
+      "NEW-10",
+      "Lending operations / Loan fulfilment / Escrow handling / AI assistance for escrow handling"
+    ],
+    ["NEW-11", "Customer service / Branch service / Counter service / AI assistance for counter service"],
+    ["NEW-12", "Corporate services / Property / Energy use / AI assistance for energy use"],
+    [
+      "NEW-13",
+      "Product management / Lending products / Syndicated loans / AI assistance for syndicated loans"
+    ],
+    [
+      "NEW-14",
+      "Compliance and financial crime / Sanctions / Licence handling / AI assistance for licence handling"
+    ],
+    [
+      "NEW-15",
+      "Finance and treasury / Regulatory reporting / Statistical reports / AI assistance for statistical reports"
+    ],
+    [
+      "NEW-16",
+      "Markets and investments / Asset management / Investment strategy / AI assistance for investment strategy"
+    ],
+    [
+      "NEW-17",
+      "Lending operations / Credit application / Document collection / AI assistance for document collection"
+    ],
+    [
+      "NEW-18",
+      "Lending operations / Collateral / Collateral monitoring / AI assistance for collateral monitoring"
+    ],
+    ["NEW-19", "Markets and investments / Trading / Currency trading / AI assistance for currency trading"],
+    [
+      "NEW-20",
+      "Compliance and financial crime / Privacy / Privacy impact / AI assistance for privacy impact"
+    ],
+    ["NEW-21", "Corporate services / Legal / Litigation / AI assistance for litigation"],
+    ["NEW-22", "Customer service / Contact centre / Secure mail / AI assistance for secure mail"],
+    [
+      "NEW-23",
+      "Customer and market / Customer analytics / Experience measurement / AI assistance for experience measurement"
+    ],
+    [
+      "NEW-24",
+      "Sales and advice / Partner sales / Partner onboarding / AI assistance for partner onboarding"
+    ],
+    ["NEW-25", "Customer service / Complaints / Ombudsman cases / AI assistance for ombudsman cases"],
+    ["NEW-26", "Product management / Lending products / Personal loans / AI assistance for personal loans"],
+    [
+      "NEW-27",
+      "Customer and market / Communication / Internal communication / AI assistance for internal communication (second)"
+    ],
+    [
+      "NEW-28",
+      "Corporate services / Procurement / Supplier contracts / AI assistance for supplier contracts"
+    ],
+    [
+      "NEW-29",
+      "Lending operations / Lease operations / Asset registration / AI assistance for asset registration"
+    ],
+    ["NEW-30", "Customer and market / Marketing / Search marketing / AI assistance for search marketing"]
+  ],
+  "moved": [
+    [
+      "9.7.1.3.2",
+      "Compliance and financial crime / Compliance assurance / Compliance testing / Compliance testing mitigation",
+      "Compliance and financial crime / Money laundering prevention / Suspicious activity / Suspicious activity mitigation"
+    ],
+    [
+      "6.6.5.4",
+      "Lending operations / Collections / Legal recovery",
+      "Payments / Payment initiation / Standing orders"
+    ],
+    [
+      "3.6.4.2",
+      "Sales and advice / Offer management / Contract signing",
+      "Risk management / Operational risk / Risk events"
+    ],
+    [
+      "9.7.2.3.2",
+      "Compliance and financial crime / Compliance assurance / Compliance advice / Compliance advice limit setting",
+      "Sales and advice / Sales steering / Sales pipeline / Sales pipeline planning"
+    ],
+    [
+      "6.6.4.3.2",
+      "Lending operations / Collections / Debt sale / Debt sale processing",
+      "Technology and data / Technology governance / Vendor licences / Vendor licences lifecycle control"
+    ],
+    [
+      "8.3.3.3",
+      "Risk management / Market risk / Credit spread risk",
+      "Technology and data / Data management / Data catalogue"
+    ],
+    [
+      "1.3.5.1.2",
+      "Customer and market / Brand / Visual identity / Visual identity analysis",
+      "Customer and market / Brand / Brand portfolio / Brand portfolio delivery"
+    ],
+    [
+      "3.5.1.3",
+      "Sales and advice / Corporate coverage / Account planning",
+      "Risk management / Risk strategy / Risk policy"
+    ],
+    [
+      "5.3.4.5",
+      "Payments / Card payments / Card tokens",
+      "Sales and advice / Offer management / Offer approval"
+    ],
+    [
+      "12.7.3.4",
+      "Corporate services / Property / Workplace design",
+      "Markets and investments / Custody / Tax reclaims"
+    ],
+    [
+      "5.3.2.6",
+      "Payments / Card payments / Card clearing",
+      "Finance and treasury / Financial reporting / Sustainability report"
+    ],
+    [
+      "7.4.4.4",
+      "Markets and investments / Fund administration / Fund reporting",
+      "Risk management / Operational risk / Risk events"
+    ],
+    [
+      "8.5.1.3",
+      "Risk management / Operational risk / Risk events",
+      "Lending operations / Collections / Early arrears"
+    ],
+    [
+      "6.4.2.2",
+      "Lending operations / Loan fulfilment / Loan payout",
+      "Risk management / Operational risk / Scenario analysis"
+    ],
+    [
+      "10.1.5.2.3",
+      "Finance and treasury / Accounting / Intercompany accounts / Intercompany accounts recording",
+      "Risk management / Model risk / Model validation / Model validation reporting"
+    ],
+    [
+      "2.1.1.3",
+      "Product management / Product strategy / Product portfolio",
+      "Compliance and financial crime / Money laundering prevention / Transaction screening"
+    ],
+    [
+      "12.1.2.3.1",
+      "Corporate services / Strategy and transformation / Programme portfolio / Programme portfolio delivery",
+      "Corporate services / Property / Facility services / Facility services reconciliation"
+    ],
+    [
+      "8.6.2.1.1",
+      "Risk management / Model risk / Model validation / Model validation identification",
+      "Customer service / Self-service / Business portal / Business portal quality control"
+    ],
+    [
+      "10.7.3.1",
+      "Finance and treasury / Tax / Customer tax reports",
+      "Corporate services / Sustainability / Own emissions"
+    ],
+    [
+      "12.8.4.2.2",
+      "Corporate services / Sustainability / Own emissions / Own emissions planning",
+      "Finance and treasury / Treasury / Asset and liability management / Asset and liability management control"
+    ],
+    [
+      "6.6.3.5",
+      "Lending operations / Collections / Payment plans",
+      "Technology and data / Platform operations / Cloud platform"
+    ],
+    [
+      "7.3.5.4",
+      "Markets and investments / Custody / Tax reclaims",
+      "Product management / Accounts and cards products / Debit cards"
+    ],
+    [
+      "8.5.3.2",
+      "Risk management / Operational risk / Scenario analysis",
+      "Customer service / Contact centre / Call routing"
+    ],
+    [
+      "4.4.4.1.2",
+      "Customer service / Branch service / Safe deposit boxes / Safe deposit boxes request intake",
+      "Corporate services / Strategy and transformation / Corporate strategy / Corporate strategy planning"
+    ],
+    [
+      "2.5.3.2",
+      "Product management / Insurance products / Payment protection",
+      "Payments / Liquidity services / Intraday liquidity"
+    ]
+  ],
+  "owner": ["4.1", "Nora Lindqvist", "Anna Berg"]
+}

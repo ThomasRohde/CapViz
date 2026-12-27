@@ -1,0 +1,146 @@
+{
+ "november": {
+  "capabilities": 3073,
+  "leaves": 2230,
+  "levels": [
+   12,
+   90,
+   405,
+   1562,
+   1004
+  ],
+  "cost": 1457.68,
+  "cost_by_l1": {
+   "Customer and market": 85.5,
+   "Product management": 64.61,
+   "Sales and advice": 81.31,
+   "Customer service": 97.35,
+   "Payments": 188.07,
+   "Lending operations": 135.51,
+   "Markets and investments": 126.21,
+   "Risk management": 127.51,
+   "Compliance and financial crime": 114.64,
+   "Finance and treasury": 72.76,
+   "Technology and data": 274.53,
+   "Corporate services": 89.68
+  },
+  "by_owner": {
+   "Anna Berg": [
+    147,
+    102.32
+   ],
+   "Chen Wei": [
+    201,
+    145.27
+   ],
+   "Emma Clarke": [
+    105,
+    53.57
+   ],
+   "Isabel Cruz": [
+    265,
+    199.83
+   ],
+   "Jonas Holm": [
+    162,
+    87.71
+   ],
+   "Lucas Meyer": [
+    209,
+    146.46
+   ],
+   "Mikkel Lund": [
+    191,
+    148.56
+   ],
+   "Nora Lindqvist": [
+    215,
+    118.75
+   ],
+   "Omar Haddad": [
+    125,
+    87.71
+   ],
+   "Priya Nair": [
+    200,
+    121.15
+   ],
+   "Sofia Rossi": [
+    345,
+    212.96
+   ],
+   "Tomas Novak": [
+    65,
+    33.39
+   ]
+  }
+ },
+ "december": {
+  "capabilities": 3088,
+  "leaves": 2245,
+  "cost": 1449.84,
+  "by_owner": {
+   "Anna Berg": [
+    173,
+    113.38
+   ],
+   "Chen Wei": [
+    201,
+    142.89
+   ],
+   "Emma Clarke": [
+    104,
+    52.77
+   ],
+   "Isabel Cruz": [
+    266,
+    199.73
+   ],
+   "Jonas Holm": [
+    162,
+    87.71
+   ],
+   "Lucas Meyer": [
+    213,
+    146.86
+   ],
+   "Mikkel Lund": [
+    191,
+    147.89
+   ],
+   "Nora Lindqvist": [
+    189,
+    103.96
+   ],
+   "Omar Haddad": [
+    127,
+    87.38
+   ],
+   "Priya Nair": [
+    207,
+    121.85
+   ],
+   "Sofia Rossi": [
+    347,
+    212.03
+   ],
+   "Tomas Novak": [
+    65,
+    33.39
+   ]
+  }
+ },
+ "applications": {
+  "count": 140,
+  "widest": [
+   "Beacon Hub",
+   40
+  ],
+  "level3_without": 132,
+  "level3": 405
+ },
+ "projects": {
+  "count": 36,
+  "budget": 407.8
+ }
+}

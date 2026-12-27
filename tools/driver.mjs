@@ -150,10 +150,12 @@ export async function engine(name) {
     },
     screenshot: async () => Buffer.from(await call('GET', at + '/screenshot'), 'base64'),
     move: (x, y) => mouse(x, y),
-    click: (x, y) =>
+    /** The left button is 0, and the right button is 2. */
+    click: (x, y, button = 0) =>
       mouse(x, y, [
-        { type: 'pointerDown', button: 0 },
-        { type: 'pointerUp', button: 0 },
+        { type: 'pointerDown', button },
+        { type: 'pause', duration: button ? 100 : 0 },
+        { type: 'pointerUp', button },
       ]),
     keys: (...list) =>
       actions([

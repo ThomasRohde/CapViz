@@ -12,11 +12,22 @@ export { Atlas, createAtlas } from './model/atlas.js'
 export type { AtlasOptions, Hit } from './model/atlas.js'
 export { changesBelow, compare, compareValues } from './model/compare.js'
 export type { Change, Difference, ValueChange, ValueStep } from './model/compare.js'
+export { planOf } from './model/reading.js'
+export type {
+  ColumnReading,
+  ColumnUse,
+  Question,
+  Reading,
+  ReadingPlan,
+  SheetReading,
+  SheetUse,
+} from './model/reading.js'
 export {
   atLevel,
   groupCount,
   groupShare,
   groupWords,
+  insideText,
   levelEnd,
   modelCount,
   shareOf,

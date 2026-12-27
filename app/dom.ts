@@ -62,3 +62,7 @@ export function light(dialog: HTMLDialogElement) {
     if (e.target === dialog) dialog.close()
   })
 }
+
+/** Let the page show what it does before a long job stops it. A hidden tab does not paint. */
+export const painted = () =>
+  new Promise<void>((done) => (document.hidden ? done() : requestAnimationFrame(() => setTimeout(done))))

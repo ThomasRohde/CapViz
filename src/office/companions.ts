@@ -1,7 +1,22 @@
 import { Places } from '../model/places.js'
-import type { ListColumn } from '../model/table.js'
-import type { ItemInput, LinkInput, MeasureInput, ModelInput, SetInput, StepInput } from '../model/types.js'
-import { heads, sheetNames } from './book.js'
+import type { ColumnReading, Reading, ReadingPlan, SheetReading } from '../model/reading.js'
+import { fromTable, toRows } from '../model/table.js'
+import type { ListColumn, TableNotes, TableOptions } from '../model/table.js'
+import type {
+  Issue,
+  ItemInput,
+  LinkInput,
+  MeasureInput,
+  ModelInput,
+  SetInput,
+  StepInput,
+} from '../model/types.js'
+import { heads, labelOf, sheetNames } from './book.js'
+import { tableOf } from './grid.js'
+import { plain } from '../model/words.js'
+import { Questions, many } from './questions.js'
+import { strayGroups } from './stray.js'
+import { describe } from './tell.js'
 import type { Sheet } from './xlsx.js'
 
 /** What the other sheets of a workbook from CapViz say about the columns of the main sheet. */
@@ -51,7 +66,7 @@ export function readMeaning(sheets: readonly Sheet[]): Meaning | undefined {
     }
     const [low, high] = [number(r('Lowest')), number(r('Highest'))]
     const names = parts(r('Names'))
-    const label = column.replace(/\s*\([^()]*\)$/, '')
+    const label = r('Label') || labelOf(column)
     out.keys.set(column, key)
     out.measures[key] = filled({
       label,
@@ -106,10 +121,32 @@ function readLinks(sheets: readonly Sheet[], main: string, places: Places) {
   return links
 }
 
+/** What the items say in columns that a person or another file gave a name: the vendor or the budget. */
+function othersOf(sheet: Sheet | undefined): Record<string, unknown>[] {
+  const own = heads.items.map((h) => h.toLowerCase())
+  const [head = [], ...rows] = sheet?.rows ?? []
+  const free = head.flatMap((name, x) =>
+    name && safe(name) && !own.includes(name.toLowerCase()) ? [x] : [],
+  )
+  return rows.flatMap((r, y) =>
+    r.some(Boolean)
+      ? [
+          Object.fromEntries(
+            free.flatMap((x) => {
+              if (!r[x]) return []
+              const text = sheet!.texts?.[y + 1]?.includes(x)
+              return [[head[x], text ? r[x] : (number(r[x]) ?? r[x])]]
+            }),
+          ),
+        ]
+      : [],
+  )
+}
+
 const moment = (s: string) => number(s) ?? (s || undefined)
 
 /** Add what the other sheets say: the links, the details of the lists, and the facts about the model. */
-export function withCompanions(
+function withCompanions(
   model: ModelInput,
   sheets: readonly Sheet[],
   main: string,
@@ -135,11 +172,9 @@ export function withCompanions(
   ) => {
     const about = meaning.lists.get(list)
     if (!about || !name) return
-    const set = (sets[about.id] ??= {
-      label: about.label,
-      ...(about.role ? { role: about.role } : {}),
-      items: [],
-    })
+    if (!Object.hasOwn(sets, about.id))
+      sets[about.id] = { label: about.label, ...(about.role ? { role: about.role } : {}), items: [] }
+    const set = sets[about.id]
     const at = set.items.findIndex((i) => i.name === name)
     const next = edit(set.items[at])
     if (!next) return
@@ -148,9 +183,9 @@ export function withCompanions(
     sets[about.id] = { ...set, items }
   }
   const order = new Map<string, number>()
-  for (const [i, r] of (
-    rowsOf(sheetOf(sheets, sheetNames.items), heads.items.slice(0, 3)) ?? []
-  ).entries()) {
+  const items = sheetOf(sheets, sheetNames.items)
+  const more = othersOf(items)
+  for (const [i, r] of (rowsOf(items, heads.items.slice(0, 3)) ?? []).entries()) {
     order.set(r('List') + '\n' + r('Item'), i)
     change(r('List'), r('Item'), (item) => ({
       capabilities: [],
@@ -164,6 +199,7 @@ export function withCompanions(
         end: moment(r('End')),
         color: r('Colour'),
       }),
+      ...more[i],
     }))
   }
   const steps = new Map<string, { list: string; item: string; steps: StepInput[] }>()
@@ -186,8 +222,8 @@ export function withCompanions(
       return { ...item, capabilities: [...kept, ...[...members].filter((c) => !known.has(c))] }
     })
   for (const [list, { id }] of meaning.lists) {
+    if (!Object.hasOwn(sets, id)) continue
     const set = sets[id]
-    if (!set) continue
     const at = (i: ItemInput) => order.get(list + '\n' + i.name) ?? Infinity
     const items = [...set.items]
       .sort((a, b) => at(a) - at(b) || 0)
@@ -210,5 +246,141 @@ export function withCompanions(
     }),
     ...out,
     ...(Object.keys(sets).length ? { sets } : {}),
+  }
+}
+
+/** What each sheet of a workbook from CapViz is for. */
+const own: Readonly<Record<string, [SheetReading['use'], string]>> = {
+  [sheetNames.items]: ['items', 'the details of the lists'],
+  [sheetNames.steps]: ['items', 'the steps of the items'],
+  [sheetNames.links]: ['links', 'the links between capabilities'],
+  [sheetNames.columns]: ['skip', 'what the columns mean'],
+  [sheetNames.about]: ['skip', 'the facts about the model'],
+}
+
+/** Read a workbook that CapViz made. It tells what all is, so there is only a question when a person changed the tree. */
+export function readOwn(
+  sheets: readonly Sheet[],
+  meaning: Meaning,
+  { sheet: wish, plan = {}, ...table }: TableOptions & TableNotes & { sheet?: string; plan?: ReadingPlan },
+): { model: ModelInput; reading: Reading; sheet: string } {
+  const main =
+    sheets.find((s) => s.name === (wish ?? sheetNames.main)) ??
+    sheets.find((s) => !Object.hasOwn(own, s.name))!
+  const found = tableOf(main)!
+  const issues: Issue[] = []
+  const say =
+    table.note ??
+    ((message: string) => void issues.push({ code: 'sheet-value', severity: 'warning', message }))
+  const wishes = plan.columns && Object.hasOwn(plan.columns, main.name) ? plan.columns[main.name] : {}
+  const columns: ColumnReading[] = []
+  const used: number[] = []
+  found.names.forEach((name, x) => {
+    const key = meaning.keys.get(name)
+    const list = meaning.lists.get(name)
+    const wished = Object.hasOwn(wishes, name) ? wishes[name] : undefined
+    const measure = key === undefined ? undefined : meaning.measures[key]
+    if (wished?.use !== 'skip') used.push(x)
+    else if (key !== undefined) delete meaning.measures[key]
+    if (measure && wished?.role !== undefined) measure.role = wished.role
+    if (
+      measure &&
+      wished &&
+      ['number', 'category', 'date', 'text'].includes(wished.use) &&
+      measure.type !== 'series'
+    )
+      measure.type = wished.use
+    const level = /^L(\d)$/.exec(name)?.[1]
+    const role = list?.role ?? measure?.role
+    columns.push({
+      ...describe(found, x, main.name),
+      use:
+        wished?.use ??
+        (list
+          ? 'items'
+          : level
+            ? 'level'
+            : name === 'ID'
+              ? 'id'
+              : ((['number', 'category', 'date', 'text'] as const).find((t) => t === measure?.type) ??
+                'text')),
+      ...(level ? { level: Number(level) } : {}),
+      ...(role ? { role } : {}),
+      ...((list?.id ?? key) ? { key: list?.id ?? key } : {}),
+      ...(measure?.unit ? { unit: measure.unit } : {}),
+      says: wished?.use === 'skip' ? 'not in the model' : 'as CapViz wrote it',
+    })
+  })
+  const ask = new Questions(plan.answers)
+  const levels = found.names.flatMap((n, x) => (/^L\d$/.test(n) ? [x] : []))
+  const id = found.names.indexOf('ID')
+  if (id >= 0 && levels.length > 1) strayGroups(found, levels, id, ask, main.name)
+  // The names of a list are texts, also names such as `1.0`.
+  const typeOf = (name: string) =>
+    Object.hasOwn(meaning.measures, name)
+      ? meaning.measures[name].type
+      : meaning.lists.has(name)
+        ? 'text'
+        : undefined
+  /** The number for a word such as `High`. */
+  const numberOf = (x: number) => {
+    const key = meaning.keys.get(found.names[x])
+    const measure = key === undefined ? undefined : meaning.measures[key]
+    const words = new Map(
+      Object.entries((measure?.type === 'number' && measure.categories) || {}).map(([v, c]) => [
+        plain(typeof c === 'string' ? c : (c.label ?? v)),
+        v,
+      ]),
+    )
+    return (text: string) => words.get(plain(text)) ?? text
+  }
+  const read = new Map(used.map((x) => [x, numberOf(x)]))
+  const cells = [
+    used.map((x) => meaning.keys.get(found.names[x]) ?? found.names[x]),
+    ...found.lines.map((l) => used.map((x) => read.get(x)!(l.cells[x]))),
+  ]
+  let coded = false
+  const rows = new Map<string, number>()
+  const list = fromTable(
+    toRows(cells, { typeOf, note: say }),
+    {
+      ...table,
+      note: say,
+      columns: (names, tree) => {
+        coded = !!tree.id
+        table.columns?.(names, tree)
+      },
+      placed: (ids) =>
+        ids.forEach((id, y) => {
+          if (id !== undefined && !rows.has(id)) rows.set(id, found.lines[y].row + 1)
+        }),
+      name: table.name ?? found.title,
+    },
+    meaning,
+  )
+  const model = withCompanions(list, sheets, main.name, meaning, coded)
+  const all = [...issues, ...(model.issues ?? [])]
+  return {
+    model: { ...model, ...(all.length ? { issues: all } : {}) },
+    sheet: main.name,
+    reading: {
+      sheets: sheets.map((s) => {
+        const [use, says] =
+          s === main
+            ? (['capabilities', many(rows.size, 'capability', 'capabilities')] as const)
+            : Object.hasOwn(own, s.name)
+              ? own[s.name]
+              : (['skip', 'not a sheet of CapViz'] as const)
+        return {
+          name: s.name,
+          use,
+          says,
+          rows: Math.max(0, s.rows.filter((r) => r.some(Boolean)).length - 1),
+        }
+      }),
+      columns,
+      questions: ask.sorted(),
+      rows: { [main.name]: Object.fromEntries(rows) },
+    },
   }
 }

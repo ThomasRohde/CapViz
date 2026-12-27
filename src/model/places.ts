@@ -41,6 +41,8 @@ const pathOf = (place: Place) => {
 export class Places {
   /** The highest number of commas in one name. A longer list of commas is not a name. */
   readonly commas: number = 0
+  /** The letters of all names and ids, in order. */
+  private sorted?: string[]
   private readonly ids = new Map<string, Place>()
   private readonly names = new Map<string, Place[]>()
   private readonly words = new Map<string, Place[]>()
@@ -66,6 +68,28 @@ export class Places {
     this.commas = Math.min(commas, 8)
   }
 
+  /**
+   * False when the first comma of these pieces surely stands between two names: no name goes on after the first piece.
+   * A name can have the comma or not, because only its letters count. Names above and delays can also have one.
+   */
+  goesOn(pieces: readonly string[]): boolean {
+    if (
+      pieces[0].includes('(') ||
+      pieces.some((p) => /[/>›»→\\]/.test(p) || /^[^\p{L}\p{N}]*?(\(|$)/u.test(p))
+    )
+      return true
+    const start = plain(pieces[0])
+    const all = (this.sorted ??= [...new Set([...this.words.keys(), ...this.codes.keys()])].sort())
+    // The first one after `start` begins with it, or no other one does.
+    let [low, high] = [0, all.length]
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (all[middle] > start) high = middle
+      else low = middle + 1
+    }
+    return all[low]?.startsWith(start) ?? false
+  }
+
   /** All capabilities that a text can mean. */
   private find(text: string): readonly Place[] {
     const id = this.ids.get(text)
@@ -82,8 +106,9 @@ export class Places {
 
   /** The capabilities for a text with names above the last one. A name can also have a slash of its own. */
   private below(text: string): readonly Place[] {
-    const parts = text.split(/[/>›»→\\]/).map(plain)
-    if (parts.length > 12) return []
+    const names = text.split(/[/>›»→\\]/)
+    if (names.length < 2 || names.length > 12) return []
+    const parts = names.map(plain)
     for (let k = 1; k < parts.length; k++) {
       const found = (this.words.get(parts.slice(k).join('')) ?? []).filter((place) => {
         let above = parts.slice(0, k).join('')

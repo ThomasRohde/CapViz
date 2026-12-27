@@ -43,6 +43,8 @@ export interface AtlasOptions {
   level?: number
   /** Show a single root as a domain. Without this, its children are the domains. */
   root?: boolean
+  /** The date of today, such as `2026-12-26`. A model without `asOf` counts its ages from this date. */
+  now?: string
 }
 
 /** The value of today and the target of a node, from the same parts. */
@@ -320,7 +322,7 @@ interface Base {
   made: Map<string, Atlas>
 }
 
-const keyOf = (o: AtlasOptions) => JSON.stringify([o.focus ?? null, o.level ?? 0, !!o.root])
+const keyOf = (o: AtlasOptions) => JSON.stringify([o.focus ?? null, o.level ?? 0, !!o.root, o.now ?? ''])
 
 function baseOf(input: AtlasInput): Base {
   const { model, roots: list } = rootsOf(input)
@@ -1033,20 +1035,25 @@ export class Atlas {
     return typeof v === 'number' && Number.isFinite(v) ? v : undefined
   }
 
+  /** The date that the model has, or else the option `now`. */
+  private get given() {
+    return [this.input.asOf, this.options.now].find(isDate)
+  }
+
   /** A date of a capability in months. From one month to another, both without a day, the age has only full months. */
   private moment(date: string) {
-    const late = isMonth(date) && isMonth(this.input.asOf) ? this.today() % 1 : 0
+    const late = isMonth(date) && isMonth(this.given) ? this.today() % 1 : 0
     return toMonths(date) + late
   }
 
   /**
    * The day of the model in months since year 0. When `asOf` has only a month, it is the last day of that month: a
-   * project that ended on 23 November has ended in a model of November. Without `asOf`, it is the latest date in the
-   * data.
+   * project that ended on 23 November has ended in a model of November. Without `asOf`, it is the option `now`, and
+   * without that the latest date in the data.
    */
   today() {
     return this.memo('today', () => {
-      if (isDate(this.input.asOf)) return dayNumber(this.input.asOf)
+      if (this.given) return dayNumber(this.given)
       let last = 0
       for (const m of this.measures.values())
         if (m.type === 'date')

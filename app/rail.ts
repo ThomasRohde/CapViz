@@ -1,6 +1,7 @@
 import { draw, families, overview, toSvg, views } from '@trohde/capviz'
 import type { Atlas, Support, View } from '@trohde/capviz'
 import { el, get, plural } from './dom.js'
+import type { Guard } from './guard.js'
 
 const idle: (f: () => void) => void =
   'requestIdleCallback' in window
@@ -15,7 +16,10 @@ export class Rail {
   private current = ''
   private readonly wall = get('wall')
 
-  constructor(private readonly open: (view: string) => void) {
+  constructor(
+    private readonly open: (view: string) => void,
+    private readonly guard: Guard,
+  ) {
     get('wall-open').addEventListener('click', () => this.showWall(this.wall.hidden))
     addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !this.wall.hidden) this.showWall(false)
@@ -32,7 +36,8 @@ export class Rail {
     const turn = ++this.turn
     this.current = current
     this.list()
-    const queue = views.filter((_, i) => this.support[i].ready)
+    // The pictures draw each view. After one that stopped the page, only the user opens another one.
+    const queue = this.guard.careful ? [] : views.filter((_, i) => this.support[i].ready)
     // The current view and its neighbours come first.
     const at = views.findIndex((v) => v.id === current)
     queue.sort((a, b) => Math.abs(views.indexOf(a) - at) - Math.abs(views.indexOf(b) - at))
@@ -47,12 +52,14 @@ export class Rail {
   }
 
   private picture(atlas: Atlas, view: View, dark: boolean) {
+    this.guard.begin(view.id)
     const scene = draw(atlas, view, {
       width: 960,
       height: 600,
       legend: false,
       theme: dark ? 'dark' : 'light',
     })
+    this.guard.end()
     const url = URL.createObjectURL(new Blob([toSvg(scene)], { type: 'image/svg+xml' }))
     const old = this.pictures.get(view.id)
     this.pictures.set(view.id, url)
