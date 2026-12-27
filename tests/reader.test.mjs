@@ -1033,6 +1033,36 @@ test('two versions of a list, and a list in parts', async () => {
     plan: { ...planOf(both.reading), answers: { 'sheets:versions': 'capabilities-2025' } },
   })
   near(sum(flat(other.model), 'Cost'), 25.5)
+  // What a person said about the columns of the other version stays, also when the question chooses that version.
+  const things = (name, cost) =>
+    sheet(name, [
+      ['Thing', 'Container', 'Cost'],
+      ['Payments', '', ''],
+      ['Lending', '', ''],
+      ['Cards', 'Payments', cost],
+      ['Transfers', 'Payments', cost],
+      ['Mortgages', 'Lending', cost],
+    ])
+  const columns = { Thing: { use: 'name' }, Container: { use: 'parent' } }
+  for (const [chosen, cost] of [
+    ['things-2025', 3],
+    ['things-2026', 6],
+  ]) {
+    const { model } = await read([things('Things 2025', 1), things('Things 2026', 2)], {
+      plan: {
+        columns: { 'Things 2025': columns, 'Things 2026': columns },
+        answers: { 'sheets:versions': chosen },
+      },
+    })
+    assert.deepEqual(paths(model), [
+      'Payments',
+      'Payments / Cards',
+      'Payments / Transfers',
+      'Lending',
+      'Lending / Mortgages',
+    ])
+    assert.equal(sum(leaves(model), 'Cost'), cost)
+  }
   const part = (name, rows) => sheet(name, [['Level 2', 'Level 3', 'Cost'], ...rows])
   const parts = await read([
     part('Payments', [
@@ -1043,6 +1073,263 @@ test('two versions of a list, and a list in parts', async () => {
   ])
   assert.deepEqual(paths(parts.model).at(-1), 'Lending / Mortgages / Advice')
   assert.deepEqual(asks(parts.reading), ['sheets:parts'])
+})
+
+/** A map of three domains, each with six capabilities, and facts about them on another sheet. */
+const areas = ['Sales', 'Service', 'Finance']
+const works = areas.flatMap((d) =>
+  [1, 2].flatMap((g) => ['plan', 'run', 'learn'].map((c) => [d, d + ' group ' + g, `${d} ${c} ${g}`])),
+)
+const deepMap = sheet('Map', [['Domain', 'Group', 'Capability'], ...works])
+const flatMap = sheet('Map', [['Domain', 'Capability'], ...works.map(([d, , c]) => [d, c])])
+const factsOf = (names) =>
+  sheet('Facts', [
+    ['Domain', 'Capability', 'Maturity', 'Cost'],
+    ...works.map((w, i) => [...names(w, i), (i % 5) + 1, i + 1]),
+  ])
+
+test('facts with other names for the domains stay facts, and CapViz asks which sheet is the map', async () => {
+  const other = { Sales: 'Commercial', Service: 'Care', Finance: 'Money' }
+  for (const map of [deepMap, flatMap]) {
+    const sheets = [map, factsOf(([d, , c]) => [other[d], c])]
+    const { model, reading, asked } = await read(sheets)
+    assert.deepEqual(asks(reading), ['sheets:map'])
+    assert.equal(
+      asked['sheets:map'].text,
+      'Map and Facts have the same capabilities below other names: Sales, Service and Finance on Map, and Commercial, Care and Money on Facts',
+    )
+    assert.deepEqual(tops(model), areas)
+    // No fact is lost, and the domains of the facts are no list of items.
+    assert.equal(sum(leaves(model), 'Cost'), 171)
+    assert.equal(leaves(model).filter((n) => n.Maturity).length, 18)
+    assert.equal(model.sets, undefined)
+    assert.ok(model.issues.some((i) => /CapViz chose: Map is the map$/.test(i.message)))
+
+    const turned = await read(sheets, { plan: { answers: { 'sheets:map': 'facts' } } })
+    assert.deepEqual(tops(turned.model), Object.values(other))
+    assert.equal(sum(leaves(turned.model), 'Cost'), 171)
+    assert.equal(turned.model.sets, undefined)
+    // The plan of a reading decides the same for the next file.
+    const again = await read(sheets, { plan: planOf(turned.reading) })
+    assert.deepEqual(paths(again.model), paths(turned.model))
+    // The person changes the answer, and the plan has the columns of the other choice.
+    const back = await read(sheets, {
+      plan: { ...planOf(turned.reading), answers: { 'sheets:map': 'map' } },
+    })
+    assert.deepEqual(paths(back.model), paths(model))
+    assert.equal(sum(leaves(back.model), 'Cost'), 171)
+    // A person who says what a sheet is for gets no question.
+    const told = await read(sheets, { plan: { sheets: { Map: 'capabilities' } } })
+    assert.deepEqual(asks(told.reading), [])
+    assert.deepEqual(tops(told.model), areas)
+  }
+})
+
+test('a plan keeps what it says about the values when another sheet becomes the map', async () => {
+  // The facts become the map. Their cost stays out, as the person said.
+  const facts = factsOf(([d, , c]) => ['Group ' + d, c])
+  const skip = { Domain: { use: 'text' }, Capability: { use: 'capability' }, Cost: { use: 'skip' } }
+  const up = await read([deepMap, facts], {
+    plan: { columns: { Facts: skip }, answers: { 'sheets:map': 'facts' } },
+  })
+  assert.deepEqual(
+    tops(up.model),
+    areas.map((d) => 'Group ' + d),
+  )
+  assert.equal(sum(flat(up.model), 'Cost'), 0)
+  assert.equal(leaves(up.model).filter((n) => n.Maturity).length, 18)
+
+  // The map becomes facts, with a tree from a name and a parent, or from levels. Its names are now capabilities.
+  const list = sheet('List', [
+    ['Name', 'Parent', 'Cost'],
+    ...areas.map((d) => ['Group ' + d, '', '']),
+    ...works.map(([d, , c], i) => [c, 'Group ' + d, i + 1]),
+  ])
+  const named = { Name: { use: 'name' }, Parent: { use: 'parent' }, Cost: { use: 'number', role: 'cost' } }
+  const levels = {
+    Domain: { use: 'level', level: 1 },
+    Capability: { use: 'level', level: 2 },
+    Cost: { use: 'number', role: 'cost' },
+  }
+  for (const [other, columns] of [
+    [list, named],
+    [facts, levels],
+  ]) {
+    const down = await read([other, flatMap], {
+      plan: { columns: { [other.name]: columns }, answers: { 'sheets:map': 'map' } },
+    })
+    assert.deepEqual(tops(down.model), areas, other.name)
+    assert.equal(sum(leaves(down.model), 'Cost'), 171, other.name)
+    assert.equal(down.model.sets, undefined, other.name)
+  }
+})
+
+test('a plan for a part of the columns does not change what the other columns are', async () => {
+  // `Area` has the teams. This sheet was never the map, so the teams stay items.
+  const plan = { columns: { Details: { Area: { use: 'name' } } } }
+  for (const more of [[], ['Location']]) {
+    const teams = sheet('Details', [
+      ['Area', 'Capability', 'Cost', ...more],
+      ...works.map(([, , c], i) => ['Team ' + (i % 4), c, i + 1, ...more.map(() => 'Site ' + (i % 3))]),
+    ])
+    const { model } = await read([flatMap, teams], { sheet: 'Map', plan })
+    const [{ items }] = Object.values(model.sets ?? { none: { items: [] } })
+    assert.deepEqual(
+      items.map((i) => [i.name, i.capabilities.length]),
+      [0, 1, 2, 3].map((i) => ['Team ' + i, i < 2 ? 5 : 4]),
+    )
+  }
+})
+
+test('a list of items below the heading Name stays a list, and does not become the map', async () => {
+  const list = (head, item) =>
+    sheet('Sheet2', [
+      head,
+      ...works.map(([d, , c], i) => {
+        const row = { Capability: c, Domain: d, Cost: i + 1, Owner: 'Unit ' + (i % 2) }
+        return head.map((h) => row[h] ?? item + ' ' + (i % 7))
+      }),
+    ])
+  const rows = works.map(([d, , c], i) => [d, c, (i % 5) + 1, 'Note ' + i])
+  const map = (n) =>
+    sheet(
+      'Map',
+      [['Domain', 'Capability', 'Maturity', 'Notes'], ...rows].map((r) => r.slice(0, n)),
+    )
+  for (const [columns, head, question] of [
+    [4, ['Name', 'Capability', 'Cost'], []],
+    [4, ['Name', 'Domain', 'Cost'], []],
+    [4, ['Function', 'Domain', 'Cost'], []],
+    // This sheet has more names and more columns than the map.
+    [2, ['Name', 'Capability', 'Cost'], ['sheets:map']],
+    [3, ['Name', 'Capability', 'Cost', 'Owner'], ['sheets:map']],
+  ])
+    for (const turned of [false, true]) {
+      const sheets = [map(columns), list(head, 'Thing')]
+      const { model, reading } = await read(turned ? sheets.reverse() : sheets)
+      const told = [columns, ...head, turned].join(' ')
+      assert.deepEqual(tops(model), areas, told)
+      assert.deepEqual(asks(reading), question, told)
+      assert.equal(sum(flat(model), 'Cost'), 0, told)
+      const { items } = Object.values(model.sets).find((s) => s.items.length === 7)
+      assert.equal(items[0].name, 'Thing 0', told)
+    }
+
+  // A person can say that a sheet has items, with their name or their ID.
+  const facts = factsOf(([d, , c]) => ['Group ' + d, c])
+  const items = async (columns) => {
+    const { model } = await read([flatMap, facts], { sheet: 'Map', plan: { columns: { Facts: columns } } })
+    return Object.values(model.sets ?? {}).flatMap((s) => s.items).length
+  }
+  assert.equal(await items(undefined), 0)
+  assert.equal(await items({ Domain: { use: 'name' } }), areas.length)
+  assert.equal(await items({ Cost: { use: 'id' } }), 18)
+})
+
+test('a former map with other capabilities gives no values to the domains', async () => {
+  // The former map has only capabilities that the new map does not have. Their costs do not go to the domains.
+  const other = sheet('Facts', [
+    ['Domain', 'Capability', 'Cost'],
+    ...areas.flatMap((d) => ['Aim', 'Bid', 'Dig'].map((w, i) => [d, w + ' ' + d, i + 1])),
+  ])
+  const levels = { Domain: { use: 'level', level: 1 }, Capability: { use: 'level', level: 2 } }
+  for (const Facts of [undefined, levels]) {
+    const { model, asked } = await read([flatMap, other], {
+      sheet: 'Map',
+      plan: Facts && { columns: { Facts } },
+    })
+    assert.equal(sum(flat(model), 'Cost'), 0)
+    assert.ok(asked['facts.sheet:open'])
+  }
+})
+
+test('two capabilities with one name do not make a list of items from facts with other domains', async () => {
+  const map = sheet('Map', [...flatMap.rows, ['Sales', 'Reporting'], ['Finance', 'Reporting']])
+  const facts = factsOf(([d, , c]) => ['Group ' + d, c])
+  facts.rows.push(['Group Sales', 'Reporting', '1', '100'], ['Group Finance', 'Reporting', '2', '200'])
+  const { model, reading } = await read([map, facts])
+  assert.equal(reading.sheets.find((s) => s.name === 'Facts').use, 'values')
+  assert.deepEqual(asks(reading), ['sheets:map', 'facts.names:twice'])
+  assert.equal(sum(leaves(model), 'Cost'), 171)
+  assert.equal(model.sets, undefined)
+})
+
+test('two sheets with a part of the same capabilities: CapViz asks, and no value goes to a wrong capability', async () => {
+  for (const map of [deepMap, flatMap])
+    for (const order of [1, -1]) {
+      const facts = factsOf(([d, , c], i) => [d, i % 3 ? c : 'Extra ' + 'abcdefghijklmnopqr'[i]])
+      const { model, reading, asked } = await read([map, facts].slice().sort(() => -order))
+      assert.deepEqual(asks(reading), ['sheets:map', 'facts.names:unknown'])
+      assert.equal(
+        asked['sheets:map'].text,
+        'Map and Facts can both be the map, but only 12 capabilities are on both sheets',
+      )
+      assert.equal(asked['sheets:map'].chosen, 'map')
+      assert.equal(leaves(model).length, 18)
+      const cost = works.reduce((a, _, i) => a + (i % 3 ? i + 1 : 0), 0)
+      assert.equal(sum(flat(model), 'Cost'), cost)
+      // The domain has no value of its own on the sheet.
+      for (const r of model.roots) assert.equal(r.Cost, undefined)
+    }
+})
+
+test('a sheet with other capabilities in the same domains says nothing about these domains', async () => {
+  const words = ['Aim', 'Bid', 'Buy', 'Dig', 'Eat', 'Fix']
+  const rows = areas.flatMap((d, i) =>
+    words.map((w, j) => [d, w + ' ' + d.slice(1), (j % 5) + 1, i + j + 1]),
+  )
+  const facts = sheet('Facts', [['Domain', 'Capability', 'Maturity', 'Cost'], ...rows])
+  for (const sheets of [
+    [flatMap, facts],
+    [facts, flatMap],
+    [deepMap, facts],
+  ]) {
+    const { model, reading, asked } = await read(sheets)
+    const [main, other] = ['capabilities', 'skip'].map(
+      (use) => reading.sheets.find((s) => s.use === use).name,
+    )
+    const id = other.toLowerCase() + '.sheet:open'
+    assert.deepEqual(asks(reading), [id])
+    assert.equal(
+      asked[id].text,
+      `CapViz cannot connect the sheet ${other}. The names in Capability are not in the map`,
+    )
+    // The cost is on the capabilities of the facts, or nowhere.
+    assert.equal(sum(flat(model), 'Cost'), main === 'Facts' ? sum(leaves(model), 'Cost') : 0)
+  }
+})
+
+test('a tidy workbook with a map and facts gets no question about the map', async () => {
+  const same = factsOf(([d, , c]) => [d, c])
+  assert.deepEqual(asks((await read([deepMap, same])).reading), [])
+  const { model, reading } = await read([flatMap, same])
+  assert.deepEqual(asks(reading), [])
+  assert.equal(sum(leaves(model), 'Cost'), 171)
+  assert.equal(
+    reading.sheets.find((s) => s.name === 'Map').says,
+    'names capabilities, and tells nothing more about them',
+  )
+  // A name that only the map has does not go away without a word.
+  const last = sheet('Map', [...flatMap.rows.slice(0, -1), ['Finance', 'Forecasts']])
+  assert.deepEqual(asks((await read([last, same])).reading), ['map.names:unknown'])
+  const longer = await read([sheet('Map', [...flatMap.rows, ['Finance', 'Forecasts']]), same])
+  assert.deepEqual([asks(longer.reading), leaves(longer.model).length], [[], 19])
+  // Facts about a part of the map, and an area that stands on a deeper level of the map.
+  const few = sheet('Facts', same.rows.slice(0, 7))
+  assert.deepEqual(asks((await read([deepMap, few])).reading), [])
+  const area = sheet('Facts', [
+    ['Area', 'Capability', 'Cost'],
+    ...works.map(([, g, c], i) => [g, c, i + 1]),
+  ])
+  assert.deepEqual(asks((await read([deepMap, area])).reading), [])
+  // Applications and projects name a domain too, and they are no map.
+  const apps = sheet('Tools', [
+    ['Domain', 'Capability', 'Application', 'Cost'],
+    ...works.map(([d, , c], i) => ['IT ' + d, c, 'App ' + 'abcdefghijklmnopqr'[i], i + 1]),
+  ])
+  const tools = await read([deepMap, apps])
+  assert.ok(!asks(tools.reading).includes('sheets:map'))
+  assert.equal(Object.values(tools.model.sets)[0].items.length, 18)
 })
 
 const domains = ['Sales', 'Service', 'Logistics', 'Quality']

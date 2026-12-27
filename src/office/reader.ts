@@ -1,6 +1,13 @@
 import { codeOf, columnKind, fromTable, slug, upper as upperCode } from '../model/table.js'
 import type { KnownColumns, Row, TableNotes, TableOptions } from '../model/table.js'
-import type { ColumnReading, Reading, ReadingPlan, SheetReading, SheetUse } from '../model/reading.js'
+import type {
+  ColumnReading,
+  ColumnUse,
+  Reading,
+  ReadingPlan,
+  SheetReading,
+  SheetUse,
+} from '../model/reading.js'
 import { ModelError } from '../model/types.js'
 import type { Issue, MeasureInput, ModelInput } from '../model/types.js'
 import { plain } from '../model/words.js'
@@ -15,7 +22,7 @@ import { Outline, repeatsTree, testOf } from './outline.js'
 import type { Numbers } from './outline.js'
 import { cut, listed, many, Questions } from './questions.js'
 import { isMarked, matrixOf, roleOfSheet, yes } from './shape.js'
-import { familyOf } from './sheets.js'
+import { familyOf, mapOf } from './sheets.js'
 import { describe, finish, tellEmpty, tellIds, tellRows } from './tell.js'
 import { ownColumns, treeOf } from './tree.js'
 import type { Tree } from './tree.js'
@@ -177,6 +184,42 @@ function namesAll(list: Table, matrix: Table): boolean {
 const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined =>
   record && Object.hasOwn(record, key) ? record[key] : undefined
 
+type Columns = NonNullable<ReadingPlan['columns']>
+const some = (columns: Columns[string], ...uses: readonly ColumnUse[]) =>
+  Object.values(columns).some((w) => uses.includes(w.use))
+/** The decisions about a sheet, without those about some of its columns. */
+const without = (columns: Columns[string], drop: (name: string, use: ColumnUse) => boolean) =>
+  Object.fromEntries(Object.entries(columns).filter(([n, w]) => !drop(n, w.use)))
+
+/**
+ * What a plan says about the columns of the map. When the sheet only named capabilities in that plan, its columns with
+ * the names had another use, and CapViz finds the tree again. The decisions about the other columns stay.
+ */
+function asMap(columns: Columns[string] | undefined) {
+  if (!columns || !some(columns, 'capability', 'from', 'to')) return columns
+  const tree = (n: string) => ['level', 'id', 'parent'].includes(columnKind(n) ?? '')
+  return without(columns, (n, use) => tree(n) || ['capability', 'from', 'to', 'name', 'id'].includes(use))
+}
+
+/**
+ * What a plan says about the columns of another sheet. When that sheet was the map, its names are now capabilities. It
+ * was not the map when most capabilities are in a column without a decision.
+ */
+function asFacts(
+  columns: Columns[string],
+  use: SheetUse | undefined,
+  sheet: Sheet | undefined,
+  tree: Outline,
+) {
+  const flat = !use && some(columns, 'name') && !some(columns, 'capability', 'from', 'to', 'mark')
+  if (!flat && !some(columns, 'level', 'parent', 'outline')) return columns
+  const table = sheet && tableOf(sheet)
+  const known = (x: number) => [...namesOn(table!, x).all].filter((t) => tree.find(t).length).length
+  const best = table?.names.map((n, x) => ({ n, count: known(x) })).sort((a, b) => b.count - a.count)[0]
+  const names = best?.count && !own(columns, best.n) ? [] : ['name', 'id']
+  return without(columns, (_, u) => ['level', 'parent', 'outline', ...names].includes(u))
+}
+
 /**
  * Read all sheets of a workbook, or one table of text, as a model. It also tells what CapViz understood, and it asks
  * where a guess can be wrong.
@@ -221,9 +264,18 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
   if (wish !== undefined && !sheets.some((s) => s.name === wish))
     throw new ModelError('unknown-sheet', 'The workbook has no visible sheet with the name ' + wish)
   const open = sheets.filter((s) => useOf(s.name) === undefined || useOf(s.name) === 'capabilities')
+  const decided = wish ?? sheets.find((t) => useOf(t.name) === 'capabilities')?.name
   let main =
-    sheets.find((s) => s.name === (wish ?? sheets.find((t) => useOf(t.name) === 'capabilities')?.name)) ??
+    sheets.find((s) => s.name === decided) ??
     sheets.find((s) => s.name === findSheet(open.length ? open : sheets))
+  if (main && decided === undefined)
+    main = mapOf(main, {
+      sheets,
+      ask,
+      useOf,
+      options: tableOptions,
+      columns: (n) => asMap(own(plan.columns, n)),
+    })
   let table = main && tableOf(main)
   if (!main || !table || !table.lines.length)
     throw new ModelError(
@@ -258,7 +310,7 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
     wish,
     useOf,
     options: tableOptions,
-    columns: (n) => own(plan.columns, n),
+    columns: (n) => asMap(own(plan.columns, n)),
   })
   const { parts, above, left } = family
   main = family.main
@@ -283,10 +335,19 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
         : 'The first row looks like data, so the columns have the names Column 1, Column 2 and so on',
     )
 
-  const wishes = own(plan.columns, main.name)
+  // Only now it is clear which sheet is the map.
+  const map = main.name
+  const wishes = asMap(own(plan.columns, map))
   const rowCount = table.lines.length
   const { tree, totals } = treeOf({ table, ask, given: tableOptions, plan: wishes, above })
   const outline = new Outline(tree)
+  const facts = Object.entries(plan.columns ?? {}).filter(([n, c]) => n !== map && c)
+  const columnPlan: Columns = Object.fromEntries(
+    facts.map(([n, c]) => {
+      const sheet = sheets.find((s) => s.name === n)
+      return [n, asFacts(c, useOf(n), sheet, outline)] as const
+    }),
+  )
   const sum = (values: Numbers) => outline.sum(values)()
   const test = testOf(totals, table, outline)
   let words: Map<string, number> | undefined
@@ -389,7 +450,7 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
   const joined = connect({
     model,
     sheets: others,
-    plan,
+    plan: { ...plan, columns: columnPlan },
     ask,
     say,
     outline,
