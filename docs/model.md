@@ -322,6 +322,8 @@ Sheets with the same columns are parts of one list, or versions of it. CapViz co
 - `Sales`, `Service` and `Logistics` have different capabilities. When no column tells the domain, each sheet is a domain, and its rows stand below it. You can also choose to read them as one list, or to read only one sheet.
 - `Part 1` and `Part 2` are one list.
 
+Two sheets with other columns can both have a tree, such as a map and a list of facts. CapViz takes the deeper one as the map, and gives it the facts of the other one. When less than 80% of the capabilities are the same, or when the domains have other names, it asks which sheet is the map.
+
 An overview with one row for each of these sheets gives its values to the domains. CapViz does not read a sheet that Excel hides, but the reading has its name.
 
 ### The reading and its questions

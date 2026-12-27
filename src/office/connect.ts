@@ -615,9 +615,18 @@ export function connect(given: Joining) {
     if (fits && table.names.length > 1)
       readings.push(read(side, { ...shape, use: 'items', capability: [], marks: [] }))
     else {
-      const says = whySkip(table, given.table)
+      const { capability, use } = side.shape(undefined)
+      const bare = use === 'skip' && capability.length === 1 && capability[0].length > 1
+      const says = bare
+        ? 'names capabilities, and tells nothing more about them'
+        : whySkip(table, given.table)
       readings.push({ name: table.sheet.name, use: 'skip', rows, says })
       if (says === strange) unconnected(ask, side)
+      // It tells nothing more, but it can name a capability that the map does not have.
+      if (bare) {
+        const lost = resolve(side, capability).map((names) => names.filter((n) => !n.places.length))
+        settle(given, slug(table.sheet.name) + '.', table, lost, undefined)
+      }
     }
   }
 
@@ -704,18 +713,35 @@ function takeTotals(table: Table, name: number) {
 
 /** The names of capabilities in each row. The columns of one group name the same capability. */
 function resolve(side: Side, groups: readonly number[][]): Token[][] {
+  const known = (n: readonly Token[]) => n.length === 1 && n[0].places.length > 0
+  // How deep the names of a column stand in the map: a domain is less deep than its capabilities.
+  const depths = new Map(
+    groups.flatMap((xs) =>
+      xs.map((x) => {
+        const found = side.table.lines.map((line) => side.names(line, x)).filter(known)
+        return [x, found.reduce((a, n) => a + n[0].places[0].depth, 0) / (found.length || 1)] as const
+      }),
+    ),
+  )
   return side.table.lines.map((line) =>
     groups.flatMap((xs) => {
       if (xs.length === 1) return side.names(line, xs[0])
-      const cells = xs.map((x) => side.names(line, x)).filter((n) => n.length)
-      const clear = cells.filter((n) => n.length === 1 && n[0].places.length)
+      const named = xs.map((x) => ({ x, names: side.names(line, x) })).filter((c) => c.names.length)
+      const cells = named.map((c) => c.names)
+      const clear = cells.filter(known)
+      // `Sales | Ghost work`: the map has Sales, but the row is about a capability that the map does not have.
+      const deep = Math.max(...named.filter((c) => known(c.names)).map((c) => depths.get(c.x)!))
+      const ghost = named.find(
+        (c) => c.names.every((n) => !n.places.length) && depths.get(c.x)! > deep + 0.5,
+      )
+      if (clear.length && ghost) return ghost.names
       if (clear.length < 2) return clear[0] ?? cells[0] ?? []
       // `1.2` and `Payments`, or `Bank`, `Payments` and `Cards`: the place that all of them name.
       const all = [...new Set(clear.flatMap((n) => n[0].places))]
       const good = all.filter((p) => clear.every((n) => n[0].places.some((q) => isAbove(q, p))))
-      const deep = good.reduce((a, p) => Math.max(a, p.depth), 0)
+      const lowest = good.reduce((a, p) => Math.max(a, p.depth), 0)
       return [
-        { text: clear.map((n) => n[0].text).join(' / '), places: good.filter((p) => p.depth === deep) },
+        { text: clear.map((n) => n[0].text).join(' / '), places: good.filter((p) => p.depth === lowest) },
       ]
     }),
   )

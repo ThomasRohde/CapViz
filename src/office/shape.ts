@@ -323,12 +323,15 @@ export class Side {
 
     const role = roleOfSheet(table.sheet.name)
     // Two capabilities in two domains can have one name. The columns of the group together tell which one it is.
-    const keys = this.some.flatMap((l) => {
-      const own = groups[0].flatMap((x) => this.names(l, x))
-      return own.length ? [own.map((n) => n.places[0]?.id ?? n.text).join('\n')] : []
-    })
+    const keysWith = (upper: number) =>
+      this.some.flatMap((l) => {
+        const own = groups[0].flatMap((x) => this.names(l, x))
+        const above = upper < 0 ? '' : l.cells[upper] + '\n'
+        return own.length ? [above + own.map((n) => n.places[0]?.id ?? n.text).join('\n')] : []
+      })
+    const once = (keys: readonly string[]) => new Set(keys).size >= keys.length * 0.95
     const single = groups.length === 1 && groups[0].every((x) => fits.get(x)?.single)
-    const unique = new Set(keys).size >= keys.length * 0.95
+    const unique = once(keysWith(-1))
     const about = name >= 0 ? table.headings[name].base : ''
     // A person can say what all other columns are.
     const told = all.some(
@@ -342,6 +345,10 @@ export class Side {
     if (single && unique && !role && (first < name || personal.test(about) || comment.test(about)))
       return values
     if (single && !role && first < name && !setRole(about) && !usual.test(about)) return values
+    // `Domain | Capability | Maturity`, with other names for the domains than the map has. An `Area` with only
+    // capabilities can be a team.
+    const alone = free.length < 2 && groups[0].length < 2 && !/dom[aäæe]/i.test(about)
+    if (single && !role && !alone && columnKind(about) === 'level' && once(keysWith(name))) return values
     return items
   }
 }

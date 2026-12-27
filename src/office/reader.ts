@@ -14,7 +14,7 @@ import { Outline, repeatsTree, testOf } from './outline.js'
 import type { Numbers } from './outline.js'
 import { cut, listed, many, Questions } from './questions.js'
 import { isMarked, matrixOf, roleOfSheet, yes } from './shape.js'
-import { familyOf } from './sheets.js'
+import { familyOf, mapOf } from './sheets.js'
 import { describe, finish, tellEmpty, tellIds, tellRows } from './tell.js'
 import { ownColumns, treeOf } from './tree.js'
 import type { Tree } from './tree.js'
@@ -176,12 +176,25 @@ function namesAll(list: Table, matrix: Table): boolean {
 const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined =>
   record && Object.hasOwn(record, key) ? record[key] : undefined
 
+type Columns = NonNullable<ReadingPlan['columns']>
+/** The columns of the map in a plan. When the sheet was no map in that plan, they say nothing about its tree. */
+const asMap = (columns: Columns[string] | undefined) =>
+  Object.values(columns ?? {}).some((w) => ['capability', 'from', 'to'].includes(w.use))
+    ? undefined
+    : columns
+/** The columns of another sheet in a plan. When that sheet was the map, its levels say nothing here. */
+const asFacts = (columns: Columns[string]) =>
+  Object.fromEntries(
+    Object.entries(columns).filter(([, w]) => !['level', 'parent', 'outline'].includes(w.use)),
+  )
+
 /**
  * Read all sheets of a workbook, or one table of text, as a model. It also tells what CapViz understood, and it asks
  * where a guess can be wrong.
  */
 export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
-  const { sheet: wish, plan = {}, note, columns: hear, placed: _, ...rest } = options
+  const { sheet: wish, plan: decisions = {}, note, columns: hear, placed: _, ...rest } = options
+  let plan = decisions
   let [sheets, hidden] = [given, options.hidden ?? []]
   const { name, ...tableOptions } = rest
   const ask = new Questions(plan.answers)
@@ -219,9 +232,23 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
   if (wish !== undefined && !sheets.some((s) => s.name === wish))
     throw new ModelError('unknown-sheet', 'The workbook has no visible sheet with the name ' + wish)
   const open = sheets.filter((s) => useOf(s.name) === undefined || useOf(s.name) === 'capabilities')
+  const decided = wish ?? sheets.find((t) => useOf(t.name) === 'capabilities')?.name
   let main =
-    sheets.find((s) => s.name === (wish ?? sheets.find((t) => useOf(t.name) === 'capabilities')?.name)) ??
+    sheets.find((s) => s.name === decided) ??
     sheets.find((s) => s.name === findSheet(open.length ? open : sheets))
+  if (main && decided === undefined)
+    main = mapOf(main, {
+      sheets,
+      ask,
+      useOf,
+      options: tableOptions,
+      columns: (n) => asMap(own(plan.columns, n)),
+    })
+  const map = main?.name
+  const columnsOf = Object.entries(plan.columns ?? {}).map(
+    ([n, c]) => [n, n === map ? (asMap(c) ?? {}) : asFacts(c)] as const,
+  )
+  plan = { ...plan, columns: Object.fromEntries(columnsOf) }
   let table = main && tableOf(main)
   if (!main || !table || !table.lines.length)
     throw new ModelError(

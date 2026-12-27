@@ -1,12 +1,13 @@
 import type { ReadingPlan, SheetUse } from '../model/reading.js'
-import { codeOf, depthOf, slug, upper } from '../model/table.js'
+import { codeOf, columnKind, depthOf, setRole, slug, upper } from '../model/table.js'
 import type { TableOptions } from '../model/table.js'
 import { ModelError } from '../model/types.js'
 import type { CapabilityInput } from '../model/types.js'
 import { plain } from '../model/words.js'
 import { tableOf } from './grid.js'
 import type { Table } from './grid.js'
-import { listed, many, Questions } from './questions.js'
+import { cut, listed, many, Questions } from './questions.js'
+import { matrixOf, roleOfSheet } from './shape.js'
 import { treeOf } from './tree.js'
 import type { Sheet } from './xlsx.js'
 
@@ -61,6 +62,10 @@ interface Part {
   first: boolean
   /** All rows stand below one capability. */
   one: boolean
+  /** The capabilities on each level. */
+  levels: readonly number[]
+  /** The names above each of the lowest capabilities. Two of them can have one name. */
+  above: Map<string, Set<string>>
 }
 
 function partOf(sheet: Sheet, given: boolean, options: TableOptions, plan: Wishes): Part {
@@ -76,16 +81,21 @@ function partOf(sheet: Sheet, given: boolean, options: TableOptions, plan: Wishe
     missing: [],
     first: false,
     one: false,
+    levels: [],
+    above: new Map(),
   }
   const ask = new Questions()
   try {
     const { tree } = treeOf({ table: own, ask, given: options, plan })
-    const visit = (n: CapabilityInput) => {
-      part.names.add(plain(n.name))
-      if (n.children?.length) n.children.forEach(visit)
-      else part.lowest.add(plain(n.name))
+    const visit = (n: CapabilityInput, above: readonly string[]) => {
+      const name = plain(n.name)
+      part.names.add(name)
+      if (n.children?.length) return n.children.forEach((c) => visit(c, [...above, n.name]))
+      part.lowest.add(name)
+      part.above.set(name, new Set([...(part.above.get(name) ?? []), ...above]))
     }
-    tree.roots.forEach(visit)
+    tree.roots.forEach((r) => visit(r, []))
+    part.levels = tree.levels
     const { id, levels, outline, coded } = tree.options
     if (id) for (const { row } of tree.rows) if (row[id] !== undefined) part.ids.add(codeOf(row[id]))
     part.tops = tree.roots.map((r) => plain(r.name))
@@ -139,6 +149,111 @@ function areDomains(parts: readonly Part[]): boolean {
 }
 
 type Wishes = NonNullable<ReadingPlan['columns']>[string] | undefined
+
+/** Words for the sheet with the tree itself, and not with more about its capabilities. */
+const mapWords =
+  /\b(?:map|model|tree|hierarchy|structure|taxonomy|kort|karte|modell)\b|capabilit|kapabilit|fähigkeit|förmåg/i
+
+/** A list of applications or projects, with one row for each of them. It can name a domain and a capability too. */
+const hasItems = ({ headings, lines }: Table) =>
+  headings.some(({ base }, x) => {
+    const names = new Set(lines.flatMap((l) => l.cells[x] || []))
+    return !!setRole(base) && names.size > 2 && names.size >= lines.length * 0.9
+  })
+
+/**
+ * Another sheet with a tree of its own, when it has other capabilities, or the same ones below other names. CapViz can
+ * take only one tree. Without a word, a part of a file is then gone, or stands below the wrong domain.
+ */
+export function mapOf(
+  main: Sheet,
+  {
+    sheets,
+    ask,
+    useOf,
+    options,
+    columns,
+  }: {
+    sheets: readonly Sheet[]
+    ask: Questions
+    useOf: (sheet: string) => SheetUse | undefined
+    options: TableOptions
+    columns: (sheet: string) => Wishes
+  },
+): Sheet {
+  const table = tableOf(main)
+  if (!table || table.unsure || matrixOf(table).length) return main
+  const trees = sheets.flatMap((s) => {
+    const other = s === main || s.concealed || useOf(s.name) !== undefined ? undefined : tableOf(s)
+    return other?.lines.length ? [other] : []
+  })
+  // Such sheets are versions or parts of one list, and they have their own question.
+  if (trees.some((t) => sameColumns(table, t))) return main
+  const read = (t: Table) => partOf(t.sheet, false, options, columns(t.sheet.name))
+  let own: Part | undefined
+  const rivals = trees.flatMap((t) => {
+    if (t.unsure || roleOfSheet(t.sheet.name) || !t.names.some((n) => columnKind(n) === 'level')) return []
+    if (matrixOf(t).length || hasItems(t)) return []
+    const [mine, its] = [(own ??= read(table)), read(t)]
+    if (its.levels.length < 2) return []
+    // How much of the lowest level of one sheet is somewhere on the other one.
+    const [here, there] = [shared(its.lowest, mine.names), shared(mine.lowest, its.names)]
+    const both = [...its.lowest].filter((n) => mine.lowest.has(n))
+    if (Math.max(here, there) < 0.3 || Math.max(here * its.lowest.size, there * mine.lowest.size) < 3)
+      return []
+    // The names above a capability that the other sheet does not have. A deeper tree has more names, so both sides count.
+    const apart = both
+      .map((n) => [
+        [...mine.above.get(n)!].filter((above) => !its.names.has(plain(above))),
+        [...its.above.get(n)!].filter((above) => !mine.names.has(plain(above))),
+      ])
+      .filter((sides) => sides.every((names) => names.length))
+    const moved = both.length > 2 && apart.length > both.length * 0.3
+    return here < 0.8 || moved ? [{ its, here, there, apart: moved ? apart : [] }] : []
+  })
+  const [rival] = rivals.sort((a, b) => Math.max(b.here, b.there) - Math.max(a.here, a.there))
+  if (!own || !rival) return main
+  const { its, here, there, apart } = rival
+  const deeper = its.levels.length - own.levels.length
+  // The deeper tree is the map, and the other sheet has the facts. With the same depth, the names of the sheets tell it.
+  const other =
+    there >= 0.5 &&
+    (deeper > 0 || (!deeper && mapWords.test(its.table.sheet.name) && !mapWords.test(main.name)))
+  const parts = other ? [its, own] : [own, its]
+  // The sides of `apart` are the main sheet and the other one.
+  const above = (p: Part) =>
+    `${listed(
+      [...new Set(apart.map((sides) => sides[p === own ? 0 : 1][0]))].map((n) => cut(n, 30)),
+      3,
+    )} on ${cut(nameOf(p))}`
+  const same = Math.round(Math.max(here * its.lowest.size, there * own.lowest.size))
+  // `Map` and `Map!` have one slug.
+  const ids = parts.map(
+    (p, i) => slug(nameOf(p)) + (i && slug(nameOf(p)) === slug(nameOf(parts[0])) ? '-2' : ''),
+  )
+  const chosen = ask.add(
+    {
+      id: 'sheets:map',
+      weight: 'ask',
+      text: apart.length
+        ? `${listed(parts.map((p) => cut(nameOf(p))))} have the same capabilities below other names: ${parts.map(above).join(', and ')}`
+        : `${listed(parts.map((p) => cut(nameOf(p))))} can both be the map, but only ${many(same, 'capability is', 'capabilities are')} on both sheets`,
+      examples: parts.map((p) => ({ from: nameOf(p) })),
+      count: 2,
+      choices: parts.map((p, i) => ({
+        id: ids[i],
+        label: `${cut(nameOf(p))} is the map`,
+        gives: `${many(
+          p.levels.reduce((x, n) => x + n, 0),
+          'capability',
+          'capabilities',
+        )} on ${many(p.levels.length, 'level')}`,
+      })),
+    },
+    ids[0],
+  )
+  return parts[ids.indexOf(chosen)].table.sheet
+}
 
 export interface Family {
   main: Sheet
