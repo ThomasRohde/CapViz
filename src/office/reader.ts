@@ -200,11 +200,23 @@ function asMap(columns: Columns[string] | undefined) {
   return without(columns, (n, use) => tree(n) || ['capability', 'from', 'to', 'name', 'id'].includes(use))
 }
 
-/** What a plan says about the columns of another sheet. When that sheet was the map, its names are now capabilities. */
-function asFacts(columns: Columns[string], use: SheetUse | undefined) {
+/**
+ * What a plan says about the columns of another sheet. When that sheet was the map, its names are now capabilities. It
+ * was not the map when most capabilities are in a column without a decision.
+ */
+function asFacts(
+  columns: Columns[string],
+  use: SheetUse | undefined,
+  sheet: Sheet | undefined,
+  tree: Outline,
+) {
   const flat = !use && some(columns, 'name') && !some(columns, 'capability', 'from', 'to', 'mark')
   if (!flat && !some(columns, 'level', 'parent', 'outline')) return columns
-  return without(columns, (_, u) => ['level', 'parent', 'outline', 'name', 'id'].includes(u))
+  const table = sheet && tableOf(sheet)
+  const known = (x: number) => [...namesOn(table!, x).all].filter((t) => tree.find(t).length).length
+  const best = table?.names.map((n, x) => ({ n, count: known(x) })).sort((a, b) => b.count - a.count)[0]
+  const names = best?.count && !own(columns, best.n) ? [] : ['name', 'id']
+  return without(columns, (_, u) => ['level', 'parent', 'outline', ...names].includes(u))
 }
 
 /**
@@ -323,14 +335,17 @@ export function readSheets(given: readonly Sheet[], options: ReadOptions = {}) {
 
   // Only now it is clear which sheet is the map.
   const map = main.name
-  const planned = Object.entries(plan.columns ?? {}).map(
-    ([n, c]) => [n, n === map ? (asMap(c) ?? {}) : asFacts(c, useOf(n))] as const,
-  )
-  const columnPlan: Columns = Object.fromEntries(planned)
-  const wishes = own(columnPlan, map)
+  const wishes = asMap(own(plan.columns, map))
   const rowCount = table.lines.length
   const { tree, totals } = treeOf({ table, ask, given: tableOptions, plan: wishes, above })
   const outline = new Outline(tree)
+  const facts = Object.entries(plan.columns ?? {}).filter(([n]) => n !== map)
+  const columnPlan: Columns = Object.fromEntries(
+    facts.map(([n, c]) => {
+      const sheet = sheets.find((s) => s.name === n)
+      return [n, asFacts(c, useOf(n), sheet, outline)] as const
+    }),
+  )
   const sum = (values: Numbers) => outline.sum(values)()
   const test = testOf(totals, table, outline)
   let words: Map<string, number> | undefined

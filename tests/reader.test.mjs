@@ -1164,6 +1164,38 @@ test('a plan keeps what it says about the values when another sheet becomes the 
   }
 })
 
+test('a plan for a part of the columns does not change what the other columns are', async () => {
+  // `Area` has the teams. This sheet was never the map, so the teams stay items.
+  const teams = sheet('Details', [
+    ['Area', 'Capability', 'Cost'],
+    ...works.map(([, , c], i) => ['Team ' + (i % 4), c, i + 1]),
+  ])
+  const plan = { columns: { Details: { Area: { use: 'name' } } } }
+  const { model } = await read([flatMap, teams], { sheet: 'Map', plan })
+  const [{ items }] = Object.values(model.sets ?? { none: { items: [] } })
+  assert.deepEqual(
+    items.map((i) => [i.name, i.capabilities.length]),
+    [0, 1, 2, 3].map((i) => ['Team ' + i, i < 2 ? 5 : 4]),
+  )
+})
+
+test('a former map with other capabilities gives no values to the domains', async () => {
+  // The former map has only capabilities that the new map does not have. Their costs do not go to the domains.
+  const other = sheet('Facts', [
+    ['Domain', 'Capability', 'Cost'],
+    ...areas.flatMap((d) => ['Aim', 'Bid', 'Dig'].map((w, i) => [d, w + ' ' + d, i + 1])),
+  ])
+  const levels = { Domain: { use: 'level', level: 1 }, Capability: { use: 'level', level: 2 } }
+  for (const Facts of [undefined, levels]) {
+    const { model, asked } = await read([flatMap, other], {
+      sheet: 'Map',
+      plan: Facts && { columns: { Facts } },
+    })
+    assert.equal(sum(flat(model), 'Cost'), 0)
+    assert.ok(asked['facts.sheet:open'])
+  }
+})
+
 test('two capabilities with one name do not make a list of items from facts with other domains', async () => {
   const map = sheet('Map', [...flatMap.rows, ['Sales', 'Reporting'], ['Finance', 'Reporting']])
   const facts = factsOf(([d, , c]) => ['Group ' + d, c])
