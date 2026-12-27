@@ -1,24 +1,37 @@
-import { levelEnd, lowestIn } from '../model/count.js'
+import { levelEnd, levelOfAll, lowestIn } from '../model/count.js'
 import type { Atlas } from '../model/atlas.js'
 import { chainOf } from '../model/chain.js'
-import { supportOf } from '../model/support.js'
+import { ageingText, endText, isDecided, supportOf } from '../model/support.js'
 import type { Item, Link, Node } from '../model/types.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { polar, range, sum } from '../scene/geometry.js'
 import { hours } from '../scene/wave.js'
-import { lower } from './parts.js'
+import { endingText, lower } from './parts.js'
 import { decimal, count, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
 import { groundOf } from '../scene/theme.js'
 
 const busiest = (data: Data) =>
   data.atlas.memo('most links', () => {
-    const uses = new Map<string, number>()
-    for (const l of data.atlas.wide.links)
-      for (const x of [l.from.id, l.to.id]) uses.set(x, (uses.get(x) ?? 0) + 1)
-    return data.atlas.leaves.reduce((a, b) => ((uses.get(b.id) ?? 0) > (uses.get(a.id) ?? 0) ? b : a))
+    const { atlas } = data
+    const uses = (x: Node) => sum(Object.values(atlas.wide.degree(atlas.wide.find(x.id) ?? x)))
+    return atlas.leaves.reduce((a, b) => (uses(b) > uses(a) ? b : a))
   })
+
+/** All capabilities and groups where the model has a link. */
+const endsOf = (wide: Atlas) =>
+  wide.memo('ends of links', () => new Set(wide.written.flatMap((l) => [l.from, l.to])))
+
+/**
+ * The capability at the centre. A group is there when the model has a link of the group itself, because its
+ * neighbours lead to it. For another group, its first capability is there.
+ */
+function centreOf(wide: Atlas, id: string): Node {
+  const found = wide.find(id)
+  if (!found) return wide.leaves[0]
+  return endsOf(wide).has(found) ? found : found.leaves[0]
+}
 
 export const compass = defineView({
   id: 'compass',
@@ -63,7 +76,7 @@ export const compass = defineView({
   draw(c) {
     // What is around a capability can also be in another part of the model, so an opened part hides nothing.
     const { wide } = c.atlas
-    const me = wide.find(String(c.param('capability') ?? c.atlas.leaves[0].id))?.leaves[0] ?? wide.leaves[0]
+    const me = centreOf(wide, String(c.param('capability') ?? c.atlas.leaves[0].id))
     const isOut = (x: Node) => !c.atlas.find(x.id)
     const own = (x: Node) => c.atlas.find(x.id) ?? x
     // The names stand at both sides of the rose, so the width decides.
@@ -99,8 +112,9 @@ export const compass = defineView({
       }),
     )
     const sort = (l: Link[]) => l.sort((a, b) => (a.delay ?? 1e9) - (b.delay ?? 1e9) || b.weight - a.weight)
-    const west = sort(wide.links.filter((l) => l.to === me)),
-      east = sort(wide.links.filter((l) => l.from === me))
+    const around = wide.linksOf(me)
+    const west = sort(around.into),
+      east = sort(around.out)
     const cardW = Math.min(262, c.width * 0.2)
     const half = Math.min(126, big * 0.47),
       tall = Math.min(92, big * 0.36)
@@ -192,11 +206,12 @@ export const compass = defineView({
     const L = side(west, true),
       R = side(east, false)
     c.add(L.wires, R.wires, L.marks, R.marks)
+    const health = ['#5C8C7A', '#D99A00', '#C63D22', night ? '#050E13' : '#102B35']
     // Chips in the north and the south.
     const chips = (items: Item[], y: number, isSouth: boolean) => {
       const span = c.width - 2 * cardW - 60
       const size = 14
-      const rows: { item: Item; w: number }[][] = [[]]
+      const rows: { item: Item; name: string; w: number }[][] = [[]]
       let used = 0
       for (const item of items) {
         const w = c.text.width(item.name, size, 600) + (isSouth ? 38 : 24)
@@ -204,21 +219,25 @@ export const compass = defineView({
           rows.push([])
           used = 0
         }
-        rows[rows.length - 1].push({ item, w })
+        rows[rows.length - 1].push({ item, name: item.name, w })
         used += w + 8
       }
       const shown = rows.slice(0, 1)
       const hidden = items.length - shown.flat().length
-      if (hidden)
-        shown[0][shown[0].length - 1].item = {
-          ...shown[0][shown[0].length - 1].item,
-          name: '+ ' + (hidden + 1) + ' more',
-        }
+      const first = shown[0]
+      if (hidden) first[first.length - 1].name = '+ ' + (hidden + 1) + ' more'
+      /** The state of a system. The last chip can stand for more of them, and it has the worst one. */
+      const stateOf = (i: number) => {
+        const own = (hidden && i === first.length - 1 ? items.slice(i) : [items[i]]).map((it) =>
+          isSouth && south ? supportOf(wide, south, it) : undefined,
+        )
+        return own.reduce((a, b) => (b === undefined ? a : Math.max(a ?? 0, b)), undefined)
+      }
       return shown.flatMap((row, r): Mark[] => {
         let x = cx - (row.reduce((a, q) => a + q.w + 8, 0) - 8) / 2
         const yy = isSouth ? y + r * 38 : y - (shown.length - 1 - r) * 38
-        return row.map(({ item, w }) => {
-          const bad = isSouth && south ? supportOf(wide, south, item) : undefined
+        return row.map(({ item, name, w }, i) => {
+          const bad = stateOf(i)
           const fill = isSouth ? c.theme.surface : c.ink
           const mark = g(
             { 'data-item': c.set(isSouth ? 'south' : 'north')!.id + '/' + item.id },
@@ -232,9 +251,9 @@ export const compass = defineView({
                 rx: 2,
                 ...(bad === undefined
                   ? { fill: 'none', stroke: c.quiet, 'stroke-width': 1.5 }
-                  : { fill: ['#5C8C7A', '#D99A00', '#C63D22', night ? '#050E13' : '#102B35'][bad] }),
+                  : { fill: health[bad] }),
               }),
-            c.label(x + (isSouth ? 28 : 12), yy + 20.5, item.name, size, {
+            c.label(x + (isSouth ? 28 : 12), yy + 20.5, name, size, {
               'font-weight': 600,
               fill: c.on(fill),
             }),
@@ -248,8 +267,9 @@ export const compass = defineView({
     const setOf = (key: string) => wide.sets.get(c.set(key)?.id ?? '')
     const north = setOf('north'),
       south = setOf('south')
-    const uses = north?.items.filter((i) => i.nodes.includes(me)) ?? []
-    const below = south?.items.filter((i) => i.nodes.includes(me)) ?? []
+    const mine = new Set(me.leaves)
+    const uses = north?.items.filter((i) => i.nodes.some((x) => mine.has(x))) ?? []
+    const below = south?.items.filter((i) => i.nodes.some((x) => mine.has(x))) ?? []
     const order = south?.layers ?? []
     below.sort((a, b) => order.indexOf(a.layer ?? '') - order.indexOf(b.layer ?? ''))
     if (north) {
@@ -339,6 +359,8 @@ export const compass = defineView({
         c.lines(cx, cy - all / 2 + 36 + name.height, lines, 13, 17, { 'text-anchor': 'middle', fill: ink }),
       ),
     )
+    const poor = below.filter((i) => supportOf(wide, south!, i) === 2)
+    const gone = south && endText(wide, south, poor)
     const out = [...new Set([...west.map((l) => l.from), ...east.map((l) => l.to)])].filter(isOut)
     c.legends.push({
       type: 'items',
@@ -348,33 +370,75 @@ export const compass = defineView({
         ...(out.length
           ? [{ label: 'Outside ' + c.atlas.name, color: c.quiet, shape: 'ring' as const }]
           : []),
+        ...(south
+          ? ['Supported', ageingText(wide, south), gone!.label, 'No support'].flatMap((label, k) =>
+              below.some((i) => supportOf(wide, south, i) === k) ? [{ label, color: health[k] }] : [],
+            )
+          : []),
       ],
     })
-    const level = levelEnd(c.atlas)
     const away = east.filter((l) => isOut(l.to)).length
     c.find(
       me.name +
         ' needs ' +
         (west.length ? count(west.length, 'capability') : 'no capability') +
-        level +
+        levelAt(
+          c.atlas,
+          west.map((l) => l.from),
+        ) +
         '. ' +
         (east.length ? count(east.length, 'capability') : 'No capability') +
-        level +
+        levelAt(
+          c.atlas,
+          east.map((l) => l.to),
+        ) +
         (east.length < 2 ? ' needs it.' : ' need it.') +
         (away && !isOut(me)
           ? ` ${east.length === 1 ? 'That one' : (away < east.length ? away : away === 2 ? 'Both' : 'All') + ' of them'} ${away === 1 ? 'is' : 'are'} outside ${c.atlas.name}.`
           : ''),
       [me, ...west.map((l) => l.from), ...east.map((l) => l.to)],
     )
+    linksAbove(c, wide, me)
     busyPart(c, wide, me, east)
     failure(c, wide, me, east)
-    const poor = below.filter((i) => supportOf(wide, south!, i) === 2)
-    if (poor.length)
-      c.find('It stands on ' + list(poor.map((i) => i.name)) + ', at the end of support.', [me])
+    if (poor.length) {
+      const ended = poor.filter((i) => !isDecided(wide, south!, i))
+      if (ended.length)
+        c.find(`It stands on ${list(ended.map((i) => i.name))}, at the end of support.`, [me])
+      const decided = poor.filter((i) => !ended.includes(i))
+      if (decided.length)
+        c.find(
+          `It stands on ${list(decided.map((i) => i.name))}. The decision is to remove ${decided.length === 1 ? 'it' : 'them'}.`,
+          [me],
+        )
+    }
+    const ending = south && endingText(wide, south, below)
+    if (ending) c.find(ending, [me])
     c.description =
       me.name + ' at the centre, with ' + count(west.length + east.length, 'link') + ' around it.'
   },
 })
+
+/** The level of some neighbours in words. One can be a group, when the model has the link there. */
+function levelAt(atlas: Atlas, nodes: readonly Node[]): string {
+  if (!nodes.some((n) => n.children.length)) return levelEnd(atlas)
+  return levelOfAll(atlas, nodes) || ' on different levels'
+}
+
+/** The links can stand at a group above the capability. Then nobody knows which part of that group has them. */
+function linksAbove(c: Context, wide: Atlas, me: Node) {
+  const linked = endsOf(wide)
+  const above = wide.path(me).filter((n) => n !== me && linked.has(n))
+  if (!above.length) return
+  const all = list(above.map((n) => n.short))
+  c.find(
+    linked.has(me)
+      ? `Some of these links are those of all of ${all}, and not of ${me.short} alone.`
+      : `The model gives the links of ${all}, and not those of its part ${me.short}. ` +
+          `So these are the links of all of ${all}.`,
+    [me],
+  )
+}
 
 /** The part of a visible capability that most others need. A chain starts in one part, and not in all of them. */
 function busyPart(c: Context, wide: Atlas, me: Node, east: readonly Link[]) {
@@ -402,21 +466,26 @@ function busyPart(c: Context, wide: Atlas, me: Node, east: readonly Link[]) {
 
 /**
  * What a failure of this capability reaches in four hours: first those that have a link to it, and then
- * those that feel it through others.
+ * those that feel it through others. When the links stand at a group above it, all of that group stops.
  */
 function failure(c: Context, wide: Atlas, me: Node, east: readonly Link[]) {
   const { reach } = chainOf(wide)
-  const wave = wide.memo('wave ' + me.id, () => reach(me))
+  const start = wide.supplier(me) ?? me
+  const wave = wide.memo('wave ' + start.id, () => reach(start))
   const soon = (l: Node) => (wave.at(l) ?? Infinity) <= 4
   // A supplier can be a group, and one part of it is not enough to stop its customers.
-  const fast = east.filter((l) => l.delay !== undefined && l.delay <= 4 && soon(l.to)).map((l) => l.to)
-  const direct = new Set([me, ...fast])
+  const near = east.filter((l) => l.delay !== undefined && l.delay <= 4 && soon(l.to)).map((l) => l.to)
+  const direct = new Set([start, ...near])
+  // A link can go to a group, and another one to a part of it. This part counts once.
+  const fast = near.filter((l) => !l.parent || !wide.path(l.parent).some((n) => direct.has(n)))
   // A model without a delay has steps, and not hours.
   const others = east.some((l) => l.delay !== undefined)
-    ? wide.leaves.filter((l) => !direct.has(l) && soon(l))
+    ? wide.leaves.filter((l) => soon(l) && !wide.path(l).some((n) => direct.has(n)))
     : []
   if (!fast.length) return
   const level = levelEnd(c.atlas)
+  // Groups and capabilities have no number together, only their parts at the lowest level have one.
+  const mixed = fast.some((l) => l.children.length)
   /** The name of the part that feels it first, when the picture shows only the capability above it. */
   const name = (l: Node) => {
     const real = wave.first(l)!.node
@@ -425,11 +494,13 @@ function failure(c: Context, wide: Atlas, me: Node, east: readonly Link[]) {
   const all = [...fast, ...others]
   const lowest = sum(all.map((l) => wave.parts(l, 4)))
   c.find(
-    'A failure reaches ' +
+    `A failure ${start === me ? '' : `of all of ${start.short} `}reaches ` +
       list(fast.map(name)) +
       ' in four hours or less.' +
-      (others.length ? ' Through others, it reaches ' + others.length + ' more' + level + '.' : '') +
-      (level && lowest > all.length
+      (others.length && !mixed
+        ? ' Through others, it reaches ' + others.length + ' more' + level + '.'
+        : '') +
+      ((level || mixed) && lowest > all.length
         ? ' At the lowest level, this is ' +
           decimal(lowest) +
           ' of ' +

@@ -235,8 +235,9 @@ export const clockwork = defineView({
     const how = rimFor(c, jewels.filter((l) => !onRing(l)).length, roundOf(case_))
     const inner: Frame = {
       ...case_,
-      rx: case_.rx - bezel - how.depth[0],
-      ry: case_.ry - bezel - how.depth[1],
+      // A very small space has no room for the gears, but the case and the rim stay.
+      rx: Math.max(6, case_.rx - bezel - how.depth[0]),
+      ry: Math.max(6, case_.ry - bezel - how.depth[1]),
     }
     const { parts, trains, plan } = c.keep('movement', () => movement(c, w, pieces, inner))
     const { unit } = plan

@@ -572,7 +572,9 @@ function dates(look: Look): Draft[] {
       if (toMonths(value(all[i])) - toMonths(value(all[i - 1])) > 24) cut = i
   const late = all.slice(cut)
   const today = given ?? day(all[cut - 1])
-  const age = (n: Node) => toMonths(today) - toMonths(value(n))
+  // With a date, the age is the same number as in the views.
+  const age = (n: Node) =>
+    (given ? look.atlas.number(m, n) : undefined) ?? toMonths(today) - toMonths(value(n))
   const old = all.slice(0, cut).filter((n) => age(n) > 12)
   return [
     {

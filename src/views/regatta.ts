@@ -36,7 +36,7 @@ export const regatta = defineView({
   family: 'change',
   limit: 110,
   guide:
-    'Each boat is a capability. Its bow is at the maturity now, and its flag is the target. A buoy is the end of a project. We assume that the projects share a gap equally. Limp sails and dashed lines have no project.',
+    'Each boat is a capability. Its bow is at the maturity now, and its flag is the target. A buoy is the end of a project. We assume that the projects share a gap equally and close it day by day. Limp sails and dashed lines have no project.',
   aspect: 1.6,
   ground: (t) => seaOf(t).water,
   channels: [

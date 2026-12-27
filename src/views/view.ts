@@ -241,21 +241,43 @@ export class Data {
     return key === 'target' ? this.toTarget(bound) : bound
   }
 
+  /** The value of today and the target, when the view compares the two. */
+  private get compared() {
+    const today = this.view.channels.find((ch) => ch.kind === 'measure' && ch.roles?.includes('maturity'))
+    const [now, target] = [today?.key ?? '', 'target'].map((key) => {
+      const id = this.encoding[key]
+      return typeof id === 'string' ? this.atlas.measures.get(id) : undefined
+    })
+    return now && target && now !== target ? { now, target } : undefined
+  }
+
   /**
    * The target beside the value of today. In a group, some parts can have only one of the two. Then the target is the
-   * value of today with the mean gap of the parts that have both, so that all views give the same gap.
+   * value of today with the mean gap of the parts that have both, so that all views give the same gap. It never leaves
+   * the scale: when only weak parts have a target, their gap can be larger than the room above the mean of the group.
    */
   private toTarget(target: Bound): Bound {
-    const { atlas } = this
-    const today = this.view.channels.find((ch) => ch.kind === 'measure' && ch.roles?.includes('maturity'))
-    const id = today && this.encoding[today.key]
-    const now = typeof id === 'string' ? atlas.measures.get(id) : undefined
-    if (!now || now === target.measure) return target
+    const { atlas, compared } = this
+    if (!compared) return target
+    const { now } = compared
     return this.bind(target.measure, (node) => {
       const [a, b] = [atlas.number(now, node), target.of(node)]
       if (a === undefined || b === undefined) return b
       const gap = atlas.gap(now, target.measure, node)
-      return gap === undefined ? undefined : Math.abs(b - a - gap) < 1e-9 ? b : a + gap
+      if (gap === undefined || Math.abs(b - a - gap) < 1e-9) return gap === undefined ? undefined : b
+      return Math.min(Math.max(a + gap, Math.min(target.low, a)), Math.max(target.high, a))
+    })
+  }
+
+  /** The exact gap of each group in which only some parts have both values, and how many these are. */
+  protected partGaps() {
+    const { atlas, compared } = this
+    if (!compared) return []
+    return atlas.nodes.flatMap((node) => {
+      const pair = atlas.pair(compared.now, compared.target, node)
+      if (!pair || pair.part[0] === pair.part[1]) return []
+      const gap = Math.round((pair.target - pair.now) * 100) / 100
+      return [{ node, text: decimal(gap) + ', in ' + pair.part[0] + ' of ' + count(pair.part[1], 'part') }]
     })
   }
 
@@ -705,6 +727,10 @@ export class Context extends Data {
   /** Tell a value that this view computes for a capability, for example "Camp" and "3". */
   note(node: Node, label: string, value: string) {
     this.notes.set(node.id, [...(this.notes.get(node.id) ?? []), [label, value]])
+  }
+  /** Tell the exact gap of a group in which only some parts have a target. */
+  noteGaps() {
+    for (const { node, text } of this.partGaps()) this.note(node, 'Gap to the target', text)
   }
   find(text: string, nodes: readonly Node[] = []) {
     // A group that the atlas made itself stands for the capability above it.

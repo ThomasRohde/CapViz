@@ -131,7 +131,7 @@ The bands are for the numbers that you see. A group with a sum, such as a cost, 
 
 **Times.** The values of `tolerance` and `restart` are in hours. For another unit, write it in `measures`: `"unit": "minutes"`, `"days"` or `"weeks"`.
 
-**Ages.** For a date, CapViz shows the age. It counts back from `asOf`, a date at the top level of the model. Without `asOf`, it counts back from the latest date in the data. So the picture does not change when you open it next month. An app in which a person changes the model can give the date of today instead: `createAtlas(model, { now: '2026-12-26' })`.
+**Ages.** For a date, CapViz shows the age. It counts back from `asOf`, a date at the top level of the model. An `asOf` with only a month, such as `2026-11`, is the last day of that month. A project and the support of a system have ended on the day in `end`, and an `end` with only a month is also its last day. Without `asOf`, it counts back from the latest date in the data. So the picture does not change when you open it next month. An app in which a person changes the model can give the date of today instead: `createAtlas(model, { now: '2026-12-26' })`.
 
 ## Links
 
@@ -172,7 +172,7 @@ A set is a list of things that use or change capabilities. CapViz knows nine rol
 ```
 
 - For a journey, the order of the capabilities is the order of the steps. To get a [score](views.md#score), give each step a time: `{ "capability": "booking", "start": 2, "end": 5 }`. `stages` and `mood` are optional.
-- For a system, `state` tells how long it has support: `supported`, `ageing`, `end` or `none`. CapViz also reads other words, such as ending, ended, invest, migrate and eliminate. A date in `end` also counts, when the model has a date. With an empty state or a word that CapViz does not know, a view says that nobody knows.
+- For a system, `state` tells how long it has support: `supported`, `ageing`, `end` or `none`. CapViz also reads other words, such as ending, ended, invest, migrate and eliminate. A date in `end` also counts, when the model has a date: support that ends within 12 months ends soon. With an empty state or a word that CapViz does not know, a view says that nobody knows.
 - For a programme, `start` and `end` are dates or numbers on one time axis.
 - `color` gives an item its own colour.
 
