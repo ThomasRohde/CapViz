@@ -743,6 +743,23 @@ test('a deck stops before its first file, and an error names the file that is da
   assert.doesNotMatch(damaged.stderr, /mine\.json/)
 })
 
+test('no command writes over the template of a company', async () => {
+  const model = { roots: [1, 2, 3].map((n) => ({ id: `c${n}`, name: `Part ${n}`, cost: n, maturity: n })) }
+  write('parts.json', JSON.stringify(model))
+  const own = readFileSync('tests/files/templates/left.pptx')
+  write('company.pptx', own)
+  const same = ['--template', 'company.pptx', '--out', './company.pptx']
+  for (const words of [
+    ['answer', 'parts.json', 'Which part has the highest cost?'],
+    ['deck', 'parts.json', '--about', 'save'],
+    ['draw', 'parts.json', '--view', 'map'],
+  ]) {
+    const { stderr } = await run([...words, ...same], { code: 2 })
+    assert.match(stderr, /company\.pptx is a file that this command reads\. Give --out another name/)
+  }
+  assert.deepEqual(readFileSync(join(work, 'company.pptx')), own)
+})
+
 test('the title above the list is the name of the organisation, and a note is not', async () => {
   const list = 'Domain,Capability,Maturity,Cost\nA,Buy,2,5\nA,Sell,3,9\nB,Pay,4,2\n'
   const name = 'Universal bank: business capability model'

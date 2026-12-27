@@ -285,7 +285,7 @@ export async function deck(input: Input): Promise<Result> {
     throw new Fail('wrong-value', `--save needs a file name that ends in .json, and not ${keep}`)
   const source = await open(input)
   const { atlas, words } = source
-  const reads = [...words, ...[input.text('template') ?? []].flat()]
+  const reads = [...words, ...[input.text('template') ?? [], input.text('theme') ?? []].flat()]
   if (out !== undefined) free(out, reads)
   if (keep !== undefined) free(keep, reads, '--save')
   const style = await styleOf(input, kind)
