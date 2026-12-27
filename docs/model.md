@@ -324,6 +324,8 @@ Sheets with the same columns are parts of one list, or versions of it. CapViz co
 
 Two sheets with other columns can both have a tree, such as a map and a list of facts. CapViz takes the deeper one as the map, and gives it the facts of the other one. When less than 80% of the capabilities are the same, or when the domains have other names, it asks which sheet is the map.
 
+A list of systems or projects is not the map, also when it has more columns. A cell with more than one capability, such as `Payments; Claims`, shows this. For `Capability | Name | Cost`, CapViz asks.
+
 An overview with one row for each of these sheets gives its values to the domains. CapViz does not read a sheet that Excel hides, but the reading has its name.
 
 ### The reading and its questions

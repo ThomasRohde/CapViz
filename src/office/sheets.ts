@@ -7,8 +7,10 @@ import { plain } from '../model/words.js'
 import { tableOf } from './grid.js'
 import type { Table } from './grid.js'
 import { cut, listed, many, Questions } from './questions.js'
-import { isItems, matrixOf, roleOfSheet } from './shape.js'
+import { Outline } from './outline.js'
+import { bareName, hint, isItems, matrixOf, roleOfSheet } from './shape.js'
 import { treeOf } from './tree.js'
+import type { Tree } from './tree.js'
 import type { Sheet } from './xlsx.js'
 
 /** Two sheets with the same columns. */
@@ -66,6 +68,7 @@ interface Part {
   levels: readonly number[]
   /** The names above each of the lowest capabilities. Two of them can have one name. */
   above: Map<string, Set<string>>
+  tree?: Tree
 }
 
 function partOf(sheet: Sheet, given: boolean, options: TableOptions, plan: Wishes): Part {
@@ -96,6 +99,7 @@ function partOf(sheet: Sheet, given: boolean, options: TableOptions, plan: Wishe
     }
     tree.roots.forEach((r) => visit(r, []))
     part.levels = tree.levels
+    part.tree = tree
     const { id, levels, outline, coded } = tree.options
     if (id) for (const { row } of tree.rows) if (row[id] !== undefined) part.ids.add(codeOf(row[id]))
     part.tops = tree.roots.map((r) => plain(r.name))
@@ -162,6 +166,55 @@ const hasItems = (table: Table) =>
     return !!setRole(base) && names.size > 2 && names.size >= table.lines.length * 0.9
   })
 
+/** True for a table that can have the map: it has the names of capabilities, and it is no list of applications. */
+const canBeMap = (table: Table) =>
+  !table.unsure &&
+  !roleOfSheet(table.sheet.name) &&
+  table.names.some((n) => columnKind(n) === 'level') &&
+  !matrixOf(table).length
+
+/** What stands between two names in one cell. */
+const between = /[;\n|•,]/
+
+/**
+ * True for a list of items such as `System | Capability | Cost`, when a cell has more than one capability of another
+ * sheet: `Payments; Claims`. A map has one capability in each row.
+ */
+export function listsNames(main: Sheet, sheets: readonly Sheet[], options: TableOptions): boolean {
+  const table = tableOf(main)
+  if (!table) return false
+  const levels = table.names.flatMap((n, x) => (columnKind(n) === 'level' ? [x] : []))
+  const columns = levels
+    .map((x) => [...new Set(table.lines.map((l) => l.cells[x]).filter(Boolean))])
+    .filter((cells) => cells.filter((t) => between.test(t)).length > 1)
+  if (!columns.length) return false
+  // `Area | Capabilities` can be a small map, with a row for each area. Then a flat list has only facts.
+  const depth = levels.length - Number(isItems(table))
+  return sheets.some((s) => {
+    const other = s === main || s.concealed ? undefined : tableOf(s)
+    if (!other?.lines.length || !canBeMap(other)) return false
+    // Many names have a comma of their own, so a quick look comes first.
+    const names = new Set(
+      other.names.flatMap((n, x) =>
+        ['level', 'id'].includes(columnKind(n) ?? '')
+          ? other.lines.map((l) => plain(l.cells[x] ?? ''))
+          : [],
+      ),
+    )
+    const lists = (t: string) => t.split(between).filter((part) => names.has(plain(part))).length > 1
+    if (!columns.some((cells) => cells.some(lists))) return false
+    const { tree } = partOf(s, false, options, undefined)
+    if (!tree || tree.levels.length < depth) return false
+    const outline = new Outline(tree)
+    return columns.some((cells) => {
+      const known = cells
+        .map((t) => outline.tokens(t))
+        .filter((names) => names.length && names.every((n) => n.places.length))
+      return known.length >= cells.length / 2 && known.filter((names) => names.length > 1).length > 1
+    })
+  })
+}
+
 /**
  * Another sheet with a tree of its own, when it has other capabilities, or the same ones below other names. CapViz can
  * take only one tree. Without a word, a part of a file is then gone, or stands below the wrong domain.
@@ -193,10 +246,11 @@ export function mapOf(
   const read = (t: Table) => partOf(t.sheet, false, options, columns(t.sheet.name))
   let own: Part | undefined
   // `Name | Capability | Cost` has more names than the map, but it is a list of items.
-  const items = isItems(table)
+  const named = table.headings.some(({ base }) => bareName.test(base))
+  const column = table.headings.findIndex(({ text }) => hint.test(text) && columnKind(text) === 'level')
+  const called = new Set(table.lines.flatMap((l) => plain(l.cells[column] ?? '') || []))
   const rivals = trees.flatMap((t) => {
-    if (t.unsure || roleOfSheet(t.sheet.name) || !t.names.some((n) => columnKind(n) === 'level')) return []
-    if (matrixOf(t).length || hasItems(t)) return []
+    if (!canBeMap(t) || hasItems(t)) return []
     const [mine, its] = [(own ??= read(table)), read(t)]
     if (its.levels.length < 2) return []
     // How much of the lowest level of one sheet is somewhere on the other one.
@@ -212,11 +266,17 @@ export function mapOf(
       ])
       .filter((sides) => sides.every((names) => names.length))
     const moved = both.length > 2 && apart.length > both.length * 0.3
-    return here < 0.8 || moved || items ? [{ its, here, there, apart: moved ? apart : [] }] : []
+    // `Capability | Name`: the names stand below the capabilities, and the domains of the other sheet are gone.
+    const below =
+      there < 0.3 && shared(its.lowest, called) >= 0.8 && !its.tops.some((n) => mine.names.has(n))
+    const items = isItems(table) || (below && named)
+    return here < 0.8 || moved || items || below
+      ? [{ its, here, there, items, apart: moved ? apart : [] }]
+      : []
   })
   const [rival] = rivals.sort((a, b) => Math.max(b.here, b.there) - Math.max(a.here, a.there))
   if (!own || !rival) return main
-  const { its, here, there, apart } = rival
+  const { its, here, there, items, apart } = rival
   const deeper = its.levels.length - own.levels.length
   // The deeper tree is the map, and the other sheet has the facts. With the same depth, the names of the sheets tell it.
   const other =
